@@ -33,6 +33,7 @@ import org.zowe.apiml.discovery.metadata.MetadataDefaultsService;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.product.discovery.StaticRegistrationResult;
+import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
 
 import java.net.URISyntaxException;
 import java.nio.file.Paths;
@@ -208,6 +209,30 @@ class StaticServicesRegistrationServiceTest {
             var result = service.registerServices(null);
             assertEquals(1, result.getErrors().size());
             assertSame(testMessage, result.getErrors().get(0));
+            assertTrue(result.getRegisteredServices().isEmpty());
+            assertTrue(service.getStaticInstances().isEmpty());
+        }
+
+        @Test
+        void givenDisallowedDomain_whenReload_thenReportErrorAndRemoveRejectedInstance() {
+            var rejectedInstance = ServiceInstance.builder().appName("rejected").instanceId("localhost:rejected:10010").build();
+            var allowedInstance = ServiceInstance.builder().appName("allowed").instanceId("localhost:allowed:10011").build();
+            var sourceSearchResult = new StaticRegistrationResult();
+            sourceSearchResult.getInstances().addAll(List.of(rejectedInstance, allowedInstance));
+            doReturn(sourceSearchResult).when(serviceDefinitionProcessor).findStaticServicesData(any());
+            doThrow(new DomainAllowListMetadataException("Domain not allowed"))
+                .when(mockRegistry).register(rejectedInstance, RegistrationKind.STATIC);
+            doReturn(testMessage).when(apimlLogger).log(
+                eq("org.zowe.apiml.discovery.staticDefinitionRegistration"), any(), eq("Domain not allowed"));
+            service.getStaticInstances().add(rejectedInstance);
+
+            var result = service.reloadServices();
+
+            assertEquals(List.of(testMessage), result.getErrors());
+            assertEquals(List.of(allowedInstance.instanceId()), result.getRegisteredServices());
+            assertEquals(List.of(allowedInstance), service.getStaticInstances());
+            verify(mockRegistry).register(allowedInstance, RegistrationKind.STATIC);
+            verify(mockRegistry).cancel(rejectedInstance.appName(), rejectedInstance.instanceId(), false);
         }
 
         @Test

@@ -126,7 +126,7 @@ public class StaticDefinitionGenerator {
      */
     private boolean serviceIdIsValid(String serviceId) {
         if (serviceId != null && !serviceId.isEmpty()) {
-            return p.matcher(serviceId).find() && serviceId.length() < 16;
+            return p.matcher(serviceId).matches() && serviceId.length() < 16;
         }
         return false;
     }

@@ -22,9 +22,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.message.log.ApimlLogger;
+import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
 
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -34,6 +36,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -55,6 +58,7 @@ class MetadataFilterServiceTest {
 
     private String ipAddr = "127.0.0.1";
     private String hostName = "localhost";
+    private int port = 8080;
     private String homePageUrl;
     private String healthCheckUrl;
     private String statusPageUrl;
@@ -70,13 +74,50 @@ class MetadataFilterServiceTest {
      * The registration under test.
      * <p>
      * These cases used to be written against Netflix {@code InstanceInfo} objects and driven through an
-     * adapter. The service takes a {@link MetadataFilterService.Candidate} - eight fields, no framework - so
+     * adapter. The service takes a {@link MetadataFilterService.Candidate} - plain fields, no framework - so
      * they now call it directly.
      */
     private MetadataFilterService.Candidate candidate() {
         return new MetadataFilterService.Candidate(
-            "test-instance", ipAddr, hostName, homePageUrl, healthCheckUrl, statusPageUrl,
+            "test-instance", ipAddr, hostName, port, homePageUrl, healthCheckUrl, statusPageUrl,
             secureHealthCheckUrl, metadata);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"localhost,10010", "localhost,10011", "127.0.0.1,10010"})
+    void givenNoAllowedDomainsConfigured_thenRejectServicePort(String hostname, int port) {
+        var runner = new ApplicationContextRunner().withBean(MetadataFilterService.class);
+        if (!"localhost".equals(hostname)) {
+            runner = runner.withPropertyValues("apiml.service.hostname=" + hostname);
+        }
+        var candidate = localCandidate(hostname, port);
+
+        runner.run(context -> assertThrows(DomainAllowListMetadataException.class,
+            () -> context.getBean(MetadataFilterService.class).verifyAllowedDomains(candidate)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"10010,true", "10011,false"})
+    void givenExplicitAllowedPort_thenEnforcePortRestriction(int port, boolean allowed) {
+        var candidate = localCandidate("localhost", port);
+        new ApplicationContextRunner()
+            .withBean(MetadataFilterService.class)
+            .withPropertyValues("apiml.security.allowedDomains=localhost:10010")
+            .run(context -> {
+                var filter = context.getBean(MetadataFilterService.class);
+                if (allowed) {
+                    assertDoesNotThrow(() -> filter.verifyAllowedDomains(candidate));
+                } else {
+                    assertThrows(DomainAllowListMetadataException.class,
+                        () -> filter.verifyAllowedDomains(candidate));
+                }
+            });
+    }
+
+    private static MetadataFilterService.Candidate localCandidate(String hostname, int port) {
+        return new MetadataFilterService.Candidate(
+            hostname + ":gateway:" + port, null, hostname, port,
+            "https://" + hostname + ":" + port + "/", null, null, null, Map.of());
     }
 
     @Nested
@@ -182,9 +223,13 @@ class MetadataFilterServiceTest {
         })
         void givenIpAddressInAllowedList_whenIsAllowedDomain_thenDecide(String allowList, String domain, boolean isAllowed) {
             var service = new MetadataFilterService();
-            ReflectionTestUtils.setField(service,"allowedDomains", allowList);
+            ReflectionTestUtils.setField(service, "allowedDomains", allowList);
             service.afterPropertiesSet();
-            assertEquals(isAllowed, service.isAllowedDomain(domain));
+            var validator = MetadataValidator.builder()
+                .allowedDomainsSet((Set<String>) ReflectionTestUtils.getField(service, "allowedDomainsSet"))
+                .isClientAttlsEnabled(false)
+                .build();
+            assertEquals(isAllowed, validator.isAllowedDomain(domain, false));
         }
 
         @Nested
@@ -310,12 +355,12 @@ class MetadataFilterServiceTest {
 
             @Test
             void givenLocalHost_whenGetIpAddress_theReturnLoopback() {
-                assertEquals("127.0.0.1", metadataFilterService.getIpAddress("localhost"));
+                assertEquals("127.0.0.1", IPAddressUtil.getIpAddress("localhost"));
             }
 
             @Test
             void givenUnknownDomain_whenGetIpAddress_theReturnNull() {
-                assertNull(metadataFilterService.getIpAddress("absolutellyunknowndomainatall"));
+                assertNull(IPAddressUtil.getIpAddress("absolutellyunknowndomainatall"));
             }
 
             @Test
@@ -330,7 +375,7 @@ class MetadataFilterServiceTest {
             @EmptySource
             @NullSource
             void givenNoHostname_whenGetIpAddress_thenReturnNull(String hostname) {
-                assertNull(metadataFilterService.getIpAddress(hostname));
+                assertNull(IPAddressUtil.getIpAddress(hostname));
             }
 
         }

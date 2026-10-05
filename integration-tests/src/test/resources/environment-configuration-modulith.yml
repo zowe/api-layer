@@ -65,7 +65,7 @@ safIdtConfiguration:
     enabled: true
 instanceEnv:
     # Try to avoid adding quotes to the values of these env variables
-    ZWE_ALLOWED_DOMAINS: localhost,localhost2,www.zowe.org,zowe.github.io,www.ibm.com
+    ZWE_ALLOWED_DOMAINS: localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com
     CMMN_LB: build/libs/api-layer-lite-lib-all/BOOT-INF/lib/
     ZWE_haInstance_hostname: localhost
     ZOWE_PREFIX: ZWE
@@ -107,5 +107,4 @@ instanceEnv:
     ZWE_configs_telemetry_enabled: true
     ZWE_configs_telemetry_service_namespace: GITHUB_SERVICE_REGISTRATION_IT
     ZWE_configs_telemetry_attributes_deployment_environment_name: TEST
-    ZWE_configs_telemetry_exporter_endpoint: https://localhost:4318
     OTEL_METRIC_EXPORT_INTERVAL: 30000

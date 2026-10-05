@@ -21,7 +21,6 @@ import org.zowe.apiml.eurekaservice.client.util.EurekaInstanceConfigCreator;
 import org.zowe.apiml.exception.ServiceDefinitionException;
 import org.zowe.apiml.registry.client.HttpRegistryTransport;
 import org.zowe.apiml.registry.client.RegistryClient;
-import org.zowe.apiml.registry.client.RegistryTransport;
 import org.zowe.apiml.registry.codec.RegistryCodec;
 import org.zowe.apiml.registry.model.ServiceInstance;
 import org.zowe.apiml.security.HttpsConfig;

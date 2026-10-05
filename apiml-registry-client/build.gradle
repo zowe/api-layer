@@ -1,7 +1,7 @@
 dependencies {
     api project(':apiml-registry')
 
-    implementation libs.jackson.databind
+    implementation libs.jackson2.databind
     // For the Spring Cloud DiscoveryClient adapter, which is how the Gateway keeps consuming the registry
     // without any change to route building.
     implementation libs.spring.cloud.commons

@@ -30,6 +30,8 @@
 # - ZWE_configs_heap_max
 # - ZWE_configs_heap_init
 # - ZWE_configs_apiml_security_auth_provider
+# - ZWE_configs_apiml_security_auth_uniqueCookie - Overrides the Gateway unique-cookie setting
+# - ZWE_components_gateway_apiml_security_auth_uniqueCookie
 # - ZWE_configs_apiml_security_allowtokenrefresh
 # - ZWE_configs_apiml_security_auth_zosmf_jwtAutoconfiguration
 # - ZWE_configs_apiml_security_auth_zosmf_serviceId
@@ -39,6 +41,7 @@
 # - ZWE_configs_apiml_security_authorization_resourceClass
 # - ZWE_configs_apiml_security_authorization_resourceNamePrefix
 # - ZWE_configs_apiml_security_jwtInitializerTimeout
+# - ZWE_configs_apiml_security_jwtVerificationKeyAliases
 # - ZWE_configs_apiml_security_useInternalMapper
 # - ZWE_configs_apiml_security_x509_enabled
 # - ZWE_configs_apiml_security_x509_externalMapperUrl
@@ -112,7 +115,7 @@ if [ "${ZWE_configs_debug}" = "true" ]; then
 fi
 
 # Cookie name for unique cookie support
-if [ "${ZWE_configs_apiml_security_auth_uniqueCookie}" = "true" ]; then
+if [ "${ZWE_configs_apiml_security_auth_uniqueCookie:-${ZWE_components_gateway_apiml_security_auth_uniqueCookie:-false}}" = "true" ]; then
     cookieName="apimlAuthenticationToken.${ZWE_zowe_cookieIdentifier}"
 fi
 
@@ -162,12 +165,19 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${ZAAS_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.connection.idleConnectionTimeoutSeconds=${ZWE_configs_apiml_connection_idleConnectionTimeoutSeconds:-5} \
     -Dapiml.cache.storage.location=${ZWE_zowe_workspaceDirectory}/api-mediation/${ZWE_haInstance_id:-localhost} \
     -Dapiml.logs.location=${ZWE_zowe_logDirectory} \
-    -Dapiml.security.ssl.verifySslCertificatesOfServices=${verifySslCertificatesOfServices:-true} \
-    -Dapiml.security.ssl.nonStrictVerifySslCertificatesOfServices=${nonStrictVerifySslCertificatesOfServices:-false} \
+    -Dapiml.security.ssl.verifySslCertificatesOfServices=${verifySslCertificatesOfServices} \
+    -Dapiml.security.ssl.nonStrictVerifySslCertificatesOfServices=${nonStrictVerifySslCertificatesOfServices} \
     -Dapiml.security.auth.zosmf.serviceId=${ZWE_configs_apiml_security_auth_zosmf_serviceId:-${ZWE_components_gateway_apiml_security_auth_zosmf_serviceId:-ibmzosmf}} \
     -Dapiml.security.auth.provider=${ZWE_configs_apiml_security_auth_provider:-${ZWE_components_gateway_apiml_security_auth_provider:-zosmf}} \
     -Dapiml.security.auth.cookieProperties.cookieName=${cookieName:-apimlAuthenticationToken} \
     -Dapiml.security.personalAccessToken.enabled=${ZWE_configs_apiml_security_personalAccessToken_enabled:-${ZWE_components_gateway_apiml_security_personalAccessToken_enabled:-false}} \
+    -Dapiml.security.personalAccessToken.maxScopes=${ZWE_configs_apiml_security_personalAccessToken_maxScopes:-${ZWE_components_gateway_apiml_security_personalAccessToken_maxScopes:-64}} \
+    -Dapiml.security.personalAccessToken.cutoverDate=${ZWE_configs_apiml_security_personalAccessToken_cutoverDate:-${ZWE_components_gateway_apiml_security_personalAccessToken_cutoverDate:-}} \
+    -Dapiml.security.personalAccessToken.cutoverSkewAllowanceSeconds=${ZWE_configs_apiml_security_personalAccessToken_cutoverSkewAllowanceSeconds:-${ZWE_components_gateway_apiml_security_personalAccessToken_cutoverSkewAllowanceSeconds:-300}} \
+    -Dapiml.security.personalAccessToken.revocationLookupFailureThreshold=${ZWE_configs_apiml_security_personalAccessToken_revocationLookupFailureThreshold:-${ZWE_components_gateway_apiml_security_personalAccessToken_revocationLookupFailureThreshold:-5}} \
+    -Dapiml.security.personalAccessToken.revocationLookupCircuitOpenMillis=${ZWE_configs_apiml_security_personalAccessToken_revocationLookupCircuitOpenMillis:-${ZWE_components_gateway_apiml_security_personalAccessToken_revocationLookupCircuitOpenMillis:-10000}} \
+    -Dapiml.security.personalAccessToken.revocationLookupBatchKeys=${ZWE_configs_apiml_security_personalAccessToken_revocationLookupBatchKeys:-${ZWE_components_gateway_apiml_security_personalAccessToken_revocationLookupBatchKeys:-66}} \
+    -Dapiml.security.personalAccessToken.revokeRuleSkewAllowanceMillis=${ZWE_configs_apiml_security_personalAccessToken_revokeRuleSkewAllowanceMillis:-${ZWE_components_gateway_apiml_security_personalAccessToken_revokeRuleSkewAllowanceMillis:-60000}} \
     -Dapiml.zoweManifest=${ZWE_zowe_runtimeDirectory}/manifest.json \
     -Dserver.address=${ZWE_configs_zowe_network_server_listenAddresses:-${ZWE_zowe_network_server_listenAddresses:-"0.0.0.0"}} \
     -Dserver.ssl.enabled=${ZWE_configs_server_ssl_enabled:-true} \
@@ -201,6 +211,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${ZAAS_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.health.protected=${ZWE_configs_apiml_health_protected:-true} \
     -Dapiml.security.auth.zosmf.jwtAutoconfiguration=${ZWE_configs_apiml_security_auth_zosmf_jwtAutoconfiguration:-${ZWE_components_gateway_apiml_security_auth_zosmf_jwtAutoconfiguration:-jwt}} \
     -Dapiml.security.jwtInitializerTimeout=${ZWE_configs_apiml_security_jwtInitializerTimeout:-${ZWE_components_gateway_apiml_security_jwtInitializerTimeout:-5}} \
+    -Dapiml.security.jwtVerificationKeyAliases="${ZWE_configs_apiml_security_jwtVerificationKeyAliases:-${ZWE_components_gateway_apiml_security_jwtVerificationKeyAliases:-}}" \
     -Dapiml.security.useInternalMapper=${ZWE_configs_apiml_security_useInternalMapper:-${ZWE_components_gateway_apiml_security_useInternalMapper:-true}} \
     -Dapiml.security.x509.enabled=${ZWE_configs_apiml_security_x509_enabled:-${ZWE_components_gateway_apiml_security_x509_enabled:-false}} \
     -Dapiml.security.x509.externalMapperUrl=${ZWE_configs_apiml_security_x509_externalMapperUrl:-${ZWE_components_gateway_apiml_security_x509_externalMapperUrl:-"${internalProtocol:-https}://${ZWE_haInstance_hostname:-localhost}:${ZWE_components_gateway_port:-7554}/zss/api/v1/certificate/x509/map"}} \

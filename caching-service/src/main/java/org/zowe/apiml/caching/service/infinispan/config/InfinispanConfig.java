@@ -10,6 +10,8 @@
 
 package org.zowe.apiml.caching.service.infinispan.config;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -20,23 +22,21 @@ import org.infinispan.configuration.cache.StorageType;
 import org.infinispan.configuration.parsing.ConfigurationBuilderHolder;
 import org.infinispan.configuration.parsing.ParserRegistry;
 import org.infinispan.lock.EmbeddedClusteredLockManagerFactory;
-import org.infinispan.lock.api.ClusteredLock;
-import org.infinispan.lock.api.ClusteredLockManager;
 import org.infinispan.lock.exception.ClusteredLockException;
 import org.infinispan.manager.CacheContainer;
 import org.infinispan.manager.DefaultCacheManager;
 import org.infinispan.manager.EmbeddedCacheManager;
 import org.infinispan.partitionhandling.AvailabilityException;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ResourceLoader;
+import org.zowe.apiml.cache.PATRevocationStore;
 import org.zowe.apiml.cache.Storage;
-import org.zowe.apiml.cache.StorageException;
-import org.zowe.apiml.caching.service.Messages;
 import org.zowe.apiml.caching.service.infinispan.ApimlSslKeyExchange;
 import org.zowe.apiml.caching.service.infinispan.exception.InfinispanConfigException;
 import org.zowe.apiml.caching.service.infinispan.storage.InfinispanStorage;
@@ -45,11 +45,12 @@ import org.zowe.apiml.config.ApplicationInfo;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -65,11 +66,29 @@ public class InfinispanConfig implements InitializingBean {
     private static final String KEYRING_PASSWORD = "password";
 
     private static final String ZWE_HAINSTANCE_ID = "ZWE_haInstance_id";
-    private static final String LOCK_ZOWE_INVALIDATED = "zoweInvalidatedTokenLock";
     public static final String CACHE_ZOWE = "zoweCache";
+
+    /** @deprecated only for the legacy cache for personal access tokens. */
+    @Deprecated(since = "3.6.0") // scheduled for removal with the legacy read path
+    private static final String LOCK_ZOWE_INVALIDATED = "zoweInvalidatedTokenLock";
+
+    /**
+     * legacy cache for personal access tokens
+     *
+     * @deprecated superseded by {@link #CACHE_ZOWE_INVALIDATED_TOKEN_ITEM}.
+     */
+    @Deprecated(since = "3.6.0") // scheduled for removal with the legacy read path
     public static final String CACHE_ZOWE_INVALIDATED_TOKEN = "zoweInvalidatedTokenCache";
+
+    public static final String CACHE_ZOWE_INVALIDATED_TOKEN_ITEM = "zoweInvalidatedTokenItemCache";
+
     private static final long SMALL_CACHE_SIZE = 10;
     private static final long BIG_CACHE_SIZE = 1000;
+
+    private static final Duration REVOCATION_MAX_TTL = Duration.ofDays(PATRevocationStore.RULE_RETENTION_DAYS);
+
+    @Value("${caching.storage.infinispan.standalone:false}")
+    private boolean standalone;
 
     @Value("${caching.storage.infinispan.initialHosts:}")
     private String initialHosts;
@@ -122,7 +141,11 @@ public class InfinispanConfig implements InitializingBean {
     @Value("${apiml.service.hostname:localhost}")
     private String hostname;
 
-    private final AtomicReference<ClusteredLock> zoweInvalidatedTokenLock = new AtomicReference<>();
+    @Value("${caching.storage.infinispan.revocationStore.maxCount:100000}")
+    private long revocationStoreMaxCount;
+
+    @Value("${caching.storage.infinispan.revocationStore.sizeWarningThreshold:50000}")
+    private long revocationStoreSizeWarningThreshold;
 
     @Override
     public void afterPropertiesSet() {
@@ -176,6 +199,9 @@ public class InfinispanConfig implements InitializingBean {
     }
 
     public String getInfinispanConfigFile() {
+        if (standalone) {
+            return "infinispan-standalone.xml";
+        }
         return isServerAttlsEnabled ? "infinispan-attls.xml" : "infinispan.xml";
     }
 
@@ -198,21 +224,80 @@ public class InfinispanConfig implements InitializingBean {
             .persistence()
             .addSoftIndexFileStore()
             .clustering()
-            .cacheMode(CacheMode.REPL_SYNC)
+            .cacheMode(getPersistentCacheMode())
             .hash().numSegments(numSegments);
         holder.getGlobalConfigurationBuilder().defaultCacheName("default");
-        holder.getGlobalConfigurationBuilder().transport().stack("prod").distributedSyncTimeout(distributedSyncTimeout, TimeUnit.SECONDS);
+        if (!standalone) {
+            holder.getGlobalConfigurationBuilder().transport().stack("prod").distributedSyncTimeout(distributedSyncTimeout, TimeUnit.SECONDS);
+        }
         return holder;
     }
 
-    private ConfigurationBuilder getDistributedCacheConfig() {
+    private CacheMode getPersistentCacheMode() {
+        return standalone ? CacheMode.LOCAL : CacheMode.REPL_SYNC;
+    }
+
+    void validateStandaloneConfiguration(Map<String, String> environment, String component) {
+        // Zowe requires sysname on HA instances. Component-level hostname settings must not
+        // be mistaken for additional instance IDs in the flattened environment.
+        Pattern instanceProperty = Pattern.compile("^ZWE_haInstances_(\\w+)_(sysname|components_" + component + "_enabled)$");
+        var instances = new TreeSet<String>();
+        var enabledOverrides = new HashMap<String, String>();
+        environment.forEach((key, value) -> {
+            var matcher = instanceProperty.matcher(key);
+            if (matcher.matches()) {
+                String instance = matcher.group(1);
+                instances.add(instance);
+                if (matcher.group(2).startsWith("components_")) {
+                    enabledOverrides.put(instance, value);
+                }
+            }
+        });
+
+        String currentInstance = environment.get(ZWE_HAINSTANCE_ID);
+        // ZWE_components_* already includes the current instance's overrides. It is a reliable
+        // default for other instances only when the current instance has no enabled override.
+        boolean canUseDefault = enabledOverrides.isEmpty() || instances.stream()
+            .anyMatch(instance -> instance.equalsIgnoreCase(currentInstance) && !enabledOverrides.containsKey(instance));
+        String defaultEnabled = canUseDefault ? environment.get("ZWE_components_" + component + "_enabled") : null;
+        var enabledInstances = instances.stream()
+            .filter(instance -> Boolean.parseBoolean(enabledOverrides.getOrDefault(instance, defaultEnabled)))
+            .toList();
+        if (enabledInstances.size() > 1) {
+            throw new InfinispanConfigException("caching.storage.infinispan.standalone=true cannot be used with multiple enabled "
+                + component.replace('_', '-') + " instances: " + enabledInstances
+                + ". Set standalone=false to share cached data and token revocations, or enable only one instance.");
+        }
+        if (instances.size() > 1 && instances.stream().anyMatch(instance ->
+            enabledOverrides.getOrDefault(instance, defaultEnabled) == null)) {
+            log.warn("Standalone Infinispan cannot determine whether other {} instances are enabled. "
+                + "Verify that only one instance owns the cache; cached data and token revocations are not replicated.",
+                component.replace('_', '-'));
+        }
+    }
+
+    private ConfigurationBuilder getPersistentCacheConfig() {
         ConfigurationBuilder builder = new ConfigurationBuilder();
         builder
             .encoding().mediaType(MediaType.APPLICATION_JBOSS_MARSHALLING_TYPE)
             .persistence()
             .addSoftIndexFileStore()
             .clustering()
-            .cacheMode(CacheMode.REPL_SYNC)
+            .cacheMode(getPersistentCacheMode())
+            .hash().numSegments(numSegments);
+        return builder;
+    }
+
+    private ConfigurationBuilder getRevocationCacheConfig() {
+        ConfigurationBuilder builder = new ConfigurationBuilder();
+        builder
+            .encoding().mediaType(MediaType.APPLICATION_JBOSS_MARSHALLING_TYPE)
+            .memory()
+            .maxCount(revocationStoreMaxCount)
+            .persistence()
+            .addSoftIndexFileStore()
+            .clustering()
+            .cacheMode(getPersistentCacheMode())
             .hash().numSegments(numSegments);
         return builder;
     }
@@ -230,8 +315,7 @@ public class InfinispanConfig implements InitializingBean {
         return builder;
     }
 
-    @Bean(destroyMethod = "stop")
-    LazyCacheManager cacheManager(ResourceLoader resourceLoader, ApplicationInfo applicationInfo) {
+    private void configureClusterProperties() {
         System.setProperty("jgroups.tcpping.initial_hosts", getInitialHosts());
         System.setProperty("jgroups.tcpping.num_discovery_runs", String.valueOf(discoveryRuns));
         System.setProperty("jgroups.bind.port", port);
@@ -247,13 +331,23 @@ public class InfinispanConfig implements InitializingBean {
         System.setProperty("infinispan.ssl.trustStoreType", trustStoreType);
         System.setProperty("infinispan.ssl.trustStore", trustStore);
         System.setProperty("infinispan.ssl.trustStorePassword", trustStorePass);
+    }
+
+    @Bean(destroyMethod = "stop")
+    LazyCacheManager cacheManager(ResourceLoader resourceLoader, ApplicationInfo applicationInfo) {
+        if (standalone) {
+            validateStandaloneConfiguration(System.getenv(), applicationInfo.isModulith() ? "apiml" : "caching_service");
+        } else {
+            configureClusterProperties();
+        }
 
         var caches = new HashMap<String, ConfigurationBuilder>();
-        caches.put(CACHE_ZOWE, getDistributedCacheConfig());
-        caches.put(CACHE_ZOWE_INVALIDATED_TOKEN, getDistributedCacheConfig());
+        caches.put(CACHE_ZOWE, getPersistentCacheConfig());
+        caches.put(CACHE_ZOWE_INVALIDATED_TOKEN_ITEM, getRevocationCacheConfig());
+        caches.put(CACHE_ZOWE_INVALIDATED_TOKEN, getPersistentCacheConfig());
 
         if (applicationInfo.isModulith()) {
-            caches.put("invalidatedJwtTokens", getDistributedCacheConfig());
+            caches.put("invalidatedJwtTokens", getPersistentCacheConfig());
 
             // 1 minute to force zosmf tokens validation against zosmf for invalidated tokens
             caches.put("validatedJwtTokens", getSimpleCacheConfig(BIG_CACHE_SIZE, Duration.ofMinutes(1)));
@@ -272,30 +366,43 @@ public class InfinispanConfig implements InitializingBean {
         return new LazyCacheManager(getCacheManagerConfig(resourceLoader), caches);
     }
 
-    private ClusteredLock lock(CacheContainer cacheManager) {
-        return zoweInvalidatedTokenLock.updateAndGet(prev -> {
-            if (prev != null) {
-                return prev;
-            }
-
-            EmbeddedCacheManager cm = (cacheManager instanceof LazyCacheManager lazyCacheManager) ? lazyCacheManager.getOriginal() : (EmbeddedCacheManager) cacheManager;
-            try {
-                ClusteredLockManager clm = EmbeddedClusteredLockManagerFactory.from(cm);
-                clm.defineLock(LOCK_ZOWE_INVALIDATED); // it can throw AvailabilityException
-                return clm.get(LOCK_ZOWE_INVALIDATED);
+    /**
+     * Nothing <em>takes</em> the lock anymore. It existed to serialize the whole-map
+     * read-modify-write of the previous layout; with one entry per item every write is a single atomic
+     * {@code put} and every removal a compare-and-remove, so nothing needs cluster-wide mutual exclusion.
+     */
+    @Deprecated(since = "3.6.0") // scheduled for removal with the legacy read path
+    private void defineLegacyLock(CacheContainer cacheManager) {
+        EmbeddedCacheManager cm = (cacheManager instanceof LazyCacheManager lazyCacheManager)
+            ? lazyCacheManager.getOriginal() : (EmbeddedCacheManager) cacheManager;
+        try {
+            EmbeddedClusteredLockManagerFactory.from(cm).defineLock(LOCK_ZOWE_INVALIDATED);
             } catch (AvailabilityException | ClusteredLockException e) {
-                log.debug("Cannot obtain lock", e);
-                throw new StorageException(Messages.CACHE_NOT_AVAILABLE.getKey(), Messages.CACHE_NOT_AVAILABLE.getStatus(), e.getMessage());
-            }
-        });
+                // Nothing on this node needs it, so this is not fatal here.
+            log.debug("Cannot define the legacy clustered lock", e);
+        }
+    }
+
+    @Bean(destroyMethod = "onShutdown")
+    StandaloneStateTracker standaloneStateTracker(LazyCacheManager cacheManager) {
+        return new StandaloneStateTracker(Paths.get(getRootFolder()), standalone, cacheManager, Clock.systemUTC());
     }
 
     @Bean
-    public Storage storage(DefaultCacheManager cacheManager) {
-        return new InfinispanStorage(
+    public Storage storage(DefaultCacheManager cacheManager, ObjectProvider<MeterRegistry> meterRegistry) {
+        if (!standalone) {
+            defineLegacyLock(cacheManager);
+        }
+        var storage = new InfinispanStorage(
             cacheManager,
-            () -> lock(cacheManager)
+            REVOCATION_MAX_TTL.toSeconds(),
+            revocationStoreSizeWarningThreshold
         );
+        meterRegistry.ifAvailable(registry -> Gauge
+            .builder("apiml.caching.revocationStore.size", storage, InfinispanStorage::getLastObservedRevocationStoreSize)
+            .description("Entries in the personal access token revocation store, as of the last sample taken on write")
+            .register(registry));
+        return storage;
     }
 
 }

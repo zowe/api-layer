@@ -266,20 +266,20 @@ public class RegistryClientAutoConfiguration {
      * which is how every API ML service is configured.
      */
     @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(org.springframework.boot.actuate.health.StatusAggregator.class)
+    @ConditionalOnClass(org.springframework.boot.health.actuate.endpoint.StatusAggregator.class)
     @ConditionalOnProperty(prefix = "eureka.client.healthcheck", name = "enabled", havingValue = "true")
     static class HealthCheckConfiguration {
 
         @Bean
         @ConditionalOnMissingBean
         HealthStatusSource registryHealthStatusSource(
-            org.springframework.boot.actuate.health.StatusAggregator statusAggregator,
+            org.springframework.boot.health.actuate.endpoint.StatusAggregator statusAggregator,
             ApplicationContext applicationContext
         ) {
             return new HealthStatusSource(
                 statusAggregator,
-                applicationContext.getBeansOfType(org.springframework.boot.actuate.health.HealthContributor.class),
-                applicationContext.getBeansOfType(org.springframework.boot.actuate.health.ReactiveHealthContributor.class)
+                applicationContext.getBeansOfType(org.springframework.boot.health.contributor.HealthContributor.class),
+                applicationContext.getBeansOfType(org.springframework.boot.health.contributor.ReactiveHealthContributor.class)
             );
         }
 

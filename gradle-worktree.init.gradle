@@ -1,0 +1,7 @@
+allprojects { project ->
+    project.plugins.withId('com.gorylenko.gradle-git-properties') {
+        project.gitProperties {
+            failOnNoGitDirectory = false
+        }
+    }
+}

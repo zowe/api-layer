@@ -1,19 +1,21 @@
 dependencies {
     implementation libs.apache.commons.lang3
-    // Both previously arrived transitively through eureka-client. Declared now that it is gone.
+    // These previously arrived transitively through eureka-client. Declared now that it is gone.
     implementation libs.commons.codec
     implementation libs.http.client5
     implementation libs.apache.commons.text
-    implementation libs.http.client5
+    // ApiInfo and EurekaMetadataParser use Jackson directly; on Spring Boot 4 the web starter no longer brings it.
+    implementation libs.jackson2.databind
     implementation libs.guava
     implementation libs.spring.cloud.commons
 
     compileOnly libs.eh.cache
-    compileOnly libs.spring.boot.starter.web
+    compileOnly libs.spring.boot.starter.webmvc
 
     testImplementation libs.eh.cache
     testImplementation libs.spring.boot.starter.test
-    testImplementation libs.spring.boot.starter.web
+    testImplementation libs.spring.boot.starter.webmvc
+    testImplementation libs.spring.boot.jackson2
     testImplementation libs.spring.cloud.starter.eureka.client
 
     compileOnly libs.lombok

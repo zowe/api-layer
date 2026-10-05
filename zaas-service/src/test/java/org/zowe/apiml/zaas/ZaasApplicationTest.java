@@ -42,13 +42,14 @@ class ZaasApplicationTest {
     @Nested
     @SpringBootTest(
         properties = {
+            "logging.config=classpath:logback-testlogger.xml",
             "apiml.enabled=false",
             "logging.level.org.zowe.apiml.product.web=DEBUG",
             "logging.level.org.zowe.apiml.product.security=DEBUG"
         },
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
     )
-    @ActiveProfiles("test")
+    @ActiveProfiles({"test", "debug"})
     class TomcatInitialization {
 
         @ParameterizedTest(name = "Check if {0} is initialized on startup")

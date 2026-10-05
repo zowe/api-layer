@@ -11,16 +11,17 @@
 package org.zowe.apiml.registry.client.spring;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.actuate.health.CompositeHealthContributor;
-import org.springframework.boot.actuate.health.CompositeReactiveHealthContributor;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthContributor;
-import org.springframework.boot.actuate.health.HealthIndicator;
-import org.springframework.boot.actuate.health.NamedContributor;
-import org.springframework.boot.actuate.health.ReactiveHealthContributor;
-import org.springframework.boot.actuate.health.ReactiveHealthIndicator;
-import org.springframework.boot.actuate.health.Status;
-import org.springframework.boot.actuate.health.StatusAggregator;
+import org.springframework.boot.health.contributor.CompositeHealthContributor;
+import org.springframework.boot.health.contributor.CompositeReactiveHealthContributor;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.HealthContributor;
+import org.springframework.boot.health.contributor.HealthIndicator;
+import org.springframework.boot.health.contributor.HealthContributors;
+import org.springframework.boot.health.contributor.ReactiveHealthContributor;
+import org.springframework.boot.health.contributor.ReactiveHealthIndicator;
+import org.springframework.boot.health.contributor.ReactiveHealthContributors;
+import org.springframework.boot.health.contributor.Status;
+import org.springframework.boot.health.actuate.endpoint.StatusAggregator;
 import org.zowe.apiml.registry.model.InstanceStatus;
 
 import java.util.LinkedHashMap;
@@ -78,8 +79,8 @@ public class HealthStatusSource {
 
     private void collectNamed(Map<String, Status> into, String name, HealthContributor contributor) {
         if (contributor instanceof CompositeHealthContributor composite) {
-            for (NamedContributor<HealthContributor> child : composite) {
-                collectNamed(into, name + "." + child.getName(), child.getContributor());
+            for (HealthContributors.Entry child : composite) {
+                collectNamed(into, name + "." + child.name(), child.contributor());
             }
         } else if (contributor instanceof HealthIndicator indicator) {
             into.put(name, indicator.health().getStatus());
@@ -88,8 +89,8 @@ public class HealthStatusSource {
 
     private void collectNamed(Map<String, Status> into, String name, ReactiveHealthContributor contributor) {
         if (contributor instanceof CompositeReactiveHealthContributor composite) {
-            for (NamedContributor<ReactiveHealthContributor> child : composite) {
-                collectNamed(into, name + "." + child.getName(), child.getContributor());
+            for (ReactiveHealthContributors.Entry child : composite) {
+                collectNamed(into, name + "." + child.name(), child.contributor());
             }
         } else if (contributor instanceof ReactiveHealthIndicator indicator) {
             Health health = indicator.health().block();

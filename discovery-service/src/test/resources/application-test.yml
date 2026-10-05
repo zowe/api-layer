@@ -4,9 +4,9 @@ apiml:
     service:
         id: discovery
         hostname: localhost
-        port: 20011
+        port: ${test.discovery.port:0}
     security:
-        allowedDomains: localhost,localhost2,www.zowe.org,zowe.github.io,www.ibm.com
+        allowedDomains: localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com
 
 spring:
     config:
@@ -24,6 +24,7 @@ management:
 logging:
     level:
         org.springframework: DEBUG
+        org.zowe.apiml: INFO
 
 server:
     ssl:

@@ -60,7 +60,8 @@ dependencies {
     api project(':apiml-registry')
 
     implementation libs.spring.boot.starter.security
-    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.webmvc
+    implementation libs.spring.boot.jackson2
     // Previously arrived transitively through spring-cloud-starter-netflix-eureka-server. Declared explicitly
     // now that the starter is gone, so the module states what it actually uses.
     implementation libs.spring.boot.starter.actuator
@@ -79,6 +80,7 @@ dependencies {
     // encoder still matches. Deliberately not on the runtime classpath - that is the point of this work.
     testImplementation libs.eureka.core
     testImplementation libs.eureka.jersey.client
+    testImplementation libs.archaius.core
     testImplementation libs.netflix.servo
 
     compileOnly libs.lombok

@@ -10,35 +10,23 @@
 
 package org.zowe.apiml.product.eureka.web;
 
-import ch.qos.logback.core.util.IpAddressMatcher;
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
-import com.google.common.base.Objects;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ArrayUtils;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.stereotype.Service;
+import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 
-import java.net.IDN;
-import java.net.Inet4Address;
-import java.net.InetAddress;
-import java.net.MalformedURLException;
-import java.net.URISyntaxException;
-import java.net.URL;
-import java.net.UnknownHostException;
 import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -49,19 +37,20 @@ import static org.zowe.apiml.constants.ApimlConstants.DEFAULT_ALLOWED_DOMAINS;
 @Slf4j
 public class MetadataFilterService implements InitializingBean {
 
-    private static final String ORG_ZOWE_APIML_COMMON_URL_NOT_ALLOWED = "org.zowe.apiml.common.urlNotAllowed";
-    private static final String ORG_ZOWE_APIML_COMMON_SCHEME_NOT_ALLOWED = "org.zowe.apiml.common.schemeNotAllowed";
-    private static final List<String> METADATA_KEYS_TO_VERIFY = List.of(
-        "swaggerUrl",
-        "graphqlUrl",
-        "documentationUrl",
-        "externalUrl"
-    );
+    private static final String INSTANCE_HOSTNAME = "Instance Hostname";
+    private static final String ZWE_ONLY_WARN_ON_URL_NOT_ALLOWED = "ZWE_ONLY_WARN_ON_URL_NOT_ALLOWED";
+    private static final String ZWE_DISABLE_PORT_VALIDATION = "ZWE_DISABLE_PORT_VALIDATION";
 
-    private final Cache<String, InetAddress[]> domainToIpAddresses = Caffeine.newBuilder()
-        .maximumSize(100)
-        .expireAfterWrite(5, TimeUnit.MINUTES)
-        .build();
+    private static final String HTTPS = "https://";
+    private static final String HTTP = "http://";
+
+    // map k: metadata key, v: whether to validate port or not
+    private static final Map<String, Boolean> METADATA_URL_KEYS_TO_VERIFY = Map.of(
+        "swaggerUrl", true,
+        "graphqlUrl", true,
+        "documentationUrl", false,
+        "externalUrl", true
+    );
 
     @Value("${apiml.security.allowedDomains:${apiml.service.hostname:localhost}}")
     private String allowedDomains;
@@ -69,7 +58,14 @@ public class MetadataFilterService implements InitializingBean {
     @Value("${server.attlsClient.enabled:false}")
     private boolean isClientAttlsEnabled;
 
+    @Value("${apiml.security.domains.onlyWarn:false}")
+    private boolean onlyWarnProp;
+
+    @Value("${apiml.security.domains.portValidationDisabled:false}")
+    private boolean disablePortValidationProp;
+
     private boolean onlyWarn = false;
+    private boolean disablePortValidation = false;
 
     @InjectApimlLogger
     private final ApimlLogger apimlLogger = ApimlLogger.empty();
@@ -78,189 +74,56 @@ public class MetadataFilterService implements InitializingBean {
 
     @Override
     public void afterPropertiesSet() {
-        allowedDomainsSet = Stream.concat(Arrays.stream(allowedDomains.split(",")).map(String::trim), Arrays.stream(DEFAULT_ALLOWED_DOMAINS)).map(String::toLowerCase).collect(Collectors.toSet());
-        onlyWarn = Optional.ofNullable(System.getenv("ZWE_ONLY_WARN_ON_URL_NOT_ALLOWED")).map(Boolean::parseBoolean).orElse(false);
+        allowedDomainsSet = sanitizeAllowedDomains();
+        onlyWarn = Optional.ofNullable(System.getenv(ZWE_ONLY_WARN_ON_URL_NOT_ALLOWED)).map(Boolean::parseBoolean).orElse(false) || onlyWarnProp;
+        disablePortValidation = Optional.ofNullable(System.getenv(ZWE_DISABLE_PORT_VALIDATION)).map(Boolean::parseBoolean).orElse(false) || disablePortValidationProp;
 
-        log.info("Allowed domains in Discovery Service: {}", allowedDomains);
+        log.info("Allowed domains: {}", allowedDomains);
 
         if (onlyWarn) {
             log.info("Only warning on URL not allowed is enabled");
         }
-    }
-
-    boolean isAllowedDomain(String input) {
-        if (StringUtils.isBlank(input)) {
-            return true;
+        if (disablePortValidation) {
+            log.info("Port validation in domain allow list is disabled");
         }
-        var inputToCheck = input.endsWith("null") ? input.substring(0, input.lastIndexOf("null")) : input;
-        return allowedDomainsSet.stream().anyMatch(allowedDomain -> isAllowed(allowedDomain, inputToCheck));
     }
 
-    private InetAddress[] getInetAddresses(String domain) {
-        try {
-            var addresses = InetAddress.getAllByName(domain);
-            if (log.isDebugEnabled()) {
-                log.debug("Addresses resolved for domain {}: {}", domain,
-                    Arrays.stream(addresses)
-                        .map(InetAddress::getHostAddress)
-                        .collect(Collectors.joining(", ")));
+    private Set<String> sanitizeAllowedDomains() {
+        var set = Stream.concat(Arrays.stream(allowedDomains.split(",")).map(String::trim), Arrays.stream(DEFAULT_ALLOWED_DOMAINS)).map(String::toLowerCase).collect(Collectors.toSet());
+        Set<String> resultSet = new HashSet<>();
+        set.forEach(domain -> {
+            if (Strings.CI.startsWithAny(domain, HTTP, HTTPS)) {
+                var replacement = domain.replace(HTTP, "").replace(HTTPS, "");
+                log.warn("Allowed domains list must not include schemes, entry {} replaced with {}", domain, replacement);
+                resultSet.add(replacement);
+            } else if (Strings.CI.endsWith(domain, ":")) {
+                log.warn("Entry {} is not properly formed. It will be ignored", domain);
+            } else {
+                resultSet.add(domain);
             }
-            return addresses;
-        } catch (UnknownHostException | SecurityException e) {
-            log.debug("Cannot list IP address of domain {}", domain, e);
-            return new InetAddress[0];
-        }
+        });
+        return resultSet;
     }
 
-    String getIpAddress(String domain) {
-        if (StringUtils.isBlank(domain)) {
-            return null;
-        }
-        var allowedAddresses = domainToIpAddresses.get(domain, this::getInetAddresses);
-        if (ArrayUtils.isEmpty(allowedAddresses)) {
-            return null;
-        }
-        return Arrays.stream(allowedAddresses)
-            .filter(Inet4Address.class::isInstance)
-            .findFirst()
-            .orElse(allowedAddresses[0])
-            .getHostAddress();
-    }
-
-    private String extractDomain(String input) {
-        try {
-            return new URL(input).getHost().toLowerCase();
-        } catch (MalformedURLException e) {
-            // continue
-        }
-        try {
-            return IDN.toASCII(input, IDN.ALLOW_UNASSIGNED);
-        } catch (IllegalArgumentException e) {
-            // continue
-        }
-        log.debug("{} is not a URL / hostname / IP Address", input);
-        return null;
-    }
-
-    private String getScheme(String url) {
-        try {
-            return new URL(url).toURI().getScheme().toLowerCase(Locale.ROOT);
-        } catch (MalformedURLException | URISyntaxException e) {
-            log.debug("'{}' is not a valid URL", url);
-            return null;
-        }
-    }
-
-    boolean isWildCard(String allowedDomain) {
-        return allowedDomain.startsWith("*.");
-    }
-
-    boolean isMatchingWildCard(String domain, String wildCard) {
-        return domain.endsWith(wildCard.substring(1));
-    }
-
-    private boolean isAllowedScheme(String url) {
-        if (StringUtils.isBlank(url)) {
+    private boolean validateMetadataEntry(String key, String value, MetadataValidator validator) {
+        if (!key.startsWith(EurekaMetadataDefinition.API_INFO)) {
             return true;
         }
-
-        var scheme = getScheme(url);
-        if (scheme != null) {
-            return !"http".equals(scheme) || isClientAttlsEnabled;
-        }
-
-        return true;
-    }
-
-    private boolean isAllowed(String allowedDomain, String input) {
-        log.debug("checking domain {} against allowed domain {}", input, allowedDomain);
-        allowedDomain = allowedDomain.toLowerCase();
-        input = input.toLowerCase();
-        input = extractDomain(input);
-        if (input == null) {
-            return false;
-        }
-        if (input.equals(allowedDomain)) {
-            return true;
-        }
-        if (isWildCard(allowedDomain)) {
-            return isMatchingWildCard(input, allowedDomain);
-        }
-        return isAllowedIpAddress(input, allowedDomain);
-    }
-
-    /**
-     * Validate an input assumed to be an IP address (the method checks it as well)
-     * against an entry in the allow list
-     *
-     * @param input IP address, yet to be validated input
-     * @param allowedDomain An entry in the allowed domains list
-     * @return whether the IP address is allowed against the allowed domain entry
-     */
-    private boolean isAllowedIpAddress(String input, String allowedDomain) {
-        if (Objects.equal(input, allowedDomain)) {
-            return true;
-        }
-        // first check for allowedDomain as a hostname
-        InetAddress[] allowedDomainIps = null;
-        String[] allowedDomainIpsString = null;
-        if (isWildCard(allowedDomain)) {
-            log.debug("{} is a wildcard match, can't evaluate against it against an IP address");
-            return false;
-        }
-        allowedDomainIps = domainToIpAddresses.get(allowedDomain, this::getInetAddresses);
-        if (allowedDomainIps != null && allowedDomainIps.length > 0) {
-            allowedDomainIpsString = Arrays.stream(allowedDomainIps).map(InetAddress::getHostAddress).toList().toArray(new String[0]);
-        } else {
-            allowedDomainIpsString = new String[]{ allowedDomain };
-        }
-
-        try {
-            for (String allowedIpAddress : allowedDomainIpsString) {
-                var ipOrRange = new IpAddressMatcher(allowedIpAddress);
-                if (ipOrRange.matches(input)) {
-                    return true;
-                }
-            }
-            return false;
-        } catch (IllegalArgumentException e) {
-            log.debug("{} is not a valid IP Address or IP address range", allowedDomain);
-            return false;
-        }
-    }
-
-    private boolean validateEntry(String label, String input, String instanceId) {
-        if (StringUtils.isBlank(input)) {
-            return true;
-        }
-
-        boolean isValid = true;
-
-        if (!isAllowedDomain(input)) {
-            apimlLogger.log(ORG_ZOWE_APIML_COMMON_URL_NOT_ALLOWED, label, input, instanceId);
-            isValid = false;
-        }
-
-        if (!isAllowedScheme(input)) {
-            apimlLogger.log(ORG_ZOWE_APIML_COMMON_SCHEME_NOT_ALLOWED, label, input, instanceId);
-            isValid = false;
-        }
-
-        if (isValid && log.isTraceEnabled()) {
-            log.trace("URL {} is allowed for {}", input, label);
-        }
-
-        return isValid;
-    }
-
-    private boolean validateMetadataEntry(String key, String value, String instanceId) {
-        if (!key.startsWith("apiml.")) return true;
         var segments = key.split("\\.", -1);   // -1 keeps the empty trailing segment
-        boolean sensitive = Arrays.stream(segments).anyMatch(METADATA_KEYS_TO_VERIFY::contains);
-        return !sensitive || validateEntry(key, value, instanceId);
+        if (segments.length < 4) {
+            return true;
+        }
+
+        var segmentKey = segments[3];
+
+        return METADATA_URL_KEYS_TO_VERIFY.entrySet().stream()
+            .filter(e -> e.getKey().equals(segmentKey))
+            .findFirst()
+            .map(entry -> validator.validateEntry(key, value, entry.getValue()))
+            .orElse(true);
     }
 
-    private boolean verifyCorsAllowedOrigins(String allowedOrigins, String instanceId) {
+    private boolean verifyCorsAllowedOrigins(String allowedOrigins, MetadataValidator validator) {
         var urls = Arrays.stream(allowedOrigins.split(",")).map(String::trim).toList();
         var result = new AtomicBoolean(true);
 
@@ -268,7 +131,7 @@ public class MetadataFilterService implements InitializingBean {
             apimlLogger.log("org.zowe.apiml.common.patternNotRecommendedInCorsAllowedOrigins");
         } else {
             urls.forEach(url -> {
-                if (!validateEntry("API ML CORS Allowed Origin", url, instanceId)) {
+                if (!validator.validateEntry("API ML CORS Allowed Origin", url, false)) {
                     result.set(false);
                 }
             });
@@ -286,6 +149,7 @@ public class MetadataFilterService implements InitializingBean {
      * @param instanceId           used only for log and error messages
      * @param ipAddr               may be replaced by the resolved host address if it is not allowed
      * @param hostName             checked against the allow list
+     * @param port                 checked against the allowed port when port validation is on
      * @param homePageUrl          checked against the allow list
      * @param healthCheckUrl       checked against the allow list
      * @param statusPageUrl        checked against the allow list
@@ -296,6 +160,7 @@ public class MetadataFilterService implements InitializingBean {
         String instanceId,
         String ipAddr,
         String hostName,
+        int port,
         String homePageUrl,
         String healthCheckUrl,
         String statusPageUrl,
@@ -312,11 +177,12 @@ public class MetadataFilterService implements InitializingBean {
          * consumer needs re-checked here is the <em>metadata</em> - swaggerUrl, graphqlUrl, documentationUrl,
          * externalUrl - because that is what it is about to dereference, and those are all present.
          */
-        public static Candidate of(org.springframework.cloud.client.ServiceInstance instance) {
+        public static Candidate of(ServiceInstance instance) {
             return new Candidate(
                 instance.getInstanceId(),
                 null,
                 instance.getHost(),
+                instance.getPort(),
                 null,
                 null,
                 null,
@@ -335,45 +201,56 @@ public class MetadataFilterService implements InitializingBean {
      *         which is long-standing behaviour: services behind NAT report an address the registry cannot verify.
      * @throws DomainAllowListMetadataException when something is not allowed and {@code onlyWarn} is off
      */
+    @SuppressWarnings("java:S3776")
     public String verifyAllowedDomains(Candidate candidate) throws MetadataValidationException {
         var result = new AtomicBoolean(true);
         var instanceId = candidate.instanceId();
         var ipAddr = candidate.ipAddr();
 
-        if (!validateEntry("IP Address", ipAddr, instanceId)) {
+        var validator = MetadataValidator.builder()
+            .allowedDomainsSet(allowedDomainsSet)
+            .apimlLogger(apimlLogger)
+            .instanceId(instanceId)
+            .isClientAttlsEnabled(isClientAttlsEnabled)
+            .disablePortValidation(disablePortValidation)
+            .build();
+
+        if (!validator.validateEntry("IP Address", ipAddr, false)) {
             log.debug("IP address {} is not allowed. It is removed from the registration data.", ipAddr);
-            ipAddr = getIpAddress(candidate.hostName());
+            ipAddr = IPAddressUtil.getIpAddress(candidate.hostName());
         }
-        if (!validateEntry("Instance Hostname", candidate.hostName(), instanceId)) {
+
+        var hostWithPort = candidate.port() > 0 ? candidate.hostName() + ":" + candidate.port() : candidate.hostName();
+        if (!validator.validateEntry(INSTANCE_HOSTNAME, hostWithPort, true)) {
             result.set(false);
         }
-        if (!validateEntry("Home Page URL", candidate.homePageUrl(), instanceId)) {
+        if (!validator.validateEntry("Home Page URL", candidate.homePageUrl(), true)) {
             result.set(false);
         }
-        if (!validateEntry("HealthCheck URL", candidate.healthCheckUrl(), instanceId)) {
+        if (!validator.validateEntry("HealthCheck URL", candidate.healthCheckUrl(), true)) {
             result.set(false);
         }
-        if (!validateEntry("Status Page URL", candidate.statusPageUrl(), instanceId)) {
+        if (!validator.validateEntry("Status Page URL", candidate.statusPageUrl(), true)) {
             result.set(false);
         }
-        if (!validateEntry("Secure Health Check URL", candidate.secureHealthCheckUrl(), instanceId)) {
+        if (!validator.validateEntry("Secure Health Check URL", candidate.secureHealthCheckUrl(), true)) {
             result.set(false);
         }
 
         var metadata = candidate.metadata() == null ? Map.<String, String>of() : candidate.metadata();
         if (metadata.containsKey("apiml.corsAllowedOrigins")) {
-            var corsVerificationResult = verifyCorsAllowedOrigins(metadata.get("apiml.corsAllowedOrigins"), instanceId);
+            var corsVerificationResult = verifyCorsAllowedOrigins(metadata.get("apiml.corsAllowedOrigins"), validator);
             if (!corsVerificationResult) {
                 result.set(false);
             }
         }
 
-        metadata.forEach((key, value) -> {
-            var metadataVerificationResult = validateMetadataEntry(key, value, instanceId);
+        for (Map.Entry<String, String> entry : metadata.entrySet()) {
+            var metadataVerificationResult = validateMetadataEntry(entry.getKey(), entry.getValue(), validator);
             if (!metadataVerificationResult) {
                 result.set(false);
             }
-        });
+        }
 
         if (!result.get() && !onlyWarn) {
             throw new DomainAllowListMetadataException("URLs not allowed found for instance " + instanceId);

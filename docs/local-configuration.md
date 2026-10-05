@@ -31,6 +31,45 @@ To override this and run the Gateway without TLS encryption, add the following t
 The source code contains sample certificates that are used by configuration for testing on your local machine. 
 Do not use these certificates in other environments. More details can be found at [/keystore/README.md](/keystore/README.md).
 
+#### Redirecting HTTP sent to the HTTPS port
+
+For the Gateway or API ML modulith, `apiml.security.httpRedirect.enabled` is `true` by default.
+It replaces Tomcat's plaintext-on-TLS error response with a `308 Permanent Redirect`.
+Set `apiml.service.externalUrl` to an absolute HTTPS URL with a hostname, for example
+`https://gateway.example:7554/landing?source=http`. The redirect uses that configured
+URL, including any path or query, with non-ASCII characters percent-encoded. It does
+not append a trailing slash or copy the incoming request's path and query.
+
+Set the property to `false` to turn the redirect off. It applies only when native TLS is enabled.
+It does not enable TLS on a plain HTTP connector or change AT-TLS processing.
+Tomcat still rejects plaintext before application authentication or routing.
+All TLS connectors sharing Tomcat's class loader use the same redirect destination,
+including the modulith's Discovery connector. Configure one canonical destination
+for the process; this setting is not a redirect destination per connector.
+
+This uses Tomcat's existing HTTP detection and error-response delivery. It does not
+add handling for fragmented HTTP request lines, partial response writes or draining
+uploads. API clients should connect directly with HTTPS.
+
+The plaintext redirect carries no HSTS header. Secure reactive responses use the
+existing policy, `Strict-Transport-Security: max-age=31536000; includeSubDomains`,
+when no policy is already present, including on authentication errors. Existing
+backend HSTS policies are overridden. Browsers learn HSTS only from HTTPS responses.
+This includes connections secured by AT-TLS when `server.attlsServer.enabled=true`.
+For TLS-terminating proxies, configure Spring or Tomcat forwarded-header handling
+so the request's effective scheme is HTTPS, for example with
+`server.forward-headers-strategy=framework`. The proxy must replace client-supplied
+forwarded headers before forwarding requests.
+
+In a reactive service, Spring Boot 4.2 processes a single forwarded-header family
+per context (`server.request.header.forwarded.naming`, default `x-forwarded`).
+The gateway additionally accepts the standard RFC 7239 `Forwarded` header when no
+`X-Forwarded-*` header is present (`apiml.security.forwardHeader.standardFallback`,
+enabled by default). The two families are never mixed: whichever family speaks
+first on a request owns it. The request's local address - the port the gateway
+received the request on, which the firewall selection and instance detection
+rely on - is never replaced by a forwarded `by` parameter.
+
 ### Discovery Service
 
 **Note:** If you want to run the Discovery Service using IntelliJ Run Dashboard, you need to add `https` in the `Active profiles` field in `Edit Configuration`. 
@@ -50,6 +89,77 @@ npm run api-catalog-service-thin
 ```shell
 npm run caching-service
 ```
+
+#### Standalone Infinispan
+
+For a fresh single-instance API ML installation, Infinispan can retain persistent
+caches without starting JGroups discovery, cluster listeners, or replication. In `config/local/apiml-service.yml`
+(or `config/local/caching-service.yml` for the separate caching service), set:
+
+```yaml
+caching:
+    storage:
+        mode: infinispan
+        infinispan:
+            standalone: true
+```
+
+The equivalent JVM option is `-Dcaching.storage.infinispan.standalone=true`.
+For a packaged modulith deployment, configure:
+
+```yaml
+components:
+    apiml:
+        storage:
+            mode: infinispan
+            infinispan:
+                standalone: true
+```
+
+The separate caching service exposes the same setting under
+`components.caching-service.storage.infinispan.standalone`. As with other caching
+settings, an explicit `components.caching-service` setting takes precedence over
+the modulith's `components.apiml` setting.
+
+`standalone` defaults to `false`, preserving clustered operation. When enabled,
+`initialHosts` and JGroups settings are ignored. Cache persistence, eviction,
+expiration, and personal access token revocation storage remain enabled. The
+Infinispan health details report `mode: standalone` without a cluster membership
+check. If the cache manager exists but is not initialized, health reports
+`OUT_OF_SERVICE`; health probes do not initiate cache startup. Cache files remain
+in the existing per-instance workspace directory and survive normal standalone restarts.
+
+Startup rejects `standalone: true` when the exported Zowe configuration identifies
+multiple enabled instances of the running component (`apiml` or `caching-service`).
+The check counts instance IDs, including instances on the same host, and respects
+per-instance `enabled: false` overrides. If several instances are declared but their
+enabled flags cannot be resolved from the exported configuration, startup logs a
+warning instead of rejecting the configuration. The check cannot discover deployments
+absent from that metadata. For example, two separate Zowe installations, each with
+its own `zowe.yaml` that defines a single instance, pass the check even when they
+serve the same clients through a shared load balancer.
+
+Use this mode only when one instance owns the state. Standalone instances do not
+share cached data or token revocations. A personal access token revoked through one
+standalone instance is still accepted by any other instance, because each instance
+also generates its own hashing salt for revocation records. Keep `standalone: false`
+for HA; do not share a cache directory between running processes. This setting is
+intended for fresh standalone installations, not for rolling conversions of an HA
+deployment.
+
+To move from a standalone instance to HA, set `standalone: false` and start the
+instances clustered. Revocation records are keyed by salted hashes, and when the
+former standalone instance joins a running cluster, the cluster's salt replaces its
+own. Personal access token revocations recorded while the instance was standalone
+then no longer match any token on any instance. A standalone instance records a
+fingerprint of its salt in `standalone-mode.marker` in its cache directory. When the
+instance later starts clustered and finds that the salt has changed, or the
+fingerprint could not be recorded because the instance stopped abruptly, it logs
+`ZWECS705W` on every start for 90 days (the maximum personal access token
+lifetime) after its first clustered start. When you see it, re-issue the token,
+user and scope revocations made during the standalone period. If the cluster kept
+the instance's salt, or no salt existed in standalone mode, the marker is removed
+without a message. Do not delete the marker manually.
 
 ### Mock Services
 

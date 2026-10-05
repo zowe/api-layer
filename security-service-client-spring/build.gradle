@@ -7,7 +7,8 @@ dependencies {
     implementation libs.spring.cloud.commons
     // Also arrived transitively through the Eureka starter; declared explicitly now.
     implementation libs.http.client5
-    implementation libs.jackson.databind
+    implementation libs.jackson2.databind
+    implementation libs.spring.boot.jackson2
 
     implementation libs.apache.commons.lang3
 

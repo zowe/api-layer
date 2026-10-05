@@ -34,6 +34,7 @@ public class DomainAllowListInterceptor implements RegistrationInterceptor {
             instance.instanceId(),
             instance.ipAddr(),
             instance.hostName(),
+            instance.port() == null ? 0 : instance.port().port(),
             instance.homePageUrl(),
             instance.healthCheckUrl(),
             instance.statusPageUrl(),
