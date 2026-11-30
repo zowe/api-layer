@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentMatchers;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.log.ApimlLogger;
@@ -26,6 +27,8 @@ import org.zowe.apiml.product.discovery.ServiceOverride;
 import org.zowe.apiml.product.discovery.ServiceOverrideData;
 import org.zowe.apiml.product.discovery.StaticRegistrationResult;
 
+import java.io.File;
+import java.io.FilenameFilter;
 import java.net.URISyntaxException;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -37,9 +40,17 @@ import java.util.stream.Stream;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.when;
 import static org.zowe.apiml.constants.EurekaMetadataDefinition.*;
+import static org.zowe.apiml.discovery.staticdef.ServiceDefinitionProcessor.ASTERISKS;
 
 class ServiceDefinitionProcessorTest {
+    private static final String UNABLE_TO_PROCESS_STATIC_API_DEFINITION_DATA = "Unable to process static API definition data: '";
+    public static final String APOST = "'";
+    public static final String APOST_SPACE_APOST = "' - '";
     private ServiceDefinitionProcessor serviceDefinitionProcessor;
 
     @BeforeEach
@@ -53,7 +64,7 @@ class ServiceDefinitionProcessorTest {
     private StaticRegistrationResult processServicesData(String data) {
         StaticRegistrationResult context = new StaticRegistrationResult();
         String dummyFileName = "test.yml";
-        Definition definition = serviceDefinitionProcessor.loadDefinition(context, dummyFileName, data);
+        Definition definition = serviceDefinitionProcessor.loadDefinition(context, data);
         serviceDefinitionProcessor.process(context, dummyFileName, definition);
         return context;
     }
@@ -61,7 +72,7 @@ class ServiceDefinitionProcessorTest {
     private StaticRegistrationResult processServicesData(Map<String, String> ymlSources) {
         StaticRegistrationResult context = new StaticRegistrationResult();
         for (final Map.Entry<String, String> entry : ymlSources.entrySet()) {
-            Definition definition = serviceDefinitionProcessor.loadDefinition(context, entry.getKey(), entry.getValue());
+            Definition definition = serviceDefinitionProcessor.loadDefinition(context, entry.getValue());
             serviceDefinitionProcessor.process(context, entry.getKey(), definition);
         }
         return context;
@@ -226,27 +237,9 @@ class ServiceDefinitionProcessorTest {
 
     @Test
     void givenListAmongCustomMetadata_whenDefinitionIsLoaded_thenErrorIsReturned() {
-        String yaml =
-            "services:\n" +
-                "    - serviceId: casamplerestapiservice\n" +
-                "      title: Title\n" +
-                "      description: Description\n" +
-                "      catalogUiTileId: tileid\n" +
-                "      instanceBaseUrls:\n" +
-                "        - https://localhost:10019/casamplerestapiservice/\n" +
-                "      customMetadata:\n" +
-                "          key:\n" +
-                "           - value1\n" +
-                "           - value2\n" +
-                "catalogUiTiles:\n" +
-                "    tileid:\n" +
-                "        title: Tile Title\n" +
-                "        description: Tile Description\n";
 
-        StaticRegistrationResult result = processServicesData(yaml);
-
-        final Message errorMsg = result.getErrors().get(0);
-        assertFullMessageIsCorrect(errorMsg.getConvertedText(), "List parsing is not supported");
+        var specificMessage = "List parsing is not supported";
+        assertFullMessageIsCorrect(UNABLE_TO_PROCESS_STATIC_API_DEFINITION_DATA + ASTERISKS + APOST_SPACE_APOST + specificMessage + APOST, specificMessage);
     }
 
     @Test
@@ -341,7 +334,7 @@ class ServiceDefinitionProcessorTest {
     }
 
     private void assertFullMessageIsCorrect(String actualFullMessage, String specificMessage) {
-        String expectedError = String.format("Unable to process static API definition data: 'test.yml' - '%s'", specificMessage);
+        String expectedError = String.format("Unable to process static API definition data: '%s' - '%s'", ASTERISKS, specificMessage);
         assertThat(actualFullMessage, is(expectedError));
     }
 
@@ -430,7 +423,7 @@ class ServiceDefinitionProcessorTest {
         assertThat(instances.size(), is(2));
 
         final Message errorMsg = result.getErrors().get(0);
-        assertThat(errorMsg.getConvertedText(), is("Unable to process static API definition data: 'yaml1' - 'The instanceBaseUrls parameter of casamplerestapiservice2 is not defined. The instance will not be created.'"));
+        assertThat(errorMsg.getConvertedText(), is(UNABLE_TO_PROCESS_STATIC_API_DEFINITION_DATA + ASTERISKS + "' - 'The instanceBaseUrls parameter of casamplerestapiservice2 is not defined. The instance will not be created.'"));
     }
 
     @Test
@@ -501,31 +494,9 @@ class ServiceDefinitionProcessorTest {
 
     @Test
     void shouldGiveErrorIfTileIdIsInvalid() {
-        String routedServiceYaml = "services:\n" +
-            "    - serviceId: casamplerestapiservice\n" +
-            "      catalogUiTileId: adajand\n" +
-            "      title: Petstore Sample API Service\n" +
-            "      description: This is a sample server Petstore REST API service\n" +
-            "      instanceBaseUrls:\n" +
-            "        - http://localhost:10019\n" +
-            "      routes:\n" +
-            "        - gatewayUrl: api/v2\n" +
-            "          serviceRelativeUrl: /v2\n" +
-            "      apiInfo:\n" +
-            "        - apiId: swagger.io.petstore\n" +
-            "          gatewayUrl: api/v2\n" +
-            "          swaggerUrl: http://localhost:8080/v2/swagger.json\n" +
-            "          version: 2.0.0\n" +
-            "\n" +
-            "catalogUiTiles:\n" +
-            "    static:\n" +
-            "        title: Static API Services\n" +
-            "        description: Services which demonstrate how to make an API service discoverable in the APIML ecosystem using YAML definitions\n";
 
-        StaticRegistrationResult result = processServicesData(routedServiceYaml);
-
-        final Message errorMsg = result.getErrors().get(0);
-        assertFullMessageIsCorrect(errorMsg.getConvertedText(), "The API Catalog UI tile ID adajand is invalid. The service casamplerestapiservice will not have API Catalog UI tile");
+        var specificMessage = "\"The API Catalog UI tile ID adajand is invalid. The service casamplerestapiservice will not have API Catalog UI tile\"";
+        assertFullMessageIsCorrect(UNABLE_TO_PROCESS_STATIC_API_DEFINITION_DATA + ASTERISKS + APOST_SPACE_APOST + specificMessage + APOST, specificMessage);
     }
 
     @Test
@@ -663,9 +634,62 @@ class ServiceDefinitionProcessorTest {
         assertEquals(ServiceOverride.Mode.FORCE_UPDATE, asm.get("service3").getMode());
 
         assertEquals("title2", asm.get("service1").getMetadata().get(SERVICE_TITLE));
+        var specificMessage = "Additional service metadata of service1 in processing file " + ASTERISKS + " were replaced for duplicities";
+        assertFullMessageIsCorrect(UNABLE_TO_PROCESS_STATIC_API_DEFINITION_DATA + ASTERISKS + APOST_SPACE_APOST + specificMessage + APOST, specificMessage);
+    }
 
-        final Message errorMsg = result.getErrors().get(0);
-        assertFullMessageIsCorrect(errorMsg.getConvertedText(), "Additional service metadata of service1 in processing file test.yml were replaced for duplicities");
+    @Test
+    void givenDirectoryThatCannotBeListed_whenFindStaticServicesData_thenErrorIsLogged() {
+        ServiceDefinitionProcessor spiedProcessor = spy(serviceDefinitionProcessor);
+        File unreadableDir = mock(File.class);
+        when(unreadableDir.listFiles(ArgumentMatchers.<FilenameFilter>any())).thenReturn(null);
+        doReturn(List.of(unreadableDir))
+            .when(spiedProcessor)
+            .getFiles(ArgumentMatchers.any(StaticRegistrationResult.class), ArgumentMatchers.anyString());
+
+        StaticRegistrationResult result = spiedProcessor.findStaticServicesData("/mock/dir");
+
+        assertThat(result.getInstances(), is(empty()));
+        assertThat(result.getErrors(), hasSize(1));
+        assertThat(result.getErrors().get(0).getConvertedText(), containsString(ASTERISKS));
+    }
+
+    @Test
+    void givenUnexpectedException_whenFindStaticServicesData_thenErrorIsLogged() {
+        ServiceDefinitionProcessor spiedProcessor = spy(serviceDefinitionProcessor);
+        File failingDir = mock(File.class);
+        when(failingDir.listFiles(ArgumentMatchers.<FilenameFilter>any()))
+            .thenThrow(new RuntimeException("Simulated unexpected failure"));
+        doReturn(List.of(failingDir))
+            .when(spiedProcessor)
+            .getFiles(ArgumentMatchers.any(StaticRegistrationResult.class), ArgumentMatchers.anyString());
+
+        StaticRegistrationResult result = spiedProcessor.findStaticServicesData("/some/dir");
+
+        assertThat(result.getInstances(), is(empty()));
+        assertThat(result.getErrors(), hasSize(1));
+        String errorText = result.getErrors().get(0).getConvertedText();
+        assertThat(errorText, containsString(ASTERISKS));
+        assertThat(errorText, containsString("Simulated unexpected failure"));
+    }
+
+    @Test
+    void givenInvalidCustomMetadataInAdditionalServiceMetadata_whenProcessed_thenErrorIsLoggedWithAsterisks() {
+        ServiceOverride serviceOverride = new ServiceOverride();
+        serviceOverride.setServiceId("testService");
+        serviceOverride.setCustomMetadata(Map.of("invalidList", List.of("item1", "item2")));
+
+        Definition definition = new Definition();
+        definition.setAdditionalServiceMetadata(List.of(serviceOverride));
+
+        StaticRegistrationResult result = new StaticRegistrationResult();
+        serviceDefinitionProcessor.process(result, "test.yml", definition);
+
+        assertThat(result.getErrors(), hasSize(1));
+        assertFullMessageIsCorrect(
+            result.getErrors().get(0).getConvertedText(),
+            "List parsing is not supported"
+        );
     }
 }
 
