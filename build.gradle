@@ -193,8 +193,6 @@ configure(subprojects.findAll {it.name != 'platform'}) {
 }
 
 subprojects {
-    // Retries Spring-context-level test flakes (fixed-port races between
-    // sequentially created contexts under Boot 4.2's per-context behavior).
     apply plugin: 'org.gradle.test-retry'
 
     license {
