@@ -79,7 +79,7 @@ class HttpClient(http_client.HttpClient):
 
     Methods:
         async urlopen(request: Union[str, http_client.HttpRequest], data: bytes, timeout: float) -> HttpResponse:
-            Sends an HTTPS request using aiohttp. Supports GET and POST. Automatically applies configured SSL context.
+            Sends the request using aiohttp and applies the configured SSL context.
     """
 
     def __init__(self, ssl_context=None):
@@ -87,9 +87,12 @@ class HttpClient(http_client.HttpClient):
 
     async def urlopen(self, request: Union[str, http_client.HttpRequest] = None,
                       data: bytes = None, timeout: float = None) -> http_client.HttpResponse:
-        # Determine the URL and method (POST or GET)
-        url = request if isinstance(request, str) else request.url
         method = "POST" if data else "GET"
+        if isinstance(request, str):
+            url = request
+        else:
+            url = request.url
+            method = request.method or method
 
         ssl_context = self.ssl_context
         if url.lower().startswith("https://") and ssl_context is None:
