@@ -41,7 +41,7 @@ import org.apache.hc.client5.http.ssl.DefaultHostnameVerifier;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.apache.hc.client5.http.ssl.SSLConnectionSocketFactory;
 import org.apache.hc.core5.http.config.RegistryBuilder;
-import org.glassfish.jersey.apache.connector.ApacheClientProperties;
+import org.glassfish.jersey.apache5.connector.Apache5ClientProperties;
 import org.glassfish.jersey.apache5.connector.Apache5HttpClientBuilderConfigurator;
 import org.glassfish.jersey.client.ClientConfig;
 import org.glassfish.jersey.client.ClientProperties;
@@ -295,7 +295,7 @@ public class RefreshablePeerEurekaNodes extends PeerEurekaNodes
                 var cm = new PoolingHttpClientConnectionManager(registry.build());
                 cm.setDefaultMaxPerRoute(config.getPeerNodeTotalConnectionsPerHost());
                 cm.setMaxTotal(config.getPeerNodeTotalConnections());
-                property(ApacheClientProperties.CONNECTION_MANAGER, cm);
+                property(Apache5ClientProperties.CONNECTION_MANAGER, cm);
 
                 String fullUserAgentName = USER_AGENT + "/v" + buildVersion();
                 // HttpClient 5 has no CoreProtocolPNames; the User-Agent is sent as a regular request header
@@ -313,7 +313,7 @@ public class RefreshablePeerEurekaNodes extends PeerEurekaNodes
 
                 // To pin a client to specific server in case redirect happens, we handle redirects directly
                 // (see DiscoveryClient.makeRemoteCall methods).
-                property(ApacheClientProperties.REQUEST_CONFIG, RequestConfig.custom()
+                property(Apache5ClientProperties.REQUEST_CONFIG,RequestConfig.custom()
                     .setRedirectsEnabled(false)
                     .build());
                 property(ClientProperties.FOLLOW_REDIRECTS, Boolean.FALSE);

@@ -17,7 +17,7 @@ import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
 import org.apache.hc.client5.http.ssl.TlsSocketStrategy;
 import org.apache.hc.core5.http.HttpStatus;
 import org.apache.hc.core5.http.config.Lookup;
-import org.glassfish.jersey.apache.connector.ApacheClientProperties;
+import org.glassfish.jersey.apache5.connector.Apache5ClientProperties;
 import org.glassfish.jersey.client.ClientConfig;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -64,7 +64,7 @@ class AttlsConfigTest {
             Client apacheClient = getClient(testPeerNode);
 
             ClientConfig clientConfigObj = (ClientConfig) apacheClient.getConfiguration();
-            var cm = (PoolingHttpClientConnectionManager) clientConfigObj.getProperty(ApacheClientProperties.CONNECTION_MANAGER);
+            var cm = (PoolingHttpClientConnectionManager) clientConfigObj.getProperty(Apache5ClientProperties.CONNECTION_MANAGER);
 
             Object connectionOperator = ReflectionTestUtils.getField(cm, "connectionOperator");
 
