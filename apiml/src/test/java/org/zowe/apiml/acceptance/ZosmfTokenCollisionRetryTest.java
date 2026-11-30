@@ -85,6 +85,7 @@ class ZosmfTokenCollisionRetryTest extends AcceptanceTestWithMockServices {
             if (System.currentTimeMillis() > deadline) {
                 break; // never hang the suite; fall back to the old behavior
             }
+            // NOSONAR
             Thread.sleep(5);
         }
         jwtAfterRetry = JWTTestUtils.createDummyZOSMFToken(USERNAME);
