@@ -38,8 +38,6 @@ buildscript {
 
 plugins {
     id 'net.minecraftforge.licenser' version '1.2.0' apply false
-    // Retries Spring-context-level test flakes (fixed-port races between
-    // sequentially created contexts under Boot 4.2's per-context behavior).
     id 'org.gradle.test-retry' version '1.6.6' apply false
 }
 
