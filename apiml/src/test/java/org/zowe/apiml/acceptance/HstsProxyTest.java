@@ -29,20 +29,24 @@ import static org.hamcrest.Matchers.nullValue;
 })
 class HstsProxyTest extends AcceptanceTestWithBasePath {
 
-    // Boot 4.2 processes only one forwarded-header family per context, selected by
-    // server.request.header.forwarded.naming (default: x-forwarded). The standard
-    // RFC 7239 'Forwarded' header needs naming=rfc-7239, which requires a separate
-    // context - it cannot be asserted together with the X-Forwarded-* style here.
-    // Follow-up: decide which naming the gateway advertises for proxies using the
-    // standard Forwarded header.
-
+    // Both header families are covered in this single context: the gateway falls
+    // back to the standard RFC 7239 "Forwarded" header when no "X-Forwarded-*"
+    // header is present (apiml.security.forwardHeader.standardFallback).
     @ParameterizedTest
-    @CsvSource({"X-Forwarded-Proto,https"})
+    @CsvSource({"X-Forwarded-Proto,https", "Forwarded,proto=https"})
     void authenticationFailureIncludesHstsForForwardedHttps(String header, String value) {
         given().header(header, value)
             .when().get("http://localhost:" + port + "/gateway/api/v1/auth/query")
             .then().statusCode(401)
             .header("Strict-Transport-Security", equalTo("max-age=31536000; includeSubDomains"));
+    }
+
+    @Test
+    void primaryFamilyWinsWhenBothFamiliesArePresent() {
+        given().header("X-Forwarded-Proto", "http").header("Forwarded", "proto=https")
+            .when().get("http://localhost:" + port + "/gateway/api/v1/auth/query")
+            .then().statusCode(401)
+            .header("Strict-Transport-Security", nullValue());
     }
 
     @Test
