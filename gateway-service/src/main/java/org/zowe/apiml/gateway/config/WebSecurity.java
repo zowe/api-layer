@@ -700,10 +700,8 @@ public class WebSecurity {
 
         boolean isPathToRoute(ServerHttpRequest request) {
             if (applicationInfo.isModulith()) {
-                // check if the request is to DS on the internal port; port 0 means the local address
-                // was replaced by a forwarded "by" value without a port, so the listener is unknown
-                int listenerPort = request.getLocalAddress().getPort();
-                if (listenerPort != 0 && listenerPort != gatewayPort) {
+                // check if the request is to DS on the internal port
+                if (request.getLocalAddress().getPort() != gatewayPort) {
                     return false;
                 }
 

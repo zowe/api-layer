@@ -860,38 +860,6 @@ class WebSecurityTest {
                 verify(nonRoutingFirewall, never()).getFirewalledExchange(any());
             }
 
-            @ParameterizedTest(name = "givenListenerPortLostToForwardedBy_whenLocalEndpointPath_thenDecideToUseStrictOne({0})")
-            @CsvSource({
-                "/",
-                "/gateway",
-                "/gateway/api/v1/anyUrl",
-                "/apicatalog"
-            })
-            void givenListenerPortLostToForwardedBy_whenLocalEndpointPath_thenDecideToUseStrictOne(String path) {
-                // a standard "Forwarded" header with a portless "by" leaves port 0 on the local address
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(0)).build();
-                var exchange = MockServerWebExchange.from(request);
-
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
-
-                verify(nonRoutingFirewall).getFirewalledExchange(any());
-            }
-
-            @ParameterizedTest(name = "givenListenerPortLostToForwardedBy_whenSouthBoundServicePath_thenDecideToUseCustomizedOne({0})")
-            @CsvSource({
-                "/service/api/v1",
-                "/v3/a/strange/service"
-            })
-            void givenListenerPortLostToForwardedBy_whenSouthBoundServicePath_thenDecideToUseCustomizedOne(String path) {
-                // an unknown listener port must not demote routed traffic to the strict non-routing firewall
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(0)).build();
-                var exchange = MockServerWebExchange.from(request);
-
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
-
-                verify(nonRoutingFirewall, never()).getFirewalledExchange(any());
-            }
-
         }
 
         @Nested

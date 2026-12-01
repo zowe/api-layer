@@ -66,8 +66,9 @@ per context (`server.request.header.forwarded.naming`, default `x-forwarded`).
 The gateway additionally accepts the standard RFC 7239 `Forwarded` header when no
 `X-Forwarded-*` header is present (`apiml.security.forwardHeader.standardFallback`,
 enabled by default). The two families are never mixed: whichever family speaks
-first on a request owns it. A `by` parameter is applied to the request's local
-address; when it carries no port, the port the request was received on is kept.
+first on a request owns it. The request's local address - the port the gateway
+received the request on, which the firewall selection and instance detection
+rely on - is never replaced by a forwarded `by` parameter.
 
 ### Discovery Service
 

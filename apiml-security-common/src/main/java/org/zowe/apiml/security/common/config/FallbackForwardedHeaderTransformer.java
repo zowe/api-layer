@@ -22,7 +22,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.adapter.ForwardedHeaderTransformer;
 import org.springframework.web.util.ForwardedHeaderUtils;
 
-import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
@@ -45,10 +44,11 @@ import java.util.List;
  * family, the proxy at the edge of trust must drop client-supplied "Forwarded"
  * headers.
  *
- * <p>A "by" value without a port keeps the port the request was received on,
- * the default Framework applied before 7.1; apiml reads the port of the local
- * address to tell listeners apart (modulith firewall selection, OTel instance
- * detection). The naming is taken from the same {@code ServerProperties} Boot
+ * <p>The request's local address is left untouched on the fallback path: apiml
+ * reads the port of the local address to tell listeners apart (modulith firewall
+ * selection, OTel instance detection), and that port must remain the one the
+ * gateway actually received the request on - a forwarded {@code by} value never
+ * overrides it. The naming is taken from the same {@code ServerProperties} Boot
  * uses, so both beans agree on {@code x-forwarded} vs {@code rfc-7239}.
  *
  * <p>Can be disabled with {@code apiml.security.forwardHeader.standardFallback=false}
@@ -110,11 +110,13 @@ public class FallbackForwardedHeaderTransformer extends ForwardedHeaderTransform
     }
 
     /**
-     * Applies the standard "Forwarded" header the same way the parent class
-     * does under {@code naming=rfc-7239}: Framework's own parser handles the
-     * RFC 7239 grammar, and the first forwarded-element of the header - the one
-     * added by the proxy closest to the client - decides the values. Unlike the
-     * parent class, the "X-Forwarded-Prefix" header is not applied here.
+     * Applies the standard "Forwarded" header the way the parent class does
+     * under {@code naming=rfc-7239}, except for the local address: Framework's
+     * own parser handles the RFC 7239 grammar, and the first forwarded-element
+     * of the header - the one added by the proxy closest to the client - decides
+     * the values. Unlike the parent class, the "X-Forwarded-Prefix" header is
+     * not applied here, and a forwarded {@code by} value does not replace the
+     * request's local address.
      */
     private ServerHttpRequest applyStandardFallback(ServerHttpRequest request) {
         ForwardedHeaderUtils.ForwardedInfo info =
@@ -123,27 +125,8 @@ public class FallbackForwardedHeaderTransformer extends ForwardedHeaderTransform
         if (info.forAddress() != null) {
             builder.remoteAddress(info.forAddress());
         }
-        InetSocketAddress byAddress = withListenerPort(info.byAddress(), request.getLocalAddress());
-        if (byAddress != null) {
-            builder.localAddress(byAddress);
-        }
         builder.headers(headers -> FORWARDED_TYPE_HEADERS.forEach(headers::remove));
         return builder.build();
-    }
-
-    /**
-     * A "by" value without a port is parsed to port 0 ("unknown"). The local address of the
-     * request carries the port the request was received on, which apiml reads for the modulith
-     * firewall selection and for OTel instance detection, so fall back to that port - the default
-     * Spring Framework applied before 7.1 - instead of losing it.
-     */
-    static InetSocketAddress withListenerPort(InetSocketAddress byAddress, InetSocketAddress listener) {
-        if (byAddress == null || byAddress.getPort() != 0 || listener == null || listener.getPort() == 0) {
-            return byAddress;
-        }
-        return byAddress.isUnresolved()
-            ? InetSocketAddress.createUnresolved(byAddress.getHostString(), listener.getPort())
-            : new InetSocketAddress(byAddress.getAddress(), listener.getPort());
     }
 
 }

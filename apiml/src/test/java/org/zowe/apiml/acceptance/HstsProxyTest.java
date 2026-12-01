@@ -32,7 +32,8 @@ class HstsProxyTest extends AcceptanceTestWithBasePath {
     // Both header families are covered in this single context: the gateway falls
     // back to the standard RFC 7239 "Forwarded" header when no "X-Forwarded-*"
     // header is present (apiml.security.forwardHeader.standardFallback). The last
-    // case carries a portless "by", which used to drop the listener port.
+    // case carries a "by" parameter, which does not affect the local address -
+    // the firewall keeps seeing the port the gateway received the request on.
     @ParameterizedTest
     @CsvSource({"X-Forwarded-Proto,https", "Forwarded,proto=https", "Forwarded,proto=https;by=192.0.2.9"})
     void authenticationFailureIncludesHstsForForwardedHttps(String header, String value) {

@@ -62,7 +62,7 @@ class FallbackForwardedHeaderTransformerTest {
     }
 
     @Test
-    void keepsListenerPortWhenByAddressCarriesNoPort() {
+    void leavesLocalAddressUntouchedWhenByAddressCarriesNoPort() {
         var request = MockServerHttpRequest.get(GATEWAY_URL)
             .header("Forwarded", "for=192.0.2.43;by=192.0.2.9;proto=https")
             .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
@@ -71,12 +71,12 @@ class FallbackForwardedHeaderTransformerTest {
         var result = transformer.apply(request);
 
         assertEquals("https", result.getURI().getScheme());
-        assertEquals("192.0.2.9", result.getLocalAddress().getHostString());
+        assertEquals("0.0.0.0", result.getLocalAddress().getHostString());
         assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
     }
 
     @Test
-    void keepsExplicitByPortFromStandardHeader() {
+    void leavesLocalAddressUntouchedWhenByAddressCarriesExplicitPort() {
         var request = MockServerHttpRequest.get(GATEWAY_URL)
             .header("Forwarded", "by=192.0.2.9:8443;proto=https")
             .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
@@ -84,12 +84,12 @@ class FallbackForwardedHeaderTransformerTest {
 
         var result = transformer.apply(request);
 
-        assertEquals("192.0.2.9", result.getLocalAddress().getHostString());
-        assertEquals(8443, result.getLocalAddress().getPort());
+        assertEquals("0.0.0.0", result.getLocalAddress().getHostString());
+        assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
     }
 
     @Test
-    void keepsListenerPortForPortlessIpv6ByAddress() {
+    void leavesLocalAddressUntouchedForPortlessIpv6ByAddress() {
         var request = MockServerHttpRequest.get(GATEWAY_URL)
             .header("Forwarded", "by=\"[2001:db8::1]\";proto=https")
             .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
@@ -97,20 +97,19 @@ class FallbackForwardedHeaderTransformerTest {
 
         var result = transformer.apply(request);
 
-        assertEquals("[2001:db8::1]", result.getLocalAddress().getHostString());
+        assertEquals("0.0.0.0", result.getLocalAddress().getHostString());
         assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
     }
 
     @Test
-    void keepsParsedByAddressWhenRequestHasNoLocalAddress() {
+    void leavesMissingLocalAddressMissingWhenByAddressIsPresent() {
         var request = MockServerHttpRequest.get(GATEWAY_URL)
             .header("Forwarded", "by=192.0.2.9;proto=https")
             .build();
 
         var result = transformer.apply(request);
 
-        assertEquals("192.0.2.9", result.getLocalAddress().getHostString());
-        assertEquals(0, result.getLocalAddress().getPort());
+        assertNull(result.getLocalAddress());
     }
 
     @Test
