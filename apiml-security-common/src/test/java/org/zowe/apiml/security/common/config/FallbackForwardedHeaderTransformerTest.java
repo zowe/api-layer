@@ -13,12 +13,16 @@ package org.zowe.apiml.security.common.config;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
+import org.springframework.boot.web.server.ForwardedRequestHeaders.Naming;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.context.annotation.ConditionContext;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+
+import java.net.InetSocketAddress;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -27,8 +31,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FallbackForwardedHeaderTransformerTest {
 
+    private static final String GATEWAY_URL = "http://localhost:10010/gateway/api/v1/auth/query";
+    private static final int LISTENER_PORT = 10010;
+
     private final FallbackForwardedHeaderTransformer transformer =
-        new FallbackForwardedHeaderTransformer("x-forwarded", false);
+        new FallbackForwardedHeaderTransformer(Naming.X_FORWARDED, false);
 
     @Test
     void adaptsSchemeAndForAddressFromStandardHeaderWhenPrimaryFamilyIsSilent() {
@@ -52,6 +59,71 @@ class FallbackForwardedHeaderTransformerTest {
         assertEquals("https", result.getURI().getScheme());
         assertEquals("proxy.example.org", result.getURI().getHost());
         assertEquals(8443, result.getURI().getPort());
+    }
+
+    @Test
+    void keepsListenerPortWhenByAddressCarriesNoPort() {
+        var request = MockServerHttpRequest.get(GATEWAY_URL)
+            .header("Forwarded", "for=192.0.2.43;by=192.0.2.9;proto=https")
+            .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
+            .build();
+
+        var result = transformer.apply(request);
+
+        assertEquals("https", result.getURI().getScheme());
+        assertEquals("192.0.2.9", result.getLocalAddress().getHostString());
+        assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
+    }
+
+    @Test
+    void keepsExplicitByPortFromStandardHeader() {
+        var request = MockServerHttpRequest.get(GATEWAY_URL)
+            .header("Forwarded", "by=192.0.2.9:8443;proto=https")
+            .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
+            .build();
+
+        var result = transformer.apply(request);
+
+        assertEquals("192.0.2.9", result.getLocalAddress().getHostString());
+        assertEquals(8443, result.getLocalAddress().getPort());
+    }
+
+    @Test
+    void keepsListenerPortForPortlessIpv6ByAddress() {
+        var request = MockServerHttpRequest.get(GATEWAY_URL)
+            .header("Forwarded", "by=\"[2001:db8::1]\";proto=https")
+            .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
+            .build();
+
+        var result = transformer.apply(request);
+
+        assertEquals("[2001:db8::1]", result.getLocalAddress().getHostString());
+        assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
+    }
+
+    @Test
+    void keepsParsedByAddressWhenRequestHasNoLocalAddress() {
+        var request = MockServerHttpRequest.get(GATEWAY_URL)
+            .header("Forwarded", "by=192.0.2.9;proto=https")
+            .build();
+
+        var result = transformer.apply(request);
+
+        assertEquals("192.0.2.9", result.getLocalAddress().getHostString());
+        assertEquals(0, result.getLocalAddress().getPort());
+    }
+
+    @Test
+    void keepsLocalAddressWithoutByParameter() {
+        var request = MockServerHttpRequest.get(GATEWAY_URL)
+            .header("Forwarded", "for=192.0.2.43;proto=https")
+            .localAddress(new InetSocketAddress("10.0.0.5", LISTENER_PORT))
+            .build();
+
+        var result = transformer.apply(request);
+
+        assertEquals("10.0.0.5", result.getLocalAddress().getHostString());
+        assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
     }
 
     @Test
@@ -132,7 +204,7 @@ class FallbackForwardedHeaderTransformerTest {
 
     @Test
     void appliesStandardHeaderEvenWhenPrimaryFamilyIsPresentUnderStandardNaming() {
-        var standardNamingTransformer = new FallbackForwardedHeaderTransformer("rfc-7239", false);
+        var standardNamingTransformer = new FallbackForwardedHeaderTransformer(Naming.RFC_7239, false);
         var request = MockServerHttpRequest.get("http://localhost/")
             .header("X-Forwarded-Proto", "http")
             .header("Forwarded", "proto=https").build();
@@ -144,7 +216,7 @@ class FallbackForwardedHeaderTransformerTest {
 
     @Test
     void wiresUseForwardedPrefixThroughToPrimaryFamilyProcessing() {
-        var prefixTransformer = new FallbackForwardedHeaderTransformer("x-forwarded", true);
+        var prefixTransformer = new FallbackForwardedHeaderTransformer(Naming.X_FORWARDED, true);
         var request = MockServerHttpRequest.get("http://localhost/gateway/api/v1/auth/query")
             .header("X-Forwarded-Proto", "https")
             .header("X-Forwarded-Prefix", "/prefix").build();
@@ -156,11 +228,29 @@ class FallbackForwardedHeaderTransformerTest {
     }
 
     @Test
-    void recognizesStandardNamingSpelledWithUnderscore() {
-        assertTrue(FallbackForwardedHeaderTransformer.isStandardNaming("RFC_7239"));
-        assertTrue(FallbackForwardedHeaderTransformer.isStandardNaming("rfc-7239"));
-        assertFalse(FallbackForwardedHeaderTransformer.isStandardNaming("x-forwarded"));
-        assertFalse(FallbackForwardedHeaderTransformer.isStandardNaming(null));
+    void readsNamingAndPrefixFromServerProperties() {
+        var defaultProperties = new ServerProperties();
+        var fromDefaults = new FallbackForwardedHeaderTransformer(defaultProperties);
+        var request = MockServerHttpRequest.get("http://localhost/")
+            .header("X-Forwarded-Proto", "http")
+            .header("Forwarded", "proto=https").build();
+
+        assertEquals("http", fromDefaults.apply(request).getURI().getScheme());
+
+        var standardProperties = new ServerProperties();
+        standardProperties.getRequest().getHeader().getForwarded().setNaming(Naming.RFC_7239);
+        var fromStandardProperties = new FallbackForwardedHeaderTransformer(standardProperties);
+
+        assertEquals("https", fromStandardProperties.apply(request).getURI().getScheme());
+
+        var prefixedProperties = new ServerProperties();
+        prefixedProperties.getRequest().getHeader().getForwarded().setUsePrefix(true);
+        var prefixedTransformer = new FallbackForwardedHeaderTransformer(prefixedProperties);
+        var prefixedRequest = MockServerHttpRequest.get("http://localhost/gateway/api/v1/auth/query")
+            .header("X-Forwarded-Proto", "https")
+            .header("X-Forwarded-Prefix", "/prefix").build();
+
+        assertTrue(prefixedTransformer.apply(prefixedRequest).getURI().getPath().startsWith("/prefix/"));
     }
 
     @Test

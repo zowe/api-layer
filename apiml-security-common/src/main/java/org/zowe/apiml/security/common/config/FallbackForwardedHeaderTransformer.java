@@ -10,9 +10,11 @@
 
 package org.zowe.apiml.security.common.config;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.web.server.ForwardedRequestHeaders.Naming;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.context.annotation.Conditional;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -20,8 +22,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.adapter.ForwardedHeaderTransformer;
 import org.springframework.web.util.ForwardedHeaderUtils;
 
+import java.net.InetSocketAddress;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Keeps the standard RFC 7239 "Forwarded" header supported next to the
@@ -42,6 +44,12 @@ import java.util.Locale;
  * request: whichever family speaks first owns it. As with the "X-Forwarded-*"
  * family, the proxy at the edge of trust must drop client-supplied "Forwarded"
  * headers.
+ *
+ * <p>A "by" value without a port keeps the port the request was received on,
+ * the default Framework applied before 7.1; apiml reads the port of the local
+ * address to tell listeners apart (modulith firewall selection, OTel instance
+ * detection). The naming is taken from the same {@code ServerProperties} Boot
+ * uses, so both beans agree on {@code x-forwarded} vs {@code rfc-7239}.
  *
  * <p>Can be disabled with {@code apiml.security.forwardHeader.standardFallback=false}
  * to reproduce the strict single-family behavior of Spring Boot 4.2.
@@ -69,16 +77,16 @@ public class FallbackForwardedHeaderTransformer extends ForwardedHeaderTransform
 
     private final boolean standardNaming;
 
-    public FallbackForwardedHeaderTransformer(
-        @Value("${server.request.header.forwarded.naming:x-forwarded}") String naming,
-        @Value("${server.request.header.forwarded.use-prefix:false}") boolean useForwardedPrefix) {
-        super(isStandardNaming(naming));
-        setUseForwardedPrefix(useForwardedPrefix);
-        this.standardNaming = isStandardNaming(naming);
+    @Autowired
+    public FallbackForwardedHeaderTransformer(ServerProperties serverProperties) {
+        this(serverProperties.getRequest().getHeader().getForwarded().getNaming(),
+            serverProperties.getRequest().getHeader().getForwarded().isUsePrefix());
     }
 
-    static boolean isStandardNaming(String naming) {
-        return naming != null && "rfc-7239".equals(naming.toLowerCase(Locale.ROOT).replace('_', '-'));
+    FallbackForwardedHeaderTransformer(Naming naming, boolean useForwardedPrefix) {
+        super(naming == Naming.RFC_7239);
+        setUseForwardedPrefix(useForwardedPrefix);
+        this.standardNaming = naming == Naming.RFC_7239;
     }
 
     @Override
@@ -115,11 +123,27 @@ public class FallbackForwardedHeaderTransformer extends ForwardedHeaderTransform
         if (info.forAddress() != null) {
             builder.remoteAddress(info.forAddress());
         }
-        if (info.byAddress() != null) {
-            builder.localAddress(info.byAddress());
+        InetSocketAddress byAddress = withListenerPort(info.byAddress(), request.getLocalAddress());
+        if (byAddress != null) {
+            builder.localAddress(byAddress);
         }
         builder.headers(headers -> FORWARDED_TYPE_HEADERS.forEach(headers::remove));
         return builder.build();
+    }
+
+    /**
+     * A "by" value without a port is parsed to port 0 ("unknown"). The local address of the
+     * request carries the port the request was received on, which apiml reads for the modulith
+     * firewall selection and for OTel instance detection, so fall back to that port - the default
+     * Spring Framework applied before 7.1 - instead of losing it.
+     */
+    static InetSocketAddress withListenerPort(InetSocketAddress byAddress, InetSocketAddress listener) {
+        if (byAddress == null || byAddress.getPort() != 0 || listener == null || listener.getPort() == 0) {
+            return byAddress;
+        }
+        return byAddress.isUnresolved()
+            ? InetSocketAddress.createUnresolved(byAddress.getHostString(), listener.getPort())
+            : new InetSocketAddress(byAddress.getAddress(), listener.getPort());
     }
 
 }
