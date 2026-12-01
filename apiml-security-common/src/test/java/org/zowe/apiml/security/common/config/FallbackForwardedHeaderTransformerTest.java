@@ -171,6 +171,20 @@ class FallbackForwardedHeaderTransformerTest {
     }
 
     @Test
+    void recognizesStandardHeaderRegardlessOfCase() {
+        // HTTP/2 delivers lowercased header field names; containsHeader and
+        // getFirst are case-insensitive only as far as the backing map of the
+        // server adapter - Netty's adapter and the mock both keep them that way.
+        var request = MockServerHttpRequest.get("http://localhost/")
+            .header("forwarded", "proto=https").build();
+
+        var result = transformer.apply(request);
+
+        assertEquals("https", result.getURI().getScheme());
+        assertNull(result.getHeaders().getFirst("Forwarded"));
+    }
+
+    @Test
     void leavesMalformedStandardHeaderUnprocessedButStripped() {
         var request = MockServerHttpRequest.get("http://localhost/")
             .header("Forwarded", "!!!not-a-valid-element").build();
