@@ -27,6 +27,7 @@ import pytest
 from unittest.mock import patch, MagicMock, AsyncMock
 import ssl
 import yaml
+from py_eureka_client.http_client import HttpRequest
 from src.zowe_apiml_onboarding_enabler_python.custom_http_client import HttpResponse, HttpClient
 from src.zowe_apiml_onboarding_enabler_python.registration import PythonEnabler
 
@@ -86,10 +87,9 @@ def mock_aiohttp_session():
 @pytest.mark.asyncio
 async def test_http_client_ssl_setup(mock_config_loader, mock_ssl_context, mock_aiohttp_session):
     client = HttpClient()
-    request_mock = MagicMock()
-    request_mock.url = "https://example.com"
+    request = HttpRequest("https://example.com")
 
-    response = await client.urlopen(request_mock, data=None)
+    response = await client.urlopen(request, data=None)
 
     mock_ssl_context.load_cert_chain.assert_called_once_with(
         certfile="../keystore/service/service.cer",
@@ -105,6 +105,15 @@ async def test_http_client_ssl_setup(mock_config_loader, mock_ssl_context, mock_
         method="GET", url="https://example.com", data=None,
         ssl=mock_ssl_context, headers={"Content-Type": "application/xml"}
     )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("method", ["PUT", "DELETE"])
+async def test_bodyless_eureka_request_preserves_method(method, mock_aiohttp_session):
+    request = HttpRequest("http://example.com/eureka/apps/SERVICE/instance", method=method)
+    await HttpClient().urlopen(request)
+
+    assert mock_aiohttp_session.request.call_args.kwargs["method"] == method
 
 
 @pytest.mark.asyncio
