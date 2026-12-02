@@ -312,7 +312,7 @@ class ServiceDefinitionProcessorTest {
 
         assertThatNoInstanceIsCreatedAndCorrectMessageIsProduced(
             result,
-            "ServiceId is either not defined in the file 'test.yml' or not conformant. The instance will not be created."
+            "ServiceId is either not defined in the file '" + ASTERISKS + "' or not conformant. The instance will not be created."
         );
     }
 

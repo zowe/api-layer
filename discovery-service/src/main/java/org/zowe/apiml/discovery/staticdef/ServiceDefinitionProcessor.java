@@ -190,7 +190,7 @@ public class ServiceDefinitionProcessor {
                 final ServiceOverrideData sod = new ServiceOverrideData(mode, metadata);
                 if (context.getAdditionalServiceMetadata().put(so.getServiceId(), sod) != null) {
                     final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ymlFileName,
-                        String.format("Additional service metadata of %s in processing file %s were replaced for duplicities", ASTERISKS, ymlFileName));
+                        String.format("Additional service metadata of %s in processing file %s were replaced for duplicities", so.getServiceId(), ASTERISKS));
                     context.getErrors().add(msg);
                 }
             }
@@ -216,7 +216,7 @@ public class ServiceDefinitionProcessor {
     private List<InstanceInfo> createInstances(StaticRegistrationResult context, String ymlFileName, Service service, Map<String, CatalogUiTile> tiles) {
         try {
             if (service.getServiceId() == null || !SERVICE_ID_PATTERN.matcher(service.getServiceId()).matches()) {
-                throw new ServiceDefinitionException(String.format("ServiceId is either not defined in the file '%s' or not conformant. The instance will not be created.", ymlFileName));
+                throw new ServiceDefinitionException(String.format("ServiceId is either not defined in the file '%s' or not conformant. The instance will not be created.", ASTERISKS));
             }
 
             if (service.getInstanceBaseUrls() == null) {
