@@ -68,6 +68,13 @@ class StaticDefinitionGeneratorTest {
         }
 
         @Test
+        void givenServiceIdWithTrailingNewline_thenReturn400() throws IOException {
+            StaticAPIResponse actualResponse = staticDefinitionGenerator.deleteFile("service\n");
+            StaticAPIResponse expectedResponse = new StaticAPIResponse(400, "The service ID format is not valid.");
+            assertEquals(expectedResponse, actualResponse);
+        }
+
+        @Test
         void givenCreateRequestWithValidServiceId_thenStatusOK() throws IOException {
             StaticAPIResponse actualResponse = staticDefinitionGenerator.generateFile("services: \\n  ", testServiceId);
             try {
