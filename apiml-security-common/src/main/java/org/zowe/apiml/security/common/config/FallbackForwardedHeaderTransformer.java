@@ -22,6 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.adapter.ForwardedHeaderTransformer;
 import org.springframework.web.util.ForwardedHeaderUtils;
 
+import java.net.InetSocketAddress;
 import java.util.List;
 
 /**
@@ -122,8 +123,9 @@ public class FallbackForwardedHeaderTransformer extends ForwardedHeaderTransform
         ForwardedHeaderUtils.ForwardedInfo info =
             ForwardedHeaderUtils.parseStandardHeader(request.getURI(), request.getHeaders());
         ServerHttpRequest.Builder builder = request.mutate().uri(info.uri());
-        if (info.forAddress() != null) {
-            builder.remoteAddress(info.forAddress());
+        InetSocketAddress forAddress = info.forAddress();
+        if (forAddress != null) {
+            builder.remoteAddress(forAddress);
         }
         builder.headers(headers -> FORWARDED_TYPE_HEADERS.forEach(headers::remove));
         return builder.build();

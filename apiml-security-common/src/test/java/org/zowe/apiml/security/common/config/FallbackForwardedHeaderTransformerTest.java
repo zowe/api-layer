@@ -11,6 +11,8 @@
 package org.zowe.apiml.security.common.config;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.boot.web.server.ForwardedRequestHeaders.Naming;
@@ -61,42 +63,21 @@ class FallbackForwardedHeaderTransformerTest {
         assertEquals(8443, result.getURI().getPort());
     }
 
-    @Test
-    void leavesLocalAddressUntouchedWhenByAddressCarriesNoPort() {
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "for=192.0.2.43;by=192.0.2.9;proto=https",
+        "by=192.0.2.9:8443;proto=https",
+        "by=\"[2001:db8::1]\";proto=https"
+    })
+    void leavesLocalAddressUntouchedWhenByAddressIsPresent(String forwardedHeader) {
         var request = MockServerHttpRequest.get(GATEWAY_URL)
-            .header("Forwarded", "for=192.0.2.43;by=192.0.2.9;proto=https")
+            .header("Forwarded", forwardedHeader)
             .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
             .build();
 
         var result = transformer.apply(request);
 
         assertEquals("https", result.getURI().getScheme());
-        assertEquals("0.0.0.0", result.getLocalAddress().getHostString());
-        assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
-    }
-
-    @Test
-    void leavesLocalAddressUntouchedWhenByAddressCarriesExplicitPort() {
-        var request = MockServerHttpRequest.get(GATEWAY_URL)
-            .header("Forwarded", "by=192.0.2.9:8443;proto=https")
-            .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
-            .build();
-
-        var result = transformer.apply(request);
-
-        assertEquals("0.0.0.0", result.getLocalAddress().getHostString());
-        assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
-    }
-
-    @Test
-    void leavesLocalAddressUntouchedForPortlessIpv6ByAddress() {
-        var request = MockServerHttpRequest.get(GATEWAY_URL)
-            .header("Forwarded", "by=\"[2001:db8::1]\";proto=https")
-            .localAddress(new InetSocketAddress("0.0.0.0", LISTENER_PORT))
-            .build();
-
-        var result = transformer.apply(request);
-
         assertEquals("0.0.0.0", result.getLocalAddress().getHostString());
         assertEquals(LISTENER_PORT, result.getLocalAddress().getPort());
     }
