@@ -15,6 +15,8 @@ infinispan.embedded.enabled: false
 
 apiml:
     service:
+        ssl:
+            enabled-protocols: TLSv1.2,TLSv1.3
         title: Caching service for the internal usage.
         description: Service which provides caching API
         catalog:

@@ -136,6 +136,10 @@ public class ApiMediationClientImpl implements ApiMediationClient {
         if (sslConfig != null) {
             updateStorePaths(sslConfig);
             builder.protocol(sslConfig.getProtocol());
+            // The onboarding configuration exposes a single protocol setting.
+            if ("TLSv1.2".equalsIgnoreCase(sslConfig.getProtocol())) {
+                builder.enabledProtocols(new String[] {"TLSv1.2"});
+            }
             if (Boolean.TRUE.equals(sslConfig.getEnabled())) {
                 builder.keyAlias(sslConfig.getKeyAlias())
                     .keyStore(sslConfig.getKeyStore())

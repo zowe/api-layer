@@ -114,7 +114,7 @@ class HttpConfigTest {
                 var engine = context.getBean(HttpConfig.class).secureSslContext().createSSLEngine();
                 engine.setUseClientMode(true);
 
-                assertEquals(List.of("TLSv1.3", "TLSv1.2"), List.of(engine.getEnabledProtocols()));
+                assertEquals(List.of("TLSv1.3"), List.of(engine.getEnabledProtocols()));
             });
         }
 

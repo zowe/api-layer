@@ -4,8 +4,51 @@
     "defaultHlqSegment": "ZADSMP",
     "zfsMegabytes": 500,
     "javaVersion": 17,
-
+    "javaVmArgs": {
+        "j8": [],
+        "j11": [],
+        "j17": [
+            "--add-opens=java.base/java.nio.channels.spi=ALL-UNNAMED",
+            "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+            "--add-opens=java.base/java.io=ALL-UNNAMED",
+            "--add-opens=java.base/java.lang=ALL-UNNAMED",
+            "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+            "--add-opens=ibm.jzos/com.ibm.jzos=ALL-UNNAMED",
+            "--add-modules=ibm.crypto.zsecurity,ibm.crypto.hdwrcca"
+        ],
+        "j21": [
+            "--add-opens=java.base/java.nio.channels.spi=ALL-UNNAMED",
+            "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED",
+            "--add-opens=java.base/java.io=ALL-UNNAMED",
+            "--add-opens=java.base/java.lang=ALL-UNNAMED",
+            "--add-opens=java.base/java.lang.invoke=ALL-UNNAMED",
+            "--add-opens=ibm.jzos/com.ibm.jzos=ALL-UNNAMED",
+            "--add-modules=ibm.crypto.zsecurity,ibm.crypto.hdwrcca"
+        ]
+    },
+    "supportedVariants": [
+        "bootJar",
+        "liteJar",
+        "template"
+    ],
+    "defaultVariant": "bootJar",
     "deployment": {
+        "files": {
+            "apiml/build/libs/apiml.jar": {
+                "target": "bin/apiml.jar",
+                "binary": true
+            },
+            "keystore/service/service.keystore.p12": {
+                "target": "keystore/service/service.keystore.p12",
+                "binary": true
+            },
+            "keystore/service/service.truststore.p12": {
+                "target": "keystore/service/service.truststore.p12",
+                "binary": true
+            }
+        }
+    },
+    "deployment:liteJar": {
         "files": {
             "discovery-service/build/libs/discovery-service-lite.jar": {
                 "target": "components/api-mediation/discovery-service-lite.jar",
@@ -40,7 +83,7 @@
             }
         }
     },
-    "shellStartCommand": "echo 'Not supported until variable replacement is implemented by Zowe SDK team'",
+    "shellStartCommand": "$JAVA \"-Djava.protocol.handler.pkgs=com.ibm.crypto.provider|com.ibm.crypto.zsecurity.provider|com.ibm.crypto.hdwrCCA.provider\" -Djava.io.tmpdir=tmp -Dapiml.logs.location=/z/sdkserv/apiml3/logs -Dspring.profiles.active=diag -Xquickstart -Dloader.path=/usr/include/java_classes/IRRRacf.jar -jar bin/apiml.jar --spring.config.additional-location=file:./etc/application.yml",
     "jobTemplatePath": "config/zowe-api-dev/template-bpxbatch.jcl",
     "jobPath": "build/api.jcl",
     "stcTemplatePath": "config/zowe-api-dev/template-stc.jcl",
@@ -48,31 +91,13 @@
     "defaultStcProclib": "USER.PROCLIB",
     "defaultStcName": "",
     "configurations": {
-        "zos": {
+        "ca32": {
+            "description": "Uses HTTPS",
             "files": {
-                "config/zowe-api-dev/run-wrapper.sh": {
-                    "target": "run-wrapper.sh",
-                    "binary": false
-                },
-                "config/zowe-api-dev/alternative_start.sh": {
-                    "target": "start.sh",
-                    "binary": false
-                },
-                "../api-layer-deploy/apiml.keystore.p12": {
-                    "target": "keystore/keystore.p12",
-                    "binary": true
-                },
-                "../api-layer-deploy/apiml.truststore.p12": {
-                    "target": "keystore/truststore.p12",
-                    "binary": true
-                },
-                "../api-layer-deploy/zosmf.yml": {
-                    "target": "apidef/zosmf.yml",
-                    "binary": true
-                },
-                "apiml-common/src/test/resources/zowe.version/zowe-manifest.json": {
-                    "target": "zowe-manifest.json",
-                    "binary": true
+                "config/ca32/application.yml.hbs": {
+                    "target": "etc/application.yml",
+                    "binary": true,
+                    "template": true
                 }
             }
         }

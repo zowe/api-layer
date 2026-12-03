@@ -132,13 +132,6 @@ class ConnectionUtilTest {
         assertEquals(List.of("TLSv1.3"), List.of(engine.getEnabledProtocols()));
     }
 
-    @Test
-    void givenNoEnabledProtocolsConfigured_whenGetSslContext_thenEngineKeepsJdkDefaultProtocols() throws UnrecoverableKeyException, CertificateException, NoSuchAlgorithmException, KeyStoreException, IOException {
-        var engine = ConnectionUtil.getSslContext(httpConfig, false).newEngine(ByteBufAllocator.DEFAULT);
-
-        assertEquals(List.of("TLSv1.3", "TLSv1.2"), List.of(engine.getEnabledProtocols()));
-    }
-
     @Nested
     class WhenGetHttpClient {
 

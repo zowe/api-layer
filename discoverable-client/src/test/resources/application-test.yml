@@ -4,6 +4,8 @@ spring:
             matchingStrategy: ant-path-matcher # used to resolve spring fox path matching issue
 apiml:
     service:
+        ssl:
+            enabled-protocols: TLSv1.2,TLSv1.3
         serviceIpAddress: 127.0.0.1
         apiInfo:
             -   apiId: zowe.apiml.discoverableclient
