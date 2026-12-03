@@ -16,6 +16,7 @@ import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.resolver.DefaultAddressResolverGroup;
 import lombok.experimental.UtilityClass;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ArrayUtils;
 import org.zowe.apiml.product.web.HttpConfig;
 import org.zowe.apiml.security.SecurityUtils;
 import reactor.netty.http.client.HttpClient;
@@ -66,6 +67,10 @@ public class ConnectionUtil {
             emptyKeystore.load(null, null);
             keyManagerFactory.init(emptyKeystore, null);
             builder.keyManager(keyManagerFactory);
+        }
+
+        if (ArrayUtils.isNotEmpty(config.getSupportedProtocols())) {
+            builder.protocols(config.getSupportedProtocols());
         }
 
         if (!isHostnameVerificationEnabled(config)) {

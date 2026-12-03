@@ -56,7 +56,7 @@ public class HttpConfig implements InitializingBean {
     @Value("${server.address:0.0.0.0}")
     private String address;
 
-    @Value("${apiml.service.ssl.protocol:${server.ssl.protocol:TLSv1.2}}")
+    @Value("${apiml.service.ssl.protocol:${server.ssl.protocol:TLS}}")
     private String protocol;
 
     @Value("${apiml.service.ssl.enabled-protocols:TLSv1.2,TLSv1.3}")

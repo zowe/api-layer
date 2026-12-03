@@ -103,6 +103,15 @@ class HttpsFactoryTest {
     }
 
     @Test
+    void givenDefaultProtocol_whenSslContextCreatesClientEngine_thenTls13IsEnabledByDefault() {
+        HttpsFactory httpsFactory = new HttpsFactory(httpsConfigBuilder.build(), "0.0.0.0");
+        var engine = httpsFactory.getSslContext().createSSLEngine();
+        engine.setUseClientMode(true);
+
+        assertEquals(List.of("TLSv1.3", "TLSv1.2"), List.of(engine.getEnabledProtocols()));
+    }
+
+    @Test
     void shouldCreateIgnoringSslContext() {
         HttpsConfig httpsConfig = httpsConfigBuilder.verifySslCertificatesOfServices(false).build();
         HttpsFactory httpsFactory = new HttpsFactory(httpsConfig, "0.0.0.0");

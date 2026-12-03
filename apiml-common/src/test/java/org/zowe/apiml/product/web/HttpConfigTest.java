@@ -17,10 +17,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.boot.web.server.Ssl;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -90,6 +93,29 @@ class HttpConfigTest {
             assertEquals("/client/truststore.p12", ReflectionTestUtils.getField(httpConfig, "trustStorePath"));
             assertEquals("safkeyring://userId/ringId1", properties.getSsl().getKeyStore());
             assertEquals("safkeyring://userId/ringId2", properties.getSsl().getTrustStore());
+        }
+
+    }
+
+    @Nested
+    class SslContextProtocols {
+
+        private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
+            .withBean(ServerProperties.class)
+            .withUserConfiguration(HttpConfig.class)
+            .withPropertyValues(
+                "apiml.service.ssl.trust-store=../keystore/service/service.truststore.p12",
+                "apiml.service.ssl.trust-store-password=password"
+            );
+
+        @Test
+        void givenNoProtocolConfigured_whenSecureSslContextCreatesClientEngine_thenTls13IsEnabled() {
+            contextRunner.run(context -> {
+                var engine = context.getBean(HttpConfig.class).secureSslContext().createSSLEngine();
+                engine.setUseClientMode(true);
+
+                assertEquals(List.of("TLSv1.3", "TLSv1.2"), List.of(engine.getEnabledProtocols()));
+            });
         }
 
     }
