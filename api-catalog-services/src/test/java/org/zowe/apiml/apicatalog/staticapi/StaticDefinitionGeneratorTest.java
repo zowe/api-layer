@@ -14,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -59,10 +62,11 @@ class StaticDefinitionGeneratorTest {
             assertEquals(expectedResponse, actualResponse);
         }
 
-        @Test
-        void givenDeleteRequestWithInvalidServiceId_thenThrow400() throws IOException {
-
-            StaticAPIResponse actualResponse = staticDefinitionGenerator.deleteFile("");
+        @ParameterizedTest
+        @NullAndEmptySource
+        @ValueSource(strings = {"service\n", "1service", "a123456789012345"})
+        void givenDeleteRequestWithInvalidServiceId_thenReturn400(String serviceId) throws IOException {
+            StaticAPIResponse actualResponse = staticDefinitionGenerator.deleteFile(serviceId);
             StaticAPIResponse expectedResponse = new StaticAPIResponse(400, "The service ID format is not valid.");
             assertEquals(expectedResponse, actualResponse);
         }
