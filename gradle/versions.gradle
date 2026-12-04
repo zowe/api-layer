@@ -18,12 +18,12 @@ dependencyResolutionManagement {
             version('springRetry', '2.0.13')
 
             version('modulith', '2.2.0')
-            version('jmolecules', '2023.3.4')
+            version('jmolecules', '2023.3.5')
 
             version('glassfishHk2', '3.1.1')
             version('zosUtils', '2.1.0')
             version('aws', '1.12.797')
-            version('awaitility', '4.3.0')
+            version('awaitility', '4.4.0')
             version('bouncyCastleBcprov', '1.87')
             version('bouncyCastleBcpkix', '1.87')
             version('caffeine', '3.3.1')
@@ -73,18 +73,18 @@ dependencyResolutionManagement {
             }
             version('jbossLogging', '3.6.3.Final')
             version('jerseySun', '1.19.4')
-            version('jettison', '1.5.7')
+            version('jettison', '1.5.8')
             //0.12.x version contains breaking changes
             version('jjwt', '0.13.0')
             version('jose4j', '0.9.7')
             version('jodaTime', '2.15.1')
             version('jsonPath', '2.10.0')
             version('jsonSmart', '2.6.1')
-            version('junitJupiter', '5.14.4')
-            version('junitPlatform', '1.14.4')
+            version('junitJupiter', '5.14.5')
+            version('junitPlatform', '1.14.5')
             version('jsr305', '3.0.2')
             version('jxpath', '1.4.0')
-            version('kotlinStdlib', '2.4.21')
+            version('kotlinStdlib', '2.5.0')
             // force version in build.gradle file - compatibility with Slf4j
             version('log4j', '2.26.1')
             version('lombok', '1.18.48')
@@ -92,7 +92,7 @@ dependencyResolutionManagement {
             version('netty', '4.2.21.Final')
             // netty reactor contains a bug: https://github.com/reactor/reactor-netty/issues/3559 > https://github.com/reactor/reactor-netty/pull/3581
             version('nettyReactor', '1.4.0')
-            version('nimbusJoseJwt', '10.10')
+            version('nimbusJoseJwt', '10.11')
             version('openApiDiff', '2.1.7')
             version('picocli', '4.7.7')
 
@@ -105,13 +105,13 @@ dependencyResolutionManagement {
             // springdoc 3.x is the Spring Boot 4 line. 2.9.1 references the SB3-only
             // org.springframework.boot.autoconfigure.web.reactive.WebFluxProperties from
             // org.springdoc.webflux.ui.SwaggerConfig, which breaks ApplicationContext startup on SB4.
-            version('springDoc', '3.2.0')
+            version('springDoc', '3.2.1')
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
             version('swagger3Parser', '2.1.49')
             version('thymeleaf', '3.1.7.RELEASE')
-            version('tomcat', '11.0.27')
+            version('tomcat', '11.0.29')
             version('velocity', '2.4.1')
             version('woodstoxCore', '7.3.0')
             version('jgit', '7.8.1.202611041320-r')
@@ -119,7 +119,7 @@ dependencyResolutionManagement {
             version('sonarGradlePlugin', '7.6.0.18749')
             version('gradleRelease', '3.2.0')
             version('gradleLicencer', '0.6.1')
-            version('gradleJibPlugin', '3.5.4')
+            version('gradleJibPlugin', '3.5.5')
             // spring-boot-dependencies:4.1.1 manages reactor-bom 2025.0.7, which is what resolves
             // (reactor-core 3.8.7, reactor-netty 1.3.7). 2023.0 named a train this build does not use.
             version('reactorBom', '2025.0.7')
