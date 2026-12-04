@@ -263,6 +263,7 @@ server:
     address: 0.0.0.0
     port: ${apiml.service.port}
     ssl:
+        enabled-protocols: TLSv1.3
         clientAuth: want
         keyAlias: localhost
         keyPassword: password

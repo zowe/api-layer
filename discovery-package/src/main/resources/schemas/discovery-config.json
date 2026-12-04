@@ -103,13 +103,13 @@
                             "properties": {
                                 "enabled-protocols": {
                                     "type": "string",
-                                    "description": "List of enabled SSL/TLS protocols.",
+                                    "description": "Comma-separated client TLS versions. Defaults to TLSv1.3 unless network TLS settings override it. Use TLSv1.2,TLSv1.3 for compatibility.",
                                     "pattern": "^TLSv\\d+(\\.\\d+)?(,TLSv\\d+(\\.\\d+)?)*$"
                                 },
                                 "protocol": {
                                     "type": "string",
                                     "description": "SSL/TLS protocol to use.",
-                                    "default": "TLSv1.2"
+                                    "default": "TLS"
                                 },
                                 "ciphers": {
                                     "type": "string",

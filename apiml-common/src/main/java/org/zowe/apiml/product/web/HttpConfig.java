@@ -56,10 +56,10 @@ public class HttpConfig implements InitializingBean {
     @Value("${server.address:0.0.0.0}")
     private String address;
 
-    @Value("${apiml.service.ssl.protocol:${server.ssl.protocol:TLSv1.2}}")
+    @Value("${apiml.service.ssl.protocol:${server.ssl.protocol:TLS}}")
     private String protocol;
 
-    @Value("${apiml.service.ssl.enabled-protocols:TLSv1.2,TLSv1.3}")
+    @Value("${apiml.service.ssl.enabled-protocols:" + HttpsConfig.DEFAULT_ENABLED_PROTOCOL + "}")
     private String[] supportedProtocols;
 
     @Value("${apiml.service.ssl.ciphers:${server.ssl.ciphers:TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384,TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384}}")
