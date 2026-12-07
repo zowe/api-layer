@@ -80,7 +80,7 @@
     "typescript": "5.9.3"
   },
   "overrides": {
-    "@babel/traverse": "7.29.15",
+    "@babel/traverse": "7.29.17",
     "browserslist": "4.29.6",
     "entities": "8.1.0"
   },
