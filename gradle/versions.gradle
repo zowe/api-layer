@@ -119,7 +119,7 @@ dependencyResolutionManagement {
             // WebSocket handshake, so the gateway cannot upgrade. Fixed upstream on trunk (commit e6060672,
             // expected in 11.0.30) - lift this pin once that release is validated.
             version('tomcat', '11.0.27')
-            version('velocity', '2.4.1')
+            version('velocity', '2.5')
             version('woodstoxCore', '7.3.0')
             version('jgit', '7.8.1.202611041320-r')
             version('gradleNode', '7.1.0')
