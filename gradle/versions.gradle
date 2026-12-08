@@ -62,12 +62,7 @@ dependencyResolutionManagement {
             version('openTelemetry', '2.34.0')
             version('ow2Asm', '9.11.1')
 
-            // JAXB for the Jakarta EE 11 line. The 2.3.x pin ("Eureka requires this specific version") is
-            // obsolete: eureka-client/eureka-core 2.0.6 contain no javax.xml.bind or jakarta.xml.bind
-            // references, and no api-layer source imports either namespace. swagger-core 3.0 (springdoc
-            // 3.2.1) needs jakarta.xml.bind.annotation.* for its annotation introspector, and the 2.3.x
-            // artifact only ships the javax packages (119 javax entries, 0 jakarta), so the gateway failed
-            // at runtime with NoClassDefFoundError: jakarta.xml.bind.annotation.XmlElement.
+            // Jakarta EE 11 JAXB: swagger-core 3.0 needs jakarta.xml.bind.annotation.*, absent from the 2.3.x line.
             version('jaxbApi', '4.0.5')
             version('jaxbImpl', '4.0.5')
             version('jbossLogging', '3.6.3.Final')
@@ -104,20 +99,13 @@ dependencyResolutionManagement {
             // springdoc 3.x is the Spring Boot 4 line. 2.9.1 references the SB3-only
             // org.springframework.boot.autoconfigure.web.reactive.WebFluxProperties from
             // org.springdoc.webflux.ui.SwaggerConfig, which breaks ApplicationContext startup on SB4.
-            // springdoc 3.2.1 moves to swagger-core 3.0 / Jackson 3 (tools.jackson), so the document
-            // parser has to move with it: swagger-parser 2.1.49 calls Yaml.mapper() expecting a Jackson 2
-            // ObjectMapper and dies with NoSuchMethodError (DeserializationUtils.<clinit>). swagger-parser
-            // 3.0.0 (Java 17, swagger-core 3.0.0, Jackson 3) is only published as a snapshot until its
-            // release - the snapshots repository is declared in build.gradle. Gradle needs the -SNAPSHOT
-            // version to resolve it; the timestamped build lives inside the 3.0.0-SNAPSHOT directory, so
-            // a timestamp cannot be pinned here.
+            // springdoc 3.2.1 brings Jackson 3, so swagger-parser 2.1.49 (Jackson 2) fails with NoSuchMethodError.
             version('springDoc', '3.2.1')
-            // 2.2.56 stays for the swagger-core 2.x artifacts declared below (swagger-jaxrs2 has no 3.0.0
-            // release). swagger-core 3.0.0 itself arrives transitively through springdoc 3.2.1.
+            // Force for the 2.x artifacts below (swagger-jaxrs2 has no 3.0.0); swagger-core 3.0.0 comes via springdoc.
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
-            version('swagger3Parser', '3.0.0-SNAPSHOT')
+            version('swagger3Parser', '3.0.0-SNAPSHOT')  // snapshot until the upstream 3.0.0 release
             version('thymeleaf', '3.1.7.RELEASE')
             // Tomcat 11.0.28/11.0.29 reject HttpServletRequest.upgrade() once async processing has started
             // (Request.upgrade -> "upgradeAfterAsync"). WebFlux on Tomcat always starts async before the
@@ -349,12 +337,7 @@ dependencyResolutionManagement {
 
 
             bundle('infinispan', [ 'infinispan_spring_boot4_starter_embedded', 'infinispan_lock', 'infinispan_jboss_marshalling', 'infinispan_annotations' ])
-            // Only the API is needed: swagger-core 3.0 uses jakarta.xml.bind.annotation.* for its annotation
-            // introspector. Nothing in api-layer (no javax.xml.bind / jakarta.xml.bind import) or in Eureka
-            // 2.0.6 uses the JAXB runtime, and keeping both the com.sun.xml.bind and org.glassfish.jaxb
-            // copies of jaxb-core on the classpath made the lite-lib jars fail with
-            // "Entry BOOT-INF/lib/jaxb-core-4.0.9.jar is a duplicate".
-            bundle('jaxb', ['jaxbApi'])
+            bundle('jaxb', ['jaxbApi'])  // API only: the runtime is unused and duplicated jaxb-core in the lite-lib jars
             bundle('modulith', ['modulith', 'modulith_core', 'jmolecules'])
         }
 

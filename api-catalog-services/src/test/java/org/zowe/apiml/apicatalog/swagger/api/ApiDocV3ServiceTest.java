@@ -211,9 +211,7 @@ class ApiDocV3ServiceTest {
                 ApiDocInfo apiDocInfo = ApiDocInfo.builder().apiInfo(apiInfo).apiDocContent(invalidJson).build();
 
                 Exception exception = assertThrows(UnexpectedTypeException.class, () -> apiDocV3Service.transformApiDoc(SERVICE_ID, apiDocInfo));
-                // The text after the prefix is produced by the parser library and changed between
-                // swagger-parser 2.x (Jackson 2 message) and 3.0 (Jackson 3 message), so only the stable
-                // part of our own message and the offending type are asserted here.
+                // The parser's wording changed between swagger-parser 2.x and 3.0, so assert only our prefix and the type.
                 assertTrue(exception.getMessage().startsWith("The OpenAPI for service 'serviceId' was retrieved but was not a valid JSON document. '"),
                     exception.getMessage());
                 assertTrue(exception.getMessage().contains("LinkedHashMap"), exception.getMessage());

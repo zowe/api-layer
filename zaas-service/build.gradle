@@ -68,8 +68,7 @@ dependencies {
     implementation libs.spring.boot.starter.security
     implementation libs.spring.cloud.starter.eureka.client
     implementation libs.spring.boot.jackson2
-    // Jackson 2 YAML is used by StaticWebFingerProvider and used to arrive transitively through
-    // swagger-core 2.2.x; swagger-core 3.0 (springdoc 3.2.1) only brings the Jackson 3 module.
+    // Used by StaticWebFingerProvider; no longer transitive through swagger-core 3.0.
     implementation libs.jackson.dataformat.yaml
     implementation libs.spring.retry
 
