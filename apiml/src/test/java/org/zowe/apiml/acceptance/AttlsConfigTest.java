@@ -20,12 +20,14 @@ import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -92,6 +94,7 @@ class AttlsConfigTest {
             "apiml.health.protected=false"
         }
     )
+    @ExtendWith(MockitoExtension.class)
     class GivenAttlsProfile {
 
         @LocalServerPort
@@ -163,6 +166,7 @@ class AttlsConfigTest {
     @TestPropertySource(
         properties = {
             "apiml.health.protected=false",
+            "apiml.internal-discovery.port=40986",
             "server.ssl.keyStoreType=",
             "server.ssl.keyStorePassword=",
             "server.ssl.keyPassword=",
@@ -181,6 +185,7 @@ class AttlsConfigTest {
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
     )
     @TestInstance(Lifecycle.PER_CLASS)
+    @ExtendWith(MockitoExtension.class)
     class GivenSslDisabled {
 
         @MockitoBean
@@ -219,12 +224,21 @@ class AttlsConfigTest {
             verify(attlsHttpHandler, times(1)).postProcessAfterInitialization(any(HttpHandler.class), any());
         }
 
+        @Test
+        void authenticationFailureIncludesHstsWithoutClientCertificate() {
+            given()
+                .when().get(getGatewayUrlWithPath(hostname, port, "http", "gateway/api/v1/auth/query"))
+                .then().statusCode(HttpStatus.SC_UNAUTHORIZED)
+                .header("Strict-Transport-Security", is("max-age=31536000; includeSubDomains"));
+        }
+
     }
 
     @Nested
     @ActiveProfiles({"attlsClient", "attlsServer", "WhenCorsEnabledService"})
     @DirtiesContext
     @AcceptanceTest
+    @ExtendWith(MockitoExtension.class)
     @TestInstance(Lifecycle.PER_CLASS)
     // this test requires a defined port to either match the default allowed origin or set apiml.corsDefaultAllowedOrigins property with the known port
     class WhenCorsEnabledService extends AcceptanceTestWithMockServices {

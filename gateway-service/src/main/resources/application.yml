@@ -58,6 +58,9 @@ spring:
         gateway:
             server:
                 webflux:
+                    # APIML configures trusted proxies through apiml.security.forwardHeader.trustedProxies
+                    # instead, which X509AndGwAwareXForwardedHeadersFilter consumes directly. Keep this
+                    # property unset so the APIML filter remains the active XForwardedHeadersFilter.
                     x-forwarded:
                         prefix-append: false
                         prefix-enabled: true
@@ -72,6 +75,8 @@ spring:
         allow-circular-references: true
         banner-mode: ${apiml.banner:"off"}
         web-application-type: reactive
+    autoconfigure:
+        exclude: org.springframework.boot.reactor.netty.autoconfigure.NettyReactiveWebServerAutoConfiguration
 
 otel:
     sdk:
@@ -114,6 +119,8 @@ apiml:
         securePortEnabled: true
         externalUrl: ${apiml.service.scheme}://${apiml.service.hostname}:${apiml.service.port}
     security:
+        httpRedirect:
+            enabled: true
         headersToBeCleared: X-Certificate-Public,X-Certificate-DistinguishedName,X-Certificate-CommonName
         csrf:
             preserveOriginForCrossSite: true
@@ -197,6 +204,11 @@ logging:
 
 ---
 spring.config.activate.on-profile: debug
+
+apiml:
+    logging:
+        toFile:
+            enabled: true
 
 logging:
     level:

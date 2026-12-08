@@ -6,14 +6,9 @@ caching:
         mode: inMemory
         redis:
             timeout: 60
-            masterNodeUri: default:heslo@localhost:6379
             sentinel:
                 enabled: false
                 masterInstance: redismaster
-                nodes:
-                    - sentinelpassword@localhost:26379
-                    - sentinelpassword@localhost:26380
-                    - sentinelpassword@localhost:26381
             ssl:
                 enabled: true
                 keyStore: ${server.ssl.keyStore}
@@ -109,7 +104,7 @@ spring:
             enabled: false # Should be removed when upgrade to Spring Cloud 3.x
         gateway:
             mvc.enabled: false
-            enabled: false
+            server.webflux.enabled: false
         discovery:
             client:
                 health-indicator:
@@ -122,6 +117,8 @@ spring:
         banner-mode: ${apiml.banner:"off"}
         web-application-type: reactive
         allow-bean-definition-overriding: true
+    autoconfigure:
+        exclude: org.springframework.boot.reactor.netty.autoconfigure.NettyReactiveWebServerAutoConfiguration
 
 otel:
     sdk:
@@ -193,6 +190,11 @@ logging:
 
 ---
 spring.config.activate.on-profile: debug
+
+apiml:
+    logging:
+        toFile:
+            enabled: true
 
 logging:
     level:

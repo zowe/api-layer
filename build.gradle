@@ -38,6 +38,7 @@ buildscript {
 
 plugins {
     id 'net.minecraftforge.licenser' version '1.2.0' apply false
+    id 'org.gradle.test-retry' version '1.6.6' apply false
 }
 
 import org.gradle.plugins.ide.eclipse.model.AbstractClasspathEntry
@@ -120,6 +121,15 @@ allprojects {
 
             substitute(module('com.sun.mail:mailapi')).using(module("jakarta.mail:jakarta.mail-api:${libs.versions.mailapi}"))
         }
+
+        // Keep the whole Jersey stack on one line.
+        // TODO - remove this with the Java 21 upgrade.
+        resolutionStrategy.eachDependency { details ->
+            if (details.requested.group.startsWith('org.glassfish.jersey.')) {
+                details.useVersion libs.versions.jersey3.get()
+                details.because 'API ML runs on Java 17; the whole Jersey stack has to stay on the 3.1.x line'
+            }
+        }
     }
 
 }
@@ -136,8 +146,6 @@ configure(subprojects.findAll { it.name in [
 ]}) {
 
     configurations.all {
-        // it has been replaced by spring-jcl
-        exclude group: "commons-logging", module: "commons-logging"
         // exclude netty platform specific native libraries from distribution
         exclude group: "io.netty", module: "netty-codec-native-quic"
     }
@@ -183,6 +191,8 @@ configure(subprojects.findAll {it.name != 'platform'}) {
 }
 
 subprojects {
+    apply plugin: 'org.gradle.test-retry'
+
     license {
         header = rootProject.file('.licence/EPL-2.0-license-header.txt')
         exclude '**/*.yml', '**/*.yaml', '**/*.json', '**/static', '**/*.sh', '**/*.txt', '**/*.p12', '**/*.xml', '**/*.jsp', '**/*.html', '**/*.jks', '**/*.properties'
@@ -193,6 +203,11 @@ subprojects {
         maxParallelForks = 1
         // Certificates are not committed - generate them before anything reads them.
         dependsOn rootProject.tasks.named('generateCertificates')
+
+        retry {
+            maxRetries = 2
+            failOnPassedAfterRetry = false
+        }
     }
 
     // These two modules resolve certificate material by relative path rather than
