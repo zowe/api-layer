@@ -45,6 +45,7 @@ import org.zowe.apiml.config.ApplicationInfo;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -380,6 +381,11 @@ public class InfinispanConfig implements InitializingBean {
                 // Nothing on this node needs it, so this is not fatal here.
             log.debug("Cannot define the legacy clustered lock", e);
         }
+    }
+
+    @Bean(destroyMethod = "onShutdown")
+    StandaloneStateTracker standaloneStateTracker(LazyCacheManager cacheManager) {
+        return new StandaloneStateTracker(Paths.get(getRootFolder()), standalone, cacheManager, Clock.systemUTC());
     }
 
     @Bean

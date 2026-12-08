@@ -126,12 +126,31 @@ The check counts instance IDs, including instances on the same host, and respect
 per-instance `enabled: false` overrides. If several instances are declared but their
 enabled flags cannot be resolved from the exported configuration, startup logs a
 warning instead of rejecting the configuration. The check cannot discover deployments
-absent from that metadata.
+absent from that metadata. For example, two separate Zowe installations, each with
+its own `zowe.yaml` that defines a single instance, pass the check even when they
+serve the same clients through a shared load balancer.
 
 Use this mode only when one instance owns the state. Standalone instances do not
-share cached data or token revocations. Keep `standalone: false` for HA; do not
-share a cache directory between running processes. This setting is intended for
-fresh standalone installations, not for rolling conversions of an HA deployment.
+share cached data or token revocations. A personal access token revoked through one
+standalone instance is still accepted by any other instance, because each instance
+also generates its own hashing salt for revocation records. Keep `standalone: false`
+for HA; do not share a cache directory between running processes. This setting is
+intended for fresh standalone installations, not for rolling conversions of an HA
+deployment.
+
+To move from a standalone instance to HA, set `standalone: false` and start the
+instances clustered. Revocation records are keyed by salted hashes, and when the
+former standalone instance joins a running cluster, the cluster's salt replaces its
+own. Personal access token revocations recorded while the instance was standalone
+then no longer match any token on any instance. A standalone instance records a
+fingerprint of its salt in `standalone-mode.marker` in its cache directory. When the
+instance later starts clustered and finds that the salt has changed, or the
+fingerprint could not be recorded because the instance stopped abruptly, it logs
+`ZWECS705W` on every start for 90 days (the maximum personal access token
+lifetime) after its first clustered start. When you see it, re-issue the token,
+user and scope revocations made during the standalone period. If the cluster kept
+the instance's salt, or no salt existed in standalone mode, the marker is removed
+without a message. Do not delete the marker manually.
 
 ### Mock Services
 
