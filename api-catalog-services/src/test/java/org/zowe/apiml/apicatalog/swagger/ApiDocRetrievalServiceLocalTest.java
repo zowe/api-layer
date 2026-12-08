@@ -10,7 +10,6 @@
 
 package org.zowe.apiml.apicatalog.swagger;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.netflix.appinfo.InstanceInfo;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.PathItem;
@@ -28,6 +27,7 @@ import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
 import org.zowe.apiml.config.ApiInfo;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
+import tools.jackson.core.JacksonException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -64,21 +64,21 @@ class ApiDocRetrievalServiceLocalTest {
     }
 
     @Test
-    void givenInvalidApiDoc_whenGetApiDoc_thenThrowException() throws JsonProcessingException {
+    void givenInvalidApiDoc_whenGetApiDoc_thenThrowException() {
         var apiDocResource = mockApiDocResource();
-        doThrow(new JsonProcessingException("an error") {}).when(apiDocResource).openapiJson(any(), eq("/"), any());
+        doThrow(new JacksonException("an error") {}).when(apiDocResource).openapiJson(any(), eq("/"), any());
 
         var instance = new EurekaServiceInstance(InstanceInfo.Builder.newBuilder().setAppName("service").build());
         var apiInfo = ApiInfo.builder().build();
 
         var exception = assertThrows(ApiDocNotFoundException.class, () -> service.retrieveApiDoc(instance, apiInfo));
         assertEquals("Cannot obtain API doc for service", exception.getMessage());
-        assertInstanceOf(JsonProcessingException.class, exception.getCause());
+        assertInstanceOf(JacksonException.class, exception.getCause());
         assertEquals("an error", exception.getCause().getMessage());
     }
 
     @Test
-    void givenValidApiDoc_whenGetApiDoc_thenReturnApiDoc() throws JsonProcessingException {
+    void givenValidApiDoc_whenGetApiDoc_thenReturnApiDoc() {
         var apiDocResource = mockApiDocResource();
         doReturn(Mono.just("Api doc".getBytes(StandardCharsets.UTF_8))).when(apiDocResource).openapiJson(any(), eq("/"), any());
 

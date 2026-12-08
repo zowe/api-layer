@@ -105,14 +105,20 @@ dependencyResolutionManagement {
             // springdoc 3.x is the Spring Boot 4 line. 2.9.1 references the SB3-only
             // org.springframework.boot.autoconfigure.web.reactive.WebFluxProperties from
             // org.springdoc.webflux.ui.SwaggerConfig, which breaks ApplicationContext startup on SB4.
-            // springdoc 3.2.1 moves to swagger-core 3.0 / Jackson 3 (tools.jackson). swagger-parser-v3
-            // (2.1.49, master 2.1.50-SNAPSHOT) is still built against swagger-core 2.2.x / Jackson 2 and
-            // calls Yaml.mapper() with a Jackson 2 return type -> NoSuchMethodError. Stay on 3.2.0.
+            // springdoc 3.2.1 moves to swagger-core 3.0 / Jackson 3 (tools.jackson), so the document
+            // parser has to move with it: swagger-parser 2.1.49 calls Yaml.mapper() expecting a Jackson 2
+            // ObjectMapper and dies with NoSuchMethodError (DeserializationUtils.<clinit>). swagger-parser
+            // 3.0.0 (Java 17, swagger-core 3.0.0, Jackson 3) is only published as a snapshot until its
+            // release - the snapshots repository is declared in build.gradle. Gradle needs the -SNAPSHOT
+            // version to resolve it; the timestamped build lives inside the 3.0.0-SNAPSHOT directory, so
+            // a timestamp cannot be pinned here.
             version('springDoc', '3.2.1')
+            // 2.2.56 stays for the swagger-core 2.x artifacts declared below (swagger-jaxrs2 has no 3.0.0
+            // release). swagger-core 3.0.0 itself arrives transitively through springdoc 3.2.1.
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
-            version('swagger3Parser', '2.1.49')
+            version('swagger3Parser', '3.0.0-SNAPSHOT')
             version('thymeleaf', '3.1.7.RELEASE')
             // Tomcat 11.0.28/11.0.29 reject HttpServletRequest.upgrade() once async processing has started
             // (Request.upgrade -> "upgradeAfterAsync"). WebFlux on Tomcat always starts async before the

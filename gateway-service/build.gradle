@@ -81,9 +81,10 @@ dependencies {
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.security.oauth2.client
     implementation libs.spring.boot.starter.thymeleaf
-    implementation(libs.spring.doc.webflux) {
-        exclude group: "jakarta.xml.bind", module: "jakarta.xml.bind-api"
-    }
+    // swagger-core 3.0 (pulled in by springdoc 3.2.1) needs jakarta.xml.bind-api for its annotation
+    // introspector. Excluding it makes schema generation fail with
+    // NoClassDefFoundError: jakarta.xml.bind.annotation.XmlElement (seen in CentralRegistryModulith).
+    implementation libs.spring.doc.webflux
     implementation libs.netty.reactor.http
     implementation libs.google.gson
 
