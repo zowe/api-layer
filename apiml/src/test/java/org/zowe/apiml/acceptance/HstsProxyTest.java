@@ -29,13 +29,26 @@ import static org.hamcrest.Matchers.nullValue;
 })
 class HstsProxyTest extends AcceptanceTestWithBasePath {
 
+    // Both header families are covered in this single context: the gateway falls
+    // back to the standard RFC 7239 "Forwarded" header when no "X-Forwarded-*"
+    // header is present (apiml.security.forwardHeader.standardFallback). The last
+    // case carries a "by" parameter, which does not affect the local address -
+    // the firewall keeps seeing the port the gateway received the request on.
     @ParameterizedTest
-    @CsvSource({"X-Forwarded-Proto,https", "Forwarded,proto=https"})
+    @CsvSource({"X-Forwarded-Proto,https", "Forwarded,proto=https", "Forwarded,proto=https;by=192.0.2.9"})
     void authenticationFailureIncludesHstsForForwardedHttps(String header, String value) {
         given().header(header, value)
             .when().get("http://localhost:" + port + "/gateway/api/v1/auth/query")
             .then().statusCode(401)
             .header("Strict-Transport-Security", equalTo("max-age=31536000; includeSubDomains"));
+    }
+
+    @Test
+    void primaryFamilyWinsWhenBothFamiliesArePresent() {
+        given().header("X-Forwarded-Proto", "http").header("Forwarded", "proto=https")
+            .when().get("http://localhost:" + port + "/gateway/api/v1/auth/query")
+            .then().statusCode(401)
+            .header("Strict-Transport-Security", nullValue());
     }
 
     @Test

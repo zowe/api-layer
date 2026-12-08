@@ -61,6 +61,15 @@ so the request's effective scheme is HTTPS, for example with
 `server.forward-headers-strategy=framework`. The proxy must replace client-supplied
 forwarded headers before forwarding requests.
 
+In a reactive service, Spring Boot 4.2 processes a single forwarded-header family
+per context (`server.request.header.forwarded.naming`, default `x-forwarded`).
+The gateway additionally accepts the standard RFC 7239 `Forwarded` header when no
+`X-Forwarded-*` header is present (`apiml.security.forwardHeader.standardFallback`,
+enabled by default). The two families are never mixed: whichever family speaks
+first on a request owns it. The request's local address - the port the gateway
+received the request on, which the firewall selection and instance detection
+rely on - is never replaced by a forwarded `by` parameter.
+
 ### Discovery Service
 
 **Note:** If you want to run the Discovery Service using IntelliJ Run Dashboard, you need to add `https` in the `Active profiles` field in `Edit Configuration`. 
