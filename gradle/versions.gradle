@@ -62,15 +62,14 @@ dependencyResolutionManagement {
             version('openTelemetry', '2.34.0')
             version('ow2Asm', '9.11.1')
 
-            // Eureka requires this specific version of Jakarta JAXB bindings
-            version('jaxbApi') {
-                strictly '[2.3.3,3.0.0)'
-                prefer '2.3.3'
-            }
-            version('jaxbImpl') {
-                strictly '[2.3.9,3.0.0)'
-                prefer '2.3.9'
-            }
+            // JAXB for the Jakarta EE 11 line. The 2.3.x pin ("Eureka requires this specific version") is
+            // obsolete: eureka-client/eureka-core 2.0.6 contain no javax.xml.bind or jakarta.xml.bind
+            // references, and no api-layer source imports either namespace. swagger-core 3.0 (springdoc
+            // 3.2.1) needs jakarta.xml.bind.annotation.* for its annotation introspector, and the 2.3.x
+            // artifact only ships the javax packages (119 javax entries, 0 jakarta), so the gateway failed
+            // at runtime with NoClassDefFoundError: jakarta.xml.bind.annotation.XmlElement.
+            version('jaxbApi', '4.0.5')
+            version('jaxbImpl', '4.0.5')
             version('jbossLogging', '3.6.3.Final')
             version('jerseySun', '1.19.4')
             version('jettison', '1.5.8')
