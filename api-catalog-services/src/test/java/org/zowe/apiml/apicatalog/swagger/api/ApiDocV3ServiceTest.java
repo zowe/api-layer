@@ -207,13 +207,16 @@ class ApiDocV3ServiceTest {
             @Test
             void givenInvalidJson() {
                 String invalidJson = "nonsense";
-                String error = "The OpenAPI for service 'serviceId' was retrieved but was not a valid JSON document. '[Cannot construct instance of `java.util.LinkedHashMap` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('nonsense')\n" +
-                    " at [Source: UNKNOWN; byte offset: #UNKNOWN]]'";
                 ApiInfo apiInfo = new ApiInfo(API_ID, "api/v1", API_VERSION, "https://localhost:10014/apicatalog/api-doc", null, "https://www.zowe.org");
                 ApiDocInfo apiDocInfo = ApiDocInfo.builder().apiInfo(apiInfo).apiDocContent(invalidJson).build();
 
                 Exception exception = assertThrows(UnexpectedTypeException.class, () -> apiDocV3Service.transformApiDoc(SERVICE_ID, apiDocInfo));
-                assertEquals(error, exception.getMessage());
+                // The text after the prefix is produced by the parser library and changed between
+                // swagger-parser 2.x (Jackson 2 message) and 3.0 (Jackson 3 message), so only the stable
+                // part of our own message and the offending type are asserted here.
+                assertTrue(exception.getMessage().startsWith("The OpenAPI for service 'serviceId' was retrieved but was not a valid JSON document. '"),
+                    exception.getMessage());
+                assertTrue(exception.getMessage().contains("LinkedHashMap"), exception.getMessage());
             }
 
         }
