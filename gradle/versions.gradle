@@ -349,7 +349,12 @@ dependencyResolutionManagement {
 
 
             bundle('infinispan', [ 'infinispan_spring_boot4_starter_embedded', 'infinispan_lock', 'infinispan_jboss_marshalling', 'infinispan_annotations' ])
-            bundle('jaxb', ['jaxbApi', 'jaxbImpl'])
+            // Only the API is needed: swagger-core 3.0 uses jakarta.xml.bind.annotation.* for its annotation
+            // introspector. Nothing in api-layer (no javax.xml.bind / jakarta.xml.bind import) or in Eureka
+            // 2.0.6 uses the JAXB runtime, and keeping both the com.sun.xml.bind and org.glassfish.jaxb
+            // copies of jaxb-core on the classpath made the lite-lib jars fail with
+            // "Entry BOOT-INF/lib/jaxb-core-4.0.9.jar is a duplicate".
+            bundle('jaxb', ['jaxbApi'])
             bundle('modulith', ['modulith', 'modulith_core', 'jmolecules'])
         }
 
