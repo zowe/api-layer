@@ -32,6 +32,7 @@ import javax.net.ssl.SSLContext;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 
 /**
  * Posts replication batches to a peer over HTTP.
@@ -57,6 +58,8 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
 
     private final CloseableHttpClient client;
     private final RegistryCodec codec;
+    /** Sent on every peer call when the Discovery Service is protected, null when it is open. */
+    private final String authorization;
 
     public HttpReplicationTransport(
         SSLContext sslContext,
@@ -64,9 +67,12 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
         boolean strictHostnameVerification,
         int connectTimeoutMs,
         int readTimeoutMs,
-        int maxConnectionsPerPeer
+        int maxConnectionsPerPeer,
+        String userid,
+        String password
     ) {
         this.codec = codec;
+        this.authorization = basicAuthorization(userid, password);
 
         var socketFactory = SSLConnectionSocketFactoryBuilder.create()
             .setSslContext(sslContext)
@@ -91,6 +97,19 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
             .build();
     }
 
+    /**
+     * The header value for the configured Discovery Service credentials.
+     *
+     * @return null when no user id is configured, which is what an open Discovery Service expects
+     */
+    static String basicAuthorization(String userid, String password) {
+        if (userid == null || userid.isBlank()) {
+            return null;
+        }
+        return "Basic " + Base64.getEncoder().encodeToString(
+            (userid + ":" + (password == null ? "" : password)).getBytes(StandardCharsets.UTF_8));
+    }
+
     @Override
     public ReplicationResponse send(String peerUrl, ReplicationBatch batch) throws ReplicationTransportException {
         String url = peerUrl.endsWith("/")
@@ -101,6 +120,11 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
         // Marks the batch as replication so the receiving node stores it as REPLICATED and does not fan it out
         // again. Without this header two nodes replicate each other's replications indefinitely.
         post.addHeader(REPLICATION_HEADER, "true");
+        // Peer replication is subject to the same basic authentication as any other Discovery Service endpoint.
+        // Without this every batch is answered 401 and nothing is ever replicated between the nodes.
+        if (authorization != null) {
+            post.addHeader("Authorization", authorization);
+        }
         post.setEntity(new StringEntity(codec.encode(batch), ContentType.APPLICATION_JSON, "UTF-8", false));
 
         try {

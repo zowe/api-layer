@@ -116,4 +116,29 @@ class ReplicationConfigurationPeerTest {
         return config;
     }
 
+
+    /**
+     * Peer URLs may carry {@code userid:password@}. The HTTP client does not authenticate from the request line,
+     * so those credentials have to be lifted out and sent as a header instead - leaving them in would also put the
+     * password in the peer's access log.
+     */
+    @Test
+    @DisplayName("Credentials embedded in a peer URL are removed from it")
+    void thenEmbeddedCredentialsAreStrippedFromThePeerUrl() {
+        assertEquals("https://discovery-service-2:10011/eureka",
+            ReplicationConfiguration.withoutUserInfo("https://user:secret@discovery-service-2:10011/eureka"));
+        assertEquals("https://discovery-service-2:10011/eureka",
+            ReplicationConfiguration.withoutUserInfo("https://discovery-service-2:10011/eureka"));
+    }
+
+    @Test
+    @DisplayName("A peer URL with embedded credentials is still recognised as a peer")
+    void thenACredentialedPeerUrlIsStillAPeer() {
+        ReplicationConfiguration config = configuration(
+            "https://user:secret@discovery-service-2:10011/eureka,https://discovery-service:10011/eureka",
+            "discovery-service", 10011, null);
+
+        assertEquals(List.of("https://discovery-service-2:10011/eureka"), config.peerUrls());
+    }
+
 }

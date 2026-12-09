@@ -26,6 +26,7 @@ import org.zowe.apiml.registry.replication.ReplicationTransport;
 import javax.net.ssl.SSLContext;
 
 import java.net.URI;
+import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -82,6 +83,20 @@ public class ReplicationConfiguration {
     @Value("${apiml.security.ssl.nonStrictVerifySslCertificatesOfServices:false}")
     private boolean nonStrictVerify;
 
+    /**
+     * Credentials for the peer calls.
+     * <p>
+     * A protected Discovery Service answers an unauthenticated peer batch with 401, so replication silently
+     * never happens - which is what the 2-instance modulith showed: each node kept its own registrations and
+     * the startup check waited for the peer's Gateway forever. The standalone service has always been protected
+     * by default, so this is the common case rather than an edge one.
+     */
+    @Value("${apiml.discovery.userid:}")
+    private String discoveryUserid;
+
+    @Value("${apiml.discovery.password:}")
+    private String discoveryPassword;
+
     @Bean
     public ReplicationTransport replicationTransport(
         @Qualifier("secureSslContext") SSLContext secureSslContext,
@@ -93,7 +108,9 @@ public class ReplicationConfiguration {
             !nonStrictVerify,
             peerConnectTimeoutMs,
             peerReadTimeoutMs,
-            connectionsPerPeer
+            connectionsPerPeer,
+            discoveryUserid,
+            discoveryPassword
         );
     }
 
@@ -129,8 +146,28 @@ public class ReplicationConfiguration {
         return Arrays.stream(allPeersUrls.split("[,\\s]+"))
             .map(String::trim)
             .filter(url -> !url.isEmpty())
+            .map(ReplicationConfiguration::withoutUserInfo)
             .filter(url -> !isLocal(url))
             .toList();
+    }
+
+    /**
+     * A peer URL without any {@code userid:password@} part.
+     * <p>
+     * The credentials a peer needs come from {@code apiml.discovery.userid} and {@code apiml.discovery.password};
+     * user info embedded in the URL is not used for authentication by the HTTP client, and leaving it in the
+     * request line would put the password in the peer's access log.
+     */
+    static String withoutUserInfo(String url) {
+        try {
+            URI uri = URI.create(url);
+            if (uri.getUserInfo() == null) {
+                return url;
+            }
+            return new URI(uri.getScheme(), null, uri.getHost(), uri.getPort(), uri.getPath(), null, null).toString();
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            return url;
+        }
     }
 
     /**
