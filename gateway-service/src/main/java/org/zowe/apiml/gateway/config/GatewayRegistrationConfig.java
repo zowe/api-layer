@@ -100,6 +100,9 @@ public class GatewayRegistrationConfig {
     AdditionalRegistrations additionalRegistrations(
         List<AdditionalRegistration> additionalRegistrations,
         ServiceInstance selfServiceInstance,
+        // Present only inside the modulith, where the Gateway's registration is assembled from the
+        // apiml.gateway.eureka.instance.* properties rather than from eureka.instance.* - see ModulithConfig.
+        @Qualifier("gatewaySelfServiceInstance") ObjectProvider<ServiceInstance> selfServiceInstanceOverride,
         RegistryFetchProperties primaryConfig,
         RegistryInstanceProperties instanceConfig,
         AdditionalRegistrationGatewayRegistry gatewayRegistry,
@@ -111,6 +114,7 @@ public class GatewayRegistrationConfig {
         @Value("${apiml.service.discoveryServiceUserid:eureka}") String userid,
         @Value("${apiml.service.discoveryServicePassword:password}") String password
     ) {
+        var advertised = selfServiceInstanceOverride.getIfAvailable(() -> selfServiceInstance);
         List<RegistryClientLifecycle> lifecycles = new ArrayList<>(additionalRegistrations.size());
 
         for (AdditionalRegistration registration : additionalRegistrations) {
@@ -132,7 +136,7 @@ public class GatewayRegistrationConfig {
                 password);
 
             lifecycles.add(newAdditionalRegistration(
-                transport, selfServiceInstance, registration, primaryConfig, instanceConfig, gatewayRegistry,
+                transport, advertised, registration, primaryConfig, instanceConfig, gatewayRegistry,
                 publisher, healthStatusSource.getIfAvailable()));
         }
 

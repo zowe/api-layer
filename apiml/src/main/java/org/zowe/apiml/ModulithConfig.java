@@ -133,6 +133,20 @@ public class ModulithConfig {
             .authServiceId(CoreService.GATEWAY.getServiceId()).build();
     }
 
+    /**
+     * The Gateway's own registration, as the modulith builds it.
+     * <p>
+     * The Gateway service registers itself from {@code eureka.instance.*}, but inside the modulith the instance
+     * properties live under {@code apiml.gateway.eureka.instance.*} and are assembled here. Without this bean an
+     * additional registration into another API ML would advertise the Gateway with empty metadata - no
+     * {@code apiml.service.apimlId}, no catalog tile, no routes - because the Gateway's own factory reads the
+     * properties that this application never sets.
+     */
+    @Bean("gatewaySelfServiceInstance")
+    org.zowe.apiml.registry.model.ServiceInstance gatewaySelfServiceInstance() {
+        return getInstanceInfo(CoreService.GATEWAY.getServiceId());
+    }
+
     @PostConstruct
     public void validateIpAddress() {
         if (StringUtils.isBlank(ipAddress)) {
