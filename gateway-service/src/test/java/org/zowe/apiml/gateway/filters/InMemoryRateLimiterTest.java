@@ -10,114 +10,320 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import io.github.bucket4j.TimeMeter;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.junit.jupiter.MockitoExtension;
-import reactor.test.StepVerifier;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
-@ExtendWith(MockitoExtension.class)
+import static org.junit.jupiter.api.Assertions.*;
+
 class InMemoryRateLimiterTest {
 
+    private static final int DEFAULT_CAPACITY = 5;
+    private static final int DEFAULT_TOKENS = 5;
+    private static final int DEFAULT_REFILL_DURATION = 1;
+    private static final String CALLER = "caller";
+    private static final String SERVICE = "service";
+
+    private final ManualTimeMeter timeMeter = new ManualTimeMeter();
     private InMemoryRateLimiter rateLimiter;
-    String userId = "testUser";
-    String routeId = "testRoute";
 
     @BeforeEach
     void setUp() {
-        rateLimiter = new InMemoryRateLimiter();
-        rateLimiter.capacity = 3;
-        rateLimiter.tokens = 3;
-        rateLimiter.refillDuration = 1;
+        rateLimiter = newRateLimiter();
     }
 
-    @Test
-    void isAllowed_shouldReturnTrue_whenTokensAvailable() {
-        rateLimiter.capacity = 1;
-
-        var elapsed = StepVerifier.create(rateLimiter.isAllowed(routeId, userId))
-            .assertNext(response -> assertTrue(response.isAllowed()))
-            .verifyComplete();
-        assertEquals(0L, elapsed.toSeconds());
+    private InMemoryRateLimiter newRateLimiter() {
+        InMemoryRateLimiter limiter = new InMemoryRateLimiter();
+        limiter.capacity = DEFAULT_CAPACITY;
+        limiter.tokens = DEFAULT_TOKENS;
+        limiter.refillDuration = DEFAULT_REFILL_DURATION;
+        limiter.timeMeter = timeMeter;
+        return limiter;
     }
 
-    @Test
-    void isAllowed_shouldReturnFalse_whenTokensExhausted() {
-        for (int i = 0; i < rateLimiter.capacity; i++) {
-            var count = i;
+    private boolean isAllowed(String serviceId, String callerId) {
+        return rateLimiter.isAllowed(serviceId, callerId).block().isAllowed();
+    }
 
-            var elapsed = StepVerifier.create(rateLimiter.isAllowed(routeId, userId))
-                .assertNext(response -> assertTrue(response.isAllowed(), "Request " + (count + 1) + " should be allowed"))
-                .verifyComplete();
-            assertEquals(0L, elapsed.toSeconds());
+    private void assertAllowance(String serviceId, String callerId, int expectedAllowed) {
+        for (int request = 1; request <= expectedAllowed; request++) {
+            assertTrue(isAllowed(serviceId, callerId), "Request " + request + " of service '" + serviceId + "' should be allowed");
         }
-        // Last request should be denied
-        var elapsed = StepVerifier.create(rateLimiter.isAllowed(routeId, userId))
-            .assertNext(response -> assertFalse(response.isAllowed(), "Fourth request should not be allowed"))
-            .verifyComplete();
-        assertEquals(0L, elapsed.toSeconds());
+        assertFalse(isAllowed(serviceId, callerId), "Service '" + serviceId + "' should reject a request above the allowance of " + expectedAllowed);
     }
 
-    @Test
-    void testDifferentClientIdHasSeparateBucket() {
-        var clientId1 = "client1";
-        var clientId2 = "client2";
+    @Nested
+    class GatewayDefaults {
 
-        // Allow first three requests for client1
-        for (int i = 0; i < rateLimiter.capacity; i++) {
-            var count = i;
-            var elapsed = StepVerifier.create(rateLimiter.isAllowed(routeId, clientId1))
-                .assertNext(response -> {
-                    assertTrue(response.isAllowed(), "Request " + (count + 1) + " for client1 should be allowed");
-                })
-                .verifyComplete();
-            assertEquals(0L, elapsed.toSeconds());
+        @Test
+        void givenNoServiceConfiguration_whenReadConfiguration_thenGatewayDefaultsAreUsed() {
+            assertEquals(new RateLimitConfiguration(DEFAULT_CAPACITY, DEFAULT_TOKENS, DEFAULT_REFILL_DURATION), rateLimiter.defaultConfiguration());
+            assertEquals(new RateLimitConfiguration(DEFAULT_CAPACITY, DEFAULT_TOKENS, DEFAULT_REFILL_DURATION), rateLimiter.serviceConfiguration("unknown"));
         }
 
-        // Fourth request for client1 should be denied
-        var elapsed = StepVerifier.create(rateLimiter.isAllowed(routeId, clientId1))
-            .assertNext(response -> assertFalse(response.isAllowed(), "Fourth request for client1 should not be allowed"))
-            .verifyComplete();
-        assertEquals(0L, elapsed.toSeconds());
+        @Test
+        void givenRateLimiterContract_whenReadConfig_thenGatewayDefaultsAreReported() {
+            Map<String, InMemoryRateLimiter.Config> config = rateLimiter.getConfig();
 
-        // Allow first request for client2, it should be allowed since it's a separate bucket
-        elapsed = StepVerifier.create(rateLimiter.isAllowed(routeId, clientId2))
-            .assertNext(response -> assertTrue(response.isAllowed(), "First request for client2 should be allowed"))
-            .verifyComplete();
-        assertEquals(0L, elapsed.toSeconds());
+            assertEquals(1, config.size());
+            assertEquals(DEFAULT_CAPACITY, config.get("default").getCapacity());
+            assertEquals(DEFAULT_TOKENS, config.get("default").getTokens());
+            assertEquals(DEFAULT_REFILL_DURATION, config.get("default").getRefillDuration());
+            assertEquals(InMemoryRateLimiter.Config.class, rateLimiter.getConfigClass());
+        }
+
+        @Test
+        void givenServiceWithOverrides_whenConfigured_thenGatewayDefaultsAreNotModified() {
+            rateLimiter.configure(SERVICE, 50, 50, 2);
+
+            assertEquals(new RateLimitConfiguration(50, 50, 2), rateLimiter.serviceConfiguration(SERVICE));
+            assertEquals(new RateLimitConfiguration(DEFAULT_CAPACITY, DEFAULT_TOKENS, DEFAULT_REFILL_DURATION), rateLimiter.defaultConfiguration());
+            assertEquals(DEFAULT_CAPACITY, rateLimiter.newConfig().getCapacity());
+            assertEquals(DEFAULT_TOKENS, rateLimiter.newConfig().getTokens());
+            assertEquals(DEFAULT_REFILL_DURATION, rateLimiter.newConfig().getRefillDuration());
+        }
+
     }
 
-    @Test
-    void testNewConfig() {
-        InMemoryRateLimiter.Config config = rateLimiter.newConfig();
+    @Nested
+    class ServiceConfiguration {
 
-        assertNotNull(config, "Config should not be null");
-        assertEquals(rateLimiter.capacity, config.getCapacity(), "Config capacity should match the rate limiter capacity");
-        assertEquals(rateLimiter.tokens, config.getTokens(), "Config tokens should match the rate limiter tokens");
-        assertEquals(rateLimiter.refillDuration, config.getRefillDuration(), "Config refill duration should match the rate limiter refill duration");
+        @Test
+        void givenServiceWithAllOverrides_whenConfigured_thenOverridesAreUsed() {
+            rateLimiter.configure(SERVICE, 50, 50, 2);
+
+            assertEquals(new RateLimitConfiguration(50, 50, 2), rateLimiter.serviceConfiguration(SERVICE));
+            assertAllowance(SERVICE, CALLER, 50);
+        }
+
+        @Test
+        void givenServiceWithOnlyCapacity_whenConfigured_thenRemainingSettingsFallBackToDefaults() {
+            rateLimiter.configure(SERVICE, 10, null, null);
+
+            assertEquals(new RateLimitConfiguration(10, DEFAULT_TOKENS, DEFAULT_REFILL_DURATION), rateLimiter.serviceConfiguration(SERVICE));
+            assertAllowance(SERVICE, CALLER, 10);
+        }
+
+        @Test
+        void givenServiceWithNonPositiveSettings_whenConfigured_thenDefaultsAreUsed() {
+            rateLimiter.configure(SERVICE, 0, -1, 0);
+
+            assertEquals(new RateLimitConfiguration(DEFAULT_CAPACITY, DEFAULT_TOKENS, DEFAULT_REFILL_DURATION), rateLimiter.serviceConfiguration(SERVICE));
+            assertAllowance(SERVICE, CALLER, DEFAULT_CAPACITY);
+        }
+
+        @Test
+        void givenServicesConfiguredInEitherOrder_whenEffectiveConfigurationIsRead_thenItIsTheSame() {
+            rateLimiter.configure("serviceA", 50, 50, 2);
+            rateLimiter.configure("serviceB", 10, null, null);
+
+            InMemoryRateLimiter reversed = newRateLimiter();
+            reversed.configure("serviceB", 10, null, null);
+            reversed.configure("serviceA", 50, 50, 2);
+
+            assertEquals(rateLimiter.serviceConfiguration("serviceA"), reversed.serviceConfiguration("serviceA"));
+            assertEquals(rateLimiter.serviceConfiguration("serviceB"), reversed.serviceConfiguration("serviceB"));
+            assertEquals(new RateLimitConfiguration(50, 50, 2), reversed.serviceConfiguration("serviceA"));
+            assertEquals(new RateLimitConfiguration(10, DEFAULT_TOKENS, DEFAULT_REFILL_DURATION), reversed.serviceConfiguration("serviceB"));
+        }
+
     }
 
-    @Test
-    void setNonNullParametersTest() {
-        Integer newCapacity = 20;
-        Integer newTokens = 20;
-        Integer newRefillDuration = 2;
-        rateLimiter.setParameters(newCapacity, newTokens, newRefillDuration);
-        assertEquals(newCapacity, rateLimiter.capacity);
-        assertEquals(newTokens, rateLimiter.tokens);
-        assertEquals(newRefillDuration, rateLimiter.refillDuration);
+    @Nested
+    class ServiceIsolation {
+
+        @Test
+        void givenTwoServices_whenTheSameCallerExhaustsOneOfThem_thenTheOtherIsStillAllowed() {
+            rateLimiter.configure("serviceA", 2, null, null);
+            rateLimiter.configure("serviceB", 3, null, null);
+
+            assertAllowance("serviceA", CALLER, 2);
+            assertAllowance("serviceB", CALLER, 3);
+        }
+
+        @Test
+        void givenService_whenDifferentCallersUseIt_thenEachCallerHasItsOwnAllowance() {
+            assertAllowance(SERVICE, "caller1", DEFAULT_CAPACITY);
+
+            assertTrue(isAllowed(SERVICE, "caller2"));
+            assertTrue(isAllowed(SERVICE, "caller2"));
+        }
+
+        @Test
+        void givenService_whenTheAllowanceIsConsumedThroughSeveralRequests_thenItIsShared() {
+            for (int request = 1; request <= DEFAULT_CAPACITY; request++) {
+                assertTrue(isAllowed(SERVICE, CALLER));
+            }
+
+            assertFalse(isAllowed(SERVICE, CALLER));
+        }
+
     }
 
-    @Test
-    void setParametersWithNullValuesTest() {
-        Integer newCapacity = 30;
-        rateLimiter.setParameters(newCapacity, 0, 0);
-        assertEquals(newCapacity, rateLimiter.capacity);
+    @Nested
+    class Reconfiguration {
+
+        @Test
+        void givenServiceWithUnchangedConfiguration_whenConfiguredAgain_thenBucketsArePreserved() {
+            rateLimiter.configure("serviceA", 5, 5, 1);
+            for (int request = 1; request <= 3; request++) {
+                assertTrue(isAllowed("serviceA", CALLER));
+            }
+
+            rateLimiter.configure("serviceA", 5, 5, 1);
+
+            assertTrue(isAllowed("serviceA", CALLER));
+            assertTrue(isAllowed("serviceA", CALLER));
+            assertFalse(isAllowed("serviceA", CALLER));
+        }
+
+        @Test
+        void givenServiceWithChangedConfiguration_whenConfiguredAgain_thenOtherServicesKeepTheirBuckets() {
+            rateLimiter.configure("serviceA", 5, 5, 1);
+            rateLimiter.configure("serviceB", 5, 5, 1);
+            assertTrue(isAllowed("serviceA", CALLER));
+            assertTrue(isAllowed("serviceA", CALLER));
+            assertTrue(isAllowed("serviceB", CALLER));
+
+            rateLimiter.configure("serviceA", 3, 3, 1);
+
+            assertAllowance("serviceA", CALLER, 3);
+            assertAllowance("serviceB", CALLER, DEFAULT_CAPACITY - 1);
+        }
+
+    }
+
+    @Nested
+    class Refilling {
+
+        @Test
+        void givenExhaustedService_whenRefillIntervalElapses_thenAllowanceIsRestored() {
+            assertAllowance(SERVICE, CALLER, DEFAULT_CAPACITY);
+
+            timeMeter.advance(Duration.ofMinutes(DEFAULT_REFILL_DURATION));
+
+            assertAllowance(SERVICE, CALLER, DEFAULT_CAPACITY);
+        }
+
+        @Test
+        void givenServiceWithRefillTokens_whenRefillIntervalElapses_thenOnlyRefillTokensAreRestored() {
+            rateLimiter.configure(SERVICE, 5, 2, 1);
+            assertAllowance(SERVICE, CALLER, 5);
+
+            timeMeter.advance(Duration.ofMinutes(1));
+
+            assertAllowance(SERVICE, CALLER, 2);
+        }
+
+        @Test
+        void givenServiceWithLongerRefillInterval_whenTheShorterIntervalElapses_thenNothingIsRestored() {
+            rateLimiter.configure(SERVICE, 5, 5, 2);
+            assertAllowance(SERVICE, CALLER, 5);
+
+            timeMeter.advance(Duration.ofMinutes(1));
+            assertFalse(isAllowed(SERVICE, CALLER), "Nothing should be refilled before the configured interval");
+
+            timeMeter.advance(Duration.ofMinutes(1));
+            assertAllowance(SERVICE, CALLER, 5);
+        }
+
+        @Test
+        void givenTwoServicesWithDifferentRefillIntervals_whenTimeElapses_thenEachServiceFollowsItsOwnConfiguration() {
+            rateLimiter.configure("serviceA", 5, 5, 1);
+            rateLimiter.configure("serviceB", 5, 5, 2);
+            assertAllowance("serviceA", CALLER, 5);
+            assertAllowance("serviceB", CALLER, 5);
+
+            timeMeter.advance(Duration.ofMinutes(1));
+
+            assertTrue(isAllowed("serviceA", CALLER));
+            assertFalse(isAllowed("serviceB", CALLER));
+        }
+
+    }
+
+    @Nested
+    class Diagnostics {
+
+        @Test
+        void givenAllowedRequest_whenResponseIsRead_thenRemainingAllowanceIsReported() {
+            var response = rateLimiter.isAllowed(SERVICE, CALLER).block();
+
+            assertNotNull(response);
+            assertEquals(String.valueOf(DEFAULT_CAPACITY - 1), response.getHeaders().get("X-RateLimit-Remaining"));
+        }
+
+        @Test
+        void givenCallerKey_whenFingerprinted_thenOnlyShortStableHashIsExposed() {
+            String fingerprint = InMemoryRateLimiter.callerFingerprint(CALLER);
+
+            assertEquals(8, fingerprint.length());
+            assertEquals(fingerprint, InMemoryRateLimiter.callerFingerprint(CALLER));
+            assertNotEquals(fingerprint, InMemoryRateLimiter.callerFingerprint("another caller"));
+            assertFalse(fingerprint.contains(CALLER));
+            assertEquals("-", InMemoryRateLimiter.callerFingerprint(""));
+            assertEquals("-", InMemoryRateLimiter.callerFingerprint(null));
+        }
+        @Test
+        void givenServiceLifecycle_whenEventsHappen_thenDebugTrailDescribesThemWithoutTheCallerKey() {
+            String caller = "secretCallerTokenValue";
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            ch.qos.logback.classic.Logger logger = context.getLogger(InMemoryRateLimiter.class);
+            Level previousLevel = logger.getLevel();
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.setContext(context);
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+            try {
+                rateLimiter.configure(SERVICE, 2, 2, 1);
+                assertAllowance(SERVICE, caller, 2);
+                timeMeter.advance(Duration.ofMinutes(1));
+                assertTrue(isAllowed(SERVICE, caller));
+            } finally {
+                logger.detachAppender(appender);
+                logger.setLevel(previousLevel);
+            }
+
+            List<String> messages = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+            assertTrue(messages.stream().anyMatch(message -> message.contains("is constructed with configuration")), messages.toString());
+            assertTrue(messages.stream().anyMatch(message -> message.contains("created a bucket for caller '")), messages.toString());
+            assertTrue(messages.stream().anyMatch(message -> message.contains("exhausted the bucket of caller '")), messages.toString());
+            assertTrue(messages.stream().anyMatch(message -> message.contains("renewed the bucket of caller '")), messages.toString());
+            assertTrue(messages.stream().noneMatch(message -> message.contains(caller)), "The caller key must never be logged: " + messages);
+        }
+
+    }
+
+    private static final class ManualTimeMeter implements TimeMeter {
+
+        private long nanos;
+
+        @Override
+        public long currentTimeNanos() {
+            return nanos;
+        }
+
+        @Override
+        public boolean isWallClockBased() {
+            return false;
+        }
+
+        private void advance(Duration duration) {
+            nanos += duration.toNanos();
+        }
+
     }
 
 }

@@ -369,6 +369,50 @@ class RouteLocatorTest {
                 }
 
                 @Test
+                void givenServiceWithRateLimiterOverrides_whenGetPostRoutingFilters_thenServiceIdAndOverridesArePassed() {
+                    ServiceInstance serviceInstance = createServiceInstance(null, null, Boolean.TRUE);
+                    Map<String, String> metadata = serviceInstance.getMetadata();
+                    metadata.put("apiml.gateway.rateLimiterCapacity", "50");
+                    metadata.put("apiml.gateway.rateLimiterTokens", "50");
+                    metadata.put("apiml.gateway.rateLimiterRefillDuration", "2");
+
+                    Map<String, String> args = routeLocator.getPostRoutingFilters(serviceInstance, routedService).get(1).getArgs();
+
+                    assertEquals("dummy", args.get("serviceId"));
+                    assertEquals("50", args.get("capacity"));
+                    assertEquals("50", args.get("tokens"));
+                    assertEquals("2", args.get("refillDuration"));
+                }
+
+                @Test
+                void givenServiceWithPartialRateLimiterOverrides_whenGetPostRoutingFilters_thenOnlyProvidedOverridesArePassed() {
+                    ServiceInstance serviceInstance = createServiceInstance(null, null, Boolean.TRUE);
+                    serviceInstance.getMetadata().put("apiml.gateway.rateLimiterCapacity", "10");
+
+                    Map<String, String> args = routeLocator.getPostRoutingFilters(serviceInstance, routedService).get(1).getArgs();
+
+                    assertEquals("dummy", args.get("serviceId"));
+                    assertEquals("10", args.get("capacity"));
+                    assertFalse(args.containsKey("tokens"));
+                    assertFalse(args.containsKey("refillDuration"));
+                }
+
+                @Test
+                void givenServiceEnabledByServiceList_whenGetPostRoutingFilters_thenOnlyServiceIdIsPassed() {
+                    RouteLocator locator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList());
+                    locator.otelDisabled = true;
+                    locator.servicesToLimitRequestRateProperty = Collections.singletonList("dummy");
+                    locator.servicesToDisableRetryProperty = Collections.emptyList();
+                    locator.afterPropertiesSet();
+                    ServiceInstance serviceInstance = createServiceInstance(null, null, null);
+
+                    FilterDefinition filterDefinition = locator.getPostRoutingFilters(serviceInstance, routedService).get(1);
+
+                    assertEquals("InMemoryRateLimiterFilterFactory", filterDefinition.getName());
+                    assertEquals(Collections.singletonMap("serviceId", "dummy"), filterDefinition.getArgs());
+                }
+
+                @Test
                 void givenServiceWithoutAllowingRateLimiter_whenGetPostRoutingFilters_thenDoNotAddInMemoryRateLimiterFilterFactory() {
                     ServiceInstance serviceInstance = createServiceInstance(null, null, null);
                     List<FilterDefinition> filterDefinitions = routeLocator.getPostRoutingFilters(serviceInstance, routedService);
