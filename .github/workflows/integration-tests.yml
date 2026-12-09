@@ -277,7 +277,6 @@ jobs:
                     -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-modulith -Denvironment.modulith=true
                     -Denvironment.infinispan.standalone=true
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
-                    -Dtest.hostname=testrunner
             -   uses: ./.github/actions/dump-jacoco
                 if: always()
                 with:

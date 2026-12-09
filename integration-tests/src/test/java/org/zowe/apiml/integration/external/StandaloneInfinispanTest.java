@@ -23,6 +23,8 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.zowe.apiml.util.SecurityUtils.PASSWORD;
+import static org.zowe.apiml.util.SecurityUtils.USERNAME;
 import static org.zowe.apiml.util.http.HttpRequestUtils.getUriFromGateway;
 import static org.zowe.apiml.util.requests.Endpoints.HEALTH;
 
@@ -38,7 +40,8 @@ class StandaloneInfinispanTest implements TestWithStartedInstances {
 
     @Test
     void reportsHealthyStandaloneCachesWithoutCluster() {
-        given().config(SslContext.clientCertApiml)
+        given().config(SslContext.tlsWithoutCert)
+            .auth().preemptive().basic(USERNAME, PASSWORD)
             .when().get(getUriFromGateway(HEALTH))
             .then().log().ifValidationFails()
             .statusCode(200)
