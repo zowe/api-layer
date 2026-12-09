@@ -76,7 +76,8 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             .exchange()
             .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
             .expectBody()
-            .jsonPath("$.messages[0].messageReason").isEqualTo("Connections limit exceeded.");
+            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
+            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.");
     }
 
     @Test
@@ -91,7 +92,8 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             .exchange()
             .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
             .expectBody()
-            .jsonPath("$.messages[0].messageReason").isEqualTo("Connections limit exceeded.");
+            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
+            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.");
 
         // the second user requires access
         client.get()
