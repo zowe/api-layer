@@ -58,7 +58,6 @@ class MetadataFilterServiceTest {
     private String candidateHealthCheckUrl;
     private String candidateStatusPageUrl;
     private String candidateSecureHealthCheckUrl;
-    private Map<String, String> metadata = new HashMap<>();
 
     @BeforeEach
     void setUp() {
@@ -247,7 +246,7 @@ class MetadataFilterServiceTest {
                 ReflectionTestUtils.setField(metadataFilterService, "isClientAttlsEnabled", false);
                 candidateHomePageUrl = "http://localhost:8080";
 
-                var instance = candidate(metadata);
+                var instance = candidate();
                 assertThrows(MetadataValidationException.class, () -> metadataFilterService.verifyAllowedDomains(instance));
 
                 verify(apimlLogger).log("org.zowe.apiml.common.schemeNotAllowed", "Home Page URL", "http://localhost:8080", "test-instance");

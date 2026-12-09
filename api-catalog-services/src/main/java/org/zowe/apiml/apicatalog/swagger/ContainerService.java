@@ -381,6 +381,9 @@ public class ContainerService {
         }
 
         var container = createNewContainerFromService(id, instances);
+        if (container == null) {
+            return null;
+        }
         calculateContainerServiceValues(container);
         return container;
     }
