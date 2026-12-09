@@ -16,7 +16,6 @@ import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.zowe.apiml.security.common.handler.SuccessfulAccessTokenHandler;
 import org.zowe.apiml.zaas.security.login.Providers;
 import org.zowe.apiml.zaas.security.mapping.AuthenticationMapper;
@@ -40,14 +39,6 @@ import org.zowe.apiml.security.common.error.AuthExceptionHandler;
  */
 @Configuration
 public class ComponentsConfiguration {
-
-    /**
-     * Used for dummy authentication provider
-     */
-    @Bean
-    BCryptPasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder(10);
-    }
 
     /**
      * Service to call generating and validating of passTickets. If JVM contains mainframe's class, it uses it,
