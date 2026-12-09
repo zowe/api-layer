@@ -137,16 +137,9 @@ public class RouteLocator implements RouteDefinitionLocator {
         if (Optional.ofNullable(serviceInstance.getMetadata().get(APPLY_RATE_LIMITER_FILTER))
             .map(Boolean::parseBoolean)
             .orElse(false)) {
-            FilterDefinition rateLimiterFilter = new FilterDefinition();
-            rateLimiterFilter.setName("InMemoryRateLimiterFilterFactory");
-            rateLimiterFilter.addArg("capacity", serviceInstance.getMetadata().get("apiml.gateway.rateLimiterCapacity"));
-            rateLimiterFilter.addArg("tokens", serviceInstance.getMetadata().get("apiml.gateway.rateLimiterTokens"));
-            rateLimiterFilter.addArg("refillDuration", serviceInstance.getMetadata().get("apiml.gateway.rateLimiterRefillDuration"));
-            serviceRelated.add(rateLimiterFilter);
+            serviceRelated.add(getRateLimiterFilter(serviceInstance, serviceInstance.getMetadata()));
         } else if (servicesToLimitRequestRate != null && servicesToLimitRequestRate.contains(serviceInstance.getServiceId().toLowerCase())) {
-            FilterDefinition rateLimiterFilter = new FilterDefinition();
-            rateLimiterFilter.setName("InMemoryRateLimiterFilterFactory");
-            serviceRelated.add(rateLimiterFilter);
+            serviceRelated.add(getRateLimiterFilter(serviceInstance, Collections.emptyMap()));
         }
 
         FilterDefinition pageRedirectionFilter = new FilterDefinition();
@@ -169,6 +162,32 @@ public class RouteLocator implements RouteDefinitionLocator {
             return join(commonNoRetryFilters, serviceRelated);
         } else {
             return join(commonFilters, serviceRelated);
+        }
+    }
+
+    /**
+     * Creates the rate limiter filter of a service. The service ID is always passed, so the filter
+     * and the limiter identify the allowance of the service independently of the requested route.
+     * Only the settings the service actually overrides are passed - the omitted ones are resolved
+     * to the gateway defaults by the filter.
+     *
+     * @param serviceInstance instance of the service the route belongs to
+     * @param metadata        onboarding metadata carrying the overrides, empty for a service enabled by the service list
+     * @return definition of the rate limiter filter
+     */
+    private FilterDefinition getRateLimiterFilter(ServiceInstance serviceInstance, Map<String, String> metadata) {
+        FilterDefinition rateLimiterFilter = new FilterDefinition();
+        rateLimiterFilter.setName("InMemoryRateLimiterFilterFactory");
+        rateLimiterFilter.addArg("serviceId", serviceInstance.getServiceId());
+        addRateLimiterArg(rateLimiterFilter, "capacity", metadata.get(RATE_LIMITER_CAPACITY));
+        addRateLimiterArg(rateLimiterFilter, "tokens", metadata.get(RATE_LIMITER_TOKENS));
+        addRateLimiterArg(rateLimiterFilter, "refillDuration", metadata.get(RATE_LIMITER_REFILL_DURATION));
+        return rateLimiterFilter;
+    }
+
+    private static void addRateLimiterArg(FilterDefinition filterDefinition, String name, String value) {
+        if ((value != null) && !value.isBlank()) {
+            filterDefinition.addArg(name, value);
         }
     }
 

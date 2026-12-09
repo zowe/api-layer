@@ -144,7 +144,7 @@ messages:
 
     - key: org.zowe.apiml.gateway.connectionsLimitApproached
       number: ZWESG429
-      type: ERROR
-      text: "Request was denied access."
-      reason: "Connections limit exceeded."
-      action: "Wait for the number of active connections to decrease before retrying your request."
+      type: INFO
+      text: "Request rate limit exceeded for service '%s' and caller '%s'. The service allows %s request(s) per %s minute(s) and the allowance of the caller is exhausted."
+      reason: "The caller reached the number of requests the service allows within the refill interval."
+      action: "Wait for the refill interval before retrying the request, or increase the rate limit configured for the service."

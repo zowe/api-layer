@@ -13,6 +13,7 @@ package org.zowe.apiml.gateway.filters;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.ratelimit.RateLimiter;
@@ -30,98 +31,184 @@ import reactor.test.StepVerifier;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-public class InMemoryRateLimiterFilterFactoryTest {
+class InMemoryRateLimiterFilterFactoryTest {
+
+    private static final String SERVICE_ID = "serviceA";
+    private static final String CALLER = "callerCookieValue";
 
     private InMemoryRateLimiter rateLimiter;
     private KeyResolver keyResolver;
-    private InMemoryRateLimiterFilterFactory filterFactory;
-    private ServerWebExchange exchange;
-    private GatewayFilterChain chain;
-    private MockServerHttpRequest request;
-    private InMemoryRateLimiterFilterFactory.Config config;
     private MessageService messageService;
-    private ObjectMapper objectMapper;
     private Message message;
+    private ObjectMapper objectMapper;
+    private InMemoryRateLimiterFilterFactory filterFactory;
+    private GatewayFilterChain chain;
 
     @BeforeEach
-    public void setUp() {
+    void setUp() {
         rateLimiter = mock(InMemoryRateLimiter.class);
         keyResolver = mock(KeyResolver.class);
         messageService = mock(MessageService.class);
         message = mock(Message.class);
         objectMapper = mock(ObjectMapper.class);
-        filterFactory = new InMemoryRateLimiterFilterFactory(rateLimiter, keyResolver,objectMapper, messageService);
-        request = MockServerHttpRequest.get("/" + "serviceId").build();
-        exchange = MockServerWebExchange.from(request);
+        filterFactory = new InMemoryRateLimiterFilterFactory(rateLimiter, keyResolver, objectMapper, messageService);
         chain = mock(GatewayFilterChain.class);
-        config = mock(InMemoryRateLimiterFilterFactory.Config.class);
-    }
-
-    @Test
-    public void apply_shouldAllowRequest_whenTokensAreAvailable() {
-        when(keyResolver.resolve(exchange)).thenReturn(Mono.just("testKey"));
-        when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
         when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());
-
-        StepVerifier.create(filterFactory.apply(config).filter(exchange, chain))
-            .expectComplete()
-            .verify();
-        verify(chain, times(1)).filter(exchange);
+        when(rateLimiter.serviceConfiguration(anyString())).thenReturn(new RateLimitConfiguration(10, 5, 2));
     }
 
-    @Test
-    public void apply_shouldReturn429_whenTokensAreExhausted() throws JsonProcessingException {
-        when(messageService.createMessage(anyString(),anyString(),any())).thenReturn(message);
-        when(message.mapToView()).thenReturn(new ApiMessageView());
-        when(objectMapper.writeValueAsBytes(any())).thenReturn("Serialized Message".getBytes());
-        when(keyResolver.resolve(exchange)).thenReturn(Mono.just("testKey"));
-        when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new InMemoryRateLimiter.Response(false, Map.of())));
-
-        StepVerifier.create(filterFactory.apply(config).filter(exchange, chain))
-            .expectComplete()
-            .verify();
-        ServerHttpResponse response = exchange.getResponse();
-        assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
+    private InMemoryRateLimiterFilterFactory.Config config(String serviceId, int capacity, int tokens, int refillDuration) {
+        InMemoryRateLimiterFilterFactory.Config config = new InMemoryRateLimiterFilterFactory.Config();
+        config.setServiceId(serviceId);
+        config.setCapacity(capacity);
+        config.setTokens(tokens);
+        config.setRefillDuration(refillDuration);
+        return config;
     }
 
-    @Test
-    public void apply_shouldReturnError_whenJsonProcessingExceptionIsThrown() throws JsonProcessingException {
-        when(messageService.createMessage(anyString(),anyString(),any())).thenReturn(message);
-        when(message.mapToView()).thenReturn(new ApiMessageView());
-        when(objectMapper.writeValueAsBytes(any())).thenThrow(new JsonProcessingException("Mocked exception") {});
-        when(keyResolver.resolve(exchange)).thenReturn(Mono.just("testKey"));
-        when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new InMemoryRateLimiter.Response(false, Map.of())));
-
-        StepVerifier.create(filterFactory.apply(config).filter(exchange, chain))
-            .expectError(JsonProcessingException.class)
-            .verify();
+    private ServerWebExchange exchange(String path) {
+        return MockServerWebExchange.from(MockServerHttpRequest.get(path).build());
     }
 
-    @Test
-    public void apply_shouldAllowRequest_whenKeyIsNull() {
-        when(keyResolver.resolve(exchange)).thenReturn(Mono.just(""));
-        when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());
+    @Nested
+    class Construction {
 
-        StepVerifier.create(filterFactory.apply(config).filter(exchange, chain))
-            .expectComplete()
-            .verify();
-        verify(chain, times(1)).filter(exchange);
+        @Test
+        void givenServiceConfiguration_whenFilterIsApplied_thenServiceIsConfiguredWithItsOwnSettings() {
+            filterFactory.apply(config(SERVICE_ID, 10, 5, 2));
+
+            verify(rateLimiter, times(1)).configure(SERVICE_ID, 10, 5, 2);
+        }
+
+        @Test
+        void givenServiceConfiguration_whenSeveralRequestsArrive_thenServiceIsConfiguredOnce() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(any())).thenReturn(Mono.just(CALLER));
+            when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+            var filter = filterFactory.apply(config(SERVICE_ID, 10, 5, 2));
+
+            for (int request = 0; request < 3; request++) {
+                filter.filter(exchange, chain).block();
+            }
+
+            verify(rateLimiter, times(1)).configure(SERVICE_ID, 10, 5, 2);
+        }
+
+        @Test
+        void givenRouteWithoutServiceId_whenFilterIsApplied_thenNothingIsConfiguredUpFront() {
+            filterFactory.apply(config(null, 0, 0, 0));
+
+            verify(rateLimiter, never()).configure(anyString(), any(), any(), any());
+        }
+
     }
 
-    @Test
-    public void apply_shouldAllowRequest_whenServiceIdEmpty() {
-        when(keyResolver.resolve(exchange)).thenReturn(Mono.just("testKey"));
-        request = MockServerHttpRequest.get("/").build();
-        exchange = MockServerWebExchange.from(request);
-        when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());
+    @Nested
+    class AllowedRequest {
 
-        StepVerifier.create(filterFactory.apply(config).filter(exchange, chain))
-            .expectComplete()
-            .verify();
-        verify(chain, times(1)).filter(exchange);
+        @Test
+        void givenAvailableTokens_whenRequestArrives_thenRequestIsForwarded() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, times(1)).isAllowed(SERVICE_ID, CALLER);
+        }
+
+        @Test
+        void givenRouteWithoutServiceId_whenRequestArrives_thenGatewayUrlIdentifiesTheService() {
+            var exchange = exchange("/discoverableclient/api");
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(null, 0, 0, 0)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(rateLimiter, times(1)).configure("discoverableclient", 0, 0, 0);
+            verify(rateLimiter, times(1)).isAllowed("discoverableclient", CALLER);
+        }
+
+        @Test
+        void givenRequestWithoutCallerKey_whenRequestArrives_thenRequestIsForwardedWithoutLimiting() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(""));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, never()).isAllowed(anyString(), anyString());
+        }
+
+        @Test
+        void givenRequestWithoutServiceInPath_whenRequestArrives_thenRequestIsForwarded() {
+            var exchange = exchange("/");
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, never()).isAllowed(anyString(), anyString());
+        }
+
+    }
+
+    @Nested
+    class RejectedRequest {
+
+        @Test
+        void givenExhaustedAllowance_whenRequestArrives_thenRequestIsRejectedWithMessageIdentifyingServiceAndCaller() throws JsonProcessingException {
+            var exchange = exchange("/serviceA/api");
+            when(messageService.createMessage(anyString(), any(), any(), any(), any())).thenReturn(message);
+            when(message.mapToView()).thenReturn(new ApiMessageView());
+            when(objectMapper.writeValueAsBytes(any())).thenReturn("Serialized Message".getBytes());
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(false, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            ServerHttpResponse response = exchange.getResponse();
+            assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.getStatusCode());
+
+            verify(messageService).createMessage(
+                eq("org.zowe.apiml.gateway.connectionsLimitApproached"),
+                eq(SERVICE_ID),
+                eq(InMemoryRateLimiter.callerFingerprint(CALLER)),
+                eq("10"),
+                eq("2")
+            );
+        }
+
+        @Test
+        void givenUnserializableMessage_whenRequestIsRejected_thenErrorIsPropagated() throws JsonProcessingException {
+            var exchange = exchange("/serviceA/api");
+            when(messageService.createMessage(anyString(), any(), any(), any(), any())).thenReturn(message);
+            when(message.mapToView()).thenReturn(new ApiMessageView());
+            when(objectMapper.writeValueAsBytes(any())).thenThrow(new JsonProcessingException("Mocked exception") {});
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(false, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectError(JsonProcessingException.class)
+                .verify();
+        }
+
     }
 
 }
-
