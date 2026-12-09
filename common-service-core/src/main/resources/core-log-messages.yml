@@ -241,8 +241,8 @@ messages:
     - key: org.zowe.apiml.common.internalRequestError
       number: ZWEAM701
       type: ERROR
-      text: "The request to the URL '%s' has failed: %s caused by: %s"
+      text: "The request to '%s' failed with an internal server error. See the server logs for details."
       reason: "The request failed because of an internal error."
-      action: "Refer to specific exception details for troubleshooting. Create an issue with this message."
+      action: "Refer to specific exception details in the server logs for troubleshooting. Create an issue with this message."
 
     # Legacy messages
