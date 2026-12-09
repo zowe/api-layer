@@ -26,6 +26,20 @@ div.content-description-container > div > div:nth-child(2) > div {
     margin-top: 14px;
 }
 
+.deprecation-warning {
+    margin-top: 14px;
+    margin-right: 55px;
+    padding: 10px 14px;
+    border-left: 4px solid #B35000;
+    background: #FDF3E7;
+    border-radius: 3px;
+}
+
+.deprecation-warning > p {
+    color: #6B3000;
+    font-weight: 600;
+}
+
 .apiInfo-item label, .swagger-ui .apiInfo-item span {
     display: inline;
     font-size: 13px;

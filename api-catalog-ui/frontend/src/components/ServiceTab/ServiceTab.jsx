@@ -9,11 +9,12 @@
  */
 
 import { Button, Link, MenuItem, Select, Tooltip, Typography } from '@material-ui/core';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import SwaggerContainer from '../Swagger/SwaggerContainer';
 import ServiceVersionDiffContainer from '../ServiceVersionDiff/ServiceVersionDiffContainer';
 import GraphQLUIApiml from "../GraphQL/GraphQLUIApiml";
+import countDeprecatedOperations from '../../utils/deprecation';
 
 function ServiceTab({service}) {
 
@@ -117,6 +118,22 @@ function ServiceTab({service}) {
     const message = 'The API documentation was retrieved but could not be displayed.';
     const sso = service.ssoAllInstances ? 'supported' : 'not supported';
 
+    // service.apiDoc holds the default version only, so the warning is suppressed while another
+    // version - or the version diff - is on screen, where the counts would not describe what is shown.
+    const deprecation = useMemo(() => countDeprecatedOperations(service?.apiDoc), [service?.apiDoc]);
+    const showsDefaultVersion = selectedVersion === null || selectedVersion === service.defaultApiVersion;
+    const deprecationWarning = () => {
+        if (!showsDefaultVersion || !deprecation?.deprecated) {
+            return null;
+        }
+        const { deprecated, total } = deprecation;
+        const operations = deprecated === 1 ? 'operation is' : 'operations are';
+        return deprecated === total
+            ? `All ${total} ${operations} deprecated in this API version. Check the documentation of the service for a replacement.`
+            : `${deprecated} of ${total} ${operations} deprecated in this API version.`;
+    };
+    const deprecationMessage = deprecationWarning();
+
     return (
         <>
 
@@ -152,6 +169,13 @@ function ServiceTab({service}) {
                                     </Tooltip>
                                 )}
                             </>
+                        )}
+                        {deprecationMessage && (
+                            <div className="deprecation-warning" data-testid="deprecation-warning" role="status">
+                                <Typography id="deprecation-warning-text" variant="subtitle2">
+                                    {deprecationMessage}
+                                </Typography>
+                            </div>
                         )}
                         <div className="apiInfo-item">
                             <Tooltip

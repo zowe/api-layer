@@ -148,4 +148,42 @@ describe('>>> ServiceTab component tests', () => {
         expect(ServiceVersionDiffContainer).toHaveBeenCalled()
     });
 
+    const renderWithOperations = (operations) =>
+        renderWithProviders(
+            <ServiceTab
+                service={{...service, apiDoc: JSON.stringify({paths: {'/auth/login': operations}})}}
+            />
+        );
+
+    it('should warn how many operations of the API version are deprecated', () => {
+        renderWithOperations({post: {deprecated: true}, get: {}});
+
+        expect(screen.getByTestId('deprecation-warning')).toHaveTextContent(
+            '1 of 2 operation is deprecated in this API version.'
+        );
+    });
+
+    it('should point to the service documentation when the whole API version is deprecated', () => {
+        renderWithOperations({post: {deprecated: true}, get: {deprecated: true}});
+
+        expect(screen.getByTestId('deprecation-warning')).toHaveTextContent(
+            'All 2 operations are deprecated in this API version. Check the documentation of the service for a replacement.'
+        );
+    });
+
+    it('should not warn when no operation is deprecated', () => {
+        renderWithOperations({post: {}, get: {}});
+
+        expect(screen.queryByTestId('deprecation-warning')).not.toBeInTheDocument();
+    });
+
+    it('should not warn when the API document does not describe the version on screen', async () => {
+        renderWithOperations({post: {deprecated: true}, get: {}});
+        expect(screen.getByTestId('deprecation-warning')).toBeInTheDocument();
+
+        await userEvent.click(screen.getByTestId('diff-button'));
+
+        expect(screen.queryByTestId('deprecation-warning')).not.toBeInTheDocument();
+    });
+
 });
