@@ -22,12 +22,21 @@
 
 #wizard-navigation {
     min-height: 20em;
-    margin-left: auto;
+    flex: 0 0 auto;
 }
 
 #wizard-navigation > div {
-    margin-left: -20px;
-    max-height: 21em;
+    max-height: none;
+}
+
+/* The longest label is "DISCOVERY SERVICE URL": give the column room rather than letting it
+   overflow the dialog, and keep the labels readable instead of clipped. */
+#wizard-navigation .MuiTab-wrapper,
+#wizard-navigation .MuiTab-root {
+    align-items: flex-end;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .yamlContainer {
@@ -172,4 +181,19 @@ label.MuiFormLabel-root.MuiInputLabel-root.MuiInputLabel-formControl.MuiInputLab
 
 #yaml-file-text {
     color: rgba(0, 0, 0, 0.85);
+}
+
+/* Wizard field: the question is a sentence, so it is a real label above the input rather than a
+   notch cut into the outlined border. Keeps the text readable and the border unbroken. */
+.wizardField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wizardFieldLabel {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: rgba(0, 0, 0, 0.7);
 }

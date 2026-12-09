@@ -407,11 +407,11 @@ export default class WizardDialog extends Component {
 
     render() {
         const { wizardIsOpen, enablerName, selectedCategory, navsObj, updateUploadedYamlTitle } = this.props;
-        const size = selectedCategory === Object.keys(navsObj).length ? 'large' : 'medium';
+        const maxWidth = selectedCategory === Object.keys(navsObj).length ? 'lg' : 'md';
         const disable = selectedCategory !== Object.keys(navsObj).length;
         return (
             <div className="dialog">
-                <Dialog id="wizard-dialog" open={wizardIsOpen} size={size}>
+                <Dialog id="wizard-dialog" open={wizardIsOpen} maxWidth={maxWidth} fullWidth scroll="paper">
                     <DialogTitle>Onboard a New API Using {enablerName}</DialogTitle>
                     <DialogContent>
                         <DialogContentText>

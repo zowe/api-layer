@@ -2995,9 +2995,5 @@ html.w-mod-js *[data-ix="doc-load-hidden"] {
     }
 }
 
-@media only screen and (max-width: 600px) {
-    .header {
-        width: max-content;
-    }
-}
+
 

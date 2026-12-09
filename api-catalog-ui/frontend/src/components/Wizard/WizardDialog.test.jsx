@@ -188,7 +188,7 @@ describe('>>> WizardDialog tests', () => {
         );
         const instance = wrapper.instance();
         instance.nextSave();
-        expect(wrapper.find({ size: 'large' })).toExist();
+        expect(wrapper.find({ maxWidth: 'lg' })).toExist();
     });
     it('should invoke nextCategory on clicking "Next"', () => {
         const nextWizardCategory = jest.fn();
