@@ -55,7 +55,7 @@ const epicMiddleware = createEpicMiddleware({
 
 const composeEnhancers = compose;
 const middlewares = [epicMiddleware, thunk, reduxCatch(errorHandler)];
-if (typeof process !== 'undefined' && process?.env?.NODE_ENV !== 'production') {
+if (!import.meta.env.PROD) {
     middlewares.push(logger);
 }
 const persistedReducer = persistReducer(persistConfig, rootReducer);

@@ -11,7 +11,7 @@
 import * as log from 'loglevel';
 import { of, throwError, timer } from 'rxjs';
 import { ofType } from 'redux-observable';
-import { catchError, debounceTime, exhaustMap, map, mergeMap, retryWhen, takeUntil } from 'rxjs/operators';
+import { catchError, debounceTime, exhaustMap, map, mergeMap, retryWhen, switchMap, takeUntil } from 'rxjs/operators';
 import {
     FETCH_TILES_REQUEST,
     FETCH_TILES_STOP,
@@ -87,7 +87,7 @@ function getServiceUrl(action) {
 function shouldTerminate(error) {
     let terminate = terminatingStatusCodes.find((e) => e === error.status);
     if (terminate) {
-        if (error.response.messages !== undefined) {
+        if (error.response?.messages !== undefined) {
             const apiError = error.response.messages[0];
             if (apiError !== null && apiError !== undefined && apiError.messageNumber !== undefined) {
                 // if this APIM message number is in the response, then override the terminate flag
@@ -131,7 +131,7 @@ const createFetchTilesEpic =
         action$.pipe(
             ofType(fetchActionType),
             debounceTime(getDebounce(), scheduler),
-            mergeMap((action) =>
+            switchMap((action) =>
                 timer(0, getUpdatePeriod(), scheduler).pipe(
                     exhaustMap(() =>
                         ajax({
@@ -148,7 +148,7 @@ const createFetchTilesEpic =
                                 const { response } = ajaxResponse;
                                 if (response === null || response.length === 0) {
                                     return fetchFailedAction(
-                                        action.payload.length > 0
+                                        action.payload?.length > 0
                                             ? new Error(
                                                   `Could not retrieve details for ID: ${action.payload}`
                                               )

@@ -31,12 +31,16 @@ function DetailPage({
                         serviceLoading,
                         fetchServiceError,
                         fetchTilesStart,
+                        fetchTilesStop,
                     }) {
     const [error, setError] = useState(null);
     const serviceId = useParams();
 
     useEffect(() => {
         fetchTilesStart();
+        return () => {
+            fetchTilesStop();
+        };
     }, []);
     useEffect(() => {
         if (!serviceId || !serviceId['*']) {
@@ -44,7 +48,6 @@ function DetailPage({
             return;
         }
 
-        console.log("Fetching service with ID:", serviceId['*']);
         fetchNewService(serviceId['*']);
 
         if (fetchServiceError) {
@@ -54,7 +57,6 @@ function DetailPage({
         }
 
         return () => {
-            console.log("Cleaning up service fetch");
             fetchServiceStop();
         };
     }, [serviceId['*']]);

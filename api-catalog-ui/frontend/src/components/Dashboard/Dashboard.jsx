@@ -54,6 +54,7 @@ function Dashboard({
         clearService();
         fetchTilesStart();
         return function cleanup () {
+            fetchTilesStop();
             clear();
         }
     }, [authentication.user, navigate]);
@@ -149,7 +150,7 @@ function Dashboard({
                                             .map((tile) => (
                                                 <Tile
                                                     service={service}
-                                                    key={service}
+                                                    key={service.serviceId}
                                                     tile={tile}
                                                     selectService={selectService}
                                                     fetchTilesStart={fetchTilesStart}

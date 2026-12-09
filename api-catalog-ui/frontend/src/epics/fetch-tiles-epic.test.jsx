@@ -191,3 +191,49 @@ test('it when retries then no response', () => {
     ts.expectObservable(actual).toBe(marbles2, values);
     ts.flush();
 });
+
+test('it should keep only one poller when the request action is dispatched again', () => {
+    // Regression: the epic used mergeMap, so every FETCH_TILES_REQUEST started another 30s
+    // poller and only FETCH_TILES_STOP tore one down. Navigating dashboard -> detail -> dashboard
+    // left pollers running for the life of the tab, multiplying the load on the gateway.
+    // With switchMap a new request supersedes the previous poller, so one tick stays one fetch.
+    const values = {
+        a: fetchTilesStart(''),
+        c: fetchTilesStop(),
+    };
+
+    const ts = createTestScheduler(deepEquals);
+    const dependencies = {
+        ajax: jest.fn(() => of(ajaxResponse)),
+        scheduler: ts,
+    };
+
+    // Two requests 1ms apart (inside the 300ms debounce window the epic applies), then stop.
+    const source = new ActionsObservable(ts.createColdObservable('ac|', values));
+    const actual = fetchTilesPollingEpic(source, null, dependencies);
+    actual.subscribe({ next: () => {} });
+    ts.flush();
+
+    // mergeMap would have left a second poller alive and kept fetching after the stop action.
+    expect(dependencies.ajax).toHaveBeenCalledTimes(1);
+});
+
+test('it should not crash when the catalog is empty and no payload was given', () => {
+    // Regression: the gateway answers 204 with an empty body when nothing is onboarded. The epic
+    // read action.payload.length, but the dashboard dispatches fetchTilesStart() with no payload,
+    // so this threw a TypeError above retryWhen and turned a legitimate empty catalog into a
+    // 55-second retry storm followed by a generic failure.
+    const ts = createTestScheduler(deepEquals);
+    const dependencies = {
+        ajax: jest.fn(() => of({ response: [] })),
+        scheduler: ts,
+    };
+
+    const source = new ActionsObservable(ts.createColdObservable('a|', { a: fetchTilesStart() }));
+    const actual = fetchTilesPollingEpic(source, null, dependencies);
+
+    let emitted = null;
+    actual.subscribe({ next: (action) => { emitted = action; } });
+    expect(() => ts.flush()).not.toThrow();
+    expect(emitted?.type).toBe(fetchTilesFailed(new Error('x')).type);
+});
