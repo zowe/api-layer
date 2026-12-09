@@ -12,7 +12,6 @@ package org.zowe.apiml.product.eureka.web;
 
 import ch.qos.logback.core.util.IpAddressMatcher;
 import com.google.common.base.Objects;
-import com.netflix.appinfo.InstanceInfo;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +34,11 @@ public class MetadataValidator {
     private static final String ORG_ZOWE_APIML_COMMON_URL_NOT_ALLOWED = "org.zowe.apiml.common.urlNotAllowed";
     private static final String ORG_ZOWE_APIML_COMMON_SCHEME_NOT_ALLOWED = "org.zowe.apiml.common.schemeNotAllowed";
 
-    private final InstanceInfo instanceInfo;
+    /**
+     * Used only for log and error messages. Kept as a plain id rather than a registry-specific instance type so
+     * the validator works for both the registry model and Spring Cloud's ServiceInstance.
+     */
+    private final String instanceId;
 
     private final ApimlLogger apimlLogger;
 
@@ -65,12 +68,12 @@ public class MetadataValidator {
         boolean isValid = true;
 
         if (!isAllowedDomain(input, validatePort)) {
-            apimlLogger.log(ORG_ZOWE_APIML_COMMON_URL_NOT_ALLOWED, label, input, instanceInfo.getInstanceId());
+            apimlLogger.log(ORG_ZOWE_APIML_COMMON_URL_NOT_ALLOWED, label, input, instanceId);
             isValid = false;
         }
 
         if (!isAllowedScheme(input)) {
-            apimlLogger.log(ORG_ZOWE_APIML_COMMON_SCHEME_NOT_ALLOWED, label, input, instanceInfo.getInstanceId());
+            apimlLogger.log(ORG_ZOWE_APIML_COMMON_SCHEME_NOT_ALLOWED, label, input, instanceId);
             isValid = false;
         }
 
@@ -187,7 +190,7 @@ public class MetadataValidator {
         if ("*".equals(allowedDomainPort) || Objects.equal(port, allowedDomainPort)) {
             return true;
         }
-        log.debug("Port {} from instance {} in input value {} does not match port {}", port, instanceInfo != null ? instanceInfo.getInstanceId() : "", input, allowedDomainPort);
+        log.debug("Port {} from instance {} in input value {} does not match port {}", port, instanceId != null ? instanceId : "", input, allowedDomainPort);
         return false;
     }
 

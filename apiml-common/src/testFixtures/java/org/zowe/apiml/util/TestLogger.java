@@ -23,16 +23,15 @@ public class TestLogger extends AppenderBase<ILoggingEvent> implements Recorder<
 
     private static AtomicReference<TestLogger> lastInstance = new AtomicReference<>();
 
-    private boolean listening;
-    private List<ILoggingEvent> records;
+    /**
+     * Recording state is static on purpose. Spring Boot re-initialises the logging system when a test context
+     * starts, which makes Logback instantiate a second appender of this class; per-instance state would leave that
+     * new appender with a stale copy of the flag and silently drop every event logged from then on.
+     */
+    private static final List<ILoggingEvent> records = new CopyOnWriteArrayList<>();
+    private static volatile boolean listening;
 
     public TestLogger() {
-        if (lastInstance.get() != null) {
-            listening = lastInstance.get().listening;
-            records = lastInstance.get().records;
-        } else {
-            records = new CopyOnWriteArrayList<>();
-        }
         lastInstance.set(this);
     }
 
@@ -44,9 +43,11 @@ public class TestLogger extends AppenderBase<ILoggingEvent> implements Recorder<
     }
 
     public static Recorder<ILoggingEvent> getHandler() {
-        return lastInstance.getAndUpdate(
-            x -> x == null ? new TestLogger() : x
-        );
+        var current = lastInstance.get();
+        if (current == null) {
+            current = new TestLogger();
+        }
+        return current;
     }
 
     @Override

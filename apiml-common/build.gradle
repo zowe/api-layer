@@ -3,11 +3,15 @@ plugins {
 }
 
 dependencies {
+    // Previously arrived transitively through spring-cloud-starter-netflix-eureka-client. Declared explicitly
+    // now that the starter is gone, so this module states what it actually uses.
+    implementation libs.spring.cloud.commons
+    implementation libs.http.client5
+    api project(':apiml-registry')
     api project(':apiml-utility')
 
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.webmvc
-    implementation libs.spring.cloud.starter.eureka.client
     implementation libs.spring.boot.jackson2
     implementation libs.opentelemetry.spring.boot.starter
     implementation libs.opentelemetry.exporter.sender.okhttp
@@ -15,9 +19,6 @@ dependencies {
     implementation libs.guava
 
     compileOnly libs.netty.reactor.http
-    implementation libs.eureka.core
-
-    implementation libs.archaius.core // Spring Cloud Netflix 5.0.x excludes archaius-core; eureka-core still needs it.
 
     implementation libs.apache.commons.lang3
     implementation libs.janino

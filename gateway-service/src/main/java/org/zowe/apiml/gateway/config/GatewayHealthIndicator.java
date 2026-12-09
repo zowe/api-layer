@@ -31,7 +31,7 @@ import static org.springframework.boot.health.contributor.Status.UP;
 
 /**
  * Gateway health information (/application/health)
- * This class contributes Gateway's information to {@link org.springframework.cloud.netflix.eureka.EurekaHealthCheckHandler}
+ * This class contributes Gateway's information to {@link org.zowe.apiml.registry.client.spring.HealthStatusSource}
  *
  */
 @Component

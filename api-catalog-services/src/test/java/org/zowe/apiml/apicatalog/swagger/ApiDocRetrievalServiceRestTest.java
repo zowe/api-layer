@@ -20,7 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.cloud.netflix.eureka.EurekaServiceInstance;
+import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -77,7 +77,7 @@ class ApiDocRetrievalServiceRestTest {
         @Mock
         private ApiInfo apiInfo;
         @Mock
-        private EurekaServiceInstance instance;
+        private ServiceInstance instance;
         @Mock
         private ClientResponse clientResponse;
 
