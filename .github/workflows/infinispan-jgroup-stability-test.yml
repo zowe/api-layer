@@ -2,7 +2,7 @@ name: Stability Test for Infinispan JGroups
 
 on:
     pull_request:
-        branches: [ v3.x.x ]
+        branches: [ v3.x.x, v4.x.x ]
         paths-ignore:
             - '**.md'
     workflow_dispatch:
