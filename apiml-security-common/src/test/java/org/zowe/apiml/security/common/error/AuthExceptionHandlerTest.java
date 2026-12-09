@@ -244,6 +244,22 @@ class AuthExceptionHandlerTest {
         verify(function).accept(message.mapToView(), HttpStatus.BAD_REQUEST);
     }
 
+    @Test
+    void testAuthenticationFailure_whenOccurUnexpectedExceptionInModulith() throws ServletException {
+        AuthExceptionHandler modulithHandler = new AuthExceptionHandler(
+            messageService, objectMapper, ApplicationInfo.builder().isModulith(true).build());
+
+        modulithHandler.handleException(
+            httpServletRequest.getRequestURI(),
+            function, addHeader,
+            new RuntimeException("unexpectedException"));
+
+        Message message = messageService.createMessage(
+            "org.zowe.apiml.common.internalRequestError", httpServletRequest.getRequestURI());
+
+        verify(function).accept(message.mapToView(), HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
     @TestConfiguration
     static class ContextConfiguration {
 
