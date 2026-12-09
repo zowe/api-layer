@@ -147,14 +147,16 @@ public class StaticServicesRegistrationService implements StaticServicesRegistra
         return definition.toBuilder().metadata(metadata).build();
     }
 
-    void register(StaticRegistrationResult result, ServiceInstance instanceInfo) {
+    boolean register(StaticRegistrationResult result, ServiceInstance instanceInfo) {
         try {
             // STATIC gives it a permanent lease and keeps it out of the renew-threshold accounting; the Eureka
             // implementation needed registerStatically() plus a ThreadLocal correction to achieve the same.
             registry.register(instanceInfo, RegistrationKind.STATIC);
+            return true;
         } catch (Exception e) {
             final Message msg = apimlLog.log("org.zowe.apiml.discovery.staticDefinitionRegistration", staticApiDefinitionsDirectories, getAllMessages(e));
             result.getErrors().add(msg);
+            return false;
         }
     }
 
@@ -174,9 +176,12 @@ public class StaticServicesRegistrationService implements StaticServicesRegistra
             // register static services
             for (ServiceInstance definition : result.getInstances()) {
                 var instanceInfo = applyServiceOverrides(definition);
-                result.getRegisteredServices().add(instanceInfo.instanceId());
-                staticInstances.add(instanceInfo);
-                register(result, instanceInfo);
+                // Bookkeeping only for instances the registry actually accepted: a rejected registration must not
+                // be reported as registered, or a later reload would keep it alive.
+                if (register(result, instanceInfo)) {
+                    result.getRegisteredServices().add(instanceInfo.instanceId());
+                    staticInstances.add(instanceInfo);
+                }
             }
         } catch (Exception e) {
             final Message msg = apimlLog.log("org.zowe.apiml.discovery.staticDefinitionUnexpectedError", staticApiDefinitionsDirectories, e.getMessage());

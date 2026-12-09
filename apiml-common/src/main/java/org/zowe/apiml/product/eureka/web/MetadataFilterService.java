@@ -220,7 +220,7 @@ public class MetadataFilterService implements InitializingBean {
             ipAddr = IPAddressUtil.getIpAddress(candidate.hostName());
         }
 
-        var hostWithPort = candidate.port() > 0 ? candidate.hostName() + ":" + candidate.port() : candidate.hostName();
+        var hostWithPort = candidate.hostName() + ":" + candidate.port();
         if (!validator.validateEntry(INSTANCE_HOSTNAME, hostWithPort, true)) {
             result.set(false);
         }

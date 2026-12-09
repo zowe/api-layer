@@ -14,6 +14,7 @@ import com.netflix.appinfo.DataCenterInfo;
 import com.netflix.appinfo.InstanceInfo;
 import com.netflix.appinfo.MyDataCenterInfo;
 import com.netflix.discovery.converters.EurekaJacksonCodec;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -59,7 +60,7 @@ class MetadataValidationFilterTest extends DiscoveryFunctionalTest {
     class GivenOnboarding {
 
         @Test
-        void whenInvalidMetadata_thenBlockWithMessage() {
+        void whenInvalidMetadata_thenBlockWithMessage() throws Exception {
             var serviceId = "MOCKSERVICE";
             Map<String, String> metadata = new HashMap<>();
             metadata.put("apiml.apiInfo.0.swaggerUrl", "https://not-allowed.example.org/api-doc");
@@ -88,9 +89,12 @@ class MetadataValidationFilterTest extends DiscoveryFunctionalTest {
                 .log().all()
                 .statusCode(SC_BAD_REQUEST).and().extract().body().asString();
 
-            assertEquals("""
-                {"messages":[{"messageType":"WARNING","messageNumber":"ZWEAM604W","messageContent":"Invalid metadata found in registration","messageAction":"Validate URL / IP Address against the allowed domains configuration.","messageReason":"The URL / IP Address is not allowed","messageKey":"org.zowe.apiml.common.metadataNotAllowedInRegistration"}]}
-                """.trim(), responseBody);
+            // Compared as JSON, not as text: the key order of a JSON object is not part of the contract.
+            assertEquals(
+                new ObjectMapper().readTree("""
+                    {"messages":[{"messageType":"WARNING","messageNumber":"ZWEAM604W","messageContent":"Invalid metadata found in registration","messageAction":"Validate URL / IP Address against the allowed domains configuration.","messageReason":"The URL / IP Address is not allowed","messageKey":"org.zowe.apiml.common.metadataNotAllowedInRegistration"}]}
+                    """.trim()),
+                new ObjectMapper().readTree(responseBody));
 
             given()
                 .config(SslContext.clientCertApiml)
