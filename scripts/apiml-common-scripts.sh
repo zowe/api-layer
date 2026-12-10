@@ -202,10 +202,14 @@ extract_between() {
 
 get_enabled_protocol() {
     target=$1
-    get_enabled_protocol_limit "${target}" "min" "TLSv1.2"
-    enabled_protocols_min=${enabled_protocol_limit}
     get_enabled_protocol_limit "${target}" "max" "TLSv1.3"
     enabled_protocols_max=${enabled_protocol_limit}
+    default_min="TLSv1.3"
+    if [ "$enabled_protocols_max" = "TLSv1.2" ]; then
+        default_min="TLSv1.2"
+    fi
+    get_enabled_protocol_limit "${target}" "min" "$default_min"
+    enabled_protocols_min=${enabled_protocol_limit}
 
     if [ "${enabled_protocols_min:-}" = "${enabled_protocols_max:-}" ]; then
         result="${enabled_protocols_max:-}"

@@ -68,6 +68,8 @@ public class ConnectionUtil {
             builder.keyManager(keyManagerFactory);
         }
 
+        builder.protocols(config.getSupportedProtocols());
+
         if (!isHostnameVerificationEnabled(config)) {
             log.debug("ConnectionUtil.getSslContext - NONSTRICT mode: disabling endpointIdentificationAlgorithm");
             builder.endpointIdentificationAlgorithm(null);

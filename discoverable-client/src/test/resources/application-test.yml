@@ -1,5 +1,7 @@
 apiml:
     service:
+        ssl:
+            enabled-protocols: TLSv1.2,TLSv1.3
         serviceIpAddress: 127.0.0.1
         apiInfo:
             -   apiId: zowe.apiml.discoverableclient
