@@ -30,6 +30,10 @@ import { sendError } from './actions/error-actions';
 import Spinner from './components/Spinner/Spinner';
 import { AsyncAppContainer } from './components/App/AsyncModules';
 
+// Statically, unlike the rest of the styles below: these are custom properties that every other stylesheet
+// reads, so they have to be in the entry bundle and in place before anything paints.
+import './styles/tokens.css';
+
 import('./index.css');
 
 function errorHandler(error, getState, lastAction, dispatch) {

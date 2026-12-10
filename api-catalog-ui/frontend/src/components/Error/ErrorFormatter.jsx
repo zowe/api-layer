@@ -10,8 +10,8 @@
 import {Typography} from '@material-ui/core';
 import htmr from 'htmr';
 
-const colorDanger = '#de1b1b';
-const colorWarning = '#ad5f00';
+const colorDanger = 'var(--apiml-danger)';
+const colorWarning = 'var(--apiml-warning)';
 
 function extractAjaxError(error) {
     if (error.response !== undefined && error.response !== null && error.response.messages !== undefined) {

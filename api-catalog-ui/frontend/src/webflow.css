@@ -213,7 +213,7 @@ html {
 body {
     margin: 0;
     min-height: 100%;
-    background-color: #efefef;
+    background-color: var(--apiml-surface-muted);
     font-family: Arial, sans-serif;
     font-size: 14px;
     line-height: 20px;
@@ -335,7 +335,7 @@ label {
    Start of custom Webflow CSS
    ========================================================================== */
 body {
-    background-color: #efefef;
+    background-color: var(--apiml-surface-muted);
     font-family: Montserrat, sans-serif;
     color: #000;
     font-size: 100%;
@@ -347,7 +347,7 @@ body {
     min-height: 75vh;
     padding: 35px 24px;
     padding-left: 0;
-    background-color: #efefef;
+    background-color: var(--apiml-surface-muted);
     background-position: 100% 0px;
     background-size: 60%;
     background-repeat: no-repeat;
@@ -365,7 +365,7 @@ body {
     display: flex;
     padding: 25px 10px;
     border-bottom: 1px solid rgba(0, 0, 0, .1);
-    background-color: #fff;
+    background-color: var(--apiml-surface);
 }
 
 .filtering-container {
@@ -426,7 +426,7 @@ body {
     -ms-flex: 0 0 auto;
     flex: 0 0 auto;
     border-radius: 5px;
-    background-color: #fff;
+    background-color: var(--apiml-surface);
     -webkit-transition: background-color 150ms ease-in, color 200ms ease;
     transition: background-color 150ms ease-in, color 200ms ease;
     color: rgba(0, 0, 0, .8);
@@ -437,7 +437,7 @@ body {
 }
 
 .button:hover {
-    background-color: #fff;
+    background-color: var(--apiml-surface);
     color: #ff4363;
 }
 
@@ -450,7 +450,7 @@ body {
     height: 194px;
     padding: 16px 16px 24px;
     border-radius: 3px;
-    background-color: #fff;
+    background-color: var(--apiml-surface);
     box-shadow: 3px 3px 8px 0 rgba(0, 0, 0, .2), 0 1px 4px 0 rgba(0, 0, 0, .2);
 }
 
@@ -464,7 +464,7 @@ body {
     display: none;
     padding: 5px 10px;
     border-radius: 5px;
-    background-color: #efefef;
+    background-color: var(--apiml-surface-muted);
     font-size: 12px;
     text-transform: capitalize;
 }
@@ -482,7 +482,7 @@ body {
     -webkit-align-items: flex-start;
     -ms-flex-align: start;
     align-items: flex-start;
-    color: #fff;
+    color: var(--apiml-surface);
 }
 
 .header {
@@ -496,7 +496,7 @@ body {
     -webkit-justify-content: space-between;
     -ms-flex-pack: justify;
     justify-content: space-between;
-    background-color: #1d5bbf;
+    background-color: var(--apiml-accent);
 }
 
 .product-name {
@@ -547,7 +547,7 @@ body {
 
 .body {
     font-family: 'Open Sans', sans-serif;
-    color: #efefef;
+    color: var(--apiml-surface-muted);
 }
 
 .api-title-container {
@@ -561,7 +561,7 @@ body {
 }
 
 .text-block-4 {
-    color: #58606e;
+    color: var(--apiml-text-muted);
     font-size: 22px;
     font-weight: 700;
 }
@@ -589,7 +589,7 @@ body {
     -ms-flex-align: center;
     align-items: center;
     box-shadow: 0 0 5px 0 #dde3ed;
-    color: #fff;
+    color: var(--apiml-surface);
 }
 
 @media (max-width: 991px) {

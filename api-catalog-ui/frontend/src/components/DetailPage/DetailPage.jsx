@@ -96,7 +96,7 @@ function DetailPage({
                         <br/>
                         <br/>
                         <Typography
-                            style={{color: '#de1b1b'}}
+                            style={{color: 'var(--apiml-danger)'}}
                             data-testid="detail-page-error"
                             variant="subtitle2"
                         >

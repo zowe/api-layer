@@ -62,10 +62,10 @@ function ServiceTab({service}) {
                     selectedVersion === null &&
                     (service.defaultApiVersion === version || service.apiVersions.length === 1)
                 ) {
-                    tabStyle = { backgroundColor: '#fff' };
+                    tabStyle = { backgroundColor: 'var(--apiml-surface)' };
                 }
                 if (selectedVersion === version) {
-                    tabStyle = { backgroundColor: '#fff' };
+                    tabStyle = { backgroundColor: 'var(--apiml-surface)' };
                 }
                 return (
                     <MenuItem
@@ -237,7 +237,7 @@ function ServiceTab({service}) {
                             <Select
                                 displayEmpty
                                 id="version-menu"
-                                style={{ backgroundColor: '#fff', color: '#0056B3' }}
+                                style={{ backgroundColor: 'var(--apiml-surface)', color: 'var(--apiml-accent-dark)' }}
                                 value={
                                     selectedVersion
                                         ? selectedVersion
@@ -251,7 +251,7 @@ function ServiceTab({service}) {
                             <Button
                                 id="compare-button"
                                 data-testid="diff-button"
-                                style={{ backgroundColor: '#fff', color: '#0056B3' }}
+                                style={{ backgroundColor: 'var(--apiml-surface)', color: 'var(--apiml-accent-dark)' }}
                                 onClick={() => handleDialogOpen(service)}
                                 key="diff"
                             >

@@ -45,7 +45,7 @@ export default class ErrorDialog extends Component {
                 {refreshedStaticApisError &&
                     (refreshedStaticApisError.status || typeof refreshedStaticApisError === 'object') && (
                         <Dialog variant="danger" open={refreshedStaticApisError !== null}>
-                            <DialogTitle style={{ color: '#de1b1b' }}>Error</DialogTitle>
+                            <DialogTitle style={{ color: 'var(--apiml-danger)' }}>Error</DialogTitle>
                             <DialogContent data-testid="dialog-content">
                                 <DialogContentText style={{ color: 'black' }}>{refreshError}</DialogContentText>
                             </DialogContent>
@@ -53,8 +53,8 @@ export default class ErrorDialog extends Component {
                                 <IconButton
                                     variant="outlined"
                                     style={{
-                                        border: '1px solid #de1b1b',
-                                        backgroundColor: '#de1b1b',
+                                        border: '1px solid var(--apiml-danger)',
+                                        backgroundColor: 'var(--apiml-danger)',
                                         borderRadius: '0.1875em',
                                         fontSize: '15px',
                                         color: 'white',

@@ -72,7 +72,7 @@ label.wCheckBox {
 }
 
 label.wCheckBox span:last-child {
-    color: #58606e;
+    color: var(--apiml-text-muted);
 }
 .wizardTooltip {
     width: 100%;
@@ -101,7 +101,7 @@ label.wCheckBox span:last-child {
 }
 
 .entry span.MuiTypography-root {
-    color: #58606e;
+    color: var(--apiml-text-muted);
     font-size: 0.875em;
     font-family: "Open Sans",-apple-system,system-ui,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol";
 }
@@ -170,8 +170,8 @@ label.MuiFormLabel-root.MuiInputLabel-root.MuiInputLabel-formControl.MuiInputLab
     width: 8em;
     height: 2em;
     cursor: pointer;
-    color: #3272d9;
-    background-color: #ffffff;
+    color: var(--apiml-link);
+    background-color: var(--apiml-surface);
     font-size: 16px;
     font-weight: 200;
     border: 1px solid #ccc;

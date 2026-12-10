@@ -37,8 +37,8 @@ export default class Error extends Component {
                                 size="medium"
                                 variant="outlined"
                                 style={{
-                                    border: '1px solid #de1b1b',
-                                    backgroundColor: '#de1b1b',
+                                    border: '1px solid var(--apiml-danger)',
+                                    backgroundColor: 'var(--apiml-danger)',
                                     borderRadius: '0.1875em',
                                     fontSize: '15px',
                                     color: 'white',
