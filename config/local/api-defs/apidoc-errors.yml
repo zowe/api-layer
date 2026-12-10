@@ -1,37 +1,15 @@
 #
-# Static definitions that demonstrate why the API Catalog could not retrieve the API documentation of a
-# service, one service per documented cause.
+# Demonstrates how the API Catalog reports a failure to retrieve the API documentation of a service.
 #
-# These exist so that the error reporting can be seen working on any local deployment, without extra
-# processes: everything points at discoverable-client, which `npm run api-layer` already starts, except
-# apidocerr-unreachable, which deliberately points at a port where nothing listens.
+# Open the "API doc error cases" tile. Each service shows what happened, why, what to do, and a message
+# instance id that locates the underlying exception in the log.
 #
-# Open the "API doc error cases" tile in the API Catalog. Each service shows what happened, why, what to do,
-# and a message instance id that locates the underlying exception in the API Catalog log.
-#
-# Two rules to keep in mind while editing.
-#
-# Every address must be https. The Discovery Service drops a static definition whose instanceBaseUrls are
-# plain http unless AT-TLS is on, and it says so only at debug level (ZWEAM603), so the service simply never
-# appears in the Catalog.
-#
-# The API Catalog refuses to fetch documentation from an address the service did not register, so the host
-# and the port of swaggerUrl must match instanceBaseUrls. Where they do not you get ZWEAC110 and never reach
-# the cause you were aiming for. apidocerr-badurl relies on exactly that.
-#
-# ZWEAC107, a TLS connection that is not trusted, is the one case that is off by default. It needs an
-# endpoint presenting a certificate outside the API ML truststore, and every local service uses one the
-# truststore accepts. To see it, run this from the repository root, then uncomment apidocerr-tls below and
-# refresh the static APIs:
-#
-#   python3 -c "import http.server,ssl; c=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); \
-#     c.load_cert_chain('keystore/negative/selfsigned.cer','keystore/negative/selfsigned.key'); \
-#     s=http.server.HTTPServer(('localhost',19443),http.server.SimpleHTTPRequestHandler); \
-#     s.socket=c.wrap_socket(s.socket,server_side=True); s.serve_forever()"
-#
-# The certificate comes from ./gradlew generateCertificates, so nothing has to be created by hand. What the
-# server actually serves does not matter: the handshake fails before any request reaches it.
-#
+#   ZWEAC108  service unreachable         apidocerr-unreachable
+#   ZWEAC109  error status                apidocerr-status
+#   ZWEAC110  documentation URL rejected  apidocerr-badurl
+#   ZWEAC111  document not processable    apidocerr-notopenapi
+#   ZWEAC107  TLS not trusted             apidocerr-tls, commented out, see below
+#   none      retrieved normally          apidocerr-control
 services:
 
     # ---------------------------------------------------------------- ZWEAC107, TLS not trusted
