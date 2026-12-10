@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 import { Component } from 'react';
-import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, IconButton } from '@material-ui/core';
+import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, Button } from '@material-ui/core';
 import errorMessages from '../../error-messages.json';
 
 export default class ErrorDialog extends Component {
@@ -50,19 +50,18 @@ export default class ErrorDialog extends Component {
                                 <DialogContentText style={{ color: 'black' }}>{refreshError}</DialogContentText>
                             </DialogContent>
                             <DialogActions>
-                                <IconButton
+                                <Button
                                     variant="outlined"
                                     style={{
                                         border: '1px solid var(--apiml-danger)',
                                         backgroundColor: 'var(--apiml-danger)',
-                                        borderRadius: '0.1875em',
                                         fontSize: '15px',
                                         color: 'white',
                                     }}
                                     onClick={this.closeDialog}
                                 >
                                     Close
-                                </IconButton>
+                                </Button>
                             </DialogActions>
                         </Dialog>
                     )}

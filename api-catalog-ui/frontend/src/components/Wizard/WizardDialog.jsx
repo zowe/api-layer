@@ -9,7 +9,7 @@
  */
 import * as YAML from 'yaml';
 import { Component } from 'react';
-import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, IconButton } from '@material-ui/core';
+import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, Button } from '@material-ui/core';
 import WizardNavigationContainer from './WizardComponents/WizardNavigationContainer';
 
 export default class WizardDialog extends Component {
@@ -440,26 +440,24 @@ export default class WizardDialog extends Component {
                         <WizardNavigationContainer />
                     </DialogContent>
                     <DialogActions>
-                        <IconButton
+                        <Button
                             id="wizard-cancel-button"
                             size="medium"
                             onClick={() => {
                                 this.closeWizard();
                                 updateUploadedYamlTitle('');
                             }}
-                            style={{ borderRadius: '0.1875em' }}
                         >
                             Cancel
-                        </IconButton>
-                        <IconButton
+                        </Button>
+                        <Button
                             id="wizard-done-button"
                             size="medium"
                             onClick={this.nextSave}
                             disabled={disable}
-                            style={{ borderRadius: '0.1875em' }}
                         >
                             {this.renderDoneButtonText()}
-                        </IconButton>
+                        </Button>
                     </DialogActions>
                 </Dialog>
             </div>

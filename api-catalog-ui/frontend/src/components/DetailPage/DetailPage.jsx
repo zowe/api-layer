@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 import React, { Suspense, useEffect, useState} from 'react';
-import {IconButton, Typography} from '@material-ui/core';
+import {Button, Typography} from '@material-ui/core';
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import {Navigate, Route, Routes, useNavigate, useParams} from 'react-router';
 import Footer from '../Footer/Footer';
@@ -89,10 +89,10 @@ function DetailPage({
                 {fetchServiceError && (
                     <div className="no-tiles-container">
                         <br/>
-                        <IconButton id="go-back-button" onClick={handleGoBack} size="medium">
+                        <Button id="go-back-button" onClick={handleGoBack} size="medium">
                             {iconBack}
                             Back
-                        </IconButton>
+                        </Button>
                         <br/>
                         <br/>
                         <Typography
@@ -109,7 +109,7 @@ function DetailPage({
 
                 {!serviceLoading && !fetchServiceError && (
                     <div className="api-description-container">
-                        <IconButton
+                        <Button
                             id="go-back-button"
                             data-testid="go-back-button"
                             color="primary"
@@ -118,7 +118,7 @@ function DetailPage({
                         >
                             {iconBack}
                             Back
-                        </IconButton>
+                        </Button>
                         <div className="detailed-description-container">
                             <div className="title-api-container">
                                 {service !== undefined && (

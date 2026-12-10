@@ -472,7 +472,7 @@ class WizardInputs extends Component {
             <div className="wizardForm">
                 {this.loadInputs()}
                 {multiple && typeof isMinion === 'undefined' ? (
-                    <Button onClick={this.addFieldsToCurrentCategory} style={{ borderRadius: '0.1875em' }}>
+                    <Button onClick={this.addFieldsToCurrentCategory}>
                         Add more fields
                     </Button>
                 ) : null}

@@ -7,7 +7,7 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { Typography, IconButton, Snackbar } from '@material-ui/core';
+import { Typography, Button, Snackbar } from '@material-ui/core';
 import { Alert } from '@mui/material';
 import React, {useEffect} from 'react';
 import Footer from '../Footer/Footer';
@@ -90,15 +90,14 @@ function Dashboard({
                         toggleWizard={wizardToggleDisplay}
                         visible
                     />
-                    <IconButton
+                    <Button
                         id="refresh-api-button"
                         size="medium"
                         variant="outlined"
                         onClick={refreshedStaticApi}
-                        style={{ borderRadius: '0.1875em' }}
                     >
                         Refresh Static APIs
-                    </IconButton>
+                    </Button>
                 </div>
                 <WizardContainer />
                 <Snackbar
