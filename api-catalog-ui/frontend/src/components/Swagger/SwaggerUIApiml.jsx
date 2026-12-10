@@ -15,6 +15,7 @@ import getBaseUrl from '../../helpers/urls';
 import { CustomizedSnippedGenerator } from '../../utils/generateSnippets';
 import { AdvancedFilterPlugin } from '../../utils/filterApis';
 import PropTypes from "prop-types";
+import ApiDocErrorPanel, { apiDocErrorShape } from './ApiDocErrorPanel';
 
 function transformSwaggerToCurrentHost(swagger, service) {
     swagger.host = window.location.host;
@@ -210,11 +211,10 @@ export default class SwaggerUIApiml extends Component {
             <div style={{ width: '100%', background: '#ffffff' }}>
                 {error && (
                     <div style={{ width: '100%', background: '#ffffff', paddingLeft: 55 }}>
-                        <h4 id="no-doc_message">
-                            {service.apiDocErrorMessage
-                                ? service.apiDocErrorMessage
-                                : "API documentation could not be retrieved. There may be something wrong in your Swagger definition. Please review the values of 'schemes', 'host' and 'basePath'."}
-                        </h4>
+                        <ApiDocErrorPanel
+                            apiDocError={service.apiDocError}
+                            apiDocErrorMessage={service.apiDocErrorMessage}
+                        />
                     </div>
                 )}
                 {!error && swaggerReady && (
@@ -231,6 +231,7 @@ SwaggerUIApiml.propTypes = {
     service: PropTypes.shape({
         apiDoc: PropTypes.string,
         apiDocErrorMessage: PropTypes.string,
+        apiDocError: apiDocErrorShape,
     }).isRequired,
     url: PropTypes.string,
 };
