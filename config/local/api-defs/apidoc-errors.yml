@@ -19,12 +19,42 @@
 # and the port of swaggerUrl must match instanceBaseUrls. Where they do not you get ZWEAC110 and never reach
 # the cause you were aiming for. apidocerr-badurl relies on exactly that.
 #
-# ZWEAC107, a TLS connection that is not trusted, is not covered here. It needs an endpoint presenting a
-# certificate outside the API Catalog truststore, and nothing in the local deployment does. To see it, serve
-# any of the keystores under keystore/negative (selfsigned, untrusted-ca or hostname-mismatch, all produced
-# by ./gradlew generateCertificates) on a spare port and add a service pointing at it.
+# ZWEAC107, a TLS connection that is not trusted, is the one case that is off by default. It needs an
+# endpoint presenting a certificate outside the API ML truststore, and every local service uses one the
+# truststore accepts. To see it, run this from the repository root, then uncomment apidocerr-tls below and
+# refresh the static APIs:
+#
+#   python3 -c "import http.server,ssl; c=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); \
+#     c.load_cert_chain('keystore/negative/selfsigned.cer','keystore/negative/selfsigned.key'); \
+#     s=http.server.HTTPServer(('localhost',19443),http.server.SimpleHTTPRequestHandler); \
+#     s.socket=c.wrap_socket(s.socket,server_side=True); s.serve_forever()"
+#
+# The certificate comes from ./gradlew generateCertificates, so nothing has to be created by hand. What the
+# server actually serves does not matter: the handshake fails before any request reaches it.
 #
 services:
+
+    # ---------------------------------------------------------------- ZWEAC107, TLS not trusted
+    # Off by default: uncomment it once the server in the header comment is running. Left commented rather
+    # than active because with nothing on 19443 it would report ZWEAC108 under a title promising ZWEAC107.
+    #
+    # - serviceId: apidocerr-tls
+    #   catalogUiTileId: apidocerrors
+    #   title: 'ZWEAC107: TLS not trusted'
+    #   description: Presents a self-signed certificate, which the API ML truststore does not accept.
+    #   instanceBaseUrls:
+    #     - https://localhost:19443/
+    #   homePageRelativeUrl: /
+    #   statusPageRelativeUrl: /application/info
+    #   healthCheckRelativeUrl: /application/health
+    #   routes:
+    #     - gatewayUrl: api/v1
+    #       serviceRelativeUrl: /api/v1
+    #   apiInfo:
+    #     - apiId: zowe.apiml.apidocerr.tls
+    #       version: 1.0.0
+    #       gatewayUrl: api/v1
+    #       swaggerUrl: https://localhost:19443/v3/api-docs
 
     # ---------------------------------------------------------------- ZWEAC108, service unreachable
     # Nothing listens on 19998. A static definition registers whether or not the target is up, which is what
