@@ -10,6 +10,8 @@
 
 package org.zowe.apiml.apicatalog.swagger;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import jakarta.validation.UnexpectedTypeException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -150,7 +152,13 @@ public class ApiDocErrorService {
             || cause instanceof TimeoutException) {
             return SERVICE_UNREACHABLE;
         }
-        if (cause instanceof ApiDocTransformationException) {
+        // UnexpectedTypeException is the one that actually fires on a malformed document: the parser could not
+        // build a Swagger or OpenAPI model out of what the service returned. ApiDocTransformationException covers
+        // the rarer opposite end, where a parsed model could not be written back out, and JsonProcessingException
+        // the same failure during local retrieval, where it arrives wrapped.
+        if (cause instanceof UnexpectedTypeException
+            || cause instanceof ApiDocTransformationException
+            || cause instanceof JsonProcessingException) {
             return NOT_PROCESSABLE;
         }
         return null;

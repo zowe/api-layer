@@ -10,6 +10,8 @@
 
 package org.zowe.apiml.apicatalog.swagger;
 
+import com.fasterxml.jackson.core.JsonParseException;
+import jakarta.validation.UnexpectedTypeException;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocErrorStatusException;
@@ -147,12 +149,41 @@ class ApiDocErrorServiceTest {
     @Nested
     class GivenTheDocumentCannotBeProcessed {
 
+        /**
+         * This, not ApiDocTransformationException, is what a malformed document actually raises: both
+         * TransformApiDocService and the version specific services throw it when the parser cannot build a model
+         * out of the response. Classifying only the transformation exception sent the common case to the generic
+         * fallback, which is the unhelpful answer this whole change exists to remove.
+         */
+        @Test
+        void whenTheResponseIsNotAnOpenApiDocument_thenReportItAsNotProcessable() {
+            var cause = new UnexpectedTypeException("Response is not a Swagger or OpenAPI type object.");
+
+            ApiDocError error = underTest.describe(SERVICE_ID, cause);
+
+            assertEquals("ZWEAC111W", error.getMessageNumber());
+            assertEquals(ApiDocErrorService.NOT_PROCESSABLE, error.getMessageKey());
+        }
+
         @Test
         void whenTheDocumentCannotBeTransformed_thenReportItAsNotProcessable() {
             ApiDocError error = underTest.describe(SERVICE_ID, new ApiDocTransformationException("Could not convert Swagger to JSON"));
 
             assertEquals("ZWEAC111W", error.getMessageNumber());
             assertEquals(ApiDocErrorService.NOT_PROCESSABLE, error.getMessageKey());
+        }
+
+        /**
+         * Local retrieval wraps the parse failure in ApiDocNotFoundException, so only the cause identifies it.
+         */
+        @Test
+        void whenALocalDocumentCannotBeParsed_thenReportItAsNotProcessable() {
+            var cause = new ApiDocNotFoundException("Cannot obtain API doc for " + SERVICE_ID,
+                new JsonParseException(null, "unexpected character"));
+
+            ApiDocError error = underTest.describe(SERVICE_ID, cause);
+
+            assertEquals("ZWEAC111W", error.getMessageNumber());
         }
 
     }
