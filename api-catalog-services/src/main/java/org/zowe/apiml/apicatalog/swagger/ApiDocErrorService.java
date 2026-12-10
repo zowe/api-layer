@@ -35,6 +35,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -70,6 +71,18 @@ public class ApiDocErrorService {
     private final MessageService messageService;
 
     /**
+     * What is currently wrong with one service, and the id under which it was reported.
+     */
+    private record Incident(String messageKey, String instanceId) {
+    }
+
+    /**
+     * The failure each service is currently in, so that a cause is reported once rather than once per request.
+     * Bounded by the number of services that are failing, and an entry is dropped as soon as one succeeds.
+     */
+    private final Map<String, Incident> incidents = new ConcurrentHashMap<>();
+
+    /**
      * Describes why the API documentation of the given service could not be retrieved, and logs the underlying error.
      *
      * @param serviceId the service whose API documentation was requested
@@ -77,7 +90,6 @@ public class ApiDocErrorService {
      * @return the explanation to show to the user, never null
      */
     public ApiDocError describe(String serviceId, Throwable error) {
-        var instanceId = UUID.randomUUID().toString();
         var status = errorStatusOf(error);
         var key = classify(error);
 
@@ -87,9 +99,7 @@ public class ApiDocErrorService {
             ? messageService.createMessage(key, serviceId)
             : messageService.createMessage(key, serviceId, status);
 
-        // The one copy of the real cause. An administrator reaches it from the id shown in the browser.
-        log.warn("API documentation for service '{}' was not retrieved [messageInstanceId={}, {}]",
-            serviceId, instanceId, message.getMessageTemplate().getNumber(), error);
+        var incident = report(serviceId, key, message, error);
 
         var apiMessage = message.mapToApiMessage();
         return new ApiDocError(
@@ -98,8 +108,43 @@ public class ApiDocErrorService {
             apiMessage.getMessageContent(),
             apiMessage.getMessageReason(),
             apiMessage.getMessageAction(),
-            instanceId
+            incident.instanceId()
         );
+    }
+
+    /**
+     * Logs the underlying error the first time a service fails this way, and whenever the cause changes.
+     * <p>
+     * The API Catalog UI polls every thirty seconds and nothing on this path is cached, so logging each occurrence
+     * would produce a warning and a stack trace twice a minute for every broken service on screen. Reporting once
+     * per cause instead keeps the id meaningful: it stays the same while the problem lasts, so what the browser
+     * shows matches exactly one entry in the log rather than one of the hundreds an hour would hold.
+     *
+     * @return the incident this service is in, whose id is the one to show
+     */
+    private Incident report(String serviceId, String key, Message message, Throwable error) {
+        var fresh = new Incident(key, UUID.randomUUID().toString());
+        var incident = incidents.compute(serviceId,
+            (id, previous) -> previous != null && previous.messageKey().equals(key) ? previous : fresh);
+
+        if (incident == fresh) {
+            log.warn("API documentation for service '{}' was not retrieved [{}, messageInstanceId={}]",
+                serviceId, message.getMessageTemplate().getNumber(), incident.instanceId(), error);
+        } else {
+            log.debug("API documentation for service '{}' is still not retrieved [messageInstanceId={}]",
+                serviceId, incident.instanceId(), error);
+        }
+        return incident;
+    }
+
+    /**
+     * Forgets the failure a service was in, so that the next one is reported again rather than treated as a repeat.
+     * Call it whenever the API documentation of a service is retrieved successfully.
+     *
+     * @param serviceId the service that succeeded
+     */
+    public void clear(String serviceId) {
+        incidents.remove(serviceId);
     }
 
     /**

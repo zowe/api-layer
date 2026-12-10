@@ -137,6 +137,7 @@ public class ServicesController {
             )
             .map(x -> {
                 x.getT1().setApiDoc(x.getT2());
+                apiDocErrorService.clear(x.getT1().getServiceId());
                 return x;
             })
             .then(Mono.just(containerById))
@@ -178,6 +179,7 @@ public class ServicesController {
             .map(apiDoc -> {
                 log.debug("API doc was retrieved");
                 service.setApiDoc(apiDoc);
+                apiDocErrorService.clear(id);
                 return service;
             })
             .onErrorResume(e -> {
@@ -246,7 +248,8 @@ public class ServicesController {
 @ConditionalOnBean(name = "modulithConfig")
 class ServicesControllerModulith extends ServicesController {
 
-    public ServicesControllerModulith(ContainerService containerService, ApiDocService apiDocService, ApiDocErrorService apiDocErrorService) {
+    public ServicesControllerModulith(ContainerService containerService, ApiDocService apiDocService,
+                                      ApiDocErrorService apiDocErrorService) {
         super(containerService, apiDocService, apiDocErrorService);
     }
 
@@ -257,7 +260,8 @@ class ServicesControllerModulith extends ServicesController {
 @ConditionalOnMissingBean(name = "modulithConfig")
 class ServicesControllerMicroservice extends ServicesController {
 
-    public ServicesControllerMicroservice(ContainerService containerService, ApiDocService apiDocService, ApiDocErrorService apiDocErrorService) {
+    public ServicesControllerMicroservice(ContainerService containerService, ApiDocService apiDocService,
+                                          ApiDocErrorService apiDocErrorService) {
         super(containerService, apiDocService, apiDocErrorService);
     }
 

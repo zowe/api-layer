@@ -115,12 +115,14 @@ class ApiDocErrorServiceTest {
 
             assertEquals("ZWEAC109W", error.getMessageNumber());
             assertTrue(error.getMessageContent().contains("503"),
-                "the status is the one insert that tells the user which service answered how: " + error.getMessageContent());
+                "the status is the one insert that tells the user which service answered how: "
+                    + error.getMessageContent());
         }
 
         @Test
         void whenTheStatusIsWrapped_thenStillReportTheStatus() {
-            var wrapped = new IllegalStateException("retrieve failed", new ApiDocErrorStatusException("server error", 401));
+            var wrapped = new IllegalStateException("retrieve failed",
+                new ApiDocErrorStatusException("server error", 401));
 
             ApiDocError error = underTest.describe(SERVICE_ID, wrapped);
 
@@ -135,7 +137,8 @@ class ApiDocErrorServiceTest {
 
         @Test
         void whenTheUrlIsNotRegistered_thenNameTheSettingsThatControlIt() {
-            ApiDocError error = underTest.describe(SERVICE_ID, new ApiDocUrlNotRegisteredException("Swagger URL validation failed"));
+            ApiDocError error = underTest.describe(SERVICE_ID,
+                new ApiDocUrlNotRegisteredException("Swagger URL validation failed"));
 
             assertEquals("ZWEAC110W", error.getMessageNumber());
             assertAll(
@@ -167,7 +170,8 @@ class ApiDocErrorServiceTest {
 
         @Test
         void whenTheDocumentCannotBeTransformed_thenReportItAsNotProcessable() {
-            ApiDocError error = underTest.describe(SERVICE_ID, new ApiDocTransformationException("Could not convert Swagger to JSON"));
+            ApiDocError error = underTest.describe(SERVICE_ID,
+                new ApiDocTransformationException("Could not convert Swagger to JSON"));
 
             assertEquals("ZWEAC111W", error.getMessageNumber());
             assertEquals(ApiDocErrorService.NOT_PROCESSABLE, error.getMessageKey());
@@ -235,14 +239,10 @@ class ApiDocErrorServiceTest {
 
         @Test
         void thenCarryAnInstanceIdThatCorrelatesWithTheLog() {
-            ApiDocError first = underTest.describe(SERVICE_ID, new ConnectException("refused"));
-            ApiDocError second = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            ApiDocError error = underTest.describe(SERVICE_ID, new ConnectException("refused"));
 
-            assertAll(
-                () -> assertNotNull(first.getMessageInstanceId()),
-                () -> assertNotEquals(first.getMessageInstanceId(), second.getMessageInstanceId(),
-                    "each occurrence needs its own id, otherwise it cannot locate one entry in the log")
-            );
+            assertNotNull(error.getMessageInstanceId(),
+                "without it the authored text cannot be tied to the exception in the log");
         }
 
         @Test
@@ -254,6 +254,55 @@ class ApiDocErrorServiceTest {
                 () -> assertNotNull(error.getMessageReason()),
                 () -> assertNotNull(error.getMessageAction())
             );
+        }
+
+    }
+
+    /**
+     * The API Catalog UI polls every thirty seconds and nothing on this path is cached, so a failure reported on
+     * every call would write a warning and a stack trace twice a minute for each broken service on screen. The
+     * instance id is what makes the difference observable: it names the incident, so it stays the same while the
+     * problem lasts and only a genuinely new report mints a new one.
+     */
+    @Nested
+    class GivenTheSameFailureRepeats {
+
+        @Test
+        void thenKeepTheSameInstanceId() {
+            ApiDocError first = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            ApiDocError second = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            ApiDocError third = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+
+            assertAll(
+                () -> assertEquals(first.getMessageInstanceId(), second.getMessageInstanceId()),
+                () -> assertEquals(first.getMessageInstanceId(), third.getMessageInstanceId())
+            );
+        }
+
+        @Test
+        void whenTheCauseChanges_thenReportItUnderANewId() {
+            ApiDocError connect = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            ApiDocError tls = underTest.describe(SERVICE_ID, new SSLHandshakeException("bad certificate"));
+
+            assertNotEquals(connect.getMessageInstanceId(), tls.getMessageInstanceId());
+        }
+
+        @Test
+        void whenAnotherServiceFails_thenItGetsItsOwnId() {
+            ApiDocError one = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            ApiDocError other = underTest.describe("another-service", new ConnectException("refused"));
+
+            assertNotEquals(one.getMessageInstanceId(), other.getMessageInstanceId());
+        }
+
+        @Test
+        void whenTheServiceRecoversAndFailsAgain_thenReportItUnderANewId() {
+            ApiDocError before = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            underTest.clear(SERVICE_ID);
+            ApiDocError after = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+
+            assertNotEquals(before.getMessageInstanceId(), after.getMessageInstanceId(),
+                "a failure that comes back after a success is a new incident, not a repeat");
         }
 
     }
