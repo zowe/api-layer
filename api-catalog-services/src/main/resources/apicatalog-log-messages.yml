@@ -61,8 +61,8 @@ messages:
       number: ZWEAC107
       type: WARNING
       text: "API Documentation for service '%s' was not retrieved because the TLS connection was not trusted"
-      reason: "The API Catalog could not establish a trusted TLS connection to the service. Either the certificate that the service presented was rejected, because it is not signed by an authority in the API Catalog truststore, it has expired, or it was not issued for the host the service registered with; or the service rejected the client certificate of the API Catalog."
-      action: "Import the certificate of the service, or the authority that signed it, into the API Catalog truststore. Verify that the certificate is still valid and that it was issued for the host the service registered with. Where the service requires client authentication, verify that it trusts the certificate of the API Catalog. The underlying error is in the API Catalog log, under the message instance id shown with this message."
+      reason: "The API Catalog could not establish a trusted TLS connection to the service. Either the certificate that the service presented was rejected, because it is not signed by an authority in the API ML truststore, it has expired, or it was not issued for the host the service registered with; or the service rejected the client certificate of the API ML."
+      action: "Import the certificate of the service, or the authority that signed it, into the API ML truststore. Verify that the certificate is still valid and that it was issued for the host the service registered with. Where the service requires client authentication, verify that it trusts the certificate of the API ML. The underlying error is in the API ML log, under the message instance id shown with this message."
 
     - key: org.zowe.apiml.apicatalog.apiDocServiceUnreachable
       number: ZWEAC108
