@@ -29,6 +29,7 @@
 # - ZWE_configs_heap_init
 # - ZWE_configs_storage_evictionStrategy
 # - ZWE_configs_storage_mode
+# - ZWE_configs_storage_infinispan_standalone
 # - ZWE_configs_storage_size
 # - ZWE_configs_storage_maxQueryKeys
 # - ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs
@@ -129,8 +130,8 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${CACHING_CODE} ${JAVA_BIN_DIR}java \
   -Dapiml.service.hostname=${ZWE_haInstance_hostname:-localhost} \
   -Dapiml.service.discoveryServiceUrls=${ZWE_DISCOVERY_SERVICES_LIST} \
   -Dapiml.service.customMetadata.apiml.gatewayPort=${ZWE_components_gateway_port:-7554} \
-  -Dapiml.service.ssl.verifySslCertificatesOfServices=${verifySslCertificatesOfServices:-false} \
-  -Dapiml.service.ssl.nonStrictVerifySslCertificatesOfServices=${nonStrictVerifySslCertificatesOfServices:-false} \
+  -Dapiml.service.ssl.verifySslCertificatesOfServices=${verifySslCertificatesOfServices} \
+  -Dapiml.service.ssl.nonStrictVerifySslCertificatesOfServices=${nonStrictVerifySslCertificatesOfServices} \
   -Dapiml.service.ssl.enabled-protocols=${ZWE_configs_apiml_service_ssl_enabled_protocols:-${client_enabled_protocols}} \
   -Dapiml.service.ssl.ciphers=${ZWE_configs_apiml_service_ssl_ciphers:-${client_ciphers}} \
   -Dapiml.service.ssl.key-alias="${client_key_alias}" \
@@ -161,6 +162,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${CACHING_CODE} ${JAVA_BIN_DIR}java \
   -Djgroups.tcp.diag.enabled=${ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled:-false} \
   -Djgroups.keyExchange.socketTimeout=${ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout:-5000} \
   -Dcaching.storage.infinispan.initialHosts=${ZWE_configs_storage_infinispan_initialHosts:-} \
+  -Dcaching.storage.infinispan.standalone=${ZWE_configs_storage_infinispan_standalone:-false} \
   -Dcaching.storage.infinispan.distributedSyncTimeoutSecs=${ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs:-360} \
   -Dcaching.storage.infinispan.numSegments=${ZWE_configs_storage_infinispan_numSegments:-256} \
   -Dcaching.storage.infinispan.revocationStore.maxCount=${ZWE_configs_storage_infinispan_revocationStore_maxCount:-100000} \

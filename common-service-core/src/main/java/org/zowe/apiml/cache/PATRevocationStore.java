@@ -23,6 +23,12 @@ public final class PATRevocationStore {
     public static final String INVALID_SCOPES_KEY = "invalidScopes";
 
     /**
+     * Key of the salt that every revocation record is hashed with. Records hashed with one salt never match
+     * lookups hashed with another.
+     */
+    public static final String SALT_KEY = "salt";
+
+    /**
      * How long a revocation rule stays relevant. A personal access token lives at most 90 days, so a rule
      * older than that cannot govern any token that is still valid.
      */

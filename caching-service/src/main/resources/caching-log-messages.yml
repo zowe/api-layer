@@ -155,3 +155,10 @@ messages:
         text: "The personal access token revocation store holds %s entries, which is above the configured threshold of %s."
         reason: "More personal access tokens have been revoked than the store was sized for. Entries expire on their own, so this usually means revocations are being created faster than they expire."
         action: "Review how personal access tokens are being revoked. If the volume is expected, raise 'components.caching-service.storage.infinispan.revocationStore.sizeWarningThreshold' and 'components.caching-service.storage.infinispan.revocationStore.maxCount' accordingly."
+
+    -   key: org.zowe.apiml.cache.standaloneStateJoinedCluster
+        number: ZWECS705
+        type: WARNING
+        text: "Personal access token revocations recorded while this instance ran with standalone Infinispan are no longer enforced in the cluster. Cache directory: %s. This message repeats on every start until %s."
+        reason: "Revocation records are keyed by hashes salted with a value held in the cache. When this instance joined a running cluster, the cluster's salt replaced the one used in standalone mode, so records created in standalone mode no longer match any token, user or scope on any instance."
+        action: "Re-issue the personal access token revocations (tokens, users and scopes) that were made while this instance ran standalone, through any instance of the cluster. The message stops once no token issued before the change can still be valid."
