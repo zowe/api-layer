@@ -1,4 +1,3 @@
-#
 # Demonstrates how the API Catalog reports a failure to retrieve the API documentation of a service.
 #
 # Open the "API doc error cases" tile. Each service shows what happened, why, what to do, and a message
@@ -11,29 +10,6 @@
 #   ZWEAC107  TLS not trusted             apidocerr-tls, commented out, see below
 #   none      retrieved normally          apidocerr-control
 services:
-
-    # ---------------------------------------------------------------- ZWEAC107, TLS not trusted
-    # Off by default: uncomment it once the server in the header comment is running. Left commented rather
-    # than active because with nothing on 19443 it would report ZWEAC108 under a title promising ZWEAC107.
-    #
-    # - serviceId: apidocerr-tls
-    #   catalogUiTileId: apidocerrors
-    #   title: 'ZWEAC107: TLS not trusted'
-    #   description: Presents a self-signed certificate, which the API ML truststore does not accept.
-    #   instanceBaseUrls:
-    #     - https://localhost:19443/
-    #   homePageRelativeUrl: /
-    #   statusPageRelativeUrl: /application/info
-    #   healthCheckRelativeUrl: /application/health
-    #   routes:
-    #     - gatewayUrl: api/v1
-    #       serviceRelativeUrl: /api/v1
-    #   apiInfo:
-    #     - apiId: zowe.apiml.apidocerr.tls
-    #       version: 1.0.0
-    #       gatewayUrl: api/v1
-    #       swaggerUrl: https://localhost:19443/v3/api-docs
-
     # ---------------------------------------------------------------- ZWEAC108, service unreachable
     # Nothing listens on 19998. A static definition registers whether or not the target is up, which is what
     # makes this reproducible without stopping anything.
