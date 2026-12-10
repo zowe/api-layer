@@ -123,12 +123,12 @@ jobs:
                     docker push ${{ needs.ResolveImageRefs.outputs.registry }}/nodejs-sample-app:python${{ env.JOB_ID }}
 
 
-            -   name: Build with Gradle
+            # Only the images the remaining (modulith) jobs declare. The classic
+            # services are still built as jars - :apiml depends on them - but their
+            # container images are not published any more.
+            -   name: Build the test images with Gradle
                 run: >
-                    ./gradlew clean jib -Djib.serialize=true -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }} -Pzowe.docker.password=${{ secrets.GITHUB_TOKEN }} -Pzowe.docker.username=${{ github.actor }} -Pzowe.docker.container=${{ needs.ResolveImageRefs.outputs.registry }}/ -Pzowe.docker.tag=${{ env.JOB_ID }}
-            -   name: Standalone Catalog
-                run: >
-                    ./gradlew :api-catalog-services:jib -Djib.serialize=true -Pzowe.jib.image.suffix=standalone -Pzowe.jib.image.javaAgentPort=6304 -Pzowe.jib.image.debugPort=5125 -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }} -Pzowe.docker.password=${{ secrets.GITHUB_TOKEN }} -Pzowe.docker.username=${{ github.actor }} -Pzowe.docker.container=${{ needs.ResolveImageRefs.outputs.registry }}/ -Pzowe.docker.tag=${{ env.JOB_ID }}
+                    ./gradlew clean :apiml:jib :api-catalog-services:jib :discoverable-client:jib :mock-services:jib -Djib.serialize=true -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }} -Pzowe.docker.password=${{ secrets.GITHUB_TOKEN }} -Pzowe.docker.username=${{ github.actor }} -Pzowe.docker.container=${{ needs.ResolveImageRefs.outputs.registry }}/ -Pzowe.docker.tag=${{ env.JOB_ID }}
 
             -   uses: ./.github/actions/teardown
 
