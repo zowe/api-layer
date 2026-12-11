@@ -22,6 +22,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import org.zowe.apiml.apicatalog.config.BeanConfig;
 import org.zowe.apiml.apicatalog.controllers.handlers.ApiCatalogControllerExceptionHandler;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
+import org.zowe.apiml.apicatalog.swagger.ApiDocErrorService;
 import org.zowe.apiml.apicatalog.swagger.ContainerService;
 
 import java.util.List;
@@ -32,6 +33,7 @@ import static org.mockito.Mockito.when;
 @ContextConfiguration(classes = {
     ServicesControllerMicroservice.class,
     ApiCatalogControllerExceptionHandler.class,
+    ApiDocErrorService.class,
     BeanConfig.class
 })
 @WebFluxTest(controllers = ServicesControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)

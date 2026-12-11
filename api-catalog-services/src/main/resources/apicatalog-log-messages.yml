@@ -53,6 +53,52 @@ messages:
       reason: "Service could not be retrieved."
       action: "Check the status of the message for more information and the health of the Discovery Service."
 
+    # Why the API documentation of a service could not be retrieved. These are shown to the user in the
+    # API Catalog, so they carry the explanation instead of the underlying exception: the exception text
+    # can contain internal host names and paths, and goes to the log under the same message instance id.
+
+    - key: org.zowe.apiml.apicatalog.apiDocTlsNotTrusted
+      number: ZWEAC107
+      type: WARNING
+      text: "API Documentation for service '%s' was not retrieved because the TLS connection was not trusted"
+      reason: "The API Catalog could not establish a trusted TLS connection to the service. Either the certificate that the service presented was rejected, because it is not signed by an authority in the API ML truststore, it has expired, or it was not issued for the host the service registered with; or the service rejected the client certificate of the API ML."
+      action: "Import the certificate of the service, or the authority that signed it, into the API ML truststore. Verify that the certificate is still valid and that it was issued for the host the service registered with. Where the service requires client authentication, verify that it trusts the certificate of the API ML. The underlying error is in the API ML log, under the message instance id shown with this message."
+
+    - key: org.zowe.apiml.apicatalog.apiDocServiceUnreachable
+      number: ZWEAC108
+      type: WARNING
+      text: "API Documentation for service '%s' was not retrieved because the service could not be reached"
+      reason: "The API Catalog could not open a connection to the address the service registered with. The service is not running, it listens on a different port, or a firewall blocks the API Catalog."
+      action: "Verify that the service is running and that it accepts connections on the host and port of the registered instance shown for this service. The underlying error is in the API Catalog log, under the message instance id shown with this message."
+
+    - key: org.zowe.apiml.apicatalog.apiDocErrorStatus
+      number: ZWEAC109
+      type: WARNING
+      text: "API Documentation for service '%s' was not retrieved because the service responded with status %s"
+      reason: "The service answered the request for its API documentation with an error status instead of with the document."
+      action: "Verify that the URL in apiml.service.apiInfo.swaggerUrl serves the OpenAPI document, and that it does not require an authentication that the API Catalog does not provide."
+
+    - key: org.zowe.apiml.apicatalog.apiDocUrlNotRegistered
+      number: ZWEAC110
+      type: WARNING
+      text: "API Documentation for service '%s' was not retrieved because its documentation URL is not accepted for its registered instance"
+      reason: "The address in apiml.service.apiInfo.swaggerUrl is not one that the API Catalog may fetch from: its host and port do not match the host and the port that the service registered with the Discovery Service, or its domain is not in the allowed domains of the API Catalog. The API Catalog refuses any other address so that a tampered registration cannot redirect it."
+      action: "Correct apiml.service.apiInfo.swaggerUrl so that its host and port match the registered instance shown for this service. Where the documentation is deliberately served from another address, add that domain to apiml.security.domains, or set apiml.security.domains.allowAnyApiDocUrl to true; neither is recommended in production."
+
+    - key: org.zowe.apiml.apicatalog.apiDocNotProcessable
+      number: ZWEAC111
+      type: WARNING
+      text: "API Documentation for service '%s' was retrieved but could not be processed"
+      reason: "The document that the service returned is not a valid OpenAPI or Swagger document, or it could not be transformed for display."
+      action: "Validate the document served at the registered swaggerUrl against the OpenAPI specification, and review the values of 'schemes', 'host' and 'basePath'."
+
+    - key: org.zowe.apiml.apicatalog.apiDocRetrievalFailed
+      number: ZWEAC112
+      type: WARNING
+      text: "API Documentation for service '%s' was not retrieved"
+      reason: "The API Catalog could not retrieve the API documentation of the service, and the cause was not one that the API Catalog recognises."
+      action: "See the API Catalog log for the underlying error, using the message instance id shown with this message."
+
     # HTTP, Protocol messages
     # 400-499\
     # TLS, Certificate messages

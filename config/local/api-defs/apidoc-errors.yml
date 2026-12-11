@@ -1,0 +1,121 @@
+# Demonstrates how the API Catalog reports a failure to retrieve the API documentation of a service.
+#
+# Open the "API doc error cases" tile. Each service shows what happened, why, what to do, and a message
+# instance id that locates the underlying exception in the log.
+#
+#   ZWEAC108  service unreachable         apidocerr-unreachable
+#   ZWEAC109  error status                apidocerr-status
+#   ZWEAC110  documentation URL rejected  apidocerr-badurl
+#   ZWEAC111  document not processable    apidocerr-notopenapi
+#   ZWEAC107  TLS not trusted             apidocerr-tls, commented out, see below
+#   none      retrieved normally          apidocerr-control
+services:
+    # ---------------------------------------------------------------- ZWEAC108, service unreachable
+    # Nothing listens on 19998. A static definition registers whether or not the target is up, which is what
+    # makes this reproducible without stopping anything.
+    - serviceId: apidocerr-unreachable
+      catalogUiTileId: apidocerrors
+      title: 'ZWEAC108: service unreachable'
+      description: Registered on a port where nothing is listening, so the API Catalog cannot connect to it.
+      instanceBaseUrls:
+        - https://localhost:19998/
+      homePageRelativeUrl: /
+      statusPageRelativeUrl: /application/info
+      healthCheckRelativeUrl: /application/health
+      routes:
+        - gatewayUrl: api/v1
+          serviceRelativeUrl: /api/v1
+      apiInfo:
+        - apiId: zowe.apiml.apidocerr.unreachable
+          version: 1.0.0
+          gatewayUrl: api/v1
+          swaggerUrl: https://localhost:19998/v3/api-docs
+
+    # ---------------------------------------------------------------- ZWEAC109, error status
+    # discoverable-client answers /api/v1/status-code with whatever status is asked for.
+    - serviceId: apidocerr-status
+      catalogUiTileId: apidocerrors
+      title: 'ZWEAC109: error status'
+      description: The service is healthy, but its documentation endpoint answers 503.
+      instanceBaseUrls:
+        - https://localhost:10012/discoverableclient
+      homePageRelativeUrl: /
+      statusPageRelativeUrl: /application/info
+      healthCheckRelativeUrl: /application/health
+      routes:
+        - gatewayUrl: api/v1
+          serviceRelativeUrl: /api/v1
+      apiInfo:
+        - apiId: zowe.apiml.apidocerr.status
+          version: 1.0.0
+          gatewayUrl: api/v1
+          swaggerUrl: https://localhost:10012/discoverableclient/api/v1/status-code?code=503
+
+    # ---------------------------------------------------------------- ZWEAC110, URL not accepted
+    # The instance registers on 10012 but the documentation URL claims 10099, so the two do not match. The
+    # API Catalog rejects the address before opening any connection: nothing has to listen on 10099, and
+    # discoverable-client never receives a request for this one.
+    - serviceId: apidocerr-badurl
+      catalogUiTileId: apidocerrors
+      title: 'ZWEAC110: documentation URL not accepted'
+      description: swaggerUrl names a port that the service did not register.
+      instanceBaseUrls:
+        - https://localhost:10012/discoverableclient
+      homePageRelativeUrl: /
+      statusPageRelativeUrl: /application/info
+      healthCheckRelativeUrl: /application/health
+      routes:
+        - gatewayUrl: api/v1
+          serviceRelativeUrl: /api/v1
+      apiInfo:
+        - apiId: zowe.apiml.apidocerr.badurl
+          version: 1.0.0
+          gatewayUrl: api/v1
+          swaggerUrl: https://localhost:10099/discoverableclient/v3/api-docs
+
+    # ---------------------------------------------------------------- ZWEAC111, document not processable
+    # /api/v1/request answers 200 with valid JSON that has neither an 'openapi' nor a 'swagger' key, which is
+    # what ApiTransformationConfig looks for before it can pick a parser.
+    - serviceId: apidocerr-notopenapi
+      catalogUiTileId: apidocerrors
+      title: 'ZWEAC111: document not processable'
+      description: The documentation endpoint answers 200 with JSON that is not an OpenAPI document.
+      instanceBaseUrls:
+        - https://localhost:10012/discoverableclient
+      homePageRelativeUrl: /
+      statusPageRelativeUrl: /application/info
+      healthCheckRelativeUrl: /application/health
+      routes:
+        - gatewayUrl: api/v1
+          serviceRelativeUrl: /api/v1
+      apiInfo:
+        - apiId: zowe.apiml.apidocerr.notopenapi
+          version: 1.0.0
+          gatewayUrl: api/v1
+          swaggerUrl: https://localhost:10012/discoverableclient/api/v1/request
+
+    # ---------------------------------------------------------------- control, no error
+    # The real documentation of discoverable-client. If this one does not show its Swagger then the local
+    # deployment is wrong, rather than the error reporting being right.
+    - serviceId: apidocerr-control
+      catalogUiTileId: apidocerrors
+      title: 'Control: this one works'
+      description: Serves a valid OpenAPI document, to tell a broken deployment from a real finding.
+      instanceBaseUrls:
+        - https://localhost:10012/discoverableclient
+      homePageRelativeUrl: /
+      statusPageRelativeUrl: /application/info
+      healthCheckRelativeUrl: /application/health
+      routes:
+        - gatewayUrl: api/v1
+          serviceRelativeUrl: /api/v1
+      apiInfo:
+        - apiId: zowe.apiml.apidocerr.control
+          version: 1.0.0
+          gatewayUrl: api/v1
+          swaggerUrl: https://localhost:10012/discoverableclient/v3/api-docs
+
+catalogUiTiles:
+    apidocerrors:
+        title: API doc error cases
+        description: Services that deliberately fail to serve their API documentation, one per documented cause

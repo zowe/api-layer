@@ -1,0 +1,63 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+.apidoc-error {
+    max-width: 48rem;
+    margin: 1rem 0 2rem;
+    padding: 1rem 1.25rem;
+    /* Amber rather than red: the service is registered and reachable in the Catalog, only its documentation
+       is missing, so this is a warning about one panel and not a failure of the page. */
+    border-left: 4px solid #b35000;
+    background: #fdf3e7;
+    color: #43302b;
+}
+
+.apidoc-error .apidoc-error-title {
+    margin: 0;
+    color: #6b3000;
+    font-size: 1rem;
+    line-height: 1.4;
+}
+
+.apidoc-error-section {
+    margin-top: 0.875rem;
+}
+
+.apidoc-error-label {
+    display: block;
+    margin-bottom: 0.125rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #6b3000;
+}
+
+.apidoc-error-section p {
+    margin: 0;
+    line-height: 1.5;
+}
+
+.apidoc-error-reference {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 1rem 0 0;
+    padding-top: 0.75rem;
+    border-top: 1px solid #ecd9c6;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+    font-size: 0.75rem;
+    /* Darkened from the body colour so the contrast ratio still clears AA at this size. */
+    color: #5c4038;
+    /* The instance id is what an administrator types into a log search, so it has to be selectable
+       even where the surrounding page disables selection. */
+    user-select: text;
+    overflow-wrap: anywhere;
+}
