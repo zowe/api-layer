@@ -27,9 +27,15 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 import java.net.BindException;
 import java.net.ConnectException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.security.cert.X509Certificate;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.atLeast;
@@ -67,6 +73,10 @@ class ApimlSslKeyExchangeTest {
     }
 
     private ApimlSslKeyExchange createApimlSslKeyExchange() throws Exception {
+        return createApimlSslKeyExchange("../keystore/service/service.keystore.p12", "../keystore/service/service.truststore.p12");
+    }
+
+    private ApimlSslKeyExchange createApimlSslKeyExchange(String keystore, String truststore) throws Exception {
         var instance = new ApimlSslKeyExchange() {
             @Override
             public Object down(Event evt) {
@@ -75,10 +85,10 @@ class ApimlSslKeyExchangeTest {
         };
 
         instance.setPortRange(0);
-        instance.setKeystoreName("../keystore/service/service.keystore.p12");
+        instance.setKeystoreName(keystore);
         instance.setKeystorePassword("password");
         instance.setKeystoreType("PKCS12");
-        instance.setTruststoreName("../keystore/service/service.truststore.p12");
+        instance.setTruststoreName(truststore);
         instance.setTruststorePassword("password");
         instance.setTruststoreType("PKCS12");
 
@@ -152,6 +162,31 @@ class ApimlSslKeyExchangeTest {
         assertTrue(logMessage.contains("Cannot create socket to remote address"), "Unexpected message: " + logMessage);
         assertTrue(containsAny(logMessage, acceptedInvalidAddressMessages), "Unexpected message: " + logMessage);
         assertTrue(containsAny(logMessage, "BindException:", "ConnectException:", "java.net.NoRouteToHostException"), "Unexpected message: " + logMessage);
+    }
+
+    @Test
+    void givenKeyring_whenHandshake_thenUseCertificatesFromKeyring() throws Exception {
+        String keyring = TestKeyringUrlStreamHandlerProvider.PROTOCOL + "://ZWESVUSR/";
+        var keyExchange = createApimlSslKeyExchange(keyring + "service.keystore", keyring + "service.truststore");
+
+        try (var serverSocket = (SSLServerSocket) keyExchange.getServerSSLContext().getServerSocketFactory()
+            .createServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            var accepted = CompletableFuture.runAsync(() -> {
+                try (var socket = (SSLSocket) serverSocket.accept()) {
+                    socket.startHandshake();
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            try (var client = (SSLSocket) keyExchange.getClientSSLContext().getSocketFactory()
+                .createSocket(InetAddress.getLoopbackAddress(), serverSocket.getLocalPort())) {
+                client.startHandshake();
+                var presented = (X509Certificate) client.getSession().getPeerCertificates()[0];
+                assertTrue(presented.getSubjectX500Principal().getName().contains("CN=Zowe Service"),
+                    "Unexpected certificate: " + presented.getSubjectX500Principal());
+            }
+            accepted.get(10, TimeUnit.SECONDS);
+        }
     }
 
 }
