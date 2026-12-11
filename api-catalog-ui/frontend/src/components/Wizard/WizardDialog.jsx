@@ -82,14 +82,17 @@ export default class WizardDialog extends Component {
     };
 
     /**
-     * Displays either Next or Save, depending whether the user is at the last stage or not.
+     * Advance one step, or finish the wizard when the last step is already on screen.
      */
     nextSave = () => {
-        const { selectedCategory, navsObj, nextWizardCategory, validateInput } = this.props;
+        const { selectedCategory, navsObj, nextWizardCategory, validateInput, assertAuthorization } = this.props;
         if (selectedCategory < Object.keys(navsObj).length) {
             validateInput(Object.keys(navsObj)[selectedCategory], false);
             nextWizardCategory();
             if (selectedCategory === Object.keys(navsObj).length - 1) {
+                // The YAML step is next: check the same things the stepper checks when that step
+                // is reached by clicking it, so that the closing button offers Save when it can.
+                assertAuthorization();
                 const navNamesArr = Object.keys(this.props.navsObj);
                 navNamesArr.forEach((navName) => {
                     this.props.validateInput(navName, false);
@@ -98,6 +101,21 @@ export default class WizardDialog extends Component {
         } else {
             this.doneWizard();
         }
+    };
+
+    /**
+     * Step back, validating the step that is being left so its state in the stepper stays honest.
+     */
+    previousStep = () => {
+        const { selectedCategory, navsObj, validateInput, changeWizardCategory } = this.props;
+        if (selectedCategory <= 0) {
+            return;
+        }
+        const navNamesArr = Object.keys(navsObj);
+        if (selectedCategory < navNamesArr.length) {
+            validateInput(navNamesArr[selectedCategory], false);
+        }
+        changeWizardCategory(selectedCategory - 1);
     };
 
     /**
@@ -407,8 +425,8 @@ export default class WizardDialog extends Component {
 
     render() {
         const { wizardIsOpen, enablerName, selectedCategory, navsObj, updateUploadedYamlTitle } = this.props;
-        const maxWidth = selectedCategory === Object.keys(navsObj).length ? 'lg' : 'md';
-        const disable = selectedCategory !== Object.keys(navsObj).length;
+        const lastStep = Object.keys(navsObj).length;
+        const maxWidth = selectedCategory === lastStep ? 'lg' : 'md';
         return (
             <div className="dialog">
                 <Dialog id="wizard-dialog" open={wizardIsOpen} maxWidth={maxWidth} fullWidth scroll="paper">
@@ -451,12 +469,15 @@ export default class WizardDialog extends Component {
                             Cancel
                         </Button>
                         <Button
-                            id="wizard-done-button"
+                            id="wizard-back-button"
                             size="medium"
-                            onClick={this.nextSave}
-                            disabled={disable}
+                            onClick={this.previousStep}
+                            disabled={selectedCategory === 0}
                         >
-                            {this.renderDoneButtonText()}
+                            Back
+                        </Button>
+                        <Button id="wizard-done-button" size="medium" variant="contained" onClick={this.nextSave}>
+                            {selectedCategory === lastStep ? this.renderDoneButtonText() : 'Next'}
                         </Button>
                     </DialogActions>
                 </Dialog>

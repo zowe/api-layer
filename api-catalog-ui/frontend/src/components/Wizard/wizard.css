@@ -20,23 +20,49 @@
     max-width: 300px;
 }
 
+/* The steps are the navigation and the progress indicator at once: a fixed column on the left of
+   the form, scrollable on its own so a long enabler cannot push the form out of the dialog. */
 #wizard-navigation {
     min-height: 20em;
-    flex: 0 0 auto;
+    flex: 0 0 15em;
+    overflow-y: auto;
+    border-right: 1px solid var(--apiml-border);
+    margin-right: 1.5em;
 }
 
-#wizard-navigation > div {
-    max-height: none;
+#wizard-navigation .wizardStep {
+    width: 100%;
+    text-align: left;
 }
 
-/* The longest label is "DISCOVERY SERVICE URL": give the column room rather than letting it
-   overflow the dialog, and keep the labels readable instead of clipped. */
-#wizard-navigation .MuiTab-wrapper,
-#wizard-navigation .MuiTab-root {
-    align-items: flex-end;
-    text-align: right;
+/* The longest label is "DISCOVERY SERVICE URL": let it wrap inside the step column rather than
+   clip it or widen the column. */
+#wizard-navigation .MuiStepLabel-label {
     white-space: normal;
     overflow-wrap: anywhere;
+}
+
+/* The Catalog installs no Material-UI theme, so the step markers would come out in the library's
+   default indigo and red. Hold them to the Catalog's own accent and danger colours. */
+#wizard-navigation .MuiStepIcon-active,
+#wizard-navigation .MuiStepIcon-completed {
+    color: var(--apiml-accent);
+}
+
+#wizard-navigation .MuiStepLabel-label.MuiStepLabel-active {
+    color: var(--apiml-text);
+}
+
+#wizard-navigation .MuiStepIcon-root.Mui-error,
+#wizard-navigation .MuiStepLabel-label.Mui-error,
+#wizard-navigation .wizardStepProblem {
+    color: var(--apiml-danger);
+}
+
+/* The dialog widens on the YAML step; the panel should widen with it. */
+.wizardYamlPanel {
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .yamlContainer {
@@ -84,12 +110,18 @@ label.wCheckBox span:last-child {
     white-space: pre-wrap;
 }
 
-.readyTab {
-    margin-right: 10px;
-    font-weight: 800;
+/* The closing action of the wizard carries the Catalog accent rather than Material-UI's unthemed
+   grey, so that the step the user is meant to take next is the one that stands out. */
+#wizard-done-button {
+    background-color: var(--apiml-accent);
+    color: var(--apiml-surface);
 }
 
-#wizard-done-button:disabled {
+#wizard-done-button:hover {
+    background-color: var(--apiml-accent-dark);
+}
+
+#wizard-back-button:disabled {
     cursor: none;
     color: rgb(175, 186, 204);
     outline: currentcolor none 0px;

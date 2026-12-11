@@ -130,6 +130,7 @@ describe('>>> WizardDialog tests', () => {
                 navsObj={{ 'Basic info': {}, 'IP info': {} }}
                 validateInput={validateInput}
                 nextWizardCategory={nextWizardCategory}
+                assertAuthorization={jest.fn()}
             />
         );
         const instance = wrapper.instance();
@@ -201,6 +202,7 @@ describe('>>> WizardDialog tests', () => {
                 navsObj={{ 'Basic info': {} }}
                 nextWizardCategory={nextWizardCategory}
                 validateInput={validateInput}
+                assertAuthorization={jest.fn()}
             />
         );
         const instance = wrapper.instance();
