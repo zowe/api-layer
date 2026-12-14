@@ -51,6 +51,8 @@ import static org.zowe.apiml.util.requests.Endpoints.*;
 @Tag("OidcOauth2Test")
 public class OidcOauth2Test {
 
+    private static final boolean IS_MODULITH_ENABLED = Boolean.parseBoolean(System.getProperty("environment.modulith"));
+
     public static final URI VALIDATE_ENDPOINT = HttpRequestUtils.getUriFromGateway(Endpoints.VALIDATE_OIDC_TOKEN);
     public static URI JWK_ENDPOINT = HttpRequestUtils.getUriFromGateway(JWK_ALL);
 
@@ -105,15 +107,17 @@ public class OidcOauth2Test {
 
         @ParameterizedTest
         @MethodSource("org.zowe.apiml.integration.authentication.oauth2.OidcOauth2Test#validTokens")
-        void thenValidateReturns200(String validToken) {
+        void thenValidateReturnsSuccess(String validToken) {
             ValidateRequestModel requestBody = new ValidateRequestModel();
             requestBody.setToken(validToken);
+            // The modulith answers a valid token with 204, the classic deployment returns its claims with 200.
+            int expectedStatus = IS_MODULITH_ENABLED ? HttpStatus.SC_NO_CONTENT : HttpStatus.SC_OK;
             given()
                 .contentType(ContentType.JSON)
                 .body(requestBody)
                 .when()
                 .post(VALIDATE_ENDPOINT)
-                .then().statusCode(HttpStatus.SC_OK);
+                .then().statusCode(expectedStatus);
         }
 
         @Nested
