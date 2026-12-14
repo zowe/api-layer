@@ -122,7 +122,6 @@ jobs:
                     docker tag pythonsampleapp ${{ needs.ResolveImageRefs.outputs.registry }}/nodejs-sample-app:python${{ env.JOB_ID }}
                     docker push ${{ needs.ResolveImageRefs.outputs.registry }}/nodejs-sample-app:python${{ env.JOB_ID }}
 
-
             # The container images the remaining (modulith) jobs declare.
             -   name: Build the apiml test images with Gradle
                 run: >
@@ -577,7 +576,6 @@ jobs:
                     APIML_HEALTH_PROTECTED: false
                     APIML_SECURITY_X509_ENABLED: true
 
-
             # Central apiml instance with central gateway registry
             central-gateway-service:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/apiml:${{ github.run_id }}-${{ github.run_number }}
@@ -732,20 +730,6 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
-
-            -   name: Show discovery state when APIML is not ready yet
-                if: failure()
-                shell: bash
-                run: |
-                    apt-get update -qq
-                    apt-get install -y -qq curl
-                    echo "=== domain apiml ==="
-                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort || true
-                    echo "=== domain apiml-2 ==="
-                    curl -k -s -u user:user https://apiml-2:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
-                    echo "=== central ==="
-                    curl -k -s -u user:user https://central-gateway-service:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
-
 
             -   name: Run CI Tests
                 timeout-minutes: 5
@@ -1156,7 +1140,6 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-
     CITestsModulithWithInfinispan:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
@@ -1378,7 +1361,6 @@ jobs:
             python-sample-app:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/nodejs-sample-app:python${{ github.run_id }}-${{ github.run_number }}
 
-
         steps:
             -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
                 with:
@@ -1453,14 +1435,6 @@ jobs:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Show discovery state when APIML is not ready yet
-                if: failure()
-                shell: bash
-                run: |
-                    apt-get update -qq
-                    apt-get install -y -qq curl
-                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort || true
-
             -   name: Run Service ID Prefix Replacer Tests
                 run: >
                     ./gradlew :integration-tests:runIdPrefixReplacerTests -Denvironment.config=-docker-modulith
@@ -1533,14 +1507,6 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
-
-            -   name: Show discovery state when APIML is not ready yet
-                if: failure()
-                shell: bash
-                run: |
-                    apt-get update -qq
-                    apt-get install -y -qq curl
-                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort || true
 
             -   name: Run ZAAS Tests
                 run: >
