@@ -13,9 +13,11 @@ package org.zowe.apiml.integration.ha;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.util.categories.ChaoticHATest;
+import org.zowe.apiml.util.requests.Apps;
 import org.zowe.apiml.util.requests.Endpoints;
 import org.zowe.apiml.util.requests.JsonResponse;
 import org.zowe.apiml.util.requests.ha.HADiscoverableClientRequests;
+import org.zowe.apiml.util.requests.ha.HADiscoveryRequests;
 import org.zowe.apiml.util.requests.ha.HAGatewayRequests;
 
 import static org.apache.http.HttpStatus.SC_OK;
@@ -32,6 +34,7 @@ public class SouthboundServiceChaoticTest {
 
     private final HAGatewayRequests haGatewayRequests = new HAGatewayRequests();
     private final HADiscoverableClientRequests haDiscoverableClientRequests = new HADiscoverableClientRequests();
+    private final HADiscoveryRequests haDiscoveryRequests = new HADiscoveryRequests();
 
     @Nested
     class GivenHASetUp {
@@ -39,10 +42,13 @@ public class SouthboundServiceChaoticTest {
         class whenOneDiscoverableClientIsNotAvailable {
             @Test
             void routeViaGatewayToTheOtherInstance() {
-                assumeTrue(haDiscoverableClientRequests.existing() > 1);
+                assumeTrue(haDiscoverableClientRequests.existing() > 1 && haDiscoveryRequests.existing() > 1);
                 haDiscoverableClientRequests.shutdown(0);
                 JsonResponse result = haGatewayRequests.route(0, Endpoints.DISCOVERABLE_GREET);
                 assertThat(result.getStatus(), is(SC_OK));
+
+                // the surviving discovery registry still holds the client
+                assertThat(haDiscoveryRequests.isApplicationRegistered(1, Apps.DISCOVERABLE_CLIENT), is(true));
             }
         }
     }
