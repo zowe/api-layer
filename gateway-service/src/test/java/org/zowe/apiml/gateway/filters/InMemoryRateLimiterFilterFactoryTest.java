@@ -259,13 +259,14 @@ class InMemoryRateLimiterFilterFactoryTest {
             assertFalse(logLine.contains(CALLER), "The caller key must never be logged: " + logLine);
 
             String body = ((MockServerHttpResponse) exchange.getResponse()).getBodyAsString().block();
-            JsonNode message = new ObjectMapper().readTree(body).path("messages").path(0);
-            assertEquals("ZWESG429I", message.path("messageNumber").asText(), body);
-            assertEquals("INFO", message.path("messageType").asText(), body);
-            assertTrue(message.path("messageContent").asText().contains("caller '" + CALLER_FINGERPRINT + "'"), body);
-            assertTrue(message.path("messageContent").asText().contains("burst of 10 request(s)"), body);
-            assertTrue(message.path("messageContent").asText().contains("refills 5 request(s) per 2 minute(s)"), body);
-            assertFalse(message.path("messageContent").asText().contains(CALLER), "The caller key must never reach the client: " + body);
+            JsonNode rejection = new ObjectMapper().readTree(body).path("messages").path(0);
+            String messageContent = rejection.path("messageContent").asText();
+            assertEquals("ZWESG429I", rejection.path("messageNumber").asText(), body);
+            assertEquals("INFO", rejection.path("messageType").asText(), body);
+            assertTrue(messageContent.contains("caller '" + CALLER_FINGERPRINT + "'"), body);
+            assertTrue(messageContent.contains("burst of 10 request(s)"), body);
+            assertTrue(messageContent.contains("refills 5 request(s) per 2 minute(s)"), body);
+            assertFalse(messageContent.contains(CALLER), "The caller key must never reach the client: " + body);
         }
 
         @Test
