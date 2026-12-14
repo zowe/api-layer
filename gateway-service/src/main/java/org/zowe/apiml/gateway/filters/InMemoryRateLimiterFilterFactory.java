@@ -82,21 +82,22 @@ public class InMemoryRateLimiterFilterFactory extends AbstractGatewayFilterFacto
                     return chain.filter(exchange);
                 }
                 return rateLimiter.isAllowed(serviceId, key).flatMap(response ->
-                    response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, requestPath, key)
+                    response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, key)
                 );
             });
         };
     }
 
-    private Mono<Void> reject(ServerWebExchange exchange, String serviceId, String requestPath, String callerId) {
+    private Mono<Void> reject(ServerWebExchange exchange, String serviceId, String callerId) {
         RateLimitConfiguration configuration = rateLimiter.serviceConfiguration(serviceId);
         String caller = InMemoryRateLimiter.callerFingerprint(callerId);
         String capacity = String.valueOf(configuration.capacity());
+        String tokens = String.valueOf(configuration.tokens());
         String refillDuration = String.valueOf(configuration.refillDuration());
 
-        apimlLog.log(CONNECTIONS_LIMIT_APPROACHED, serviceId, caller, capacity, refillDuration);
+        apimlLog.log(CONNECTIONS_LIMIT_APPROACHED, serviceId, caller, capacity, tokens, refillDuration);
         exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-        Message message = messageService.createMessage(CONNECTIONS_LIMIT_APPROACHED, serviceId, caller, capacity, refillDuration);
+        Message message = messageService.createMessage(CONNECTIONS_LIMIT_APPROACHED, serviceId, caller, capacity, tokens, refillDuration);
         try {
             return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(mapper.writeValueAsBytes(message.mapToView()))));
         } catch (JsonProcessingException e) {

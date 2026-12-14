@@ -44,6 +44,8 @@ public class RouteLocator implements RouteDefinitionLocator {
 
     private static final EurekaMetadataParser metadataParser = new EurekaMetadataParser();
 
+    private static final String SERVICE_ID_ARG = "serviceId";
+
     @Value("${apiml.routing.ignoredServices:}")
     private String[] ignoredServices;
 
@@ -144,7 +146,7 @@ public class RouteLocator implements RouteDefinitionLocator {
 
         FilterDefinition pageRedirectionFilter = new FilterDefinition();
         pageRedirectionFilter.setName("PageRedirectionFilterFactory");
-        pageRedirectionFilter.addArg("serviceId", serviceInstance.getServiceId());
+        pageRedirectionFilter.addArg(SERVICE_ID_ARG, serviceInstance.getServiceId());
         pageRedirectionFilter.addArg("instanceId", serviceInstance.getInstanceId());
         pageRedirectionFilter.addArg("gatewayUrl", routedService.getGatewayUrl());
         pageRedirectionFilter.addArg("serviceUrl", routedService.getServiceUrl());
@@ -153,7 +155,7 @@ public class RouteLocator implements RouteDefinitionLocator {
         if (!otelDisabled) {
             FilterDefinition otelRequestBasicFilter = new FilterDefinition();
             otelRequestBasicFilter.setName("OtelServiceFilterFactory");
-            otelRequestBasicFilter.addArg("serviceId", serviceInstance.getServiceId());
+            otelRequestBasicFilter.addArg(SERVICE_ID_ARG, serviceInstance.getServiceId());
             otelRequestBasicFilter.addArg("instanceId", serviceInstance.getInstanceId());
             serviceRelated.add(otelRequestBasicFilter);
         }
@@ -178,7 +180,7 @@ public class RouteLocator implements RouteDefinitionLocator {
     private FilterDefinition getRateLimiterFilter(ServiceInstance serviceInstance, Map<String, String> metadata) {
         FilterDefinition rateLimiterFilter = new FilterDefinition();
         rateLimiterFilter.setName("InMemoryRateLimiterFilterFactory");
-        rateLimiterFilter.addArg("serviceId", serviceInstance.getServiceId());
+        rateLimiterFilter.addArg(SERVICE_ID_ARG, serviceInstance.getServiceId());
         addRateLimiterArg(rateLimiterFilter, "capacity", metadata.get(RATE_LIMITER_CAPACITY));
         addRateLimiterArg(rateLimiterFilter, "tokens", metadata.get(RATE_LIMITER_TOKENS));
         addRateLimiterArg(rateLimiterFilter, "refillDuration", metadata.get(RATE_LIMITER_REFILL_DURATION));

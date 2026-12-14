@@ -268,7 +268,7 @@ class RateLimiterServiceIsolationTest {
             MessageService messageService = mock(MessageService.class);
             Message message = mock(Message.class);
             when(message.mapToView()).thenReturn(new ApiMessageView());
-            when(messageService.createMessage(anyString(), any(), any(), any(), any())).thenReturn(message);
+            when(messageService.createMessage(anyString(), any(), any(), any(), any(), any())).thenReturn(message);
 
             filterFactory = new InMemoryRateLimiterFilterFactory(rateLimiter, keyResolver, new ObjectMapper(), messageService);
 

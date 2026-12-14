@@ -10,6 +10,8 @@
 
 package org.zowe.apiml.functional.gateway;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
@@ -24,8 +26,15 @@ import org.zowe.apiml.util.http.HttpRequestUtils;
 import reactor.netty.http.client.HttpClient;
 
 import javax.net.ssl.SSLException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @RateLimitTest
 public class InMemoryRateLimiterFilterFactoryIntegrationTest {
@@ -77,7 +86,9 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
             .expectBody()
             .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
-            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.");
+            .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
+            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
+            .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "validTokenValue"));
     }
 
     @Test
@@ -93,7 +104,9 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
             .expectBody()
             .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
-            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.");
+            .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
+            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
+            .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "theFirstUser"));
 
         // the second user requires access
         client.get()
@@ -118,6 +131,31 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
         customClient.get()
             .exchange()
             .expectStatus().isUnauthorized();
+    }
+
+    /**
+     * The rejection states the service, a fingerprint of the caller instead of the caller key and
+     * both the burst and the refill of the effective limit.
+     */
+    private static void assertRejectionIdentifiesCaller(byte[] responseBody, String caller) {
+        assertNotNull(responseBody);
+        JsonNode message = messageOf(responseBody);
+        String messageContent = message.path("messageContent").asText();
+
+        assertEquals("ZWESG429I", message.path("messageNumber").asText(), messageContent);
+        assertEquals("INFO", message.path("messageType").asText(), messageContent);
+        assertTrue(messageContent.startsWith("Request rate limit exceeded for service '"), messageContent);
+        assertTrue(messageContent.matches("(?s).*caller '[0-9a-f]{8}'.*"), messageContent);
+        assertTrue(messageContent.contains("request(s)"), messageContent);
+        assertFalse(messageContent.contains(caller), messageContent);
+    }
+
+    private static JsonNode messageOf(byte[] responseBody) {
+        try {
+            return new ObjectMapper().readTree(responseBody).path("messages").path(0);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
 }
