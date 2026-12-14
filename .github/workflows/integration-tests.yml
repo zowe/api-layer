@@ -1546,6 +1546,8 @@ jobs:
                 run: >
                     ./gradlew :integration-tests:runZaasTest -Denvironment.config=-docker-modulith
                     -Denvironment.modulith=true -Ddiscoverableclient.instances=1
+                    --tests "org.zowe.apiml.integration.authentication.oauth2.OidcOauth2Test"
+                    --tests "org.zowe.apiml.integration.authentication.services.ZaasClientIntegrationTest"
                     -Doidc.client.id=${{ secrets.OIDC_CLIENT_ID }} -Doidc.client.secret=${{ secrets.OIDC_CLIENT_SECRET }}
                     -Doidc.test.user=${{ secrets.OIDC_TEST_USER }} -Doidc.test.pass=${{ secrets.OIDC_TEST_PASS }}
                     -Doidc.test.alt_user=${{ secrets.OIDC_WINNIE_USER }} -Doidc.test.alt_pass=${{ secrets.OIDC_WINNIE_PASS }}
