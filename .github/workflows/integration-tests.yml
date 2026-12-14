@@ -723,6 +723,7 @@ jobs:
 
             -   name: Run Startup Check
                 if: always()
+                timeout-minutes: 7
                 run: >
                     ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
                     -Ddiscoverableclient.instances=1 -Denvironment.modulith=true
@@ -731,6 +732,20 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Show discovery state when APIML is not ready yet
+                if: failure()
+                shell: bash
+                run: |
+                    apt-get update -qq
+                    apt-get install -y -qq curl
+                    echo "=== domain apiml ==="
+                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
+                    echo "=== domain apiml-2 ==="
+                    curl -k -s -u user:user https://apiml-2:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
+                    echo "=== central ==="
+                    curl -k -s -u user:user https://central-gateway-service:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
+
 
             -   name: Run CI Tests
                 timeout-minutes: 5
@@ -1409,7 +1424,7 @@ jobs:
             apiml:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/apiml:${{ github.run_id }}-${{ github.run_number }}
                 env:
-                    ZWE_configs_apiml_discovery_serviceIdPrefixReplacer: "discoverable*,sample"
+                    APIML_DISCOVERY_SERVICEIDPREFIXREPLACER: "discoverable*,sample"
             discoverable-client:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/discoverable-client:${{ github.run_id }}-${{ github.run_number }}
                 env:
@@ -1428,6 +1443,7 @@ jobs:
 
             -   name: Run Startup Check
                 if: always()
+                timeout-minutes: 7
                 run: >
                     ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith -Denvironment.modulith=true
                     -Ddiscoverableclient.instances=1 -DserviceIdReplaced=discoverableclient:sampleclient
@@ -1436,6 +1452,14 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Show discovery state when APIML is not ready yet
+                if: failure()
+                shell: bash
+                run: |
+                    apt-get update -qq
+                    apt-get install -y -qq curl
+                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
 
             -   name: Run Service ID Prefix Replacer Tests
                 run: >
@@ -1504,6 +1528,7 @@ jobs:
 
             -   name: Run Startup Check
                 if: always()
+                timeout-minutes: 7
                 run: >
                     ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith -Denvironment.modulith=true
                     -Ddiscoverableclient.instances=1 -DcentralGateway.instances=0
@@ -1511,6 +1536,14 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Show discovery state when APIML is not ready yet
+                if: failure()
+                shell: bash
+                run: |
+                    apt-get update -qq
+                    apt-get install -y -qq curl
+                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
 
             -   name: Run ZAAS Tests
                 run: >
