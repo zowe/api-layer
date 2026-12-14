@@ -62,15 +62,9 @@ dependencyResolutionManagement {
             version('openTelemetry', '2.34.0')
             version('ow2Asm', '9.11.1')
 
-            // Eureka requires this specific version of Jakarta JAXB bindings
-            version('jaxbApi') {
-                strictly '[2.3.3,3.0.0)'
-                prefer '2.3.3'
-            }
-            version('jaxbImpl') {
-                strictly '[2.3.9,3.0.0)'
-                prefer '2.3.9'
-            }
+            // Jakarta EE 11 JAXB: swagger-core 3.0 needs jakarta.xml.bind.annotation.*, absent from the 2.3.x line.
+            version('jaxbApi', '4.0.5')
+            version('jaxbImpl', '4.0.5')
             version('jbossLogging', '3.6.3.Final')
             version('jerseySun', '1.19.4')
             version('jettison', '1.5.8')
@@ -105,14 +99,13 @@ dependencyResolutionManagement {
             // springdoc 3.x is the Spring Boot 4 line. 2.9.1 references the SB3-only
             // org.springframework.boot.autoconfigure.web.reactive.WebFluxProperties from
             // org.springdoc.webflux.ui.SwaggerConfig, which breaks ApplicationContext startup on SB4.
-            // springdoc 3.2.1 moves to swagger-core 3.0 / Jackson 3 (tools.jackson). swagger-parser-v3
-            // (2.1.49, master 2.1.50-SNAPSHOT) is still built against swagger-core 2.2.x / Jackson 2 and
-            // calls Yaml.mapper() with a Jackson 2 return type -> NoSuchMethodError. Stay on 3.2.0.
-            version('springDoc', '3.2.0')
+            // springdoc 3.2.1 brings Jackson 3, so swagger-parser 2.1.49 (Jackson 2) fails with NoSuchMethodError.
+            version('springDoc', '3.2.1')
+            // Force for the 2.x artifacts below (swagger-jaxrs2 has no 3.0.0); swagger-core 3.0.0 comes via springdoc.
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
-            version('swagger3Parser', '2.1.49')
+            version('swagger3Parser', '3.0.0-SNAPSHOT')  // snapshot until the upstream 3.0.0 release
             version('thymeleaf', '3.1.7.RELEASE')
             // Tomcat 11.0.28/11.0.29 reject HttpServletRequest.upgrade() once async processing has started
             // (Request.upgrade -> "upgradeAfterAsync"). WebFlux on Tomcat always starts async before the
@@ -344,7 +337,7 @@ dependencyResolutionManagement {
 
 
             bundle('infinispan', [ 'infinispan_spring_boot4_starter_embedded', 'infinispan_lock', 'infinispan_jboss_marshalling', 'infinispan_annotations' ])
-            bundle('jaxb', ['jaxbApi', 'jaxbImpl'])
+            bundle('jaxb', ['jaxbApi'])  // API only: the runtime is unused and duplicated jaxb-core in the lite-lib jars
             bundle('modulith', ['modulith', 'modulith_core', 'jmolecules'])
         }
 
