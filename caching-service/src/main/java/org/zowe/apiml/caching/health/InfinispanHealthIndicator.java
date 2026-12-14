@@ -13,9 +13,9 @@ package org.zowe.apiml.caching.health;
 import org.apache.commons.lang3.StringUtils;
 import org.infinispan.remoting.transport.Address;
 import org.infinispan.spring.embedded.provider.SpringEmbeddedCacheManager;
-import org.springframework.boot.actuate.health.AbstractHealthIndicator;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.Status;
+import org.springframework.boot.health.contributor.AbstractHealthIndicator;
+import org.springframework.boot.health.contributor.Health;
+import org.springframework.boot.health.contributor.Status;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.cache.CacheManager;
@@ -44,8 +44,9 @@ public class InfinispanHealthIndicator extends AbstractHealthIndicator {
         boolean health = true;
         if (cm instanceof SpringEmbeddedCacheManager springEmbeddedCacheManager) {
             var nativeCacheManager = springEmbeddedCacheManager.getNativeCacheManager();
-            if (nativeCacheManager instanceof LazyCacheManager lazyCacheManager) {
-                health &= lazyCacheManager.isInitialized();
+            if (nativeCacheManager instanceof LazyCacheManager lazyCacheManager && !lazyCacheManager.isInitialized()) {
+                builder.outOfService().withDetail("infinispan", Map.of("initialized", false));
+                return;
             }
 
             var infinispan = new HashMap<String, Object>();
@@ -62,17 +63,21 @@ public class InfinispanHealthIndicator extends AbstractHealthIndicator {
             }
             infinispan.put("caches", caches);
 
-            var initialHosts = System.getProperty("jgroups.tcpping.initial_hosts");
-            var initialHostsArray = StringUtils.split(initialHosts, ",");
-            boolean allMembers = initialHostsArray.length <= nativeCacheManager.getMembers().size();
-            var cluster = Map.of(
-                "status", allMembers ? Status.UP.getCode() : Status.DOWN.getCode(),
-                "address", nativeCacheManager.getAddress().toString(),
-                "initialHosts", initialHostsArray,
-                "members", nativeCacheManager.getMembers().stream().map(Address::toString).toList()
-            );
-            infinispan.put("cluster", cluster);
-            health &= allMembers;
+            boolean clustered = nativeCacheManager.getCacheManagerConfiguration().isClustered();
+            infinispan.put("mode", clustered ? "clustered" : "standalone");
+            if (clustered) {
+                var initialHosts = System.getProperty("jgroups.tcpping.initial_hosts", "");
+                var initialHostsArray = StringUtils.split(initialHosts, ",");
+                boolean allMembers = initialHostsArray.length <= nativeCacheManager.getMembers().size();
+                var cluster = Map.of(
+                    "status", allMembers ? Status.UP.getCode() : Status.DOWN.getCode(),
+                    "address", nativeCacheManager.getAddress().toString(),
+                    "initialHosts", initialHostsArray,
+                    "members", nativeCacheManager.getMembers().stream().map(Address::toString).toList()
+                );
+                infinispan.put("cluster", cluster);
+                health &= allMembers;
+            }
 
             builder.withDetail("infinispan", infinispan);
         }

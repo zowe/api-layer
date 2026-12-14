@@ -17,7 +17,7 @@ import com.netflix.appinfo.DataCenterInfo;
 import com.netflix.appinfo.InstanceInfo;
 import com.netflix.appinfo.LeaseInfo;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
@@ -58,6 +58,7 @@ public class ServiceDefinitionProcessor {
     private static final DataCenterInfo DEFAULT_INFO = () -> DataCenterInfo.Name.MyOwn;
     private static final String DEFAULT_TILE_VERSION = "1.0.0";
     private static final YAMLFactory YAML_FACTORY = new YAMLFactory();
+    protected static final String ASTERISKS = "************";
 
     private static final String ERROR_PARSING_STATIC_DEFINITION_DATA = "org.zowe.apiml.discovery.errorParsingStaticDefinitionData";
 
@@ -107,7 +108,7 @@ public class ServiceDefinitionProcessor {
                 final File[] files = directory.listFiles((dir, name) -> name.endsWith(".yml"));
 
                 if (files == null) {
-                    final Message msg = apimlLog.log("org.zowe.apiml.discovery.errorReadingStaticDefinitionFolder", directory.getAbsolutePath());
+                    final Message msg = apimlLog.log("org.zowe.apiml.discovery.errorReadingStaticDefinitionFolder", ASTERISKS);
                     context.getErrors().add(msg);
                     continue;
                 }
@@ -124,7 +125,7 @@ public class ServiceDefinitionProcessor {
                 }
             }
         } catch (Exception e) {
-            final Message msg = apimlLog.log("org.zowe.apiml.discovery.staticDefinitionUnexpectedError", staticApiDefinitionsDirectories, e.getMessage());
+            final Message msg = apimlLog.log("org.zowe.apiml.discovery.staticDefinitionUnexpectedError", ASTERISKS, e.getMessage());
             context.getErrors().add(msg);
         }
 
@@ -138,7 +139,7 @@ public class ServiceDefinitionProcessor {
         final String content;
         try {
             content = new String(Files.readAllBytes(Paths.get(fileName)));
-            return loadDefinition(context, fileName, content);
+            return loadDefinition(context, content);
         } catch (IOException e) {
             final Message msg = apimlLog.log("org.zowe.apiml.discovery.errorParsingStaticDefinitionFile", fileName);
             context.getErrors().add(msg);
@@ -146,17 +147,17 @@ public class ServiceDefinitionProcessor {
         }
     }
 
-    protected Definition loadDefinition(StaticRegistrationResult context, String ymlFileName, String ymlData) {
+    protected Definition loadDefinition(StaticRegistrationResult context, String ymlData) {
         final ObjectMapper mapper = new ObjectMapper(YAML_FACTORY);
 
         try {
             return mapper.readValue(ymlData, Definition.class);
         } catch (UnrecognizedPropertyException e) {
-            final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ymlFileName, e.getOriginalMessage());
+            final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ASTERISKS, e.getOriginalMessage());
             context.getErrors().add(msg);
             return null;
         } catch (IOException e) {
-            final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ymlFileName, e.getMessage());
+            final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ASTERISKS, e.getMessage());
             context.getErrors().add(msg);
             return null;
         }
@@ -182,14 +183,14 @@ public class ServiceDefinitionProcessor {
                 try {
                     metadata = createMetadata(so, null, null);
                 } catch (ServiceDefinitionException e) {
-                    final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ymlFileName, e.getMessage());
+                    final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ASTERISKS, e.getMessage());
                     context.getErrors().add(msg);
                 }
                 final ServiceOverride.Mode mode = Optional.ofNullable(so.getMode()).orElse(ServiceOverride.Mode.UPDATE);
                 final ServiceOverrideData sod = new ServiceOverrideData(mode, metadata);
                 if (context.getAdditionalServiceMetadata().put(so.getServiceId(), sod) != null) {
                     final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ymlFileName,
-                        String.format("Additional service metadata of %s in processing file %s were replaced for duplicities", so.getServiceId(), ymlFileName));
+                        String.format("Additional service metadata of %s in processing file %s were replaced for duplicities", so.getServiceId(), ASTERISKS));
                     context.getErrors().add(msg);
                 }
             }
@@ -215,7 +216,7 @@ public class ServiceDefinitionProcessor {
     private List<InstanceInfo> createInstances(StaticRegistrationResult context, String ymlFileName, Service service, Map<String, CatalogUiTile> tiles) {
         try {
             if (service.getServiceId() == null || !SERVICE_ID_PATTERN.matcher(service.getServiceId()).matches()) {
-                throw new ServiceDefinitionException(String.format("ServiceId is either not defined in the file '%s' or not conformant. The instance will not be created.", ymlFileName));
+                throw new ServiceDefinitionException(String.format("ServiceId is either not defined in the file '%s' or not conformant. The instance will not be created.", ASTERISKS));
             }
 
             if (service.getInstanceBaseUrls() == null) {
@@ -231,7 +232,7 @@ public class ServiceDefinitionProcessor {
 
             return output;
         } catch (ServiceDefinitionException e) {
-            final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ymlFileName, e.getMessage());
+            final Message msg = apimlLog.log(ERROR_PARSING_STATIC_DEFINITION_DATA, ASTERISKS, e.getMessage());
             context.getErrors().add(msg);
         }
 

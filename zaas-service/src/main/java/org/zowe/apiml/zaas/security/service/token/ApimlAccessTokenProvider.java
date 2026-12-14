@@ -14,13 +14,12 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.cache.PATRevocationStore;
 import org.zowe.apiml.cache.StorageException;
-import org.zowe.apiml.message.core.MessageType;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.models.AccessTokenContainer;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
@@ -56,7 +55,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
     static final String INVALID_TOKENS_KEY = PATRevocationStore.INVALID_TOKENS_KEY;
     static final String INVALID_USERS_KEY = PATRevocationStore.INVALID_USERS_KEY;
     static final String INVALID_SCOPES_KEY = PATRevocationStore.INVALID_SCOPES_KEY;
-    static final String SALT_KEY = "salt";
+    static final String SALT_KEY = PATRevocationStore.SALT_KEY;
     static final String CUTOVER_EPOCH_KEY = "patCutoverEpoch";
 
     private static final int SALT_LENGTH = 16;
@@ -122,7 +121,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
 
 
     public void invalidateToken(String token) throws CachingServiceClientException, JsonProcessingException {
-        apimlLog.log(MessageType.DEBUG, "Invalidating PAT: ...{}", StringUtils.right(token, 15));
+        log.debug("Invalidating PAT: ...{}", StringUtils.right(token, 15));
         String hashedValue = getHash(token);
         QueryResponse queryResponse = authenticationService.parseJwtWithSignature(token);
         AccessTokenContainer container = new AccessTokenContainer();
@@ -136,23 +135,23 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
     }
 
     public void invalidateAllTokensForUser(String userId, long timestamp) throws CachingServiceClientException {
-        apimlLog.log(MessageType.DEBUG, "Invalidating all PATs for user: {}", userId);
+        log.debug("Invalidating all PATs for user: {}", userId);
         String hashedUserId = getHash(userId.trim().toUpperCase());
         if (timestamp == 0) {
             timestamp = clock.millis();
         }
-        log.debug("hashedUserId {}, timestamp {}", hashedUserId, timestamp);
+        log.trace("hashedUserId {}, timestamp {}", hashedUserId, timestamp);
         cachingServiceClient.appendList(INVALID_USERS_KEY,
             new CachingServiceClient.KeyValue(hashedUserId, Long.toString(timestamp), ruleTtlSeconds(timestamp)));
     }
 
     public void invalidateAllTokensForService(String serviceId, long timestamp) throws CachingServiceClientException {
-        apimlLog.log(MessageType.DEBUG, "Invalidating all PATs for service: {}", serviceId);
+        log.debug("Invalidating all PATs for service: {}", serviceId);
         String hashedServiceId = getHash(serviceId);
         if (timestamp == 0) {
             timestamp = clock.millis();
         }
-        log.debug("serviceIdHash {}, timestamp {}", hashedServiceId, timestamp);
+        log.trace("serviceIdHash {}, timestamp {}", hashedServiceId, timestamp);
         cachingServiceClient.appendList(INVALID_SCOPES_KEY,
             new CachingServiceClient.KeyValue(hashedServiceId, Long.toString(timestamp), ruleTtlSeconds(timestamp)));
     }
@@ -180,12 +179,19 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
         List<String> hashedServiceIds = hashScopes(parsedToken, salt);
 
         if (!cachingServiceClient.supportsMapItemQuery()) {
-            return matches(cachingServiceClient.readAllMaps(), parsedToken, hashedToken, hashedUserId, hashedServiceIds);
+            var result = matches(cachingServiceClient.readAllMaps(), parsedToken, hashedToken, hashedUserId, hashedServiceIds);
+            if (result) {
+                log.debug("Token ...{} was found in invalidated token cache.", StringUtils.right(token, 15));
+            } else {
+                log.trace("Token ...{} was not found in invalidated token cache.", StringUtils.right(token, 15));
+            }
+            return result;
         }
 
         if (shouldConsultLegacyStore(parsedToken)) {
             logLegacyRoute();
             if (matches(cachingServiceClient.readAllLegacyMaps(), parsedToken, hashedToken, hashedUserId, hashedServiceIds)) {
+                log.debug("Token ...{} was found in invalidated legacy token cache.", StringUtils.right(token, 15));
                 return true;
             }
         }
@@ -193,9 +199,12 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
         for (List<String> scopeBatch : batchScopes(hashedServiceIds)) {
             if (matches(cachingServiceClient.getMapItems(buildQuery(hashedToken, hashedUserId, scopeBatch)),
                     parsedToken, hashedToken, hashedUserId, scopeBatch)) {
+                log.debug("Token ...{} was found in invalidated token cache.", StringUtils.right(token, 15));
                 return true;
             }
         }
+
+        log.trace("Token ...{} was not found in invalidated token cache.", StringUtils.right(token, 15));
         return false;
     }
 
