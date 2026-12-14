@@ -21,7 +21,6 @@ import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.zaas.error.controllers.ZaasErrorController;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ZaasErrorControllerTest {
 
@@ -32,7 +31,7 @@ class ZaasErrorControllerTest {
 
         MockHttpServletRequest request = new MockHttpServletRequest();
 
-        request.setAttribute(ErrorUtils.ATTR_ERROR_EXCEPTION, new Exception("Hello"));
+        request.setAttribute(ErrorUtils.ATTR_ERROR_EXCEPTION, new Exception("Hello")); //must no longer appear in the message content
         request.setAttribute(ErrorUtils.ATTR_ERROR_STATUS_CODE, 523);
         request.setAttribute(RequestDispatcher.FORWARD_REQUEST_URI, "/uri");
 
@@ -40,8 +39,7 @@ class ZaasErrorControllerTest {
 
         assertEquals("org.zowe.apiml.common.internalRequestError", response.getBody().getMessages().get(0).getMessageKey());
         assertEquals(523, response.getStatusCode().value());
-        assertTrue(response.getBody().getMessages().get(0).getMessageContent().contains("Hello"));
-        assertTrue(response.getBody().getMessages().get(0).getMessageContent().contains("/uri"));
+        assertEquals("The request to '/uri' failed with an internal server error. See the server logs for details.", response.getBody().getMessages().get(0).getMessageContent());
     }
 
 }
