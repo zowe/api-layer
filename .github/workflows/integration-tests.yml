@@ -123,12 +123,10 @@ jobs:
                     docker push ${{ needs.ResolveImageRefs.outputs.registry }}/nodejs-sample-app:python${{ env.JOB_ID }}
 
 
-            # Only the images the remaining (modulith) jobs declare. The classic
-            # services are still built as jars - :apiml depends on them - but their
-            # container images are not published any more.
-            -   name: Build the test images with Gradle
+            # The container images the remaining (modulith) jobs declare.
+            -   name: Build the apiml test images with Gradle
                 run: >
-                    ./gradlew clean :apiml:jib :api-catalog-services:jib :discoverable-client:jib :mock-services:jib -Djib.serialize=true -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }} -Pzowe.docker.password=${{ secrets.GITHUB_TOKEN }} -Pzowe.docker.username=${{ github.actor }} -Pzowe.docker.container=${{ needs.ResolveImageRefs.outputs.registry }}/ -Pzowe.docker.tag=${{ env.JOB_ID }}
+                    ./gradlew clean :apiml:jib :discoverable-client:jib :mock-services:jib -Djib.serialize=true -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }} -Pzowe.docker.password=${{ secrets.GITHUB_TOKEN }} -Pzowe.docker.username=${{ github.actor }} -Pzowe.docker.container=${{ needs.ResolveImageRefs.outputs.registry }}/ -Pzowe.docker.tag=${{ env.JOB_ID }}
 
             -   uses: ./.github/actions/teardown
 
@@ -1060,13 +1058,6 @@ jobs:
                     JGROUPS_BIND_PORT: "7600"
                     JGROUPS_BIND_ADDRESS: "apiml-2"
                     JGROUPS_KEYEXCHANGE_PORT: 7601
-            api-catalog-services:
-                image: ${{ needs.ResolveImageRefs.outputs.registry }}/api-catalog-services:${{ github.run_id }}-${{ github.run_number }}
-                volumes:
-                    - /api-defs:/api-defs
-                env:
-                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka/
-
             discoverable-client:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/discoverable-client:${{ github.run_id }}-${{ github.run_number }}
                 env:
@@ -1085,7 +1076,7 @@ jobs:
                 if: always()
                 run: >
                     ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha
-                    -Dgateway.instances=2 -Ddiscovery.instances=2 -Dcaching.instances=2 -Dapicatalog.instances=2
+                    -Dgateway.instances=2 -Ddiscovery.instances=2 -Dcaching.instances=2
                     -Denvironment.modulith=true -Ddiscoverableclient.instances=1 -DcentralGateway.instances=0
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
@@ -1101,7 +1092,7 @@ jobs:
             -   uses: ./.github/actions/dump-jacoco
                 if: always()
                 with:
-                    services: apiml,api-catalog-services
+                    services: apiml
 
             -   name: Store results
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
