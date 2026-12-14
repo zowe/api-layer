@@ -740,7 +740,7 @@ jobs:
                     apt-get update -qq
                     apt-get install -y -qq curl
                     echo "=== domain apiml ==="
-                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
+                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort || true
                     echo "=== domain apiml-2 ==="
                     curl -k -s -u user:user https://apiml-2:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
                     echo "=== central ==="
@@ -1459,7 +1459,7 @@ jobs:
                 run: |
                     apt-get update -qq
                     apt-get install -y -qq curl
-                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
+                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort || true
 
             -   name: Run Service ID Prefix Replacer Tests
                 run: >
@@ -1494,10 +1494,7 @@ jobs:
         services:
             apiml:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/apiml:${{ github.run_id }}-${{ github.run_number }}
-                volumes:
-                    - /api-defs:/api-defs
                 env:
-                    APIML_DISCOVERY_STATICAPIDEFINITIONSDIRECTORIES: /api-defs
                     APIML_SECURITY_PERSONALACCESSTOKEN_ENABLED: true
                     APIML_SECURITY_OIDC_CLIENTID: ${{ secrets.OIDC_CLIENT_ID }}
                     APIML_SECURITY_OIDC_CLIENTSECRET: ${{ secrets.OIDC_CLIENT_SECRET }}
@@ -1543,7 +1540,7 @@ jobs:
                 run: |
                     apt-get update -qq
                     apt-get install -y -qq curl
-                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort
+                    curl -k -s -u user:user https://apiml:10011/eureka/apps | grep -o '<instanceId>[^<]*</instanceId>' | sort || true
 
             -   name: Run ZAAS Tests
                 run: >
