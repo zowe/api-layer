@@ -1281,6 +1281,68 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
+    CITestsServicePrefixReplacerModulith:
+        needs: [ResolveImageRefs, PublishJibContainers]
+        runs-on: ubuntu-latest
+        container: ubuntu:latest
+        timeout-minutes: 15
+
+        services:
+            apiml:
+                image: ${{ needs.ResolveImageRefs.outputs.registry }}/apiml:${{ github.run_id }}-${{ github.run_number }}
+                env:
+                    ZWE_configs_apiml_discovery_serviceIdPrefixReplacer: "discoverable*,sample"
+            discoverable-client:
+                image: ${{ needs.ResolveImageRefs.outputs.registry }}/discoverable-client:${{ github.run_id }}-${{ github.run_number }}
+                env:
+                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka
+            mock-services:
+                image: ${{ needs.ResolveImageRefs.outputs.registry }}/mock-services:${{ github.run_id }}-${{ github.run_number }}
+                env:
+                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka
+        steps:
+            -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+                with:
+                    ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+            -   uses: ./.github/actions/setup
+            -   uses: ./.github/actions/restore-certificates
+
+            -   name: Run Startup Check
+                if: always()
+                run: >
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith -Denvironment.modulith=true
+                    -Ddiscoverableclient.instances=1 -DserviceIdReplaced=discoverableclient:sampleclient
+                    -DcentralGateway.instances=0
+                    -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
+                env:
+                    ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+                    ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Run Service ID Prefix Replacer Tests
+                run: >
+                    ./gradlew :integration-tests:runIdPrefixReplacerTests -Denvironment.config=-docker-modulith
+                    -Denvironment.modulith=true -Ddiscoverableclient.instances=1
+                    -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   uses: ./.github/actions/dump-jacoco
+                if: always()
+                with:
+                    services: apiml
+
+            -   name: Store results
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+                if: always()
+                with:
+                    name: CITestsServicePrefixReplacerModulith-${{ env.JOB_ID }}
+                    path: |
+                        integration-tests/build/test-results/runStartUpCheck/binary/**
+                        integration-tests/build/test-results/runIdPrefixReplacerTests/binary/**
+                        integration-tests/build/reports/**
+                        results/**
+
+            -   uses: ./.github/actions/teardown
+
     PublishResults:
         needs: [CITestsModulith, CITestsModulithHA]
         runs-on: ubuntu-latest
