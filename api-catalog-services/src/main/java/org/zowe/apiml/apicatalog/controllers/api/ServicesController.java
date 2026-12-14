@@ -126,7 +126,7 @@ public class ServicesController {
                     s.setDefaultApiVersion(apiDocService.retrieveDefaultApiVersion(s.getServiceId()));
                 } catch (Exception e) {
                     log.debug("An error occurred when trying to fetch ApiDoc for service: {}, processing can continue but this service will not be able to display any Api Documentation.\nError:", s.getServiceId(), e);
-                    s.setApiDocErrorMessage("Failed to fetch API documentation: " + e.getMessage());
+                    s.setApiDocErrorMessage("Failed to fetch API documentation");
                 }
                 return s;
             })
@@ -135,7 +135,7 @@ public class ServicesController {
                 Mono.zip(Mono.just(s), apiDocService.retrieveDefaultApiDoc(s.getServiceId())
                     .onErrorResume(Exception.class, e -> {
                         log.debug("An error occurred when trying to fetch ApiDoc for service: {}, processing can continue but this service will not be able to display any Api Documentation.\nError:", s.getServiceId(), e);
-                        s.setApiDocErrorMessage("Failed to fetch API documentation: " + e.getMessage());
+                        s.setApiDocErrorMessage("Failed to fetch API documentation");
                         return Mono.empty();
                     })
                 )
