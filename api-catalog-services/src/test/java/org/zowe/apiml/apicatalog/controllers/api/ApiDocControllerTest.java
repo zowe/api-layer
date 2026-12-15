@@ -43,6 +43,8 @@ import static org.mockito.Mockito.when;
 class ApiDocControllerTest {
 
     private static final String API_DOC = "Some API Doc";
+    private static final String API_V1 = "zowe.apiml.service v1.0.0";
+    private static final String API_V2 = "zowe.apiml.service v2.0.0";
 
     private ApiDocService mockApiDocService;
     private ApiDocErrorService mockApiDocErrorService;
@@ -59,6 +61,10 @@ class ApiDocControllerTest {
         mockApiDocService = mock(ApiDocService.class);
         mockApiDocErrorService = mock(ApiDocErrorService.class);
         underTest = new ApiDocController(mockApiDocService, mockApiDocErrorService);
+
+        // The controller reads the registration of the service before it retrieves anything, and names the document
+        // as the registration names it. These are the APIs this service declares, and the ones the requests ask for.
+        when(mockApiDocService.retrieveApiVersions("service")).thenReturn(List.of(API_V1, API_V2));
     }
 
     @Test
@@ -74,9 +80,9 @@ class ApiDocControllerTest {
 
             @Test
             void givenApiDoc_thenReturnApiDoc() {
-                when(mockApiDocService.retrieveApiDoc("service", "1.0.0")).thenReturn(Mono.just(API_DOC));
+                when(mockApiDocService.retrieveApiDoc("service", API_V1)).thenReturn(Mono.just(API_DOC));
 
-                var elapsed = StepVerifier.create(underTest.getApiDocInfo("service", "1.0.0"))
+                var elapsed = StepVerifier.create(underTest.getApiDocInfo("service", API_V1))
                     .assertNext(res -> {
                         assertNotNull(res);
                         assertEquals(API_DOC, res.getBody());
@@ -87,11 +93,11 @@ class ApiDocControllerTest {
 
             @Test
             void givenNoApiDoc_thenExplainWhyWithoutTheException() {
-                when(mockApiDocService.retrieveApiDoc("service", "1.0.0")).thenThrow(new ApiDocNotFoundException("error"));
+                when(mockApiDocService.retrieveApiDoc("service", API_V1)).thenThrow(new ApiDocNotFoundException("error"));
                 when(mockApiDocErrorService.isNotFound(any())).thenReturn(true);
-                when(mockApiDocErrorService.describeAsView(eq("service"), eq("1.0.0"), any())).thenReturn(explanation());
+                when(mockApiDocErrorService.describeAsView(eq("service"), eq(API_V1), any())).thenReturn(explanation());
 
-                var elapsed = StepVerifier.create(underTest.getApiDocInfo("service", "1.0.0"))
+                var elapsed = StepVerifier.create(underTest.getApiDocInfo("service", API_V1))
                     .assertNext(res -> {
                         assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
                         assertTrue(res.getBody() instanceof ApiMessageView);
@@ -156,12 +162,12 @@ class ApiDocControllerTest {
             changedOpenApi.setChangedOperations(Collections.emptyList());
             changedOpenApi.setMissingEndpoints(Collections.emptyList());
             changedOpenApi.setNewEndpoints(Collections.emptyList());
-            doReturn(Mono.just("doc1")).when(mockApiDocService).retrieveApiDoc("service", "v1");
-            doReturn(Mono.just("doc2")).when(mockApiDocService).retrieveApiDoc("service", "v2");
+            doReturn(Mono.just("doc1")).when(mockApiDocService).retrieveApiDoc("service", API_V1);
+            doReturn(Mono.just("doc2")).when(mockApiDocService).retrieveApiDoc("service", API_V2);
 
             try (MockedStatic<OpenApiCompare> openApiCompare = Mockito.mockStatic(OpenApiCompare.class)) {
                 openApiCompare.when(() -> OpenApiCompare.fromContents("doc1", "doc2")).thenReturn(changedOpenApi);
-                var elapsed = StepVerifier.create(underTest.getApiDiff("service", "v1", "v2"))
+                var elapsed = StepVerifier.create(underTest.getApiDiff("service", API_V1, API_V2))
                     .assertNext(res -> {
                         assertNotNull(res);
                         assertTrue(String.valueOf(res.getBody()).contains("<title>Api Change Log</title>"));

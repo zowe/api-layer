@@ -93,6 +93,11 @@ public class ApiDocErrorService {
          * /apidoc endpoints is a path segment the caller wrote: a lookup accepts 'SERVICE' for 'service', in a
          * modulith deployment by upper casing it before reading the registry. Keeping both spellings apart would
          * let one document be in several failures at once, each with its own id and its own warning.
+         * <p>
+         * The secondary registration of a gateway is looked up by an exact match on its apiml id, so two of them
+         * differing only in case would share one incident here. That is the other side of this trade, and the
+         * cheaper one: it needs two registrations named alike on purpose, while the spelling of a path segment
+         * is free to whoever calls.
          */
         private DocId {
             serviceId = StringUtils.lowerCase(serviceId);
