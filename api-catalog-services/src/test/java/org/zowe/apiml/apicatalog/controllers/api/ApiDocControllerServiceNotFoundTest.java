@@ -10,9 +10,8 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.web.reactive.ReactiveWebSecurityAutoConfiguration;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
@@ -37,7 +36,6 @@ import static org.mockito.Mockito.when;
     ApiDocErrorService.class,
     BeanConfig.class
 })
-@TestInstance(TestInstance.Lifecycle. PER_CLASS)
 class ApiDocControllerServiceNotFoundTest {
 
     @Autowired
@@ -46,7 +44,9 @@ class ApiDocControllerServiceNotFoundTest {
     @MockitoBean
     private ApiDocService apiDocService;
 
-    @BeforeAll
+    // Stubbed before every test rather than once for the class: the mock of a @MockitoBean is reset after each
+    // test method, so stubbing it once would leave every test but the first one with a mock that answers null.
+    @BeforeEach
     void initApiDocRetrievalService() {
         when(apiDocService.retrieveApiDoc("service1", "v1"))
             .thenThrow(new ServiceNotFoundException("API Documentation not retrieved, The service is running."));

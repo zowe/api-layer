@@ -10,10 +10,9 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,7 +52,6 @@ import static org.mockito.Mockito.when;
     BeanConfig.class
 })
 @WebFluxTest(controllers = ApiDocControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
-@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ApiDocControllerApiDocNotFoundTest {
 
     private static final String INTERNAL_HOST = "internal-host.example.org";
@@ -65,7 +63,9 @@ class ApiDocControllerApiDocNotFoundTest {
     @MockitoBean
     private ApiDocService apiDocService;
 
-    @BeforeAll
+    // Stubbed before every test rather than once for the class: the mock of a @MockitoBean is reset after each
+    // test method, so stubbing it once would leave every test but the first one with a mock that answers null.
+    @BeforeEach
     void initApiDocRetrievalService() {
         when(apiDocService.retrieveApiDoc("service2", "v1"))
             .thenThrow(new ApiDocNotFoundException("Really bad stuff happened"));
