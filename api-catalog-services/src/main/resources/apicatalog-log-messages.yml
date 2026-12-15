@@ -81,9 +81,9 @@ messages:
     - key: org.zowe.apiml.apicatalog.apiDocUrlNotRegistered
       number: ZWEAC110
       type: WARNING
-      text: "API Documentation for service '%s' was not retrieved because its documentation URL is not accepted for its registered instance"
-      reason: "The address in apiml.service.apiInfo.swaggerUrl is not one that the API Catalog may fetch from: its host and port do not match the host and the port that the service registered with the Discovery Service, or its domain is not in the allowed domains of the API Catalog. The API Catalog refuses any other address so that a tampered registration cannot redirect it."
-      action: "Correct apiml.service.apiInfo.swaggerUrl so that its host and port match the registered instance shown for this service. Where the documentation is deliberately served from another address, add that domain to apiml.security.domains, or set apiml.security.domains.allowAnyApiDocUrl to true; neither is recommended in production."
+      text: "API Documentation for service '%s' was not retrieved because an address it registered is not one the API Catalog accepts"
+      reason: "The API Catalog fetches API documentation only from an address that the service registered and that the installation allows. Either the address in apiml.service.apiInfo.swaggerUrl does not match the host and the port of the registered instance, or an address in the registration of the service is outside the allowed domains of the API Catalog: besides swaggerUrl, that covers the instance host, the home page, the status page, the health check and the allowed CORS origins. The API Catalog refuses any other address so that a tampered registration cannot redirect it."
+      action: "Check the API Catalog log, under the message instance id shown with this message, for which address was refused. Where it is apiml.service.apiInfo.swaggerUrl, correct its host and port to match the registered instance shown for this service; serving the documentation from another address needs apiml.security.domains.allowAnyApiDocUrl set to true, which is not recommended in production. Where it is another registered address, add its domain to apiml.security.allowedDomains."
 
     - key: org.zowe.apiml.apicatalog.apiDocNotProcessable
       number: ZWEAC111
