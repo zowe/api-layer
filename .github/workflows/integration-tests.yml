@@ -644,21 +644,11 @@ jobs:
             apiml:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/apiml:${{ github.run_id }}-${{ github.run_number }}
                 env:
-                    APIML_SERVICE_HOSTNAME: apiml
-                    APIML_SERVICE_APIMLID: apiml1
-                    APIML_SERVICE_EXTERNALURL: https://apiml:10010
-                    APIML_GATEWAY_REGISTRY_ENABLED: false
-                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka/
-                    APIML_DISCOVERY_ALLPEERSURLS: https://apiml:10011/eureka
                     ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS: https://central-gateway-service:10011/eureka
-                    ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL: /
-                    ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_SERVICEURL: /
-                    APIML_SECURITY_X509_ENABLED: true
                     APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: true
                     APIML_SECURITY_X509_CERTIFICATESURL: https://central-gateway-service:10010/gateway/certificates
                     APIML_SERVICE_FORWARDCLIENTCERTENABLED: true
                     APIML_SECURITY_ENABLESTRICTURLVALIDATION: false
-                    logbackService: ZWEAGW1
                     APIML_HEALTH_PROTECTED: false
 
             # Second domain, serving no discoverable client
@@ -667,14 +657,8 @@ jobs:
                 env:
                     APIML_SERVICE_HOSTNAME: apiml-2
                     APIML_SERVICE_APIMLID: apiml2
-                    APIML_SERVICE_EXTERNALURL: https://apiml-2:10010
-                    APIML_GATEWAY_REGISTRY_ENABLED: false
-                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml-2:10011/eureka/
                     APIML_DISCOVERY_ALLPEERSURLS: https://apiml-2:10011/eureka
                     ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS: https://central-gateway-service:10011/eureka
-                    ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL: /
-                    ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_SERVICEURL: /
-                    APIML_SECURITY_X509_ENABLED: true
                     APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: true
                     APIML_SECURITY_X509_CERTIFICATESURL: https://central-gateway-service:10010/gateway/certificates
                     APIML_SERVICE_FORWARDCLIENTCERTENABLED: true
@@ -688,11 +672,8 @@ jobs:
                 env:
                     APIML_SERVICE_APIMLID: central-apiml
                     APIML_SERVICE_HOSTNAME: central-gateway-service
-                    APIML_SERVICE_EXTERNALURL: https://central-gateway-service:10010
                     APIML_GATEWAY_REGISTRY_ENABLED: true
-                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://central-gateway-service:10011/eureka
                     APIML_DISCOVERY_ALLPEERSURLS: https://central-gateway-service:10011/eureka
-                    APIML_SECURITY_X509_ENABLED: true
                     APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: true
                     APIML_SECURITY_X509_CERTIFICATESURL: https://central-gateway-service:10010/gateway/certificates
                     APIML_SERVICE_FORWARDCLIENTCERTENABLED: true
@@ -708,8 +689,6 @@ jobs:
 
             mock-services:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/mock-services:${{ github.run_id }}-${{ github.run_number }}
-                env:
-                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka,https://central-gateway-service:10011/eureka
 
         steps:
             -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
