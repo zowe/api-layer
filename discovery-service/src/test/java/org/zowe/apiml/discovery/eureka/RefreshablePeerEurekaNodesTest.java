@@ -17,7 +17,16 @@ import com.netflix.eureka.cluster.PeerEurekaNode;
 import com.netflix.eureka.registry.PeerAwareInstanceRegistry;
 import com.netflix.eureka.resources.ServerCodecs;
 import com.netflix.servo.monitor.StatsMonitor;
+import com.netflix.discovery.provider.DiscoveryJerseyProvider;
+import jakarta.ws.rs.client.ClientRequestContext;
 import jakarta.ws.rs.client.ClientRequestFilter;
+import jakarta.ws.rs.core.HttpHeaders;
+import jakarta.ws.rs.core.MultivaluedHashMap;
+import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.glassfish.jersey.apache5.connector.Apache5ClientProperties;
+import org.glassfish.jersey.apache5.connector.Apache5HttpClientBuilderConfigurator;
+import org.glassfish.jersey.client.ClientProperties;
 import org.apache.hc.client5.http.ssl.DefaultHostnameVerifier;
 import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.junit.jupiter.api.*;
@@ -42,6 +51,7 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.when;
 
@@ -91,6 +101,89 @@ class RefreshablePeerEurekaNodesTest {
         }
     }
 
+    @Nested
+    class PortAndEvents {
+
+        private RefreshablePeerEurekaNodes nodesWithProperties(java.util.Map<String, String> properties) {
+            var bean = mock(org.springframework.cloud.netflix.eureka.server.EurekaServerConfigBean.class);
+            var resolver = mock(org.springframework.core.env.PropertyResolver.class);
+            properties.forEach((k, v) -> org.mockito.Mockito.lenient().doReturn(v).when(resolver).getProperty(k));
+            doReturn(resolver).when(bean).getPropertyResolver();
+            return new RefreshablePeerEurekaNodes(registry, bean, clientConfig, serverCodecs, applicationInfoManager, replicationClientAdditionalFilters, secureSslContextWithoutKeystore, DEFAULT_MAX_RETRIES, false);
+        }
+
+        @Test
+        void givenInternalDiscoveryPortDifferentFromUrl_whenIsThisMyUrl_thenFalse() {
+            var nodes = nodesWithProperties(java.util.Map.of("apiml.internal-discovery.port", "9999"));
+            assertFalse(nodes.isThisMyUrl("https://localhost:10013/eureka/"));
+        }
+
+        @Test
+        void givenServicePortDifferentFromUrl_whenIsThisMyUrl_thenFalse() {
+            var nodes = nodesWithProperties(java.util.Map.of("apiml.service.port", "9998"));
+            assertFalse(nodes.isThisMyUrl("https://localhost:10013/eureka/"));
+        }
+
+        @Test
+        void givenDnsUsed_whenEnvironmentChanges_thenDoNotUpdatePeers() {
+            when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(true);
+
+            assertDoesNotThrow(() -> eurekaNodes.onApplicationEvent(
+                new org.springframework.cloud.context.environment.EnvironmentChangeEvent(Set.of("eureka.client.region"))));
+        }
+
+    }
+
+    @Test
+    void givenMalformedUrl_thenCreateNodeWithDefaultHost() {
+        when(serverConfig.getPeerNodeTotalConnections()).thenReturn(100);
+        when(serverConfig.getPeerNodeTotalConnectionsPerHost()).thenReturn(10);
+
+        try (MockedConstruction<StatsMonitor> mocked = mockConstruction(StatsMonitor.class)) {
+            PeerEurekaNode node = eurekaNodes.createPeerEurekaNode("not-a-url/");
+            assertInstanceOf(ApimlPeerEurekaNode.class, node);
+        }
+    }
+
+    @Test
+    void givenSystemSocketFactoryProperty_thenCreateNode() {
+        when(serverConfig.getPeerNodeTotalConnections()).thenReturn(100);
+        when(serverConfig.getPeerNodeTotalConnectionsPerHost()).thenReturn(10);
+
+        String property = "com.netflix.eureka.shouldSSLConnectionsUseSystemSocketFactory";
+        System.setProperty(property, "true");
+        try (MockedConstruction<StatsMonitor> mocked = mockConstruction(StatsMonitor.class)) {
+            PeerEurekaNode node = eurekaNodes.createPeerEurekaNode("https://localhost:10013/");
+            assertInstanceOf(ApimlPeerEurekaNode.class, node);
+        } finally {
+            System.clearProperty(property);
+        }
+    }
+
+    @Test
+    void givenHttpUrlAndAttls_thenCreateNode() {
+        when(serverConfig.getPeerNodeTotalConnections()).thenReturn(100);
+        when(serverConfig.getPeerNodeTotalConnectionsPerHost()).thenReturn(10);
+        var attlsNodes = new RefreshablePeerEurekaNodes(registry, serverConfig, clientConfig, serverCodecs, applicationInfoManager, replicationClientAdditionalFilters, secureSslContextWithoutKeystore, DEFAULT_MAX_RETRIES, true);
+
+        try (MockedConstruction<StatsMonitor> mocked = mockConstruction(StatsMonitor.class)) {
+            PeerEurekaNode node = attlsNodes.createPeerEurekaNode("http://localhost:10013/");
+            assertInstanceOf(ApimlPeerEurekaNode.class, node);
+        }
+    }
+
+    @Test
+    void givenRoute_whenPlanWithLocalAddressPlanner_thenRouteIsBoundToLocalAddress() throws Exception {
+        var localAddress = java.net.InetAddress.getLoopbackAddress();
+        var planner = new RefreshablePeerEurekaNodes.LocalAddressRoutePlanner(localAddress);
+
+        var route = planner.determineRoute(new org.apache.hc.core5.http.HttpHost("https", "localhost", 443), org.apache.hc.client5.http.protocol.HttpClientContext.create());
+
+        assertEquals(localAddress, route.getLocalAddress());
+        assertTrue(route.isSecure());
+        assertEquals(localAddress, planner.determineLocalAddress(null, null));
+    }
+
     static Stream<Set<String>> values() {
         Set<String> clientRegion = new HashSet<>();
         clientRegion.add("eureka.client.region");
@@ -132,6 +225,55 @@ class RefreshablePeerEurekaNodesTest {
         private RefreshablePeerEurekaNodes.CustomEurekaJersey3ClientBuilder.CustomClientConfig createConfig() {
             var builder = eurekaNodes.new CustomEurekaJersey3ClientBuilder(null, serverConfig);
             return builder.new CustomClientConfig(null, serverConfig);
+        }
+
+        @Test
+        void whenConstructClient_thenUseApache5Properties() {
+            var config = createConfig();
+
+            var cm = config.getProperty(Apache5ClientProperties.CONNECTION_MANAGER);
+            assertInstanceOf(PoolingHttpClientConnectionManager.class, cm);
+            var poolingCm = (PoolingHttpClientConnectionManager) cm;
+            assertEquals(10, poolingCm.getDefaultMaxPerRoute());
+            assertEquals(100, poolingCm.getMaxTotal());
+
+            var requestConfig = (RequestConfig) config.getProperty(Apache5ClientProperties.REQUEST_CONFIG);
+            assertFalse(requestConfig.isRedirectsEnabled());
+            assertEquals(Boolean.FALSE, config.getProperty(ClientProperties.FOLLOW_REDIRECTS));
+        }
+
+        @Test
+        void whenConstructClient_thenRegisterLocalAddressConfiguratorAndUserAgentFilter() {
+            var config = createConfig();
+
+            assertTrue(config.getInstances().stream().anyMatch(Apache5HttpClientBuilderConfigurator.class::isInstance));
+            assertTrue(config.getInstances().stream().anyMatch(ClientRequestFilter.class::isInstance));
+            assertTrue(config.getInstances().stream().anyMatch(DiscoveryJerseyProvider.class::isInstance));
+        }
+
+        @Test
+        void givenUnresolvableAddress_whenConstructClient_thenSkipLocalAddressConfigurator() {
+            ReflectionTestUtils.setField(eurekaNodes, "address", "unknown host name.invalid");
+
+            var config = createConfig();
+
+            assertTrue(config.getInstances().stream().noneMatch(Apache5HttpClientBuilderConfigurator.class::isInstance));
+        }
+
+        @Test
+        void givenUserAgentFilter_whenFilter_thenSetUserAgentHeader() throws Exception {
+            var config = createConfig();
+            var filter = config.getInstances().stream()
+                .filter(ClientRequestFilter.class::isInstance)
+                .map(ClientRequestFilter.class::cast)
+                .findFirst().orElseThrow();
+            var context = mock(ClientRequestContext.class);
+            var headers = new MultivaluedHashMap<String, Object>();
+            doReturn(headers).when(context).getHeaders();
+
+            filter.filter(context);
+
+            assertTrue(headers.getFirst(HttpHeaders.USER_AGENT).toString().startsWith("Java-EurekaClient-Replication/v"));
         }
 
         @Test

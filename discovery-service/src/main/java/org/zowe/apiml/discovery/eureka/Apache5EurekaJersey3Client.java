@@ -78,8 +78,7 @@ public class Apache5EurekaJersey3Client implements EurekaJersey3Client {
 
     @Override
     public void destroyResources() {
-        // execute the cleaner one final time during shutdown
-        connectionCleaner.execute(connectionCleanerTask);
+        connectionCleanerTask.run();
         connectionCleaner.shutdown();
         jerseyClient.close();
     }
