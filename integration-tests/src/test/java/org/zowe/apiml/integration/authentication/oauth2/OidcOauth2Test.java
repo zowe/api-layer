@@ -89,14 +89,19 @@ public class OidcOauth2Test {
      * Both deployments reject a valid OIDC token whose user has no mainframe mapping, but they signal it
      * differently. The classic deployment strips the credentials and hands the token to the service in the
      * X-Zowe-OIDC-Token header. The modulith forwards the caller's own credential untouched and only adds
-     * x-zowe-auth-failure. In both cases the service must not receive a credential the gateway generated.
+     * x-zowe-auth-failure. In both cases the service must not receive a credential the gateway generated:
+     * the modulith path asserts the exact credential the caller sent, so a substituted token or cookie
+     * cannot pass the test.
      */
     private static void assertUnmappedUserRejected(ValidatableResponse response, OidcTokenLocation location) {
         response.body("headers", hasKey("x-zowe-auth-failure"));
         if (IS_MODULITH_ENABLED) {
             response.body("headers", not(hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase())));
             if (location == OidcTokenLocation.HEADER) {
-                response.body("headers", hasKey("authorization"));
+                response.body("headers.authorization",
+                    is(ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING));
+            } else {
+                response.body("cookies.apimlAuthenticationToken", is(VALID_TOKEN_NO_MAPPING));
             }
         } else {
             response.body("headers", hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase()))
@@ -203,10 +208,7 @@ public class OidcOauth2Test {
                         .get(DC_url)
                         .then().statusCode(200);
                     assertUnmappedUserRejected(response, OidcTokenLocation.COOKIE);
-                    if (IS_MODULITH_ENABLED) {
-                        // the forwarded request is the caller's own, so the cookie still holds the OIDC token
-                        response.body("cookies.apimlAuthenticationToken", is(VALID_TOKEN_NO_MAPPING));
-                    } else {
+                    if (!IS_MODULITH_ENABLED) {
                         response.body("cookies", not(hasKey("apimlAuthenticationToken")))
                             .body("cookies.apimlAuthenticationToken", is((String) null));
                     }
@@ -321,14 +323,14 @@ public class OidcOauth2Test {
 
                 @Test
                 void whenUserHasNoMapping_thenZoweAuthFailure() {
-                    given()
+                    ValidatableResponse response = given()
                         .contentType(ContentType.JSON)
                         .cookie(GATEWAY_TOKEN_COOKIE_NAME, VALID_TOKEN_NO_MAPPING)
                         .when()
                         .get(DC_url)
-                        .then().statusCode(200)
-                        .body("headers", hasKey("x-zowe-auth-failure"))
-                        .body("headers", not(hasKey("x-saf-token")));
+                        .then().statusCode(200);
+                    assertUnmappedUserRejected(response, OidcTokenLocation.COOKIE);
+                    response.body("headers", not(hasKey("x-saf-token")));
                 }
             }
         }
@@ -361,10 +363,6 @@ public class OidcOauth2Test {
                     .get(DC_url)
                     .then().statusCode(200);
                 assertUnmappedUserRejected(response, OidcTokenLocation.HEADER);
-                if (IS_MODULITH_ENABLED) {
-                    // the forwarded credential is the caller's own bearer token, not a pass ticket
-                    response.body("headers.authorization", startsWith("Bearer"));
-                }
             }
 
             @Nested
@@ -385,14 +383,14 @@ public class OidcOauth2Test {
 
                 @Test
                 void whenUserNoHasMapping_thenZoweAuthFailure() {
-                    given()
+                    ValidatableResponse response = given()
                         .contentType(ContentType.JSON)
                         .cookie(GATEWAY_TOKEN_COOKIE_NAME, VALID_TOKEN_NO_MAPPING)
                         .when()
                         .get(DC_url)
-                        .then().statusCode(200)
-                        .body("headers", hasKey("x-zowe-auth-failure"))
-                        .body("headers", not(hasKey("authorization")));
+                        .then().statusCode(200);
+                    assertUnmappedUserRejected(response, OidcTokenLocation.COOKIE);
+                    response.body("headers", not(hasKey("authorization")));
                 }
             }
         }
