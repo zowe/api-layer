@@ -306,10 +306,11 @@ describe('>>> Swagger component tests', () => {
          * specification, and runs the response interceptor for Try it out calls as well. A failure of the document
          * is therefore the two together: a body that came back with an error, and a specification that failed.
          */
-        const failToLoad = (wrapper, body) => {
+        const specOf = (wrapper, version) => wrapper.instance().customPlugins(version)().statePlugins.spec;
+
+        const failToLoad = (wrapper, body, version = '0') => {
             wrapper.state('swaggerProps').responseInterceptor(failedResponse(body));
-            const { wrapActions } = wrapper.instance().customPlugins().statePlugins.spec;
-            wrapActions.updateLoadingStatus(() => {})('failed');
+            specOf(wrapper, version).wrapActions.updateLoadingStatus(() => {})('failed');
             wrapper.update();
         };
 
@@ -345,6 +346,22 @@ describe('>>> Swagger component tests', () => {
             const panel = wrapper.find('ApiDocErrorPanel');
             expect(panel.exists()).toEqual(true);
             expect(panel.prop('apiDocError')).toBeFalsy();
+        });
+
+        it('should not let the version left behind take the one on screen off it', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+            // What the fetch of version 0 holds, taken before the user moves on to another version.
+            const leftBehind = wrapper.state('swaggerProps');
+            const leftBehindSpec = specOf(wrapper, '0');
+
+            wrapper.setProps({ selectedVersion: '1' });
+
+            leftBehind.responseInterceptor(failedResponse('{"messages":[{"messageContent":"too late"}]}'));
+            leftBehindSpec.wrapActions.updateLoadingStatus(() => {})('failed');
+            wrapper.update();
+
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
         });
 
         it('should keep the documentation on screen when a Try it out call is answered with an error', () => {

@@ -109,7 +109,15 @@ export default class SwaggerUIApiml extends Component {
         }
     }
 
-    customPlugins = () => ({
+    /**
+     * The plugins of one mount of Swagger UI, which is to say of one version.
+     * <p>
+     * Swagger UI builds its system once and keeps it, so these are tied to the version that was selected when it
+     * was built. A request that was still in flight when another version was selected still runs its own
+     * interceptors and actions, against a Swagger UI that is no longer on screen: the version is carried here so
+     * that the outcome of a document nobody is looking at any more is left alone.
+     */
+    customPlugins = (version) => () => ({
         statePlugins: {
             spec: {
                 wrapSelectors: {
@@ -120,6 +128,9 @@ export default class SwaggerUIApiml extends Component {
                         (ori) =>
                         (...args) => {
                             const [loadingStatus] = args;
+                            if (this.props.selectedVersion !== version) {
+                                return ori(...args);
+                            }
                             // eslint-disable-next-line react/no-unused-state
                             this.setState({ isLoading: loadingStatus === 'loading' });
                             // eslint-disable-next-line react/no-unused-state
@@ -196,7 +207,7 @@ export default class SwaggerUIApiml extends Component {
                         presets: [SwaggerUi.presets.apis],
                         requestInterceptor: updateCsrfHeader,
                         requestSnippetsEnabled: true,
-                        plugins: [this.customPlugins, AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
+                        plugins: [this.customPlugins(selectedVersion), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
                         filter: true,
                     },
                 });
@@ -217,15 +228,18 @@ export default class SwaggerUIApiml extends Component {
                         requestInterceptor: updateCsrfHeader,
                         presets: [SwaggerUi.presets.apis],
                         requestSnippetsEnabled: true,
-                        plugins: [this.customPlugins, AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
+                        plugins: [this.customPlugins(selectedVersion), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
                         responseInterceptor: (res) => {
                             if (!res.ok) {
                                 // Swagger UI would show its own "failed to load API definition" here, with the raw
                                 // body under it. The Catalog explains the cause itself, so the body is kept and,
                                 // where it holds the explanation, shown in place of that. Kept rather than shown
                                 // straight away because this runs for Try it out calls too: whether the document
-                                // failed is decided by the loading status of the specification, above.
-                                this.failedResponseBody = res.text;
+                                // failed is decided by the loading status of the specification, above. A reply to
+                                // a version the user has since left is not kept at all.
+                                if (this.props.selectedVersion === selectedVersion) {
+                                    this.failedResponseBody = res.text;
+                                }
                                 return res;
                             }
                             // response.text field is used to render the swagger
@@ -260,7 +274,11 @@ export default class SwaggerUIApiml extends Component {
                 )}
                 {!error && swaggerReady && (
                     <div id="swaggerContainer" data-testid="swagger">
-                        <SwaggerUi {...swaggerProps} />
+                        {/* Keyed by version: Swagger UI builds its system once and then reuses it across a change
+                            of url, so without this a document still being fetched when another version is selected
+                            would report its outcome into the Swagger UI the user is now looking at, and a failure
+                            of the one left behind would take the other off the screen. */}
+                        <SwaggerUi key={selectedVersion ?? 'default'} {...swaggerProps} />
                     </div>
                 )}
             </div>
