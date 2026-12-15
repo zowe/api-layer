@@ -567,3 +567,10 @@ assert_catalog_settings() {
         ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=1800
     assert_mapping_argument apiml.security.auth.tokenProperties.expirationInSeconds 3600
 }
+
+@test "apiml-start: empty Gateway JWT expiration falls back to the APIML setting" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds= \
+        ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=1800
+    assert_mapping_argument apiml.security.auth.tokenProperties.expirationInSeconds 1800
+}
