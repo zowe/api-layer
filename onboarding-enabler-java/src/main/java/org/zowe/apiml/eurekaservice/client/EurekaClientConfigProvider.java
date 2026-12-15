@@ -18,9 +18,10 @@ import jakarta.inject.Provider;
 /**
  * Provides a client configuration based on the provided ApiMl service configuration.
  * <p>
- * The type it provides changed with the registry-client migration: it used to be Netflix's
- * {@code EurekaClientConfig}, it now is the enabler's own {@link EurekaClientConfiguration}. The interface and its
- * role as the extension point are unchanged.
+ * <b>Breaking change (API ML 4.0):</b> the type this provides changed with the registry-client migration: it used
+ * to be Netflix's {@code EurekaClientConfig}, it now is the enabler's own {@link EurekaClientConfiguration}.
+ * Third-party implementations of this interface must be updated to the new return type; there is no deprecated
+ * bridge because the Netflix type is no longer on the enabler's classpath.
  */
 public interface EurekaClientConfigProvider extends Provider<EurekaClientConfiguration> {
 

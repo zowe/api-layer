@@ -38,6 +38,21 @@ public sealed interface RegistryEvent {
         implements RegistryEvent {
     }
 
+    /**
+     * An operator status override was removed and the instance reverted to its own reported status.
+     * <p>
+     * Distinct from {@link StatusChanged} on purpose: a peer replicating a status change sends an override,
+     * while a peer replicating a clear must remove the override it holds. Folding both into one event left the
+     * "restored" status pinned as a permanent override on every peer, masking later genuine health reports.
+     */
+    record StatusOverrideCleared(String appName, String instanceId, InstanceStatus status, boolean fromPeer)
+        implements RegistryEvent {
+    }
+
+    /** Metadata of a registered instance was updated. Peers need the full registration to apply it. */
+    record MetadataChanged(String appName, String instanceId, boolean fromPeer) implements RegistryEvent {
+    }
+
     /** Published once the registry is ready to serve and accept registrations. */
     record RegistryAvailable() implements RegistryEvent {
     }

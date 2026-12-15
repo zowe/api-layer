@@ -66,10 +66,10 @@ separate, documented migration — see the ADR's policy section.
 | `serviceUrl.defaultZone` | **Required** when the client registers or fetches; the service fails to start without it, by design |
 | `healthcheck.enabled` | Feeds the application's aggregate health into the registered status |
 
-`eureka.instance.*` (`RegistryInstanceProperties`) carries the registration itself: `appname` (defaulted from
+| `eureka.instance.*` (`RegistryInstanceProperties`) carries the registration itself: `appname` (defaulted from
 `spring.application.name`), `hostname` and `ipAddress` (resolved from the network interfaces when unset),
-`vipAddress`/`secureVipAddress`, `leaseRenewalIntervalInSeconds`, `leaseExpirationDurationInSeconds`,
-`securePortEnabled`, status/home/health URLs and `metadata`.
+`virtualHostName`/`secureVirtualHostName`, `leaseRenewalIntervalInSeconds`, `leaseExpirationDurationInSeconds`,
+`securePortEnabled`, status/home/health URLs and `metadataMap`.
 
 Two properties are deliberately **not** read, because Spring Cloud never bound them either:
 `eureka.instance.port` (only `non-secure-port` exists — the API Catalog's `application.yml` sets the former to

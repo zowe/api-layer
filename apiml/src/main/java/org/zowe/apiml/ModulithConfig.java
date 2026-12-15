@@ -244,14 +244,20 @@ public class ModulithConfig {
         eventPublisher.publishEvent(new ApiCatalogServiceAvailableEvent(new Object()));
 
         // Keeps the peers' copies of the locally-registered core services alive. Their leases here are
-        // permanent, but a peer holds them as ordinary renewable registrations and would evict them.
+        // permanent, but a peer holds them as ordinary renewable registrations and would evict them. Every core
+        // service is heartbeated: sending only the Gateway left Discovery, Caching Service and API Catalog on the
+        // peer to expire after ~180 seconds and broke cross-APIML discovery once both nodes had converged.
         timer.scheduleAtFixedRate(new TimerTask() {
 
             @Override
             public void run() {
                 try {
-                    applicationContext.getBean(PeerReplicator.class)
-                        .replicateHeartbeat(instances.get(CoreService.GATEWAY.getServiceId()));
+                    PeerReplicator replicator = applicationContext.getBean(PeerReplicator.class);
+                    for (org.zowe.apiml.registry.model.ServiceInstance instance : instances.values()) {
+                        if (instance != null) {
+                            replicator.replicateHeartbeat(instance);
+                        }
+                    }
                 } catch (RuntimeException e) {
                     log.debug("Peer replication is not available yet: {}", e.getMessage());
                 }

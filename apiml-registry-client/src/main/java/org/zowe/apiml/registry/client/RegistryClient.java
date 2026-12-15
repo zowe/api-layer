@@ -38,8 +38,12 @@ public final class RegistryClient {
     private final RegistryCache cache = new RegistryCache();
     private final List<RegistryClientListener> listeners = new CopyOnWriteArrayList<>();
 
-    /** This service's own registration, if it registers itself. */
-    private final ServiceInstance self;
+    /**
+     * This service's own registration, if it registers itself. Kept current: {@link #updateStatus} replaces it
+     * so a re-registration after a lost lease carries the status the service last advertised, not the initial
+     * STARTING one.
+     */
+    private volatile ServiceInstance self;
 
     private final AtomicBoolean registered = new AtomicBoolean(false);
     private final AtomicLong consecutiveFetchFailures = new AtomicLong();
@@ -203,11 +207,22 @@ public final class RegistryClient {
      * @return true when the registry accepted the change
      */
     public boolean updateStatus(InstanceStatus status) {
-        if (self == null) {
+        ServiceInstance current = self;
+        if (current == null) {
             return false;
         }
+        long now = System.currentTimeMillis();
+        ServiceInstance updated = current.toBuilder()
+            .status(status)
+            .lastUpdatedTimestamp(now)
+            .lastDirtyTimestamp(now)
+            .build();
         try {
-            transport.register(self.toBuilder().status(status).build());
+            transport.register(updated);
+            // Kept, not just sent: the lifecycle promotes the service once and does not re-promote on every
+            // heartbeat, so a re-registration built from the old self re-advertised STARTING after the registry
+            // forgot the instance, and discovery clients hid it until health flapped.
+            self = updated;
             registered.set(true);
             return true;
         } catch (RegistryTransport.RegistryTransportException e) {

@@ -305,13 +305,29 @@ public class RegistryEndpoints {
             }
             case Heartbeat -> applied = registry.renew(item.appName(), item.id(), true);
             case Cancel -> applied = registry.cancel(item.appName(), item.id(), true);
-            case StatusUpdate -> applied = registry.overrideStatus(
+            case StatusUpdate -> applied = isStale(item) || registry.overrideStatus(
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
-            case DeleteStatusOverride -> applied = registry.clearStatusOverride(
+            case DeleteStatusOverride -> applied = isStale(item) || registry.clearStatusOverride(
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
             default -> applied = false;
         }
         return applied ? 200 : 404;
+    }
+
+    /**
+     * Whether a replicated status change is older than the copy this node holds.
+     * <p>
+     * The same lastDirtyTimestamp guard registration applies: a delayed status message from a peer must not
+     * overwrite a newer view of the instance. Acknowledged with 200 so the sender does not treat it as a failure
+     * or promote it into a full registration.
+     */
+    private boolean isStale(ReplicationItem item) {
+        if (item.lastDirtyTimestamp() == null) {
+            return false;
+        }
+        return registry.instance(item.appName(), item.id())
+            .map(stored -> stored.lastDirtyTimestamp() > item.lastDirtyTimestamp())
+            .orElse(false);
     }
 
     public static boolean isReplication(String header) {

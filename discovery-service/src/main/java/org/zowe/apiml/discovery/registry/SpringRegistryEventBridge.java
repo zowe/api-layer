@@ -54,6 +54,12 @@ public class SpringRegistryEventBridge implements RegistryListener {
             publisher.publishEvent(
                 new RegistryInstanceRegisteredEvent(this, registered.instance(), registered.fromPeer()));
             publishHeartbeat();
+        } else if (event instanceof RegistryEvent.MetadataChanged changed) {
+            // A metadata change is a change of what the Gateway routes and the Catalog presents, so it goes to
+            // listeners the same way a registration does.
+            registry.instance(changed.appName(), changed.instanceId()).ifPresent(instance ->
+                publisher.publishEvent(new RegistryInstanceRegisteredEvent(this, instance, changed.fromPeer())));
+            publishHeartbeat();
         } else if (event instanceof RegistryEvent.RegistryAvailable) {
             publisher.publishEvent(new RegistryAvailableEvent(this));
             publishHeartbeat();

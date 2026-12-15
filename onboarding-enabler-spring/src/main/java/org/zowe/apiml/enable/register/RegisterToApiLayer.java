@@ -61,20 +61,25 @@ public class RegisterToApiLayer {
     @EventListener(ContextRefreshedEvent.class)
     public void onContextRefreshedEventEvent() {
         if (apimlEnabled) {
-            if (apiMediationClient.isRegistered()) {
+            boolean wasRegistered = apiMediationClient.isRegistered();
+            if (wasRegistered) {
                 if (config != null) {
                     logger.log("org.zowe.apiml.enabler.registration.renew"
                         , config.getBaseUrl(), config.getServiceIpAddress(), config.getDiscoveryServiceUrls()
                         , newConfig.getBaseUrl(), newConfig.getServiceIpAddress(), newConfig.getDiscoveryServiceUrls()
                     );
                 }
-
-                unregister();
             } else {
                 logger.log("org.zowe.apiml.enabler.registration.initial"
                     , newConfig.getBaseUrl(), newConfig.getServiceIpAddress(), newConfig.getDiscoveryServiceUrls()
                 );
             }
+
+            // Unconditionally, not gated on isRegistered(): a failed registration still leaves the client
+            // allocated, and register() then refuses to run until unregister() has cleaned it up. A stale
+            // registration from before the refresh would also keep the old base URL around. unregister() is
+            // a no-op when nothing is registered.
+            unregister();
 
             register(newConfig);
         }
@@ -82,7 +87,7 @@ public class RegisterToApiLayer {
 
     @EventListener(ContextClosedEvent.class)
     public void onContextClosedEvent() {
-        if (apiMediationClient.isRegistered()) {
+        if (apimlEnabled) {
             unregister();
         }
     }

@@ -17,8 +17,12 @@ import org.zowe.apiml.registry.model.ServiceInstance;
 /**
  * Hide the actual code for obtaining the registry client behind interface to simplify testing.
  * <p>
- * The name is kept from the Eureka-based enabler: it is a published extension point, and consumers that provide
- * their own {@link RegistryClient} - the Micronaut enabler wires one through this - keep compiling against it.
+ * The name is kept from the Eureka-based enabler, but this is a <b>breaking change</b> in the enabler's public
+ * API: the method used to return Netflix's {@code EurekaClient} and now returns the API ML
+ * {@link RegistryClient}, and its parameters changed with it. Third-party implementations of this interface do
+ * not keep compiling; they must be updated to the new signature (see {@code ApiMediationClient#getRegistryClient}
+ * for the migration notes). There is no deprecated bridge because the Netflix types are no longer on the
+ * enabler's classpath.
  */
 public interface EurekaClientProvider {
     /**

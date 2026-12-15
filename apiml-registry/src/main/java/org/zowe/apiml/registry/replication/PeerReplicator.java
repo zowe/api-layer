@@ -63,6 +63,19 @@ public final class PeerReplicator implements RegistryListener {
                 lookup(changed.appName(), changed.instanceId())
                     .ifPresent(instance -> broadcast(ReplicationItem.statusUpdate(instance)));
             }
+        } else if (event instanceof RegistryEvent.StatusOverrideCleared cleared) {
+            // The peer has to remove its override, not receive the restored status as a new override: storing it
+            // as an override masks the peer's own later genuine DOWN/OUT_OF_SERVICE reports and the nodes diverge.
+            if (!cleared.fromPeer()) {
+                lookup(cleared.appName(), cleared.instanceId())
+                    .ifPresent(instance -> broadcast(ReplicationItem.deleteStatusOverride(instance)));
+            }
+        } else if (event instanceof RegistryEvent.MetadataChanged changed) {
+            // Metadata travels in the full registration only, so an update is replicated as one.
+            if (!changed.fromPeer()) {
+                lookup(changed.appName(), changed.instanceId())
+                    .ifPresent(instance -> broadcast(ReplicationItem.register(instance)));
+            }
         } else if (event instanceof RegistryEvent.InstanceCancelled cancelled) {
             // An eviction is deliberately replicated too: the peer's own lease for that instance may not have
             // lapsed yet, and leaving it advertised there would keep routing traffic to something this node has

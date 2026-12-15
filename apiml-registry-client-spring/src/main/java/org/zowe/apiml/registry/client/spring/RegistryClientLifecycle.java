@@ -29,8 +29,9 @@ import java.util.stream.Collectors;
  * Drives a {@link RegistryClient}: registers this service, renews the lease, refreshes the cached view and
  * cancels the registration on shutdown.
  * <p>
- * The client itself owns no threads (see its javadoc); this is the one place a thread is started, and it is a
- * single daemon scheduler rather than the four pools Eureka's client created. It runs in the last startup
+ * The client itself owns no threads (see its javadoc); this is the one place threads are started, and it is a
+ * two-thread daemon scheduler rather than the four pools Eureka's client created: one thread refreshes the cached
+ * view, the other renews the lease, so a slow fetch cannot starve the heartbeat. It runs in the last startup
  * phase and the first shutdown phase, so the service is only advertised once it can serve requests and is
  * withdrawn before anything it depends on is torn down.
  */
@@ -90,8 +91,12 @@ public class RegistryClientLifecycle implements SmartLifecycle {
             return;
         }
         running = true;
-        scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "apiml-registry-client");
+        // Two threads, not one: refresh and heartbeat share this scheduler, and a slow full fetch (the 6-second
+        // Catalog lease with 1-second renewals is the case that bites) would otherwise occupy the only thread
+        // while the lease lapses and the instance flaps out of the routing table.
+        java.util.concurrent.atomic.AtomicInteger threadIndex = new java.util.concurrent.atomic.AtomicInteger(1);
+        scheduler = Executors.newScheduledThreadPool(2, runnable -> {
+            Thread thread = new Thread(runnable, "apiml-registry-client-" + threadIndex.getAndIncrement());
             thread.setDaemon(true);
             return thread;
         });
@@ -170,6 +175,10 @@ public class RegistryClientLifecycle implements SmartLifecycle {
                 return;
             }
             if (!wasRegistered) {
+                // Re-registered after the registry forgot us. The client kept its current status in self, but the
+                // remembered advertised status has to be re-read from it so a health target that differs from it
+                // is pushed again - otherwise the instance stays STARTING on the registry until health flaps.
+                advertisedStatus.set(client.self().status());
                 publisher.publishEvent(new RegistryRegisteredEvent(this, client.self()));
             }
             promoteToHealthyStatus();

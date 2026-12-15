@@ -62,7 +62,7 @@ class InMemoryServiceRegistryTest {
     private ServiceInstance instance(String service, int port) {
         return ServiceInstance.builder()
             .instanceId("localhost:" + service + ":" + port)
-            .appName(service.toUpperCase())
+            .appName(service.toUpperCase(java.util.Locale.ROOT))
             .hostName("localhost")
             .ipAddr("127.0.0.1")
             .port(port, true)
@@ -571,6 +571,31 @@ class InMemoryServiceRegistryTest {
                 .orElseThrow();
             assertTrue(cancelled.expired());
         }
+
+        @Test
+        void clearingAnOverridePublishesItsOwnEventSoPeersCanRemoveTheOverride() {
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE, false);
+            events.clear();
+
+            registry.clearStatusOverride("GATEWAY", "localhost:gateway:10010", InstanceStatus.UP, false);
+
+            assertEquals(1, events.size());
+            assertTrue(events.get(0) instanceof RegistryEvent.StatusOverrideCleared,
+                "a clear must not look like a status change, or peers store it as a permanent override");
+        }
+
+        @Test
+        void aMetadataUpdateIsPublished() {
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            events.clear();
+
+            registry.updateMetadata("GATEWAY", "localhost:gateway:10010",
+                Map.of("apiml.externalUrl", "https://example.org"));
+
+            assertEquals(List.of(RegistryEvent.MetadataChanged.class),
+                events.stream().<Class<?>>map(Object::getClass).toList());
+        }
     }
 
     // -----------------------------------------------------------------------------------------------------
@@ -609,6 +634,82 @@ class InMemoryServiceRegistryTest {
 
         List<String> names = registry.applications().applications().stream().map(Application::name).toList();
         assertEquals(List.of("CATALOG", "GATEWAY", "ZAAS"), names);
+    }
+
+    // -----------------------------------------------------------------------------------------------------
+    // Consistency guards
+    // -----------------------------------------------------------------------------------------------------
+
+    @Nested
+    class StaleRegistrations {
+
+        @Test
+        @DisplayName("an older lastDirtyTimestamp does not overwrite the fresher copy")
+        void staleRegistrationIsIgnored() {
+            ServiceInstance fresh = instance("gateway", 10010).toBuilder()
+                .lastDirtyTimestamp(T0 + 5_000)
+                .port(10011, true)
+                .build();
+            registry.register(fresh, RegistrationKind.DYNAMIC);
+
+            // A delayed retry carrying an older address set arrives after a partition heals.
+            now += 1_000;
+            ServiceInstance stale = instance("gateway", 10010).toBuilder()
+                .lastDirtyTimestamp(T0)
+                .port(10010, true)
+                .hostName("dead-host")
+                .build();
+            registry.register(stale, RegistrationKind.DYNAMIC);
+
+            ServiceInstance stored = registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
+            assertEquals("localhost", stored.hostName(), "the stale endpoint set must not win");
+            assertEquals(10011, stored.port().port());
+            assertEquals(T0 + 5_000, stored.lastDirtyTimestamp());
+            assertEquals(now, stored.lease().lastRenewalTimestamp(), "the arrival still renews the lease");
+        }
+
+        @Test
+        void newerTimestampReplacesTheStoredCopy() {
+            registry.register(instance("gateway", 10010).toBuilder().lastDirtyTimestamp(T0).build(),
+                RegistrationKind.DYNAMIC);
+            now += 1_000;
+            registry.register(instance("gateway", 10010).toBuilder()
+                .lastDirtyTimestamp(T0 + 1_000).status(InstanceStatus.DOWN).build(), RegistrationKind.DYNAMIC);
+
+            ServiceInstance stored = registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
+            assertEquals(InstanceStatus.DOWN, stored.status());
+        }
+    }
+
+    @Test
+    void aRegistrationKindChangeMovesTheExpectedRenewalCountWithIt() {
+        registry.openForTraffic(1);
+
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        assertEquals(2, registry.expectedClientsSendingRenews());
+
+        // Same instance id, now registered as STATIC: it no longer heartbeats, so it must stop being expected.
+        registry.register(instance("gateway", 10010), RegistrationKind.STATIC);
+        assertEquals(1, registry.expectedClientsSendingRenews());
+
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        assertEquals(2, registry.expectedClientsSendingRenews());
+    }
+
+    @Test
+    void lookupsAreIndependentOfTheDefaultLocale() {
+        java.util.Locale original = java.util.Locale.getDefault();
+        try {
+            // Under tr-TR "discovery".toUpperCase() is "DİSCOVERY" - the dotted capital I does not match the
+            // stored ASCII key, so a default-locale key() silently loses the application.
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+            registry.register(instance("discovery", 10011), RegistrationKind.DYNAMIC);
+
+            assertTrue(registry.instance("discovery", "localhost:discovery:10011").isPresent());
+            assertTrue(registry.renew("DISCOVERY", "localhost:discovery:10011", false));
+        } finally {
+            java.util.Locale.setDefault(original);
+        }
     }
 
 }

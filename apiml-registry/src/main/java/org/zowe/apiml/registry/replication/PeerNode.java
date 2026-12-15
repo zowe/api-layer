@@ -54,7 +54,7 @@ public final class PeerNode {
     /** Keyed for de-duplication; insertion-ordered so a Register still precedes the Heartbeat that follows it. */
     private final Map<String, ReplicationItem> pending = new LinkedHashMap<>();
 
-    private int consecutiveFailures;
+    private volatile int consecutiveFailures;
 
     public PeerNode(
         String peerUrl,
@@ -114,32 +114,50 @@ public final class PeerNode {
 
         try {
             ReplicationResponse response = transport.send(peerUrl, new ReplicationBatch(batch));
+            if (response == null || response.items() == null || response.items().size() > batch.size()) {
+                // A malformed response is a failed flush, not a crash: escaping here would drop the batch,
+                // leave the failure uncounted so the peer never looks exhausted, and abort replication to every
+                // peer after this one in PeerReplicator.flushAll().
+                throw new IllegalStateException("malformed replication response from " + peerUrl);
+            }
+            int accepted = handle(batch, response);
             consecutiveFailures = 0;
-            return handle(batch, response);
-        } catch (ReplicationTransport.ReplicationTransportException e) {
+            return accepted;
+        } catch (ReplicationTransport.ReplicationTransportException | RuntimeException e) {
             consecutiveFailures++;
             // Re-queue so the change is not lost, but only while retries remain. Past that the peer is treated as
             // down and the queue is dropped rather than grown without bound - an unreachable peer must not turn
             // into a memory leak on a node that is otherwise healthy.
             if (!exhausted()) {
-                synchronized (this) {
-                    for (ReplicationItem item : batch) {
-                        pending.putIfAbsent(item.dedupeKey(), item);
-                    }
-                }
+                requeue(batch);
             }
             return 0;
         }
     }
 
+    private void requeue(List<ReplicationItem> batch) {
+        synchronized (this) {
+            for (ReplicationItem item : batch) {
+                pending.putIfAbsent(item.dedupeKey(), item);
+            }
+        }
+    }
+
     private int handle(List<ReplicationItem> batch, ReplicationResponse response) {
         int accepted = 0;
+        List<ReplicationItem> unanswered = new ArrayList<>();
         for (int i = 0; i < batch.size(); i++) {
             ReplicationItem sent = batch.get(i);
             if (i >= response.items().size()) {
+                // The peer answered fewer items than were sent; keep the rest queued rather than lose them.
+                unanswered.add(sent);
                 continue;
             }
             ReplicationResponse.Item verdict = response.items().get(i);
+            if (verdict == null) {
+                unanswered.add(sent);
+                continue;
+            }
             if (verdict.success()) {
                 accepted++;
                 continue;
@@ -151,6 +169,9 @@ public final class PeerNode {
                     enqueue(ReplicationItem.register(instance));
                 }
             }
+        }
+        if (!unanswered.isEmpty()) {
+            requeue(unanswered);
         }
         return accepted;
     }

@@ -23,7 +23,7 @@ import java.util.Map;
  * detail - they are set by Zowe's {@code zowe.yaml}, by each service's {@code application.yml}, by z/OS start
  * procedures and by site overrides, and every onboarded extender's configuration too. Renaming them would be a
  * migration for every existing installation, which is a separate decision from replacing the implementation
- * behind them. Phase 7 can introduce an {@code apiml.registry.instance.*} alias with the old prefix deprecated.
+ * behind them. Phase 5 can introduce an {@code apiml.registry.instance.*} alias with the old prefix deprecated.
  * <p>
  * The field set and the defaults mirror Netflix's {@code EurekaInstanceConfigBean}, including its quirks:
  * {@code metadataMap} is declared {@code Map<String, String>} at the same nesting depth so Spring's relaxed

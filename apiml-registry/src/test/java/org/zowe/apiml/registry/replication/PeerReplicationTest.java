@@ -23,6 +23,7 @@ import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -53,6 +54,11 @@ class PeerReplicationTest {
             answers.add(new ReplicationTransportException("peer unreachable"));
         }
 
+        /** A peer that answers with something the client cannot parse. */
+        void willExplode() {
+            answers.add(new IllegalStateException("malformed peer response"));
+        }
+
         @Override
         public ReplicationResponse send(String peerUrl, ReplicationBatch batch)
             throws ReplicationTransportException {
@@ -61,6 +67,9 @@ class PeerReplicationTest {
             Object answer = answers.isEmpty() ? null : answers.remove(0);
             if (answer instanceof ReplicationTransportException failure) {
                 throw failure;
+            }
+            if (answer instanceof RuntimeException malformed) {
+                throw malformed;
             }
             if (answer instanceof ReplicationResponse response) {
                 return response;
@@ -155,6 +164,37 @@ class PeerReplicationTest {
         assertEquals(ReplicationAction.Cancel, last.items().get(0).action());
     }
 
+    @Test
+    @DisplayName("clearing an override replicates a DeleteStatusOverride, not a new override")
+    void replicatesStatusOverrideClearAsDelete() {
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE, false);
+        peer.flush();
+        transport.sent.clear();
+
+        registry.clearStatusOverride("GATEWAY", "localhost:gateway:10010", InstanceStatus.UP, false);
+        peer.flush();
+
+        assertEquals(ReplicationAction.DeleteStatusOverride, transport.sent.get(0).items().get(0).action(),
+            "sending StatusUpdate here pins the restored status as a permanent override on the peer");
+    }
+
+    @Test
+    @DisplayName("a metadata update is replicated as a full registration so the peer gets the new values")
+    void replicatesMetadataUpdates() {
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        peer.flush();
+        transport.sent.clear();
+
+        registry.updateMetadata("GATEWAY", "localhost:gateway:10010",
+            Map.of("apiml.externalUrl", "https://example.org"));
+        peer.flush();
+
+        ReplicationItem item = transport.sent.get(0).items().get(0);
+        assertEquals(ReplicationAction.Register, item.action());
+        assertEquals("https://example.org", item.instance().metadata().get("apiml.externalUrl"));
+    }
+
     // -----------------------------------------------------------------------------------------------------
     // Batching
     // -----------------------------------------------------------------------------------------------------
@@ -240,6 +280,20 @@ class PeerReplicationTest {
             assertTrue(peer.exhausted());
             assertEquals(0, peer.pendingCount(),
                 "an unreachable peer must not grow an unbounded backlog on a node that is otherwise healthy");
+        }
+
+        @Test
+        void aMalformedResponseCountsAsAFailureAndKeepsTheBatch() {
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            transport.willExplode();
+
+            assertEquals(0, peer.flush());
+            assertEquals(1, peer.consecutiveFailures());
+            assertEquals(1, peer.pendingCount(), "the batch must be re-queued, not dropped");
+
+            assertEquals(1, peer.flush(), "the retry succeeds");
+            assertEquals(0, peer.consecutiveFailures());
+            assertEquals(0, peer.pendingCount());
         }
 
         @Test

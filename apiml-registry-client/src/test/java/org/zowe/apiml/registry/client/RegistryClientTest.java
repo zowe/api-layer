@@ -50,6 +50,7 @@ class RegistryClientTest {
         boolean failDelta;
         boolean renewFound = true;
         final List<String> calls = new ArrayList<>();
+        final List<ServiceInstance> registrations = new ArrayList<>();
 
         @Override
         public Applications fetchApplications() throws RegistryTransportException {
@@ -72,6 +73,7 @@ class RegistryClientTest {
         @Override
         public void register(ServiceInstance instance) {
             calls.add("register");
+            registrations.add(instance);
         }
 
         @Override
@@ -312,6 +314,24 @@ class RegistryClientTest {
             assertFalse(client.register());
             assertFalse(client.heartbeat());
             assertTrue(transport.calls.isEmpty());
+        }
+
+        @Test
+        @DisplayName("the status advertised by updateStatus survives a re-registration after the registry forgot us")
+        void reRegistrationUsesTheAdvertisedStatus() {
+            var selfClient = new RegistryClient(transport, instance("gateway", 10010, InstanceStatus.STARTING));
+
+            assertTrue(selfClient.updateStatus(InstanceStatus.UP));
+            assertEquals(InstanceStatus.UP, selfClient.self().status(),
+                "updateStatus must keep self current, not register a copy and leave self at STARTING");
+
+            transport.registrations.clear();
+            transport.renewFound = false;
+            assertTrue(selfClient.heartbeat());
+
+            assertEquals(1, transport.registrations.size());
+            assertEquals(InstanceStatus.UP, transport.registrations.get(0).status(),
+                "re-registering the stale STARTING self hides the instance from discovery clients");
         }
     }
 

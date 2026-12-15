@@ -119,15 +119,42 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
         long now = clock.getAsLong();
         String appName = key(incoming.appName());
-        Map<String, Entry> instances = registry.computeIfAbsent(appName, name -> new ConcurrentHashMap<>());
 
         synchronized (lock) {
+            // Inside the lock: a concurrent cancel of the last instance removes the application map, and a map
+            // computed outside the lock would then be orphaned - the instance stored into it would vanish.
+            Map<String, Entry> instances = registry.computeIfAbsent(appName, name -> new ConcurrentHashMap<>());
             Entry existing = instances.get(incoming.instanceId());
+
+            // Eureka's stale-registration guard. A registrant whose lastDirtyTimestamp is older than the copy we
+            // already hold is a delayed or retried message, not a newer state; letting it overwrite the newer
+            // copy puts a dead endpoint set or a stale status back into rotation after a partition heals. The
+            // fresh copy is kept and the arrival still counts as a sign of life, so its lease is renewed.
+            if (existing != null
+                && existing.instance().lastDirtyTimestamp() > incoming.lastDirtyTimestamp()) {
+                Lease lease = existing.kind().permanentLease()
+                    ? Lease.permanent(now)
+                    : leaseFor(existing.instance(), now, existing);
+                ServiceInstance kept = existing.instance().toBuilder().lease(lease).build();
+                instances.put(incoming.instanceId(), new Entry(kept, lease, existing.kind()));
+                renewals.increment(now);
+                publish(new RegistryEvent.InstanceRenewed(appName, incoming.instanceId(), kind.fromPeer()));
+                return;
+            }
 
             // A brand-new dynamic or replicated instance raises the expected renewal rate. A static one must not,
             // or its silence would drag the observed rate below the threshold and suspend eviction for everyone.
-            if (existing == null && kind.countsTowardsRenewThreshold() && expectedClientsSendingRenews > 0) {
-                expectedClientsSendingRenews++;
+            // An existing id whose registration kind changes has to move the counter with it, or a STATIC ->
+            // DYNAMIC change leaves an expected renewal nobody sends and a DYNAMIC -> STATIC one removes one that
+            // is still being sent - inflating or disabling eviction for everyone.
+            boolean wasCounted = existing != null && existing.kind().countsTowardsRenewThreshold();
+            boolean willCount = kind.countsTowardsRenewThreshold();
+            if (existing == null) {
+                if (willCount && expectedClientsSendingRenews > 0) {
+                    expectedClientsSendingRenews++;
+                }
+            } else if (wasCounted != willCount && expectedClientsSendingRenews > 0) {
+                expectedClientsSendingRenews += willCount ? 1 : -1;
             }
 
             // An override carried in on the registration seeds the map, but never displaces one already set - an
@@ -186,23 +213,30 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     @Override
     public boolean renew(String appName, String instanceId, boolean fromPeer) {
         long now = clock.getAsLong();
-        Entry entry = lookup(appName, instanceId);
-        if (entry == null) {
-            return false;
+        String app = key(appName);
+        synchronized (lock) {
+            // Looked up and written under the same lock: a lookup-then-put races a concurrent cancel of the last
+            // instance, which removes the application map and would leave the put either throwing or
+            // resurrecting the entry in a detached map.
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+
+            Lease renewed = entry.lease().renewedAt(now);
+            // A renewal is also the moment an override applied while the instance was away takes effect.
+            InstanceStatus override = statusOverrides.get(instanceId);
+            ServiceInstance updated = entry.instance().toBuilder()
+                .lease(renewed)
+                .overriddenStatus(override == null ? InstanceStatus.UNKNOWN : override)
+                .build();
+
+            instances.put(instanceId, new Entry(updated, renewed, entry.kind()));
+            renewals.increment(now);
+            publish(new RegistryEvent.InstanceRenewed(app, instanceId, fromPeer));
+            return true;
         }
-
-        Lease renewed = entry.lease().renewedAt(now);
-        // A renewal is also the moment an override applied while the instance was away takes effect.
-        InstanceStatus override = statusOverrides.get(instanceId);
-        ServiceInstance updated = entry.instance().toBuilder()
-            .lease(renewed)
-            .overriddenStatus(override == null ? InstanceStatus.UNKNOWN : override)
-            .build();
-
-        registry.get(key(appName)).put(instanceId, new Entry(updated, renewed, entry.kind()));
-        renewals.increment(now);
-        publish(new RegistryEvent.InstanceRenewed(key(appName), instanceId, fromPeer));
-        return true;
     }
 
     @Override
@@ -239,79 +273,96 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer) {
-        Entry entry = lookup(appName, instanceId);
-        if (entry == null) {
-            return false;
-        }
         long now = clock.getAsLong();
-        statusOverrides.put(instanceId, status);
+        String app = key(appName);
+        synchronized (lock) {
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+            statusOverrides.put(instanceId, status);
 
-        ServiceInstance updated = entry.instance().toBuilder()
-            .overriddenStatus(status)
-            .status(status)
-            .lastUpdatedTimestamp(now)
-            .actionType(ActionType.MODIFIED)
-            .build();
-        registry.get(key(appName)).put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
-        recordChange(now, key(appName), instanceId);
-        publish(new RegistryEvent.StatusChanged(key(appName), instanceId, status, fromPeer));
-        return true;
+            ServiceInstance updated = entry.instance().toBuilder()
+                .overriddenStatus(status)
+                .status(status)
+                .lastUpdatedTimestamp(now)
+                .actionType(ActionType.MODIFIED)
+                .build();
+            instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
+            recordChange(now, app, instanceId);
+            publish(new RegistryEvent.StatusChanged(app, instanceId, status, fromPeer));
+            return true;
+        }
     }
 
     @Override
     public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer) {
-        Entry entry = lookup(appName, instanceId);
-        if (entry == null) {
-            return false;
-        }
         long now = clock.getAsLong();
-        statusOverrides.remove(instanceId);
+        String app = key(appName);
+        synchronized (lock) {
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+            statusOverrides.remove(instanceId);
 
-        InstanceStatus restored = revertTo == null ? InstanceStatus.UNKNOWN : revertTo;
-        ServiceInstance updated = entry.instance().toBuilder()
-            .overriddenStatus(InstanceStatus.UNKNOWN)
-            .status(restored)
-            .lastUpdatedTimestamp(now)
-            .actionType(ActionType.MODIFIED)
-            .build();
-        registry.get(key(appName)).put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
-        recordChange(now, key(appName), instanceId);
-        publish(new RegistryEvent.StatusChanged(key(appName), instanceId, restored, fromPeer));
-        return true;
+            InstanceStatus restored = revertTo == null ? InstanceStatus.UNKNOWN : revertTo;
+            ServiceInstance updated = entry.instance().toBuilder()
+                .overriddenStatus(InstanceStatus.UNKNOWN)
+                .status(restored)
+                .lastUpdatedTimestamp(now)
+                .actionType(ActionType.MODIFIED)
+                .build();
+            instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
+            recordChange(now, app, instanceId);
+            // Its own event, not StatusChanged: a peer must remove the override it holds rather than store the
+            // restored status as a new override (which would mask its own later DOWN/OUT_OF_SERVICE reports).
+            publish(new RegistryEvent.StatusOverrideCleared(app, instanceId, restored, fromPeer));
+            return true;
+        }
     }
 
     @Override
     public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata) {
-        Entry entry = lookup(appName, instanceId);
-        if (entry == null) {
-            return false;
-        }
         long now = clock.getAsLong();
-        Map<String, String> merged = new TreeMap<>(entry.instance().metadata());
-        merged.putAll(metadata);
+        String app = key(appName);
+        synchronized (lock) {
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+            Map<String, String> merged = new TreeMap<>(entry.instance().metadata());
+            merged.putAll(metadata);
 
-        // The interceptor chain runs here too. It used to run only on registration, which left this the one
-        // write path that could put an address into the registry without the domain allow list ever seeing it:
-        // a client that registered a conformant instance could then PUT any URL into its own metadata. Eureka's
-        // own metadata resource validated through this chain because it updated the instance and re-registered
-        // it, and dropping that is what turned DiscoverableClientIntegrationTest's allow-list case from a
-        // rejection into a 200.
-        //
-        // Interceptors may transform the instance as well as refuse it, so the result - not the candidate - is
-        // what gets stored, exactly as in register().
-        ServiceInstance candidate = entry.instance().toBuilder()
-            .metadata(merged)
-            .lastUpdatedTimestamp(now)
-            .actionType(ActionType.MODIFIED)
-            .build();
-        ServiceInstance accepted = candidate;
-        for (RegistrationInterceptor interceptor : interceptors) {
-            accepted = interceptor.intercept(accepted);
+            // The interceptor chain runs here too. It used to run only on registration, which left this the one
+            // write path that could put an address into the registry without the domain allow list ever seeing it:
+            // a client that registered a conformant instance could then PUT any URL into its own metadata. Eureka's
+            // own metadata resource validated through this chain because it updated the instance and re-registered
+            // it, and dropping that is what turned DiscoverableClientIntegrationTest's allow-list case from a
+            // rejection into a 200.
+            //
+            // Interceptors may transform the instance as well as refuse it, so the result - not the candidate - is
+            // what gets stored, exactly as in register().
+            ServiceInstance candidate = entry.instance().toBuilder()
+                .metadata(merged)
+                .lastUpdatedTimestamp(now)
+                .actionType(ActionType.MODIFIED)
+                .build();
+            ServiceInstance accepted = candidate;
+            for (RegistrationInterceptor interceptor : interceptors) {
+                accepted = interceptor.intercept(accepted);
+            }
+
+            instances.put(instanceId, new Entry(accepted, entry.lease(), entry.kind()));
+            recordChange(now, app, instanceId);
+            // Published so the change is replicated to peers and surfaced to listeners; without it a metadata
+            // update (gatewayUrl, serviceUrl) stayed node-local while the client believed it was applied.
+            publish(new RegistryEvent.MetadataChanged(app, instanceId, false));
+            return true;
         }
-
-        registry.get(key(appName)).put(instanceId, new Entry(accepted, entry.lease(), entry.kind()));
-        recordChange(now, key(appName), instanceId);
-        return true;
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -510,9 +561,13 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         return instances == null ? null : instances.get(instanceId);
     }
 
-    /** appName is upper-cased on the wire by the Java enabler, so the registry keys on the upper-case form. */
+    /**
+     * appName is upper-cased on the wire by the Java enabler, so the registry keys on the upper-case form.
+     * {@code Locale.ROOT} rather than the default locale: under a Turkish locale {@code "discovery".toUpperCase()}
+     * is {@code "DİSCOVERY"} (dotted capital I), which matches neither the stored key nor any lookup.
+     */
     private static String key(String appName) {
-        return appName == null ? "" : appName.toUpperCase();
+        return appName == null ? "" : appName.toUpperCase(java.util.Locale.ROOT);
     }
 
     private void recordChange(long now, String appName, String instanceId) {

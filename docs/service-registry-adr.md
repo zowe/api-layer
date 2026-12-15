@@ -1,6 +1,6 @@
 # ADR: In-sourcing the service registry and freezing the Discovery wire contract
 
-**Status:** accepted, implemented on `feature/apiml-registry-clean-room` (PR #4950, target `v3.x.x`)
+**Status:** accepted, implemented on `feature/apiml-registry-clean-room` (PR #4950, target `v4.x.x`)
 **Supersedes:** the Netflix Eureka server and Spring Cloud Netflix client used by the Discovery Service
 
 ## Context
@@ -67,8 +67,17 @@ Representation: `Accept` and `X-Eureka-Accept` select JSON (full or compact) or 
 The surface, the status codes, the content types, the JSON/XML selection headers and the payload field order are
 all unchanged and pinned by the contract fixtures. A registrant cannot tell the difference: it registers with the
 same request against the same path and receives the same `204` with no body; it renews and receives the same
-`200`, or the same `404` that tells it to re-register. The enablers are, for this release, unchanged - they keep
-using Netflix's client, which is exactly why the protocol had to be reproduced rather than improved.
+`200`, or the same `404` that tells it to re-register.
+
+The onboarding enablers are covered by the same contract, and how they speak it is what changed. The Java, Spring
+and Micronaut enablers no longer build a Netflix `DiscoveryClient`: they register through the registry client
+(`apiml-registry-client`) over the identical HTTP surface. The Node.js and Python enablers were never Netflix
+library users — they are HTTP clients — and are unchanged. The Java enabler's public API did change and is a
+breaking change for third-party implementations: `ApiMediationClient.getEurekaClient()` is replaced by
+`getRegistryClient()` (returning `RegistryClient` instead of Netflix's `EurekaClient`), and
+`EurekaClientProvider`/`EurekaClientConfigProvider` take and return the enabler's own types. There is no
+deprecated bridge because the Netflix types are no longer on the enabler's classpath; the migration notes are on
+`ApiMediationClient.getRegistryClient()`.
 
 ## Policy for `eureka.*` configuration property names
 
@@ -85,25 +94,32 @@ names, and the new client reads `eureka.client.*`. This is a deliberate compatib
 The consequence to be aware of: a property named `eureka.*` that no longer has any effect because the component
 it configured is gone. The audit below names each one.
 
-## Modules that keep the Netflix client, and why
+## Where `com.netflix` still appears, and why
 
-`grep -rn "com.netflix" --include='*.java' */src/main` does not return only comments. Every remaining user is
-named here.
+No module's `src/main` imports a `com.netflix.*` class any more. What the grep does return is text, plus
+test-scope dependencies; every hit is named here.
 
-| Module | Netflix usage | Why it stays |
+### Main sources — strings and comments only, no dependency
+
+| Module | Occurrence | Why it stays |
 |---|---|---|
-| `onboarding-enabler-java` | Real: `EurekaClient`, `InstanceInfo`, `ApplicationInfoManager`, transport factories | The enablers are the client surface. They speak Eureka's protocol and are the reason the protocol is frozen. Migrating them is Phase 5 and is a coordinated change with external consumers, not a side effect of this one. |
-| `onboarding-enabler-spring` | Real (via the Java enabler), plus `implementation libs.eureka.jersey.client` | Same as above; it wraps the Java enabler. |
-| `caching-service` | Real: `CachingHealthIndicator` imports `com.netflix.discovery.shared.Application` and reads `apiMediationClient.getEurekaClient()`; declares `implementation libs.eureka.jersey.client` | The Caching Service onboards through `onboarding-enabler-spring`, so it *is* a Netflix client until Phase 5. Its health indicator asks that client whether the Gateway is present. Removing the dependency means moving the service off the enabler, which is Phase 5. |
-| `discoverable-client` | Real: `ApiMediationClientService` builds its own `ApiMediationClientImpl`, and `ClientEurekaRegistryVersionEndpoint` reads the version out of `apiMediationClient.getEurekaClient().getApplications().getAppsHashCode()` | It is the integration tests' registration probe — its whole purpose is to register and un-register through the Java enabler without disturbing the other services. Its version endpoint is one of the Phase 5 items (see below). |
-| `apiml-utility` | A string literal, not a dependency: `ServiceStartupEventHandler` names `com.netflix.discovery.DiscoveryClient` and `...RedirectingEurekaHttpClient` to lower their log level after startup | **Named exception to the grep criterion.** Those logger names exist only while a Netflix client is running, and the suppression is still live for `caching-service` and `discoverable-client`, which use this shared handler. Where Eureka is gone it is a no-op. It is deliberately not deleted, because deleting it from a shared class would re-enable the noisy startup logging in the two components that still have the client. |
-| `discovery-service` | Test scope only: `libs.eureka.core`, `libs.eureka.jersey.client`, `libs.netflix.servo` | Deliberate. The wire-contract capture tests drive Eureka's own codecs to prove our encoder still matches it. Not on the runtime classpath — that is the point of this work. |
-| `common-service-core`, `apiml-registry-client-spring` | Test scope only: `libs.spring.cloud.starter.eureka.client` | Used as a *reference implementation* in tests, not as the runtime client. |
+| `apiml-registry` | `WireConstants.DATA_CENTER_INFO_CLASS` is the literal `com.netflix.appinfo.InstanceInfo$DefaultDataCenterInfo`; javadoc in `Lease` and `PeerNode` cites Eureka 2.0.6 behaviour | The class name is a value *in* the frozen wire contract, not a dependency on the class. The javadoc explains what the reproduced behaviour was verified against. |
+| `apiml-registry-client` | Javadoc in `RegistryClient` mentioning `com.netflix.discovery.DiscoveryClient` | Documents what the class replaces. |
+| `apiml-common` | Javadoc in `MetadataFilterService` mentioning `com.netflix.appinfo.InstanceInfo` | Documents the type the allow-list check was decoupled from. |
+| `apiml-utility` | `ServiceStartupEventHandler` names `com.netflix.discovery.DiscoveryClient` and `...RedirectingEurekaHttpClient` as logger names whose level it lowers | Those logger names only exist while a Netflix client runs. The handler is shared, so the suppression is kept; where no Netflix client exists it is a no-op. |
+
+### Test scope only
+
+| Module | Dependency | Why |
+|---|---|---|
+| `discovery-service` | `libs.eureka.core`, `libs.eureka.client.jersey`, `libs.netflix.servo` | The wire-contract capture tests drive Eureka's own codecs to prove our encoder still matches it. Not on the runtime classpath — that is the point of this work. |
+| `apiml-registry-client-spring` | `libs.spring.cloud.starter.eureka.client` | Reference implementation in the property-parity tests (`RegistryInstancePropertiesContractTest`, `RealApiCatalogConfigParityTest`), not a runtime client. |
+| `common-service-core` | `libs.spring.cloud.starter.eureka.client` | Test-scope only. |
 
 Dependency and alias clean-up done as part of this change: `spring_cloud_starter_eureka_server` was removed from
 `gradle/versions.gradle` — nothing referenced it any more. The aliases that remain
 (`eureka_core`, `eureka_jersey_client`, `netflix_servo`, `spring_cloud_starter_eureka_client`) all still have
-live test-scope or enabler users, listed above.
+live test-scope users, listed above.
 
 `gradle/coverage.gradle` and `gradle/license.gradle` include the three new modules so their code is measured and
 licensed like everything else.
@@ -114,11 +130,13 @@ licensed like everything else.
 `Applications.version()`. This is deliberate and temporary.
 
 The integration startup check compares the value *between* APIML instances to decide whether their registries
-have converged, and the Caching Service, the discoverable-client and `apiml-common`'s
-`EurekaRegistryVersionEndpoint` all still derive it from a Eureka client's hash code. Switching the Discovery
-Service to a monotonic counter while they report an instance count would make the comparison meaningless — and
-the failure mode is jobs hanging for three minutes and then failing with no explanation, not a test failure
-anybody can read.
+have converged. At head every endpoint computes that UP-count from `Applications.appsHashCode()`:
+`RegistryVersionEndpoint` (Discovery Service) reads it from the local registry, `RegistryClientVersionEndpoint`
+(`apiml-registry-client-spring`) from the service's registry view, and the Caching Service and discoverable-client
+endpoints from their registry client's cache. No endpoint derives it from a Netflix client any more. Switching one
+side to the registry's monotonic `version()` while the others report the UP-count would make the comparison
+meaningless — and the failure mode is jobs hanging for three minutes and then failing with no explanation, not a
+test failure anybody can read.
 
 The semantics are pinned by tests on **both** sides: `RegistryVersionEndpointTest` in `discovery-service` and
 `RegistryClientVersionEndpointTest` in `apiml-registry-client-spring`. **Phase 5 is where both sides switch in
@@ -135,12 +153,10 @@ The commit messages on this branch refer to phases; this is the canonical list.
 | 2 | `apiml-registry-client` + `-spring`: register, renew, fetch, cache | done |
 | 3 | Cut the Discovery Service over; cut the Gateway, ZAAS and API Catalog off the Netflix client | done |
 | 4 | Modulith cutover, packaging-facing configuration, documentation | this change |
-| 5 | Move the enablers and the remaining clients (`caching-service`, `discoverable-client`) onto the registry client; switch `/application/eurekaversion` to the real version; rename `eureka.*` properties | **not started** |
+| 5 | Move the enablers and the remaining clients onto the registry client; switch `/application/eurekaversion` to the real version; rename `eureka.*` properties | **partly done**: the Java, Spring and Micronaut enablers, the Caching Service and the discoverable-client already register through the registry client; still open: the `/application/eurekaversion` semantics switch and the `eureka.*` → `apiml.registry.*` rename |
 
-**Note on the numbering:** some javadoc on this branch refers to the same client-migration work as "Phase 7"
-(for example in `RegistryInstanceProperties`, on introducing an `apiml.registry.instance.*` alias). The table
-above is the numbering the commit messages and the PR body use; the javadoc is out of step and should be
-reconciled with it. It is a documentation inconsistency, not a disagreement about the plan.
+The Java enabler move is a breaking change in its public API (`getEurekaClient()` → `getRegistryClient()`, and the
+provider interfaces' signatures); the migration notes are on `ApiMediationClient.getRegistryClient()`.
 
 ## Consequences
 
@@ -148,7 +164,9 @@ reconciled with it. It is a documentation inconsistency, not a disagreement abou
   static `EurekaServerContextHolder`.
 - `Applications.version()` exists and is monotonic, which the Eureka-based implementation never had.
 - Peer replication is a batch POST and a `PeerReplicator`, not the 17-class acceptor/executor/traffic-shaper trio.
-- The enabler migration is now the long pole, and it is a multi-release, externally coordinated piece of work.
+- The enabler migration is now the long pole, and the Java enabler's API change (`getEurekaClient()` →
+  `getRegistryClient()` and the provider interfaces) needs a release-note migration callout; the remaining
+  property rename and the version-semantics switch are the open Phase 5 items.
 - **Any behaviour that depended on Eureka's client publishing Spring Cloud's `HeartbeatEvent` had to be found and
   re-established by hand.** Two components listened for it: `GatewayInstanceInitializer` (re-resolves the
   Gateway's address) and `RouteRefreshListener` (rebuilds the modulith's routes). The registry client publishes

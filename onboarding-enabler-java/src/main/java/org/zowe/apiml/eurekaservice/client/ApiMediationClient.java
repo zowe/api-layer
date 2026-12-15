@@ -39,9 +39,14 @@ public interface ApiMediationClient {
     /**
      * The registry client used to register the service and communicate with the Discovery Service.
      * <p>
-     * Replaces {@code getEurekaClient()}: the enabler no longer runs a Netflix client, it runs the API ML registry
-     * client against the same wire protocol. The returned client is passive until {@link #register} has been called;
-     * {@code null} afterwards only when {@link #unregister} has torn it down.
+     * <b>Breaking change (API ML 4.0):</b> this replaces {@code getEurekaClient()}, which returned Netflix's
+     * {@code com.netflix.discovery.EurekaClient}. The Netflix client is no longer on the enabler's classpath, so
+     * there is no deprecated bridge to keep the old signature. Implementations of this interface and callers of
+     * the old getter must migrate to the registry client: read instances through {@link RegistryClient#cache()}
+     * (or {@link RegistryClient#instance(String, String)}) instead of {@code getApplications()}, and note that
+     * {@code EurekaClientProvider} / {@code EurekaClientConfigProvider} changed their method signatures for the
+     * same reason. The returned client is passive until {@link #register} has been called; {@code null} afterwards
+     * only when {@link #unregister} has torn it down.
      *
      * @return the registry client, or null before the first registration and after unregistering
      */
