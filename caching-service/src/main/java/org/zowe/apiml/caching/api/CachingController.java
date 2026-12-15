@@ -228,7 +228,7 @@ public class CachingController {
     public ResponseEntity<Object> handleInternalError(Exception exception, ServerWebExchange exchange) {
         log.debug("Internal error occurred", exception);
         Messages internalServerError = Messages.INTERNAL_SERVER_ERROR;
-        Message message = messageService.createMessage(internalServerError.getKey(), exchange.getRequest().getURI().toString(), exception.getMessage(), exception.toString());
+        Message message = messageService.createMessage(internalServerError.getKey(), exchange.getRequest().getURI().toString());
         return new ResponseEntity<>(message.mapToView(), internalServerError.getStatus());
     }
 

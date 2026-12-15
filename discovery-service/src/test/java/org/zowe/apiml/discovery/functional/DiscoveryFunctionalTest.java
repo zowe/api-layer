@@ -25,7 +25,7 @@ import org.zowe.apiml.util.config.TestConfig;
     classes = DiscoveryServiceApplication.class,
     webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT
 )
-@DirtiesContext
+@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_CLASS)
 @Import(TestConfig.class)
 @ActiveProfiles("test")
 public abstract class DiscoveryFunctionalTest {
