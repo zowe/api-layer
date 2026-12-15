@@ -85,6 +85,8 @@ function updateCsrfHeader(request) {
 export default class SwaggerUIApiml extends Component {
     constructor(props) {
         super(props);
+        // Each fetch of a document is numbered, so that an answer can be matched to the fetch that asked for it.
+        this.currentLoad = 0;
         this.state = {
             swaggerReady: false,
             swaggerProps: {},
@@ -110,14 +112,15 @@ export default class SwaggerUIApiml extends Component {
     }
 
     /**
-     * The plugins of one mount of Swagger UI, which is to say of one version.
+     * The plugins of one fetch of one document.
      * <p>
-     * Swagger UI builds its system once and keeps it, so these are tied to the version that was selected when it
-     * was built. A request that was still in flight when another version was selected still runs its own
-     * interceptors and actions, against a Swagger UI that is no longer on screen: the version is carried here so
-     * that the outcome of a document nobody is looking at any more is left alone.
+     * Swagger UI builds its system once and keeps it, so these belong to the fetch that was current when it was
+     * built. A request still in flight when the user moves on goes on running its own interceptors and actions
+     * against this component, so each fetch is given an identity of its own and only the current one is allowed
+     * to report. The name of the version will not do: leaving a version and coming back to it is a second fetch
+     * of the same name, and the answer to the first would pass for the answer to the second.
      */
-    customPlugins = (version) => () => ({
+    customPlugins = (load) => () => ({
         statePlugins: {
             spec: {
                 wrapSelectors: {
@@ -128,7 +131,7 @@ export default class SwaggerUIApiml extends Component {
                         (ori) =>
                         (...args) => {
                             const [loadingStatus] = args;
-                            if (this.props.selectedVersion !== version) {
+                            if (this.currentLoad !== load) {
                                 return ori(...args);
                             }
                             // eslint-disable-next-line react/no-unused-state
@@ -168,6 +171,9 @@ export default class SwaggerUIApiml extends Component {
 
     setSwaggerState = () => {
         const { service, selectedVersion } = this.props;
+        // Whatever was being fetched until now is no longer what the user is waiting for.
+        this.currentLoad += 1;
+        const load = this.currentLoad;
         let codeSnippets = null;
         if (service && 'apis' in service && service.apis && service.apis.length !== 0) {
             if (
@@ -207,7 +213,7 @@ export default class SwaggerUIApiml extends Component {
                         presets: [SwaggerUi.presets.apis],
                         requestInterceptor: updateCsrfHeader,
                         requestSnippetsEnabled: true,
-                        plugins: [this.customPlugins(selectedVersion), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
+                        plugins: [this.customPlugins(load), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
                         filter: true,
                     },
                 });
@@ -228,7 +234,7 @@ export default class SwaggerUIApiml extends Component {
                         requestInterceptor: updateCsrfHeader,
                         presets: [SwaggerUi.presets.apis],
                         requestSnippetsEnabled: true,
-                        plugins: [this.customPlugins(selectedVersion), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
+                        plugins: [this.customPlugins(load), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
                         responseInterceptor: (res) => {
                             if (!res.ok) {
                                 // Swagger UI would show its own "failed to load API definition" here, with the raw
@@ -237,7 +243,7 @@ export default class SwaggerUIApiml extends Component {
                                 // straight away because this runs for Try it out calls too: whether the document
                                 // failed is decided by the loading status of the specification, above. A reply to
                                 // a version the user has since left is not kept at all.
-                                if (this.props.selectedVersion === selectedVersion) {
+                                if (this.currentLoad === load) {
                                     this.failedResponseBody = res.text;
                                 }
                                 return res;
@@ -274,10 +280,6 @@ export default class SwaggerUIApiml extends Component {
                 )}
                 {!error && swaggerReady && (
                     <div id="swaggerContainer" data-testid="swagger">
-                        {/* Keyed by version: Swagger UI builds its system once and then reuses it across a change
-                            of url, so without this a document still being fetched when another version is selected
-                            would report its outcome into the Swagger UI the user is now looking at, and a failure
-                            of the one left behind would take the other off the screen. */}
                         <SwaggerUi key={selectedVersion ?? 'default'} {...swaggerProps} />
                     </div>
                 )}

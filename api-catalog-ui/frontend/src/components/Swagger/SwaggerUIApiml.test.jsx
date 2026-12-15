@@ -306,13 +306,18 @@ describe('>>> Swagger component tests', () => {
          * specification, and runs the response interceptor for Try it out calls as well. A failure of the document
          * is therefore the two together: a body that came back with an error, and a specification that failed.
          */
-        const specOf = (wrapper, version) => wrapper.instance().customPlugins(version)().statePlugins.spec;
+        const specOf = (wrapper, load) => wrapper.instance().customPlugins(load)().statePlugins.spec;
 
-        const failToLoad = (wrapper, body, version = '0') => {
-            wrapper.state('swaggerProps').responseInterceptor(failedResponse(body));
-            specOf(wrapper, version).wrapActions.updateLoadingStatus(() => {})('failed');
+        // What one fetch of a document holds: the interceptor it was given, and the number it was made under.
+        const fetchOf = (wrapper) => ({ props: wrapper.state('swaggerProps'), load: wrapper.instance().currentLoad });
+
+        const answerWith = (wrapper, fetch, body) => {
+            fetch.props.responseInterceptor(failedResponse(body));
+            specOf(wrapper, fetch.load).wrapActions.updateLoadingStatus(() => {})('failed');
             wrapper.update();
         };
+
+        const failToLoad = (wrapper, body) => answerWith(wrapper, fetchOf(wrapper), body);
 
         it('should show the explanation the Catalog returned instead of the Swagger UI error', () => {
             const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
@@ -350,15 +355,23 @@ describe('>>> Swagger component tests', () => {
 
         it('should not let the version left behind take the one on screen off it', () => {
             const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
-            // What the fetch of version 0 holds, taken before the user moves on to another version.
-            const leftBehind = wrapper.state('swaggerProps');
-            const leftBehindSpec = specOf(wrapper, '0');
+            const leftBehind = fetchOf(wrapper);
 
             wrapper.setProps({ selectedVersion: '1' });
+            answerWith(wrapper, leftBehind, '{"messages":[{"messageContent":"too late"}]}');
 
-            leftBehind.responseInterceptor(failedResponse('{"messages":[{"messageContent":"too late"}]}'));
-            leftBehindSpec.wrapActions.updateLoadingStatus(() => {})('failed');
-            wrapper.update();
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
+        });
+
+        it('should not let the first fetch of a version answer for the second one', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+            const firstFetch = fetchOf(wrapper);
+
+            // Away and back again: the same version, asked for a second time, is a fetch of its own.
+            wrapper.setProps({ selectedVersion: '1' });
+            wrapper.setProps({ selectedVersion: '0' });
+            answerWith(wrapper, firstFetch, '{"messages":[{"messageContent":"too late"}]}');
 
             expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
             expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
