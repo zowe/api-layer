@@ -69,7 +69,9 @@ function readApiDocError(body) {
     try {
         const message = JSON.parse(body)?.messages?.[0];
         return message?.messageContent ? message : null;
-    } catch (e) {
+    } catch {
+        // Nothing to handle: a body that is not JSON is a body that carries no explanation, which is one of the
+        // outcomes this function is here to report. The panel then shows its own wording.
         return null;
     }
 }

@@ -65,6 +65,7 @@ class ApiDocControllerApiDocNotFoundTest {
     private static final String INTERNAL_ADDRESS = INTERNAL_HOST + "/10.1.2.3:14080";
     private static final String DECLARED_API = "zowe.apiml.declaring v1.0.0";
     private static final String UNDECLARED_API = "zowe.apiml.invented v9.9.9";
+    private static final String INSTANCE_ID_FIELD = "\"messageInstanceId\":\"";
 
     @Autowired
     private WebTestClient webTestClient;
@@ -287,8 +288,10 @@ class ApiDocControllerApiDocNotFoundTest {
         }
 
         private String idOf(String body) {
-            assertThat(body).contains("ZWEAC108W").contains("\"messageInstanceId\":\"");
-            return body.replaceAll("(?s).*\"messageInstanceId\":\"([^\"]+)\".*", "$1");
+            assertThat(body).contains("ZWEAC108W").contains(INSTANCE_ID_FIELD);
+
+            int from = body.indexOf(INSTANCE_ID_FIELD) + INSTANCE_ID_FIELD.length();
+            return body.substring(from, body.indexOf('"', from));
         }
 
     }
