@@ -220,6 +220,53 @@ class RouteLocatorTest {
             }
         }
 
+        @Test
+        void givenInstancesOfOneServiceWithDifferentRateLimitSettings_whenRouteDefinitionsAreGenerated_thenAllRoutesShareTheResolvedSettings() {
+            ServiceInstance firstInstance = createRateLimitedInstance("service1", "service1:instance:1", "50", "50", "2", "/", "/a/b");
+            ServiceInstance secondInstance = createRateLimitedInstance("service1", "service1:instance:2", "10", "10", "1", "/", "/a/b");
+
+            doReturn(Flux.just(Arrays.asList(firstInstance, secondInstance))).when(routeLocator).getServiceInstances();
+            List<Map<String, String>> forwardArguments = rateLimiterArguments(routeLocator.getRouteDefinitions().toStream().toList());
+            doReturn(Flux.just(Arrays.asList(secondInstance, firstInstance))).when(routeLocator).getServiceInstances();
+            List<Map<String, String>> reversedArguments = rateLimiterArguments(routeLocator.getRouteDefinitions().toStream().toList());
+
+            Map<String, String> expected = Map.of(
+                "serviceId", "service1",
+                "capacity", "50",
+                "tokens", "50",
+                "refillDuration", "2"
+            );
+            assertEquals(12, forwardArguments.size());
+            forwardArguments.forEach(arguments -> assertEquals(expected, arguments));
+            assertEquals(forwardArguments, reversedArguments, "The instance order must not change the resolved settings");
+        }
+
+        private ServiceInstance createRateLimitedInstance(
+            String serviceId,
+            String instanceId,
+            String capacity,
+            String tokens,
+            String refillDuration,
+            String... routes
+        ) {
+            ServiceInstance serviceInstance = createServiceInstance(serviceId, routes);
+            doReturn(instanceId).when(serviceInstance).getInstanceId();
+            Map<String, String> metadata = serviceInstance.getMetadata();
+            metadata.put(APPLY_RATE_LIMITER_FILTER, "true");
+            metadata.put(RATE_LIMITER_CAPACITY, capacity);
+            metadata.put(RATE_LIMITER_TOKENS, tokens);
+            metadata.put(RATE_LIMITER_REFILL_DURATION, refillDuration);
+            return serviceInstance;
+        }
+
+        private List<Map<String, String>> rateLimiterArguments(List<RouteDefinition> routeDefinitions) {
+            return routeDefinitions.stream()
+                .flatMap(routeDefinition -> routeDefinition.getFilters().stream())
+                .filter(filter -> "InMemoryRateLimiterFilterFactory".equals(filter.getName()))
+                .map(FilterDefinition::getArgs)
+                .toList();
+        }
+
         @Nested
         class PostRoutingFilterDefinition {
 
@@ -419,6 +466,62 @@ class RouteLocatorTest {
                     assertTrue(filterDefinitions.containsAll(COMMON_FILTERS), "Not all common filters are defined");
                     assertEquals(2, filterDefinitions.size());
                     assertTrue(filterDefinitions.stream().noneMatch(filter -> "InMemoryRateLimiterFilterFactory".equals(filter.getName())));
+                }
+
+                @Test
+                void givenInstancesWithDifferentSettings_whenSettingsAreResolvedInAnyOrder_thenTheRepresentativeSettingsAreUsed() {
+                    ServiceInstance first = createServiceInstanceWithSettings("dummy:instance:1", "50", "50", "2");
+                    ServiceInstance second = createServiceInstanceWithSettings("dummy:instance:2", "10", "10", "1");
+
+                    RouteLocator.RateLimiterSettings forward = routeLocator.resolveRateLimiterSettings("dummy", List.of(first, second)).orElseThrow();
+                    RouteLocator.RateLimiterSettings reversed = routeLocator.resolveRateLimiterSettings("dummy", List.of(second, first)).orElseThrow();
+
+                    assertEquals(forward, reversed);
+                    assertEquals(new RouteLocator.RateLimiterSettings("dummy", "50", "50", "2"), forward);
+                }
+
+                @Test
+                void givenOneInstanceEnablingRateLimiter_whenSettingsAreResolved_thenTheWholeServiceIsLimited() {
+                    ServiceInstance plain = createServiceInstance(null, null, null);
+                    ServiceInstance enabled = createServiceInstanceWithSettings("dummy:instance:2", "10", null, null);
+
+                    RouteLocator.RateLimiterSettings settings = routeLocator.resolveRateLimiterSettings("dummy", List.of(plain, enabled)).orElseThrow();
+
+                    assertEquals(new RouteLocator.RateLimiterSettings("dummy", "10", null, null), settings);
+                }
+
+                @Test
+                void givenServiceEnabledByServiceList_whenAnInstanceCarriesOverridesWithoutTheFlag_thenTheOverridesAreIgnored() {
+                    RouteLocator locator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList());
+                    locator.otelDisabled = true;
+                    locator.servicesToLimitRequestRateProperty = Collections.singletonList("dummy");
+                    locator.servicesToDisableRetryProperty = Collections.emptyList();
+                    locator.afterPropertiesSet();
+                    ServiceInstance instance = createServiceInstance(null, null, null);
+                    instance.getMetadata().put(RATE_LIMITER_CAPACITY, "10");
+
+                    RouteLocator.RateLimiterSettings settings = locator.resolveRateLimiterSettings("dummy", List.of(instance)).orElseThrow();
+
+                    assertEquals(new RouteLocator.RateLimiterSettings("dummy", null, null, null), settings);
+                }
+
+                private ServiceInstance createServiceInstanceWithSettings(
+                    String instanceId,
+                    String capacity,
+                    String tokens,
+                    String refillDuration
+                ) {
+                    ServiceInstance serviceInstance = createServiceInstance(null, null, Boolean.TRUE);
+                    doReturn(instanceId).when(serviceInstance).getInstanceId();
+                    Map<String, String> metadata = serviceInstance.getMetadata();
+                    metadata.put(RATE_LIMITER_CAPACITY, capacity);
+                    if (tokens != null) {
+                        metadata.put(RATE_LIMITER_TOKENS, tokens);
+                    }
+                    if (refillDuration != null) {
+                        metadata.put(RATE_LIMITER_REFILL_DURATION, refillDuration);
+                    }
+                    return serviceInstance;
                 }
 
             }

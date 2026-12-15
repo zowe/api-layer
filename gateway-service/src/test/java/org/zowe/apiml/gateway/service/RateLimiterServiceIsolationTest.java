@@ -235,6 +235,85 @@ class RateLimiterServiceIsolationTest {
         assertFalse(gateway.isAllowed(SERVICE_A, CALLER), "Rebuilding an unchanged route must not reset the bucket");
     }
 
+    @Test
+    void givenInstancesOfOneServiceWithDifferentSettings_whenTheRouteIsRefreshedInAnyOrder_thenEveryInstanceSharesTheResolvedSettings() {
+        ServiceInstance oldInstance = gateway.instance(SERVICE_B, "serviceB:instance:1", Map.of(
+            APPLY_RATE_LIMITER_FILTER, "true",
+            RATE_LIMITER_CAPACITY, "5"
+        ));
+        ServiceInstance newInstance = gateway.instance(SERVICE_B, "serviceB:instance:2", Map.of(
+            APPLY_RATE_LIMITER_FILTER, "true",
+            RATE_LIMITER_CAPACITY, "10"
+        ));
+
+        List<Map<String, String>> forward = gateway.rebuildSnapshot(SERVICE_B, ROUTE, oldInstance, newInstance);
+        List<Map<String, String>> reversed = gateway.rebuildSnapshot(SERVICE_B, ROUTE, newInstance, oldInstance);
+
+        assertEquals(forward.get(0), forward.get(1), "Instances of one service must share the resolved filter arguments");
+        assertEquals(forward, reversed, "The discovery order must not change the resolved settings");
+        assertConfiguration(SERVICE_B, 5, 5, 1);
+        gateway.assertAllowance(SERVICE_B, CALLER, 5);
+    }
+
+    @Test
+    void givenCallerConsumedPartOfTheAllowance_whenRoutesAreRefreshedDuringRollingUpdate_thenTheBucketIsPreserved() {
+        ServiceInstance oldInstance = gateway.instance(SERVICE_A, "serviceA:instance:1", Map.of(
+            APPLY_RATE_LIMITER_FILTER, "true",
+            RATE_LIMITER_CAPACITY, "5"
+        ));
+        ServiceInstance newInstance = gateway.instance(SERVICE_A, "serviceA:instance:2", Map.of(
+            APPLY_RATE_LIMITER_FILTER, "true",
+            RATE_LIMITER_CAPACITY, "10"
+        ));
+
+        gateway.rebuildSnapshot(SERVICE_A, ROUTE, oldInstance, newInstance);
+        for (int request = 1; request <= 3; request++) {
+            assertTrue(gateway.request(SERVICE_A, ROUTE, CALLER));
+        }
+
+        gateway.rebuildSnapshot(SERVICE_A, ROUTE, newInstance, oldInstance);
+        gateway.rebuildSnapshot(SERVICE_A, ROUTE, oldInstance, newInstance);
+        gateway.rebuildSnapshot(SERVICE_A, ROUTE, newInstance, oldInstance);
+
+        assertTrue(gateway.request(SERVICE_A, ROUTE, CALLER));
+        assertTrue(gateway.request(SERVICE_A, ROUTE, CALLER));
+        assertFalse(gateway.request(SERVICE_A, ROUTE, CALLER), "Refreshing routes during a rolling update must not reset the bucket");
+        assertConfiguration(SERVICE_A, 5, 5, 1);
+    }
+
+    @Test
+    void givenRollingUpdateIsCompleted_whenTheOldInstanceIsGone_thenTheServiceUsesTheSettingsOfTheRemainingInstance() {
+        ServiceInstance oldInstance = gateway.instance(SERVICE_A, "serviceA:instance:1", Map.of(
+            APPLY_RATE_LIMITER_FILTER, "true",
+            RATE_LIMITER_CAPACITY, "5"
+        ));
+        ServiceInstance newInstance = gateway.instance(SERVICE_A, "serviceA:instance:2", Map.of(
+            APPLY_RATE_LIMITER_FILTER, "true",
+            RATE_LIMITER_CAPACITY, "10"
+        ));
+        gateway.rebuildSnapshot(SERVICE_A, ROUTE, oldInstance, newInstance);
+        assertConfiguration(SERVICE_A, 5, 5, 1);
+
+        gateway.rebuildSnapshot(SERVICE_A, ROUTE, newInstance);
+
+        assertConfiguration(SERVICE_A, 10, 5, 1);
+        gateway.assertAllowance(SERVICE_A, CALLER, 10);
+    }
+
+    @Test
+    void givenOnlyOneInstanceEnablesTheRateLimiter_whenTheServiceRoutesAreRefreshed_thenAllRoutesAreLimited() {
+        ServiceInstance enabled = gateway.instance(SERVICE_B, "serviceB:instance:1", Map.of(APPLY_RATE_LIMITER_FILTER, "true"));
+        ServiceInstance plain = gateway.instance(SERVICE_B, "serviceB:instance:2", Map.of());
+
+        List<Map<String, String>> plainFirst = gateway.rebuildSnapshot(SERVICE_B, ROUTE, plain, enabled);
+        List<Map<String, String>> enabledFirst = gateway.rebuildSnapshot(SERVICE_B, ROUTE, enabled, plain);
+
+        assertEquals(plainFirst.get(0), plainFirst.get(1), "Every route of the service must carry the resolved filter arguments");
+        assertEquals(plainFirst, enabledFirst);
+        assertEquals("serviceB", plainFirst.get(0).get("serviceId"));
+        assertConfiguration(SERVICE_B, 5, 5, 1);
+    }
+
     private void assertConfiguration(String serviceId, int capacity, int tokens, int refillDuration) {
         assertEquals(new RateLimitConfiguration(capacity, tokens, refillDuration), gateway.configuration(serviceId), "Configuration of " + serviceId);
     }
@@ -323,6 +402,32 @@ class RateLimiterServiceIsolationTest {
             rebuildRoutes(instance, gatewayUrls);
         }
 
+        private ServiceInstance instance(String serviceId, String instanceId, Map<String, String> metadata) {
+            return serviceInstance(serviceId, instanceId, metadata);
+        }
+
+        /**
+         * Rebuilds the routes of a service from one discovery snapshot, the way {@code getRouteDefinitions}
+         * does: the rate limiter settings are resolved once for the service and used by every instance.
+         *
+         * @return rate limiter filter arguments applied for each instance of the snapshot
+         */
+        private List<Map<String, String>> rebuildSnapshot(String serviceId, String gatewayUrl, ServiceInstance... snapshot) {
+            Optional<RouteLocator.RateLimiterSettings> settings = routeLocator.resolveRateLimiterSettings(serviceId, List.of(snapshot));
+            List<Map<String, String>> arguments = new ArrayList<>();
+            for (ServiceInstance instance : snapshot) {
+                FilterDefinition definition = routeLocator
+                    .getPostRoutingFilters(instance, new RoutedService("api/v1", gatewayUrl, "/" + gatewayUrl), settings)
+                    .stream()
+                    .filter(filter -> "InMemoryRateLimiterFilterFactory".equals(filter.getName()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("No rate limiter filter for service " + serviceId));
+                arguments.add(new HashMap<>(definition.getArgs()));
+                filters.put(key(serviceId, gatewayUrl), filterFactory.apply(toConfig(definition.getArgs())));
+            }
+            return arguments;
+        }
+
         private void rebuildRoutes(ServiceInstance instance, String... gatewayUrls) {
             for (String gatewayUrl : gatewayUrls) {
                 filters.put(key(instance.getServiceId(), gatewayUrl), createFilter(instance, gatewayUrl));
@@ -337,13 +442,16 @@ class RateLimiterServiceIsolationTest {
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("No rate limiter filter for service " + instance.getServiceId()));
 
-            Map<String, String> args = definition.getArgs();
+            return filterFactory.apply(toConfig(definition.getArgs()));
+        }
+
+        private static InMemoryRateLimiterFilterFactory.Config toConfig(Map<String, String> args) {
             InMemoryRateLimiterFilterFactory.Config config = new InMemoryRateLimiterFilterFactory.Config();
             config.setServiceId(args.get("serviceId"));
             config.setCapacity(intArg(args.get("capacity")));
             config.setTokens(intArg(args.get("tokens")));
             config.setRefillDuration(intArg(args.get("refillDuration")));
-            return filterFactory.apply(config);
+            return config;
         }
 
         private static ServiceInstance serviceInstance(String serviceId, Map<String, String> metadata) {
