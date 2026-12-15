@@ -52,8 +52,6 @@ import static org.zowe.apiml.util.requests.Endpoints.*;
 @Tag("OidcOauth2Test")
 public class OidcOauth2Test {
 
-    private static final boolean IS_MODULITH_ENABLED = Boolean.parseBoolean(System.getProperty("environment.modulith"));
-
     public static final URI VALIDATE_ENDPOINT = HttpRequestUtils.getUriFromGateway(Endpoints.VALIDATE_OIDC_TOKEN);
     public static URI JWK_ENDPOINT = HttpRequestUtils.getUriFromGateway(JWK_ALL);
 
@@ -85,28 +83,14 @@ public class OidcOauth2Test {
         COOKIE
     }
 
-    /**
-     * Both deployments reject a valid OIDC token whose user has no mainframe mapping, but they signal it
-     * differently. The classic deployment strips the credentials and hands the token to the service in the
-     * X-Zowe-OIDC-Token header. The modulith forwards the caller's own credential untouched and only adds
-     * x-zowe-auth-failure. In both cases the service must not receive a credential the gateway generated:
-     * the modulith path asserts the exact credential the caller sent, so a substituted token or cookie
-     * cannot pass the test.
-     */
-    private static void assertUnmappedUserRejected(ValidatableResponse response, OidcTokenLocation location) {
-        response.body("headers", hasKey("x-zowe-auth-failure"));
-        if (IS_MODULITH_ENABLED) {
-            response.body("headers", not(hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase())));
-            if (location == OidcTokenLocation.HEADER) {
-                response.body("headers.authorization",
-                    is(ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING));
-            } else {
-                response.body("cookies.apimlAuthenticationToken", is(VALID_TOKEN_NO_MAPPING));
-            }
+    private static void assertUnmappedUserAuthFailure(ValidatableResponse response, OidcTokenLocation location) {
+        response.body("headers", hasKey("x-zowe-auth-failure"))
+            .body("headers", not(hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase())));
+        if (location == OidcTokenLocation.HEADER) {
+            response.body("headers.authorization",
+                is(ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING));
         } else {
-            response.body("headers", hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase()))
-                .body("headers", not(hasKey("authorization")))
-                .body("headers", not(hasKey("cookie")));
+            response.body("cookies.apimlAuthenticationToken", is(VALID_TOKEN_NO_MAPPING));
         }
     }
 
@@ -138,17 +122,15 @@ public class OidcOauth2Test {
 
         @ParameterizedTest
         @MethodSource("org.zowe.apiml.integration.authentication.oauth2.OidcOauth2Test#validTokens")
-        void thenValidateReturnsSuccess(String validToken) {
+        void thenValidateReturns204(String validToken) {
             ValidateRequestModel requestBody = new ValidateRequestModel();
             requestBody.setToken(validToken);
-            // The modulith answers a valid token with 204, the classic deployment returns its claims with 200.
-            int expectedStatus = IS_MODULITH_ENABLED ? HttpStatus.SC_NO_CONTENT : HttpStatus.SC_OK;
             given()
                 .contentType(ContentType.JSON)
                 .body(requestBody)
                 .when()
                 .post(VALIDATE_ENDPOINT)
-                .then().statusCode(expectedStatus);
+                .then().statusCode(HttpStatus.SC_NO_CONTENT);
         }
 
         @Nested
@@ -179,7 +161,7 @@ public class OidcOauth2Test {
                     .when()
                     .get(DC_url)
                     .then().statusCode(200);
-                assertUnmappedUserRejected(response, OidcTokenLocation.HEADER);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
             }
 
             @Nested
@@ -207,11 +189,7 @@ public class OidcOauth2Test {
                         .when()
                         .get(DC_url)
                         .then().statusCode(200);
-                    assertUnmappedUserRejected(response, OidcTokenLocation.COOKIE);
-                    if (!IS_MODULITH_ENABLED) {
-                        response.body("cookies", not(hasKey("apimlAuthenticationToken")))
-                            .body("cookies.apimlAuthenticationToken", is((String) null));
-                    }
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
                 }
             }
         }
@@ -243,7 +221,7 @@ public class OidcOauth2Test {
                     .when()
                     .get(DC_url)
                     .then().statusCode(200);
-                assertUnmappedUserRejected(response, OidcTokenLocation.HEADER);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
             }
 
             @Nested
@@ -270,7 +248,7 @@ public class OidcOauth2Test {
                         .when()
                         .get(DC_url)
                         .then().statusCode(200);
-                    assertUnmappedUserRejected(response, OidcTokenLocation.COOKIE);
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
                     response.body("cookies", not(hasKey("jwtToken")));
                 }
             }
@@ -302,7 +280,7 @@ public class OidcOauth2Test {
                     .when()
                     .get(DC_url)
                     .then().statusCode(200);
-                assertUnmappedUserRejected(response, OidcTokenLocation.HEADER);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
                 response.body("headers", not(hasKey("x-saf-token")));
             }
 
@@ -329,7 +307,7 @@ public class OidcOauth2Test {
                         .when()
                         .get(DC_url)
                         .then().statusCode(200);
-                    assertUnmappedUserRejected(response, OidcTokenLocation.COOKIE);
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
                     response.body("headers", not(hasKey("x-saf-token")));
                 }
             }
@@ -362,7 +340,7 @@ public class OidcOauth2Test {
                     .when()
                     .get(DC_url)
                     .then().statusCode(200);
-                assertUnmappedUserRejected(response, OidcTokenLocation.HEADER);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
             }
 
             @Nested
@@ -389,7 +367,7 @@ public class OidcOauth2Test {
                         .when()
                         .get(DC_url)
                         .then().statusCode(200);
-                    assertUnmappedUserRejected(response, OidcTokenLocation.COOKIE);
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
                     response.body("headers", not(hasKey("authorization")));
                 }
             }
