@@ -95,15 +95,79 @@ class GatewayProxyTest {
 
     @Test
     void givenRequestTimeoutIsReached_thenDropConnection() {
-        String scgUrl = String.format("%s://%s:%s%s?%s=%d", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET, "delayMs", DEFAULT_TIMEOUT + SECOND);
+        String scgUrl = String.format("%s://%s:%s/apiml1%s?%s=%d", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET, "delayMs", DEFAULT_TIMEOUT + SECOND);
         assertTimeout(Duration.ofMillis(DEFAULT_TIMEOUT * 3), () -> {
             given()
-                .header(HEADER_X_FORWARD_TO, "discoverableclient")
             .when()
                 .get(scgUrl)
             .then()
                 .statusCode(HttpStatus.SC_GATEWAY_TIMEOUT);
         });
+    }
+
+    @Test
+    void givenRequestHeader_whenTargetDomainServesTheService_thenRouteToThatDomain() {
+        String scgUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        given()
+            .header(HEADER_X_FORWARD_TO, "apiml1")
+        .when()
+            .get(scgUrl)
+        .then()
+            .statusCode(HttpStatus.SC_OK)
+            .body("content", is("Hello, world!"))
+            .onFailMessage("Accessing " + scgUrl);
+    }
+
+    @Test
+    void givenRequestHeader_whenTargetDomainDoesNotServeTheService_thenNotFound() {
+        String scgUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        given()
+            .header(HEADER_X_FORWARD_TO, "apiml2")
+        .when()
+            .get(scgUrl)
+        .then()
+            .statusCode(HttpStatus.SC_NOT_FOUND)
+            .onFailMessage("Accessing " + scgUrl);
+    }
+
+    @Test
+    void givenBasePath_whenPrefixSelectsTheDomain_thenRouteToThatDomainOnly() {
+        String servingUrl = String.format("%s://%s:%s/apiml1%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        given()
+        .when()
+            .get(servingUrl)
+        .then()
+            .statusCode(HttpStatus.SC_OK)
+            .body("content", is("Hello, world!"))
+            .onFailMessage("Accessing " + servingUrl);
+
+        String unknownUrl = String.format("%s://%s:%s/apiml2%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        given()
+        .when()
+            .get(unknownUrl)
+        .then()
+            .statusCode(HttpStatus.SC_NOT_FOUND)
+            .onFailMessage("Accessing " + unknownUrl);
+    }
+
+    @Test
+    void givenUnknownTarget_thenNotFound() {
+        String unknownHeaderUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        given()
+            .header(HEADER_X_FORWARD_TO, "unknown-domain")
+        .when()
+            .get(unknownHeaderUrl)
+        .then()
+            .statusCode(HttpStatus.SC_NOT_FOUND)
+            .onFailMessage("Accessing " + unknownHeaderUrl);
+
+        String unknownPrefixUrl = String.format("%s://%s:%s/unknown-domain%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        given()
+        .when()
+            .get(unknownPrefixUrl)
+        .then()
+            .statusCode(HttpStatus.SC_NOT_FOUND)
+            .onFailMessage("Accessing " + unknownPrefixUrl);
     }
 
     @Nested

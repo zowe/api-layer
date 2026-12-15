@@ -16,6 +16,7 @@ import io.jsonwebtoken.*;
 import io.jsonwebtoken.impl.DefaultClock;
 import io.restassured.RestAssured;
 import io.restassured.http.ContentType;
+import io.restassured.response.ValidatableResponse;
 import org.apache.http.HttpHeaders;
 import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.*;
@@ -77,6 +78,22 @@ public class OidcOauth2Test {
         RestAssured.useRelaxedHTTPSValidation();
     }
 
+    private enum OidcTokenLocation {
+        HEADER,
+        COOKIE
+    }
+
+    private static void assertUnmappedUserAuthFailure(ValidatableResponse response, OidcTokenLocation location) {
+        response.body("headers", hasKey("x-zowe-auth-failure"))
+            .body("headers", not(hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase())));
+        if (location == OidcTokenLocation.HEADER) {
+            response.body("headers.authorization",
+                is(ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING));
+        } else {
+            response.body("cookies.apimlAuthenticationToken", is(VALID_TOKEN_NO_MAPPING));
+        }
+    }
+
     @Nested
     class GivenValidOidcToken {
 
@@ -105,7 +122,7 @@ public class OidcOauth2Test {
 
         @ParameterizedTest
         @MethodSource("org.zowe.apiml.integration.authentication.oauth2.OidcOauth2Test#validTokens")
-        void thenValidateReturns200(String validToken) {
+        void thenValidateReturns204(String validToken) {
             ValidateRequestModel requestBody = new ValidateRequestModel();
             requestBody.setToken(validToken);
             given()
@@ -113,7 +130,7 @@ public class OidcOauth2Test {
                 .body(requestBody)
                 .when()
                 .post(VALIDATE_ENDPOINT)
-                .then().statusCode(HttpStatus.SC_OK);
+                .then().statusCode(HttpStatus.SC_NO_CONTENT);
         }
 
         @Nested
@@ -137,17 +154,14 @@ public class OidcOauth2Test {
 
             @Test
             void whenUserHasNoMapping_thenZoweAuthFailure() {
-                given()
+                ValidatableResponse response = given()
                     .contentType(ContentType.JSON)
                     .header(HttpHeaders.AUTHORIZATION,
                         ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING)
                     .when()
                     .get(DC_url)
-                    .then().statusCode(200)
-                    .body("headers", hasKey("x-zowe-auth-failure"))
-                    .body("headers", not(hasKey("authorization")))
-                    .body("headers", hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase()))
-                    .body("headers", not(hasKey("cookie")));
+                    .then().statusCode(200);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
             }
 
             @Nested
@@ -169,15 +183,13 @@ public class OidcOauth2Test {
 
                 @Test
                 void whenUserHasNoMapping_thenZoweAuthFailure() {
-                    given()
+                    ValidatableResponse response = given()
                         .contentType(ContentType.JSON)
                         .cookie(GATEWAY_TOKEN_COOKIE_NAME, VALID_TOKEN_NO_MAPPING)
                         .when()
                         .get(DC_url)
-                        .then().statusCode(200)
-                        .body("headers", hasKey("x-zowe-auth-failure"))
-                        .body("cookies", not(hasKey("apimlAuthenticationToken")))
-                        .body("cookies.apimlAuthenticationToken", is((String) null));
+                        .then().statusCode(200);
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
                 }
             }
         }
@@ -202,17 +214,14 @@ public class OidcOauth2Test {
 
             @Test
             void whenUserHasNoMapping_thenZoweAuthFailure() {
-                given()
+                ValidatableResponse response = given()
                     .contentType(ContentType.JSON)
                     .header(HttpHeaders.AUTHORIZATION,
                         ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING)
                     .when()
                     .get(DC_url)
-                    .then().statusCode(200)
-                    .body("headers", hasKey("x-zowe-auth-failure"))
-                    .body("headers", not(hasKey("authorization")))
-                    .body("headers", hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase()))
-                    .body("headers", not(hasKey("cookie")));
+                    .then().statusCode(200);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
             }
 
             @Nested
@@ -233,15 +242,14 @@ public class OidcOauth2Test {
 
                 @Test
                 void whenUserHasNoMapping_thenZoweAuthFailure() {
-                    given()
+                    ValidatableResponse response = given()
                         .contentType(ContentType.JSON)
                         .cookie(GATEWAY_TOKEN_COOKIE_NAME, VALID_TOKEN_NO_MAPPING)
                         .when()
                         .get(DC_url)
-                        .then().statusCode(200)
-                        .body("headers", hasKey("x-zowe-auth-failure"))
-                        .body("headers", not(hasKey("cookie")))
-                        .body("cookies", not(hasKey("jwtToken")));
+                        .then().statusCode(200);
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
+                    response.body("cookies", not(hasKey("jwtToken")));
                 }
             }
         }
@@ -265,17 +273,15 @@ public class OidcOauth2Test {
 
             @Test
             void whenUserHasNoMapping_thenZoweAuthFailure() {
-                given()
+                ValidatableResponse response = given()
                     .contentType(ContentType.JSON)
                     .header(HttpHeaders.AUTHORIZATION,
                         ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING)
                     .when()
                     .get(DC_url)
-                    .then().statusCode(200)
-                    .body("headers", hasKey("x-zowe-auth-failure"))
-                    .body("headers", not(hasKey("authorization")))
-                    .body("headers", hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase()))
-                    .body("headers", not(hasKey("x-saf-token")));
+                    .then().statusCode(200);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
+                response.body("headers", not(hasKey("x-saf-token")));
             }
 
             @Nested
@@ -295,14 +301,14 @@ public class OidcOauth2Test {
 
                 @Test
                 void whenUserHasNoMapping_thenZoweAuthFailure() {
-                    given()
+                    ValidatableResponse response = given()
                         .contentType(ContentType.JSON)
                         .cookie(GATEWAY_TOKEN_COOKIE_NAME, VALID_TOKEN_NO_MAPPING)
                         .when()
                         .get(DC_url)
-                        .then().statusCode(200)
-                        .body("headers", hasKey("x-zowe-auth-failure"))
-                        .body("headers", not(hasKey("x-saf-token")));
+                        .then().statusCode(200);
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
+                    response.body("headers", not(hasKey("x-saf-token")));
                 }
             }
         }
@@ -327,16 +333,14 @@ public class OidcOauth2Test {
 
             @Test
             void whenUserHasNoMapping_thenZoweAuthFailure() {
-                given()
+                ValidatableResponse response = given()
                     .contentType(ContentType.JSON)
                     .header(HttpHeaders.AUTHORIZATION,
                         ApimlConstants.BEARER_AUTHENTICATION_PREFIX + " " + VALID_TOKEN_NO_MAPPING)
                     .when()
                     .get(DC_url)
-                    .then().statusCode(200)
-                    .body("headers", hasKey("x-zowe-auth-failure"))
-                    .body("headers", not(hasKey("authorization")))
-                    .body("headers", hasKey(ApimlConstants.HEADER_OIDC_TOKEN.toLowerCase()));
+                    .then().statusCode(200);
+                assertUnmappedUserAuthFailure(response, OidcTokenLocation.HEADER);
             }
 
             @Nested
@@ -357,14 +361,14 @@ public class OidcOauth2Test {
 
                 @Test
                 void whenUserNoHasMapping_thenZoweAuthFailure() {
-                    given()
+                    ValidatableResponse response = given()
                         .contentType(ContentType.JSON)
                         .cookie(GATEWAY_TOKEN_COOKIE_NAME, VALID_TOKEN_NO_MAPPING)
                         .when()
                         .get(DC_url)
-                        .then().statusCode(200)
-                        .body("headers", hasKey("x-zowe-auth-failure"))
-                        .body("headers", not(hasKey("authorization")));
+                        .then().statusCode(200);
+                    assertUnmappedUserAuthFailure(response, OidcTokenLocation.COOKIE);
+                    response.body("headers", not(hasKey("authorization")));
                 }
             }
         }

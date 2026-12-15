@@ -2,11 +2,11 @@ name: Verify that all services can register
 
 on:
     push:
-        branches: [ v2.x.x, v3.x.x ]
+        branches: [ v2.x.x, v3.x.x, v4.x.x ]
         paths-ignore:
             - '**.md'
     pull_request:
-        branches: [ v2.x.x, v3.x.x ]
+        branches: [ v2.x.x, v3.x.x, v4.x.x ]
         paths-ignore:
             - '**.md'
     workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                javaVersion: ['17', '21', '25']
+                javaVersion: ['21', '25']
 
         steps:
             -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -41,7 +41,6 @@ jobs:
                 run: |
                     bats scripts/test/*.bats
                     bats apiml-package/src/test/start_test.bats
-                    bats zaas-package/src/test/start_test.bats
 
             -   name: Build with Gradle
                 run: >
@@ -80,10 +79,6 @@ jobs:
             -   name: Build with Gradle
                 run: >
                     ./gradlew clean build -x test -x npmTest -x npmInstall -x npmBuild --info --scan
-
-            -   name: Run startup check for microservices
-                run: >
-                    ./gradlew runStartUpCheck --info --scan -Denvironment.startServices=true
 
             -   name: Start OpenTelemetry containers
                 run: |

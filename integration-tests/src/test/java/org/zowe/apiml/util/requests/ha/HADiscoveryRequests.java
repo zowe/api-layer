@@ -27,8 +27,12 @@ public class HADiscoveryRequests {
     public List<DiscoveryRequests> discoveryServices = new ArrayList<>();
 
     public HADiscoveryRequests() {
-        discoveryServices.add(new DiscoveryRequests(environmentConfiguration().getDiscoveryServiceConfiguration().getHost()));
-        discoveryServices.add(new DiscoveryRequests(environmentConfiguration().getDiscoveryServiceConfiguration().getAdditionalHost()));
+        for (String host : environmentConfiguration().getDiscoveryServiceConfiguration().getHost().split(",")) {
+            discoveryServices.add(new DiscoveryRequests(host));
+        }
+        for (String host : environmentConfiguration().getDiscoveryServiceConfiguration().getAdditionalHost().split(",")) {
+            discoveryServices.add(new DiscoveryRequests(host));
+        }
         log.info("Created HADiscoveryRequests");
     }
 
