@@ -685,7 +685,7 @@ jobs:
             discoverable-client:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/discoverable-client:${{ github.run_id }}-${{ github.run_number }}
                 env:
-                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka,https://central-gateway-service:10011/eureka
+                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka
 
             mock-services:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/mock-services:${{ github.run_id }}-${{ github.run_number }}
