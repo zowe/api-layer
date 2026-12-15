@@ -124,6 +124,16 @@ export default class SwaggerUIApiml extends Component {
                             this.setState({ isLoading: loadingStatus === 'loading' });
                             // eslint-disable-next-line react/no-unused-state
                             this.setState({ loadingStatus });
+                            // Only the fetch of the API document reports a loading status; a Try it out call does
+                            // not. That is what tells the two apart, because Swagger UI runs the response
+                            // interceptor for both and a 4xx answered to Try it out is what the user asked for,
+                            // not a document that failed to load.
+                            if (loadingStatus === 'failed' || loadingStatus === 'failedConfig') {
+                                this.setState({
+                                    swaggerReady: false,
+                                    versionError: { apiDocError: readApiDocError(this.failedResponseBody) },
+                                });
+                            }
                             return ori(...args);
                         },
                 },
@@ -194,6 +204,8 @@ export default class SwaggerUIApiml extends Component {
             if (selectedVersion && service) {
                 const basePath = `${service.serviceId}/${selectedVersion}`;
                 const url = `${getBaseUrl()}${import.meta.env.VITE_APIDOC_UPDATE}/${basePath}`;
+                // The body of whatever failed last says nothing about the document about to be fetched.
+                this.failedResponseBody = null;
                 this.setState({
                     swaggerReady: true,
                     // A version is fetched by Swagger UI itself, so the outcome of the previous one says nothing
@@ -209,13 +221,11 @@ export default class SwaggerUIApiml extends Component {
                         responseInterceptor: (res) => {
                             if (!res.ok) {
                                 // Swagger UI would show its own "failed to load API definition" here, with the raw
-                                // body under it. The Catalog explains the cause itself, so take the explanation out
-                                // of the body and show that instead. A body that holds no explanation still counts
-                                // as a failure: the panel then falls back to its own wording.
-                                this.setState({
-                                    swaggerReady: false,
-                                    versionError: { apiDocError: readApiDocError(res.text) },
-                                });
+                                // body under it. The Catalog explains the cause itself, so the body is kept and,
+                                // where it holds the explanation, shown in place of that. Kept rather than shown
+                                // straight away because this runs for Try it out calls too: whether the document
+                                // failed is decided by the loading status of the specification, above.
+                                this.failedResponseBody = res.text;
                                 return res;
                             }
                             // response.text field is used to render the swagger

@@ -301,25 +301,35 @@ describe('>>> Swagger component tests', () => {
 
         const failedResponse = (body) => ({ ok: false, status: 404, text: body });
 
+        /**
+         * Swagger UI reports the outcome of fetching the API document through the loading status of the
+         * specification, and runs the response interceptor for Try it out calls as well. A failure of the document
+         * is therefore the two together: a body that came back with an error, and a specification that failed.
+         */
+        const failToLoad = (wrapper, body) => {
+            wrapper.state('swaggerProps').responseInterceptor(failedResponse(body));
+            const { wrapActions } = wrapper.instance().customPlugins().statePlugins.spec;
+            wrapActions.updateLoadingStatus(() => {})('failed');
+            wrapper.update();
+        };
+
         it('should show the explanation the Catalog returned instead of the Swagger UI error', () => {
             const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
 
-            wrapper.state('swaggerProps').responseInterceptor(
-                failedResponse(
-                    JSON.stringify({
-                        messages: [
-                            {
-                                messageNumber: 'ZWEAC110W',
-                                messageContent: 'Its documentation URL is not accepted',
-                                messageReason: 'The address is not one the API Catalog may fetch from',
-                                messageAction: 'Correct the swaggerUrl',
-                                messageInstanceId: 'b4a1',
-                            },
-                        ],
-                    })
-                )
+            failToLoad(
+                wrapper,
+                JSON.stringify({
+                    messages: [
+                        {
+                            messageNumber: 'ZWEAC110W',
+                            messageContent: 'Its documentation URL is not accepted',
+                            messageReason: 'The address is not one the API Catalog may fetch from',
+                            messageAction: 'Correct the swaggerUrl',
+                            messageInstanceId: 'b4a1',
+                        },
+                    ],
+                })
             );
-            wrapper.update();
 
             const panel = wrapper.find('ApiDocErrorPanel');
             expect(panel.exists()).toEqual(true);
@@ -330,12 +340,23 @@ describe('>>> Swagger component tests', () => {
         it('should still report a failure when the body carries no explanation', () => {
             const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
 
-            wrapper.state('swaggerProps').responseInterceptor(failedResponse('<html>Gateway timeout</html>'));
-            wrapper.update();
+            failToLoad(wrapper, '<html>Gateway timeout</html>');
 
             const panel = wrapper.find('ApiDocErrorPanel');
             expect(panel.exists()).toEqual(true);
             expect(panel.prop('apiDocError')).toBeFalsy();
+        });
+
+        it('should keep the documentation on screen when a Try it out call is answered with an error', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+
+            // The same interceptor runs for Try it out, where a 400 is the answer the user asked for. Only the
+            // document failing to load may take the documentation off the screen.
+            wrapper.state('swaggerProps').responseInterceptor(failedResponse('{"error":"bad request"}'));
+            wrapper.update();
+
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
         });
 
         it('should not let a failed default document hide a version that loads', () => {
