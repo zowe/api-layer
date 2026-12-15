@@ -46,7 +46,12 @@ public class CatalogApiDocControllerExceptionHandler {
     private final MessageService messageService;
 
     /**
-     * Could not retrieve the API Documentation
+     * The request did not name a document that exists: no such service is registered, or the service declares no
+     * such API.
+     * <p>
+     * Logged at debug rather than warn. The service id and the API id are path segments, so any caller can produce
+     * this at will and as often as it likes; nothing is wrong with this installation, and a warning per request
+     * would be a line written on demand by whoever is calling.
      *
      * @param exception the failure
      * @param exchange  the request that failed, which is what the answer names
@@ -54,7 +59,9 @@ public class CatalogApiDocControllerExceptionHandler {
      */
     @ExceptionHandler(ApiDocNotFoundException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleApiDocNotFoundException(ApiDocNotFoundException exception, ServerWebExchange exchange) {
-        return Mono.just(notFound("org.zowe.apiml.apicatalog.apiDocNotFound", exception, exchange));
+        String path = exchange.getRequest().getPath().value();
+        log.debug("Request '{}' did not name an API document that exists", path, exception);
+        return Mono.just(notFound("org.zowe.apiml.apicatalog.apiDocNotFound", path));
     }
 
     /**
@@ -66,13 +73,12 @@ public class CatalogApiDocControllerExceptionHandler {
      */
     @ExceptionHandler(ServiceNotFoundException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleServiceNotFoundException(ServiceNotFoundException exception, ServerWebExchange exchange) {
-        return Mono.just(notFound("org.zowe.apiml.apicatalog.serviceNotFound", exception, exchange));
-    }
-
-    private ResponseEntity<ApiMessageView> notFound(String messageKey, Exception exception, ServerWebExchange exchange) {
         String path = exchange.getRequest().getPath().value();
         log.warn("Request '{}' was not answered with an API document", path, exception);
+        return Mono.just(notFound("org.zowe.apiml.apicatalog.serviceNotFound", path));
+    }
 
+    private ResponseEntity<ApiMessageView> notFound(String messageKey, String path) {
         Message message = messageService.createMessage(messageKey, path);
         return ResponseEntity
             .status(HttpStatus.NOT_FOUND)

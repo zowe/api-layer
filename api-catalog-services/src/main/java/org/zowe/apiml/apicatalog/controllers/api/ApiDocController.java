@@ -28,6 +28,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.zowe.apiml.apicatalog.exceptions.ApiDiffNotAvailableException;
+import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
+import org.zowe.apiml.apicatalog.exceptions.ApiVersionNotFoundException;
 import org.zowe.apiml.apicatalog.exceptions.ServiceNotFoundException;
 import org.zowe.apiml.apicatalog.swagger.ApiDocErrorService;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
@@ -36,6 +38,7 @@ import reactor.core.publisher.Mono;
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static org.apache.hc.core5.http.HttpStatus.SC_OK;
 
@@ -77,6 +80,43 @@ public class ApiDocController {
         );
     }
 
+    /**
+     * Checks a request against the registration before anything is fetched or recorded.
+     * <p>
+     * The service id and the API id are path segments: a caller is free to put anything in them. What is retrieved
+     * and what is reported is therefore limited here to the documents a registration actually declares, so that an
+     * incident, with the warning and the entry in {@code ApiDocErrorService} that come with it, can only be raised
+     * for a document that exists. Without this, a request naming a service or a version that was never registered
+     * would be reported as a failure of that document, and a caller could mint one entry and one warning per
+     * request by varying the path.
+     * <p>
+     * A service that declares no API of its own is left alone: its document is generated rather than declared, so
+     * there is no list to check the request against, and any API id answers with that generated document.
+     *
+     * @param serviceId the service the request named
+     * @param apiIds    the API ids the request named, if any
+     * @throws ApiDocNotFoundException when no instance of the service is registered, or the service declares APIs
+     *                                 and one of the requested ids is not among them
+     */
+    private void requireDeclaredDocument(String serviceId, String... apiIds) {
+        List<String> declared;
+        try {
+            declared = apiDocService.retrieveApiVersions(serviceId);
+        } catch (ApiVersionNotFoundException e) {
+            throw new ApiDocNotFoundException("No instance of a service '" + serviceId + "' is registered", e);
+        }
+
+        if (declared == null || declared.isEmpty()) {
+            return;
+        }
+
+        for (String apiId : apiIds) {
+            if (apiId != null && !declared.contains(apiId)) {
+                throw new ApiDocNotFoundException("Service '" + serviceId + "' declares no API '" + apiId + "'");
+            }
+        }
+    }
+
     private ResponseEntity<Object> apiDocResponse(String serviceId, String apiId, String apiDoc) {
         apiDocErrorService.clear(serviceId, apiId);
         return ResponseEntity
@@ -94,8 +134,9 @@ public class ApiDocController {
      */
     @GetMapping(value = "/{serviceId}/{apiId}", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Retrieves the API documentation for a specific service version",
-        description = "Returns the API documentation for a specific service {serviceId} and version {apiId}. When " +
-            " the API documentation for the specified version is not found, the first discovered version will be used.",
+        description = "Returns the API documentation for a specific service {serviceId} and version {apiId}. " +
+            "Answers 404 where no instance of the service is registered, or where the service declares APIs and " +
+            "{apiId} is not one of them.",
         security = {
             @SecurityRequirement(name = "BasicAuthorization"), @SecurityRequirement(name = "CookieAuth")
         })
@@ -112,6 +153,8 @@ public class ApiDocController {
         @PathVariable(value = "serviceId") String serviceId,
         @Parameter(name = "apiId", description = "The API ID and version, separated by a space, of the API documentation", required = true, example = "zowe.apiml.apicatalog v1.0.0")
         @PathVariable(value = "apiId") String apiId) {
+        requireDeclaredDocument(serviceId, apiId);
+
         // Mono.defer because the instance lookup happens before the Mono is returned: without it a service that is
         // not registered, or whose documentation URL is not accepted, throws past this chain and is answered with
         // the text of the exception rather than with the explanation of the cause.
@@ -143,6 +186,8 @@ public class ApiDocController {
     public Mono<ResponseEntity<Object>> getDefaultApiDocInfo(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId) {
+        requireDeclaredDocument(serviceId);
+
         return Mono.defer(() -> apiDocService.retrieveDefaultApiDoc(serviceId))
             .map(apiDoc -> apiDocResponse(serviceId, null, apiDoc))
             .onErrorResume(e -> explain(serviceId, null, e));
@@ -169,9 +214,11 @@ public class ApiDocController {
         @PathVariable(value = "apiId1") String apiId1,
         @Parameter(name = "apiId2", description = "The API ID and version, separated by a space, of the API documentation", required = true, example = "zowe.apiml.apicatalog v2.0.0")
         @PathVariable(value = "apiId2") String apiId2) {
+        requireDeclaredDocument(serviceId, apiId1, apiId2);
 
         // A diff is a document of its own: it fails on its own and is reported on its own, so that it neither
-        // hides nor is hidden by the failure of a version the user is also looking at.
+        // hides nor is hidden by the failure of a version the user is also looking at. Both versions are declared
+        // ones, checked above, so the pairs a service can be tracked under are limited to the versions it declares.
         String diffId = apiId1 + " / " + apiId2;
 
         return Mono.defer(() -> Mono.zip(
