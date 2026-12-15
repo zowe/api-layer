@@ -288,6 +288,65 @@ describe('>>> Swagger component tests', () => {
         expect(swaggerDiv).toBeDefined();
     });
 
+    describe('when the selected version fails to load', () => {
+        const serviceWithVersions = {
+            serviceId: 'testservice',
+            title: 'Spring Boot Enabler Service',
+            status: 'UP',
+            basePath: '/enabler/api/v1',
+            apiDoc: JSON.stringify({ openapi: '3.0.0', servers: [{ url: 'https://bad.com/enabler/api/v1' }] }),
+            apis: [{ default: { apiId: 'enabler' } }],
+            defaultApiVersion: 0,
+        };
+
+        const failedResponse = (body) => ({ ok: false, status: 404, text: body });
+
+        it('should show the explanation the Catalog returned instead of the Swagger UI error', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+
+            wrapper.state('swaggerProps').responseInterceptor(
+                failedResponse(
+                    JSON.stringify({
+                        messages: [
+                            {
+                                messageNumber: 'ZWEAC110W',
+                                messageContent: 'Its documentation URL is not accepted',
+                                messageReason: 'The address is not one the API Catalog may fetch from',
+                                messageAction: 'Correct the swaggerUrl',
+                                messageInstanceId: 'b4a1',
+                            },
+                        ],
+                    })
+                )
+            );
+            wrapper.update();
+
+            const panel = wrapper.find('ApiDocErrorPanel');
+            expect(panel.exists()).toEqual(true);
+            expect(panel.prop('apiDocError').messageNumber).toEqual('ZWEAC110W');
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(false);
+        });
+
+        it('should still report a failure when the body carries no explanation', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+
+            wrapper.state('swaggerProps').responseInterceptor(failedResponse('<html>Gateway timeout</html>'));
+            wrapper.update();
+
+            const panel = wrapper.find('ApiDocErrorPanel');
+            expect(panel.exists()).toEqual(true);
+            expect(panel.prop('apiDocError')).toBeFalsy();
+        });
+
+        it('should not let a failed default document hide a version that loads', () => {
+            const brokenDefault = { ...serviceWithVersions, apiDoc: null, apiDocErrorMessage: 'default is broken' };
+            const wrapper = shallow(<SwaggerUIApiml service={brokenDefault} selectedVersion="0" />);
+
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
+        });
+    });
+
     it('should not create element if api portal disabled and element does not exist', () => {
         const service = {
             serviceId: 'testservice',

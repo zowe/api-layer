@@ -55,6 +55,25 @@ function getCookie(name) {
     if (parts.length === 2) return parts.pop().split(";").shift();
 }
 
+/**
+ * Reads the explanation the API Catalog returns when it could not retrieve an API document.
+ *
+ * The body is the message shape the rest of the Catalog API uses, so the first message is the one that names the
+ * cause. Anything else — an empty body, a proxy error page — leaves the panel with its own wording rather than
+ * putting a page of HTML on screen.
+ *
+ * @param body the response body, as text
+ * @returns {{messageNumber, messageContent, messageReason, messageAction, messageInstanceId}|null}
+ */
+function readApiDocError(body) {
+    try {
+        const message = JSON.parse(body)?.messages?.[0];
+        return message?.messageContent ? message : null;
+    } catch (e) {
+        return null;
+    }
+}
+
 function updateCsrfHeader(request) {
     const csrfToken = getCookie("XSRF-TOKEN");
     if (csrfToken && request.method !== "GET") {
@@ -69,6 +88,7 @@ export default class SwaggerUIApiml extends Component {
         this.state = {
             swaggerReady: false,
             swaggerProps: {},
+            versionError: null,
         };
     }
 
@@ -82,6 +102,7 @@ export default class SwaggerUIApiml extends Component {
         if (
             service.serviceId !== prevProps.service.serviceId ||
             service.tileId !== prevProps.service.tileId ||
+            service.apiDoc !== prevProps.service.apiDoc ||
             selectedVersion !== prevProps.selectedVersion
         ) {
             this.setSwaggerState();
@@ -175,6 +196,9 @@ export default class SwaggerUIApiml extends Component {
                 const url = `${getBaseUrl()}${import.meta.env.VITE_APIDOC_UPDATE}/${basePath}`;
                 this.setState({
                     swaggerReady: true,
+                    // A version is fetched by Swagger UI itself, so the outcome of the previous one says nothing
+                    // about this one.
+                    versionError: null,
                     swaggerProps: {
                         dom_id: '#swaggerContainer',
                         url,
@@ -183,6 +207,17 @@ export default class SwaggerUIApiml extends Component {
                         requestSnippetsEnabled: true,
                         plugins: [this.customPlugins, AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
                         responseInterceptor: (res) => {
+                            if (!res.ok) {
+                                // Swagger UI would show its own "failed to load API definition" here, with the raw
+                                // body under it. The Catalog explains the cause itself, so take the explanation out
+                                // of the body and show that instead. A body that holds no explanation still counts
+                                // as a failure: the panel then falls back to its own wording.
+                                this.setState({
+                                    swaggerReady: false,
+                                    versionError: { apiDocError: readApiDocError(res.text) },
+                                });
+                                return res;
+                            }
                             // response.text field is used to render the swagger
                             const swagger = transformSwaggerToCurrentHost(JSON.parse(res.text), service);
                             res.text = JSON.stringify(swagger);
@@ -197,24 +232,20 @@ export default class SwaggerUIApiml extends Component {
     };
 
     render() {
-        const { service } = this.props;
-        const { swaggerReady, swaggerProps } = this.state;
-        let error = false;
-        if (
-            service.apiDoc === undefined ||
-            service.apiDoc === null ||
-            service.apiDoc.length === 0
-        ) {
-            error = true;
-        }
+        const { service, selectedVersion } = this.props;
+        const { swaggerReady, swaggerProps, versionError } = this.state;
+        // A selected version is a document of its own, fetched separately: whether it loaded is what the user is
+        // looking at, so the state of the default document neither hides it nor stands in for it.
+        const error = selectedVersion
+            ? Boolean(versionError)
+            : service.apiDoc === undefined || service.apiDoc === null || service.apiDoc.length === 0;
+        const apiDocError = selectedVersion ? versionError?.apiDocError : service.apiDocError;
+        const apiDocErrorMessage = selectedVersion ? null : service.apiDocErrorMessage;
         return (
             <div style={{ width: '100%', background: '#ffffff' }}>
                 {error && (
                     <div style={{ width: '100%', background: '#ffffff', paddingLeft: 55 }}>
-                        <ApiDocErrorPanel
-                            apiDocError={service.apiDocError}
-                            apiDocErrorMessage={service.apiDocErrorMessage}
-                        />
+                        <ApiDocErrorPanel apiDocError={apiDocError} apiDocErrorMessage={apiDocErrorMessage} />
                     </div>
                 )}
                 {!error && swaggerReady && (
