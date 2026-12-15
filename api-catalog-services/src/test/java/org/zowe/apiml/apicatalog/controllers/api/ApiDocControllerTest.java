@@ -18,16 +18,24 @@ import org.mockito.Mockito;
 import org.openapitools.openapidiff.core.OpenApiCompare;
 import org.openapitools.openapidiff.core.compare.OpenApiDiffOptions;
 import org.openapitools.openapidiff.core.model.ChangedOpenApi;
+import org.springframework.http.HttpStatus;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
+import org.zowe.apiml.apicatalog.swagger.ApiDocErrorService;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
+import org.zowe.apiml.message.api.ApiMessage;
+import org.zowe.apiml.message.api.ApiMessageView;
+import org.zowe.apiml.message.core.MessageType;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -37,12 +45,20 @@ class ApiDocControllerTest {
     private static final String API_DOC = "Some API Doc";
 
     private ApiDocService mockApiDocService;
+    private ApiDocErrorService mockApiDocErrorService;
     private ApiDocController underTest;
+
+    private static ApiMessageView explanation() {
+        return new ApiMessageView(List.of(new ApiMessage(
+            "org.zowe.apiml.apicatalog.apiDocRetrievalFailed", MessageType.WARNING, "ZWEAC112W",
+            "API Documentation for service 'service' was not retrieved", "action", "reason")));
+    }
 
     @BeforeEach
     void setup() {
         mockApiDocService = mock(ApiDocService.class);
-        underTest = new ApiDocController(mockApiDocService);
+        mockApiDocErrorService = mock(ApiDocErrorService.class);
+        underTest = new ApiDocController(mockApiDocService, mockApiDocErrorService);
     }
 
     @Test
@@ -70,12 +86,17 @@ class ApiDocControllerTest {
             }
 
             @Test
-            void givenNoApiDoc_thenThrowException() {
+            void givenNoApiDoc_thenExplainWhyWithoutTheException() {
                 when(mockApiDocService.retrieveApiDoc("service", "1.0.0")).thenThrow(new ApiDocNotFoundException("error"));
+                when(mockApiDocErrorService.isNotFound(any())).thenReturn(true);
+                when(mockApiDocErrorService.describeAsView(eq("service"), eq("1.0.0"), any())).thenReturn(explanation());
 
-                var elapsed = StepVerifier.create(Mono.defer(() -> underTest.getApiDocInfo("service", "1.0.0")))
-                    .expectErrorMatches(ApiDocNotFoundException.class::isInstance)
-                    .verify();
+                var elapsed = StepVerifier.create(underTest.getApiDocInfo("service", "1.0.0"))
+                    .assertNext(res -> {
+                        assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
+                        assertTrue(res.getBody() instanceof ApiMessageView);
+                    })
+                    .verifyComplete();
                 assertEquals(0L, elapsed.toSeconds());
             }
 
@@ -98,13 +119,33 @@ class ApiDocControllerTest {
             }
 
             @Test
-            void givenNoApiDocExists_thenThrowException() {
+            void givenNoApiDocExists_thenExplainWhyWithoutTheException() {
                 when(mockApiDocService.retrieveDefaultApiDoc("service")).thenThrow(new ApiDocNotFoundException("error"));
+                when(mockApiDocErrorService.isNotFound(any())).thenReturn(true);
+                when(mockApiDocErrorService.describeAsView(eq("service"), eq(null), any())).thenReturn(explanation());
 
-                var elapsed = StepVerifier.create(Mono.defer(() -> underTest.getDefaultApiDocInfo("service")))
-                    .expectErrorMatches(ApiDocNotFoundException.class::isInstance)
-                    .verify();
+                var elapsed = StepVerifier.create(underTest.getDefaultApiDocInfo("service"))
+                    .assertNext(res -> {
+                        assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
+                        assertTrue(res.getBody() instanceof ApiMessageView);
+                    })
+                    .verifyComplete();
                 assertEquals(0L, elapsed.toSeconds());
+            }
+
+            @Test
+            void givenTheServiceCannotBeReached_thenExplainWhyWithA500() {
+                when(mockApiDocService.retrieveDefaultApiDoc("service"))
+                    .thenReturn(Mono.error(new IllegalStateException("Connection refused: internal-host/10.1.2.3:14080")));
+                when(mockApiDocErrorService.isNotFound(any())).thenReturn(false);
+                when(mockApiDocErrorService.describeAsView(eq("service"), eq(null), any())).thenReturn(explanation());
+
+                StepVerifier.create(underTest.getDefaultApiDocInfo("service"))
+                    .assertNext(res -> {
+                        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, res.getStatusCode());
+                        assertTrue(res.getBody() instanceof ApiMessageView);
+                    })
+                    .verifyComplete();
             }
 
         }
@@ -123,7 +164,7 @@ class ApiDocControllerTest {
                 var elapsed = StepVerifier.create(underTest.getApiDiff("service", "v1", "v2"))
                     .assertNext(res -> {
                         assertNotNull(res);
-                        assertTrue(res.getBody().contains("<title>Api Change Log</title>"));
+                        assertTrue(String.valueOf(res.getBody()).contains("<title>Api Change Log</title>"));
                     })
                     .verifyComplete();
                 // CI load can push the diff rendering over one second; only guard against blocking.

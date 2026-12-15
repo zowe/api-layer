@@ -23,11 +23,13 @@ import org.openapitools.openapidiff.core.model.ChangedOpenApi;
 import org.openapitools.openapidiff.core.output.HtmlRender;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.zowe.apiml.apicatalog.exceptions.ApiDiffNotAvailableException;
-import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
+import org.zowe.apiml.apicatalog.exceptions.ServiceNotFoundException;
+import org.zowe.apiml.apicatalog.swagger.ApiDocErrorService;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 import reactor.core.publisher.Mono;
 
@@ -46,6 +48,42 @@ import static org.apache.hc.core5.http.HttpStatus.SC_OK;
 public class ApiDocController {
 
     private final ApiDocService apiDocService;
+    private final ApiDocErrorService apiDocErrorService;
+
+    /**
+     * Answers a retrieval that failed with the authored explanation of its cause, in the message shape the rest of
+     * the API Catalog API uses.
+     * <p>
+     * The text of the exception is never part of the answer: it can name internal hosts and file paths
+     * (BC-004#no-sensitive-information-error-responses, CWE-209). It is written to the log instead, under the
+     * message instance id that the body carries, which is what ties the two together.
+     *
+     * @param serviceId the service whose API documentation was requested
+     * @param apiId     the version that was requested, or null for the default document
+     * @param error     the failure, as thrown
+     * @return the response to send, as a 404 where there is no such document and a 500 for anything else
+     */
+    private Mono<ResponseEntity<Object>> explain(String serviceId, String apiId, Throwable error) {
+        if (error instanceof ServiceNotFoundException) {
+            // Answered by CatalogApiDocControllerExceptionHandler, which keeps the status and message of this case.
+            return Mono.error(error);
+        }
+
+        var status = apiDocErrorService.isNotFound(error) ? HttpStatus.NOT_FOUND : HttpStatus.INTERNAL_SERVER_ERROR;
+        return Mono.just(ResponseEntity
+            .status(status)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(apiDocErrorService.describeAsView(serviceId, apiId, error))
+        );
+    }
+
+    private ResponseEntity<Object> apiDocResponse(String serviceId, String apiId, String apiDoc) {
+        apiDocErrorService.clear(serviceId, apiId);
+        return ResponseEntity
+            .status(SC_OK)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(apiDoc);
+    }
 
     /**
      * Retrieve the api-doc info for this service
@@ -69,17 +107,17 @@ public class ApiDocController {
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred"),
     })
     @ResponseBody
-    public Mono<ResponseEntity<String>> getApiDocInfo(
+    public Mono<ResponseEntity<Object>> getApiDocInfo(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId,
         @Parameter(name = "apiId", description = "The API ID and version, separated by a space, of the API documentation", required = true, example = "zowe.apiml.apicatalog v1.0.0")
         @PathVariable(value = "apiId") String apiId) {
-        return apiDocService.retrieveApiDoc(serviceId, apiId)
-            .map(apiDoc -> ResponseEntity
-                .status(SC_OK)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(apiDoc)
-            );
+        // Mono.defer because the instance lookup happens before the Mono is returned: without it a service that is
+        // not registered, or whose documentation URL is not accepted, throws past this chain and is answered with
+        // the text of the exception rather than with the explanation of the cause.
+        return Mono.defer(() -> apiDocService.retrieveApiDoc(serviceId, apiId))
+            .map(apiDoc -> apiDocResponse(serviceId, apiId, apiDoc))
+            .onErrorResume(e -> explain(serviceId, apiId, e));
     }
 
     /**
@@ -102,15 +140,12 @@ public class ApiDocController {
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred"),
     })
     @ResponseBody
-    public Mono<ResponseEntity<String>> getDefaultApiDocInfo(
+    public Mono<ResponseEntity<Object>> getDefaultApiDocInfo(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId) {
-        return apiDocService.retrieveDefaultApiDoc(serviceId)
-            .map(apiDoc -> ResponseEntity
-                .status(SC_OK)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(apiDoc)
-            );
+        return Mono.defer(() -> apiDocService.retrieveDefaultApiDoc(serviceId))
+            .map(apiDoc -> apiDocResponse(serviceId, null, apiDoc))
+            .onErrorResume(e -> explain(serviceId, null, e));
     }
 
     @GetMapping(value = "/{serviceId}/{apiId1}/{apiId2}", produces = MediaType.TEXT_HTML_VALUE)
@@ -127,7 +162,7 @@ public class ApiDocController {
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
     @ResponseBody
-    public Mono<ResponseEntity<String>> getApiDiff(
+    public Mono<ResponseEntity<Object>> getApiDiff(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId,
         @Parameter(name = "apiId1", description = "The API ID and version, separated by a space, of the API documentation", required = true, example = "zowe.apiml.apicatalog v1.0.0")
@@ -135,10 +170,14 @@ public class ApiDocController {
         @Parameter(name = "apiId2", description = "The API ID and version, separated by a space, of the API documentation", required = true, example = "zowe.apiml.apicatalog v2.0.0")
         @PathVariable(value = "apiId2") String apiId2) {
 
-        return Mono.zip(
+        // A diff is a document of its own: it fails on its own and is reported on its own, so that it neither
+        // hides nor is hidden by the failure of a version the user is also looking at.
+        String diffId = apiId1 + " / " + apiId2;
+
+        return Mono.defer(() -> Mono.zip(
             apiDocService.retrieveApiDoc(serviceId, apiId1),
             apiDocService.retrieveApiDoc(serviceId, apiId2)
-        ).flatMap(tuple -> Mono.fromCallable(() -> {
+        )).<ResponseEntity<Object>>flatMap(tuple -> Mono.fromCallable(() -> {
             ChangedOpenApi diff = OpenApiCompare.fromContents(tuple.getT1(), tuple.getT2());
             HtmlRender render = new HtmlRender();
 
@@ -148,20 +187,18 @@ public class ApiDocController {
 
             // Remove external stylesheet
             result = result.replace("<link rel=\"stylesheet\" href=\"http://deepoove.com/swagger-diff/stylesheets/demo.css\">", "");
+            apiDocErrorService.clear(serviceId, diffId);
             return ResponseEntity
                 .ok()
                 .contentType(MediaType.TEXT_HTML)
-                .body(result);
-        }))
-        .onErrorMap(e -> {
-            if (e instanceof ApiDocNotFoundException) {
-                return e;
-            }
-            return new ApiDiffNotAvailableException(
-                String.format("Error retrieving API diff for '%s' with versions '%s' and '%s'", serviceId, apiId1, apiId2),
-                e
-            );
-        });
+                .body((Object) result);
+            // Comparing the two documents failed, rather than retrieving them: named here so that the log says which
+            // request it was, while what the caller is told still comes from the cause.
+        }).onErrorMap(e -> new ApiDiffNotAvailableException(
+            String.format("Error retrieving API diff for '%s' with versions '%s' and '%s'", serviceId, apiId1, apiId2),
+            e
+        )))
+        .onErrorResume(e -> explain(serviceId, diffId, e));
     }
 
 }
@@ -171,8 +208,8 @@ public class ApiDocController {
 @ConditionalOnBean(name = "modulithConfig")
 class ApiDocControllerModulith extends ApiDocController {
 
-    public ApiDocControllerModulith(ApiDocService apiDocService) {
-        super(apiDocService);
+    public ApiDocControllerModulith(ApiDocService apiDocService, ApiDocErrorService apiDocErrorService) {
+        super(apiDocService, apiDocErrorService);
     }
 
 }
@@ -182,8 +219,8 @@ class ApiDocControllerModulith extends ApiDocController {
 @ConditionalOnMissingBean(name = "modulithConfig")
 class ApiDocControllerMicroservice extends ApiDocController {
 
-    public ApiDocControllerMicroservice(ApiDocService apiDocService) {
-        super(apiDocService);
+    public ApiDocControllerMicroservice(ApiDocService apiDocService, ApiDocErrorService apiDocErrorService) {
+        super(apiDocService, apiDocErrorService);
     }
 
 }

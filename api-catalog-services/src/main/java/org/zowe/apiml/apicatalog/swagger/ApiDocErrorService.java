@@ -16,10 +16,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocErrorStatusException;
+import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocTransformationException;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocUrlNotRegisteredException;
 import org.zowe.apiml.apicatalog.model.ApiDocError;
 import org.zowe.apiml.apicatalog.model.APIService;
+import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
 
@@ -71,25 +73,102 @@ public class ApiDocErrorService {
     private final MessageService messageService;
 
     /**
-     * What is currently wrong with one service, and the id under which it was reported.
+     * What is currently wrong with one document, and the id under which it was reported.
      */
     private record Incident(String messageKey, String instanceId) {
     }
 
     /**
-     * The failure each service is currently in, so that a cause is reported once rather than once per request.
-     * Bounded by the number of services that are failing, and an entry is dropped as soon as one succeeds.
+     * Which document of a service failed: its default document, or one named version of it.
+     * <p>
+     * The default document is polled for every service on screen, while a version is fetched only when the user
+     * selects it. Keying an incident by service alone would let those two overwrite each other, so a document that
+     * keeps failing would be reported again and again under a new id.
      */
-    private final Map<String, Incident> incidents = new ConcurrentHashMap<>();
+    private record DocId(String serviceId, String apiId) {
+
+        @Override
+        public String toString() {
+            return apiId == null ? serviceId : serviceId + " " + apiId;
+        }
+
+    }
 
     /**
-     * Describes why the API documentation of the given service could not be retrieved, and logs the underlying error.
+     * The failure each document is currently in, so that a cause is reported once rather than once per request.
+     * Bounded by the number of documents that are failing, and an entry is dropped as soon as one succeeds.
+     */
+    private final Map<DocId, Incident> incidents = new ConcurrentHashMap<>();
+
+    /**
+     * Describes why the default API documentation of the given service could not be retrieved.
      *
      * @param serviceId the service whose API documentation was requested
      * @param error     the failure, as thrown; may be wrapped any number of times
      * @return the explanation to show to the user, never null
      */
     public ApiDocError describe(String serviceId, Throwable error) {
+        return describe(serviceId, null, error);
+    }
+
+    /**
+     * Describes why the API documentation of the given service could not be retrieved, and logs the underlying error.
+     *
+     * @param serviceId the service whose API documentation was requested
+     * @param apiId     the version that was requested, or null for the default document
+     * @param error     the failure, as thrown; may be wrapped any number of times
+     * @return the explanation to show to the user, never null
+     */
+    public ApiDocError describe(String serviceId, String apiId, Throwable error) {
+        var described = explain(serviceId, apiId, error);
+
+        var apiMessage = described.message().mapToApiMessage();
+        return new ApiDocError(
+            apiMessage.getMessageNumber(),
+            apiMessage.getMessageKey(),
+            apiMessage.getMessageContent(),
+            apiMessage.getMessageReason(),
+            apiMessage.getMessageAction(),
+            described.incident().instanceId()
+        );
+    }
+
+    /**
+     * Describes the failure as the message body that the rest of the API Catalog API returns, so that a client of
+     * the /apidoc endpoints reads a failure in the same shape, and under the same message number, as the service
+     * page returns for the same cause.
+     *
+     * @param serviceId the service whose API documentation was requested
+     * @param apiId     the version that was requested, or null for the default document
+     * @param error     the failure, as thrown
+     * @return the message to return to the caller, never null and never carrying the text of the exception
+     */
+    public ApiMessageView describeAsView(String serviceId, String apiId, Throwable error) {
+        var described = explain(serviceId, apiId, error);
+
+        var apiMessage = described.message().mapToApiMessage();
+        apiMessage.setMessageInstanceId(described.incident().instanceId());
+        return new ApiMessageView(List.of(apiMessage));
+    }
+
+    /**
+     * Whether the failure means that there is no document to return, which the /apidoc endpoints answer with a 404.
+     * Any other cause is a failure of the API Catalog or of the service, not a request for something that is absent.
+     *
+     * @param error the failure, as thrown; may be wrapped any number of times
+     * @return true where the document was not found
+     */
+    public boolean isNotFound(Throwable error) {
+        return causeChain(error).stream().anyMatch(ApiDocNotFoundException.class::isInstance);
+    }
+
+    /**
+     * The authored message for this failure, and the incident it belongs to.
+     */
+    private record Described(Message message, Incident incident) {
+    }
+
+    private Described explain(String serviceId, String apiId, Throwable error) {
         var status = errorStatusOf(error);
         var key = classify(error);
 
@@ -99,17 +178,7 @@ public class ApiDocErrorService {
             ? messageService.createMessage(key, serviceId)
             : messageService.createMessage(key, serviceId, status);
 
-        var incident = report(serviceId, key, message, error);
-
-        var apiMessage = message.mapToApiMessage();
-        return new ApiDocError(
-            apiMessage.getMessageNumber(),
-            apiMessage.getMessageKey(),
-            apiMessage.getMessageContent(),
-            apiMessage.getMessageReason(),
-            apiMessage.getMessageAction(),
-            incident.instanceId()
-        );
+        return new Described(message, report(new DocId(serviceId, apiId), key, message, error));
     }
 
     /**
@@ -120,31 +189,41 @@ public class ApiDocErrorService {
      * per cause instead keeps the id meaningful: it stays the same while the problem lasts, so what the browser
      * shows matches exactly one entry in the log rather than one of the hundreds an hour would hold.
      *
-     * @return the incident this service is in, whose id is the one to show
+     * @return the incident this document is in, whose id is the one to show
      */
-    private Incident report(String serviceId, String key, Message message, Throwable error) {
+    private Incident report(DocId docId, String key, Message message, Throwable error) {
         var fresh = new Incident(key, UUID.randomUUID().toString());
-        var incident = incidents.compute(serviceId,
+        var incident = incidents.compute(docId,
             (id, previous) -> previous != null && previous.messageKey().equals(key) ? previous : fresh);
 
         if (incident == fresh) {
-            log.warn("API documentation for service '{}' was not retrieved [{}, messageInstanceId={}]",
-                serviceId, message.getMessageTemplate().getNumber(), incident.instanceId(), error);
+            log.warn("API documentation '{}' was not retrieved [{}, messageInstanceId={}]",
+                docId, message.getMessageTemplate().getNumber(), incident.instanceId(), error);
         } else {
-            log.debug("API documentation for service '{}' is still not retrieved [messageInstanceId={}]",
-                serviceId, incident.instanceId(), error);
+            log.debug("API documentation '{}' is still not retrieved [messageInstanceId={}]",
+                docId, incident.instanceId(), error);
         }
         return incident;
     }
 
     /**
-     * Forgets the failure a service was in, so that the next one is reported again rather than treated as a repeat.
-     * Call it whenever the API documentation of a service is retrieved successfully.
+     * Forgets the failure the default document of a service was in.
      *
      * @param serviceId the service that succeeded
      */
     public void clear(String serviceId) {
-        incidents.remove(serviceId);
+        clear(serviceId, null);
+    }
+
+    /**
+     * Forgets the failure a document was in, so that the next one is reported again rather than treated as a repeat.
+     * Call it whenever the API documentation of a service is retrieved successfully.
+     *
+     * @param serviceId the service that succeeded
+     * @param apiId     the version that was retrieved, or null for the default document
+     */
+    public void clear(String serviceId, String apiId) {
+        incidents.remove(new DocId(serviceId, apiId));
     }
 
     /**

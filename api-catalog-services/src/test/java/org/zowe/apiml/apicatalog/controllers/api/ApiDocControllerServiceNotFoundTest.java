@@ -22,6 +22,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import org.zowe.apiml.apicatalog.config.BeanConfig;
 import org.zowe.apiml.apicatalog.controllers.handlers.CatalogApiDocControllerExceptionHandler;
 import org.zowe.apiml.apicatalog.exceptions.ServiceNotFoundException;
+import org.zowe.apiml.apicatalog.swagger.ApiDocErrorService;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 
 import java.util.List;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.when;
 @ContextConfiguration(classes = {
     ApiDocControllerMicroservice.class,
     CatalogApiDocControllerExceptionHandler.class,
+    ApiDocErrorService.class,
     BeanConfig.class
 })
 @TestInstance(TestInstance.Lifecycle. PER_CLASS)
@@ -52,10 +54,18 @@ class ApiDocControllerServiceNotFoundTest {
 
     @Test
     void getApiDocForServiceDown() {
+        // The answer names the request that failed, not the exception: see CatalogApiDocControllerExceptionHandler.
         webTestClient.get().uri("/apicatalog/apidoc/service1/v1").exchange()
             .expectStatus().isNotFound()
             .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC706E')].messageContent")
-                .value(List.class, contents -> assertThat(contents).contains("Service not located, API Documentation not retrieved, The service is running."));
+                .value(List.class, contents -> assertThat(contents).contains("Service not located, /apicatalog/apidoc/service1/v1"));
+    }
+
+    @Test
+    void getApiDocForServiceDownAndDoNotReturnTheException() {
+        webTestClient.get().uri("/apicatalog/apidoc/service1/v1").exchange()
+            .expectBody(String.class)
+            .value(body -> assertThat(body).doesNotContain("The service is running."));
     }
 
 }

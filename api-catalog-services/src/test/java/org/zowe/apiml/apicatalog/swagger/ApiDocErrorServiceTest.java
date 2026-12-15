@@ -307,6 +307,68 @@ class ApiDocErrorServiceTest {
 
     }
 
+    /**
+     * The default document of a service is polled for every service on screen, while a version is fetched only when
+     * the user selects it. They are separate documents and fail separately, so neither may take over or wipe the
+     * incident of the other: that would mint a new id, and a new warning in the log, on every poll.
+     */
+    @Nested
+    class GivenTwoDocumentsOfOneService {
+
+        @Test
+        void thenEachFailureKeepsItsOwnIncident() {
+            ApiDocError defaultDoc = underTest.describe(SERVICE_ID, null, new ConnectException("refused"));
+            ApiDocError version = underTest.describe(SERVICE_ID, "v2", new SSLHandshakeException("bad certificate"));
+            ApiDocError defaultAgain = underTest.describe(SERVICE_ID, null, new ConnectException("refused"));
+
+            assertAll(
+                () -> assertNotEquals(defaultDoc.getMessageInstanceId(), version.getMessageInstanceId()),
+                () -> assertEquals(defaultDoc.getMessageInstanceId(), defaultAgain.getMessageInstanceId(),
+                    "the other document failing is not a change of cause for this one")
+            );
+        }
+
+        @Test
+        void whenOneSucceeds_thenTheIncidentOfTheOtherStands() {
+            ApiDocError version = underTest.describe(SERVICE_ID, "v2", new ConnectException("refused"));
+            underTest.clear(SERVICE_ID, null);
+            ApiDocError versionAgain = underTest.describe(SERVICE_ID, "v2", new ConnectException("refused"));
+
+            assertEquals(version.getMessageInstanceId(), versionAgain.getMessageInstanceId(),
+                "the default document being retrieved says nothing about the version that is not");
+        }
+
+    }
+
+    @Nested
+    class GivenAFailureToAnswerARequestWith {
+
+        @Test
+        void thenTheMessageViewCarriesTheCauseAndTheInstanceId() {
+            var view = underTest.describeAsView(SERVICE_ID, "v2", new ConnectException("refused"));
+
+            var message = view.getMessages().get(0);
+            assertAll(
+                () -> assertEquals("ZWEAC108W", message.getMessageNumber()),
+                () -> assertNotNull(message.getMessageInstanceId()),
+                () -> assertTrue(message.getMessageContent().contains(SERVICE_ID)),
+                () -> assertFalse(message.getMessageContent().contains("refused"),
+                    "the text of the exception belongs in the log, not in a response")
+            );
+        }
+
+        @Test
+        void thenOnlyAMissingDocumentIsANotFound() {
+            assertAll(
+                () -> assertTrue(underTest.isNotFound(new ApiDocNotFoundException("no doc"))),
+                () -> assertTrue(underTest.isNotFound(new ApiDocUrlNotRegisteredException("not allowed"))),
+                () -> assertTrue(underTest.isNotFound(new IllegalStateException("wrapped", new ApiDocNotFoundException("no doc")))),
+                () -> assertFalse(underTest.isNotFound(new ConnectException("refused")))
+            );
+        }
+
+    }
+
     @Nested
     class GivenAServiceToAnnotate {
 
