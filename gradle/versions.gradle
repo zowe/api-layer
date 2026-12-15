@@ -5,25 +5,25 @@ dependencyResolutionManagement {
             version('projectNode', '24.10.0')
             version('projectNpm', '10.9.0')
 
-            version('springBoot', '4.1.2')
+            version('springBoot', '4.2.0')
             // Jersey 3.1.x is Java 17-loadable (major 55). Only jersey-common:4.0.1 is Java 21 (major 65).
             // Pinned via resolutionStrategy.force in build.gradle -- see the comment there.
             version('jersey3', '3.1.12')
-            version('springCloudNetflix', '5.0.3')
-            version('springCloudCommons', '5.0.4')
-            version('springCloudCB', '5.0.3')
-            version('springCloudGateway', '5.0.4')
-            version('springCloud', '2025.1.4')
-            version('springFramework', '7.0.10')
+            version('springCloudNetflix', '5.1.0')
+            version('springCloudCommons', '5.1.0')
+            version('springCloudCB', '5.1.0')
+            version('springCloudGateway', '5.1.0')
+            version('springCloud', '2025.1.5')
+            version('springFramework', '7.1.0')
             version('springRetry', '2.0.13')
 
-            version('modulith', '2.1.2')
-            version('jmolecules', '2023.3.4')
+            version('modulith', '2.2.0')
+            version('jmolecules', '2023.3.5')
 
             version('glassfishHk2', '3.1.1')
             version('zosUtils', '2.1.0')
             version('aws', '1.12.797')
-            version('awaitility', '4.3.0')
+            version('awaitility', '4.4.0')
             version('bouncyCastleBcprov', '1.87')
             version('bouncyCastleBcpkix', '1.87')
             version('caffeine', '3.3.1')
@@ -40,20 +40,20 @@ dependencyResolutionManagement {
             version('netflixServo', '0.13.2')
             // eureka-core's DefaultEurekaServerConfig statically initialises Archaius's
             version('archaius', '0.7.12')
-            version('googleErrorprone', '2.53.0')
+            version('googleErrorprone', '2.54.0')
             version('gradleGitProperties', '2.5.7') // Used in classpath dependencies
             version('googleGson', '2.15.0')
-            version('guava', '33.7.2-jre')
+            version('guava', '33.8.0-jre')
             version('hamcrest', '3.0')
             version('httpClient4', '4.5.14')
-            version('httpClient5', '5.6.5')
+            version('httpClient5', '5.6.6')
             version('hibernate_validator', '9.2.0.Final')
-            version('infinispan', '16.3.2')
+            version('infinispan', '16.3.3')
             version('jacksonAnnotations', '2.23')  // Jackson 2 shim track: review when SB 4.3 lands
-            version('jacksonCore', '2.23.0')
-            version('jacksonDatabind', '2.23.0')
-            version('jacksonDataformatYaml', '2.23.0')
-            version('jackson3Databind', '3.3.0')
+            version('jacksonCore', '2.23.1')
+            version('jacksonDatabind', '2.23.1')
+            version('jacksonDataformatYaml', '2.23.1')
+            version('jackson3Databind', '3.3.1')
             version('janino', '3.1.12')
             version('jakartaValidation', '3.1.1')
             version('jakartaInject', '2.0.1')
@@ -62,71 +62,71 @@ dependencyResolutionManagement {
             version('openTelemetry', '2.34.0')
             version('ow2Asm', '9.11.1')
 
-            // Eureka requires this specific version of Jakarta JAXB bindings
-            version('jaxbApi') {
-                strictly '[2.3.3,3.0.0)'
-                prefer '2.3.3'
-            }
-            version('jaxbImpl') {
-                strictly '[2.3.9,3.0.0)'
-                prefer '2.3.9'
-            }
+            // Jakarta EE 11 JAXB: swagger-core 3.0 needs jakarta.xml.bind.annotation.*, absent from the 2.3.x line.
+            version('jaxbApi', '4.0.6')
+            version('jaxbImpl', '4.0.10')
             version('jbossLogging', '3.6.3.Final')
             version('jerseySun', '1.19.4')
-            version('jettison', '1.5.7')
+            version('jettison', '1.5.8')
             //0.12.x version contains breaking changes
             version('jjwt', '0.13.0')
             version('jose4j', '0.9.7')
-            version('jodaTime', '2.15.1')
+            version('jodaTime', '2.15.2')
             version('jsonPath', '2.10.0')
             version('jsonSmart', '2.6.1')
-            version('junitJupiter', '5.14.4')
-            version('junitPlatform', '1.14.4')
+            version('junitJupiter', '5.14.5')
+            version('junitPlatform', '1.14.5')
             version('jsr305', '3.0.2')
             version('jxpath', '1.4.0')
-            version('kotlinStdlib', '2.4.21')
+            version('kotlinStdlib', '2.5.0')
             // force version in build.gradle file - compatibility with Slf4j
             version('log4j', '2.26.1')
             version('lombok', '1.18.48')
             version('mailapi', '1.6.8')
-            version('netty', '4.2.20.Final')
+            version('netty', '4.2.22.Final')
             // netty reactor contains a bug: https://github.com/reactor/reactor-netty/issues/3559 > https://github.com/reactor/reactor-netty/pull/3581
-            version('nettyReactor', '1.3.8')
-            version('nimbusJoseJwt', '10.10')
+            version('nettyReactor', '1.4.0')
+            version('nimbusJoseJwt', '10.11.1')
             version('openApiDiff', '2.1.7')
             version('picocli', '4.7.7')
 
-            version('reactor', '3.8.8')
+            version('reactor', '3.9.0')
             // REST Assured 6.x is the Spring Framework 7 line (its spring-web-test-client declares
             // spring 7.0.1) and requires Groovy 5, which is what the SB 4.1 BOM already manages.
             // 5.5.7 is compiled against Spring 6 and Groovy 4 and fails on both.
             version('restAssured', '6.3.0')
-            version('rhino', '1.9.2')
+            version('rhino', '1.9.3')
             // springdoc 3.x is the Spring Boot 4 line. 2.9.1 references the SB3-only
             // org.springframework.boot.autoconfigure.web.reactive.WebFluxProperties from
             // org.springdoc.webflux.ui.SwaggerConfig, which breaks ApplicationContext startup on SB4.
-            version('springDoc', '3.2.0')
+            // springdoc 3.2.1 brings Jackson 3, so swagger-parser 2.1.49 (Jackson 2) fails with NoSuchMethodError.
+            version('springDoc', '3.3.0')
+            // Force for the 2.x artifacts below (swagger-jaxrs2 has no 3.0.0); swagger-core 3.0.0 comes via springdoc.
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
-            version('swagger3Parser', '2.1.49')
+            version('swagger3Parser', '3.0.0-SNAPSHOT')  // snapshot until the upstream 3.0.0 release
             version('thymeleaf', '3.1.7.RELEASE')
-            version('tomcat', '11.0.27')
-            version('velocity', '2.4.1')
+            // Tomcat 11.0.28/11.0.29 reject HttpServletRequest.upgrade() once async processing has started
+            // (Request.upgrade -> "upgradeAfterAsync"). WebFlux on Tomcat always starts async before the
+            // WebSocket handshake, so the gateway cannot upgrade. Fixed upstream on trunk (commit e6060672,
+            // expected in 11.0.30) - lift this pin once that release is validated.
+            version('tomcat', '11.0.30')
+            version('velocity', '2.5')
             version('woodstoxCore', '7.3.0')
             version('jgit', '7.8.1.202611041320-r')
             version('gradleNode', '7.1.0')
             version('sonarGradlePlugin', '7.6.0.18749')
             version('gradleRelease', '3.2.0')
             version('gradleLicencer', '0.6.1')
-            version('gradleJibPlugin', '3.5.4')
+            version('gradleJibPlugin', '3.5.6')
             // spring-boot-dependencies:4.1.1 manages reactor-bom 2025.0.7, which is what resolves
             // (reactor-core 3.8.7, reactor-netty 1.3.7). 2023.0 named a train this build does not use.
             version('reactorBom', '2025.0.7')
             version('gradleTestLogger', '4.0.0')
             version('testLogger', '4.0.0')
             version('micronautPlatform', '4.9.0')
-            version('micronaut', '4.10.37')
+            version('micronaut', '4.10.38')
             version('micronautPlugin', '4.6.2')
             version('shadow', '9.6.1')
             version('checkstyle', '10.17.0')
@@ -327,7 +327,7 @@ dependencyResolutionManagement {
 
             // Pure Java dependencies - do not use in Spring unless really necessary
             version('logback', '1.6.8')
-            version('mockitoCore', '5.24.0')
+            version('mockitoCore', '5.25.0')
             version('mockServer','5.15.0')
 
             library('logback_classic', 'ch.qos.logback', 'logback-classic').versionRef('logback')
@@ -337,7 +337,7 @@ dependencyResolutionManagement {
 
 
             bundle('infinispan', [ 'infinispan_spring_boot4_starter_embedded', 'infinispan_lock', 'infinispan_jboss_marshalling', 'infinispan_annotations' ])
-            bundle('jaxb', ['jaxbApi', 'jaxbImpl'])
+            bundle('jaxb', ['jaxbApi'])  // API only: the runtime is unused and duplicated jaxb-core in the lite-lib jars
             bundle('modulith', ['modulith', 'modulith_core', 'jmolecules'])
         }
 
