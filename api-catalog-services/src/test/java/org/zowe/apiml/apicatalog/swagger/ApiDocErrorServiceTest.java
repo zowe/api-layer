@@ -340,6 +340,34 @@ class ApiDocErrorServiceTest {
 
     }
 
+    /**
+     * A service id reaching the /apidoc endpoints is a path segment the caller wrote, while a lookup accepts it
+     * however it is spelled: in a modulith deployment the registry is read with the id upper cased. One document
+     * must stay one incident, or a caller could hold the same service in as many failures as there are ways to
+     * write its name, each with its own id and its own warning.
+     */
+    @Nested
+    class GivenTheServiceIsNamedInAnotherCase {
+
+        @Test
+        void thenItIsTheSameIncident() {
+            ApiDocError lower = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            ApiDocError upper = underTest.describe(SERVICE_ID.toUpperCase(), new ConnectException("refused"));
+
+            assertEquals(lower.getMessageInstanceId(), upper.getMessageInstanceId());
+        }
+
+        @Test
+        void thenARetrievalClearsItWhicheverCaseItNames() {
+            ApiDocError before = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+            underTest.clear(SERVICE_ID.toUpperCase());
+            ApiDocError after = underTest.describe(SERVICE_ID, new ConnectException("refused"));
+
+            assertNotEquals(before.getMessageInstanceId(), after.getMessageInstanceId());
+        }
+
+    }
+
     @Nested
     class GivenAFailureToAnswerARequestWith {
 

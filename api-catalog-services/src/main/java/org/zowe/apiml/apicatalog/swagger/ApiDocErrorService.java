@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import jakarta.validation.UnexpectedTypeException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocErrorStatusException;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
@@ -86,6 +87,16 @@ public class ApiDocErrorService {
      * keeps failing would be reported again and again under a new id.
      */
     private record DocId(String serviceId, String apiId) {
+
+        /**
+         * The service id is lowered because that is how a service is registered, while the one reaching the
+         * /apidoc endpoints is a path segment the caller wrote: a lookup accepts 'SERVICE' for 'service', in a
+         * modulith deployment by upper casing it before reading the registry. Keeping both spellings apart would
+         * let one document be in several failures at once, each with its own id and its own warning.
+         */
+        private DocId {
+            serviceId = StringUtils.lowerCase(serviceId);
+        }
 
         @Override
         public String toString() {

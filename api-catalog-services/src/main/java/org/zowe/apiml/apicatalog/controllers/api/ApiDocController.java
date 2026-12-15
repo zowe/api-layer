@@ -81,40 +81,80 @@ public class ApiDocController {
     }
 
     /**
-     * Checks a request against the registration before anything is fetched or recorded.
-     * <p>
-     * The service id and the API id are path segments: a caller is free to put anything in them. What is retrieved
-     * and what is reported is therefore limited here to the documents a registration actually declares, so that an
-     * incident, with the warning and the entry in {@code ApiDocErrorService} that come with it, can only be raised
-     * for a document that exists. Without this, a request naming a service or a version that was never registered
-     * would be reported as a failure of that document, and a caller could mint one entry and one warning per
-     * request by varying the path.
-     * <p>
-     * A service that declares no API of its own is left alone: its document is generated rather than declared, so
-     * there is no list to check the request against, and any API id answers with that generated document.
+     * The APIs the registration of a service declares.
      *
      * @param serviceId the service the request named
-     * @param apiIds    the API ids the request named, if any
-     * @throws ApiDocNotFoundException when no instance of the service is registered, or the service declares APIs
-     *                                 and one of the requested ids is not among them
+     * @return the declared APIs, as '{@code <apiId> v<version>}', empty where the service declares none
+     * @throws ApiDocNotFoundException when no instance of the service is registered
      */
-    private void requireDeclaredDocument(String serviceId, String... apiIds) {
-        List<String> declared;
+    private List<String> declaredApis(String serviceId) {
         try {
-            declared = apiDocService.retrieveApiVersions(serviceId);
+            return apiDocService.retrieveApiVersions(serviceId);
         } catch (ApiVersionNotFoundException e) {
             throw new ApiDocNotFoundException("No instance of a service '" + serviceId + "' is registered", e);
         }
+    }
 
-        if (declared == null || declared.isEmpty()) {
-            return;
+    /**
+     * Reads a requested API id as the registration declares it, before anything is fetched or recorded.
+     * <p>
+     * The service id and the API id are path segments: a caller is free to put anything in them. What is retrieved
+     * and what is reported is therefore named here as the registration names it, so that an incident, with the
+     * warning and the entry in {@code ApiDocErrorService} that come with it, can only be raised for a document that
+     * exists, and only once per document. Without this a caller could mint one entry and one warning per request by
+     * varying the path.
+     * <p>
+     * A service that declares no API of its own has a single document, generated or taken from a route rather than
+     * declared, and answers with it whatever the request asks for. There is no declared id to return for it, and
+     * null stands for that one document, which is the same one the default endpoint answers with.
+     *
+     * @param serviceId the service the request named
+     * @param declared  the APIs the service declares
+     * @param apiId     the API id the request named
+     * @return the declared id matching the request, or null where the service declares no API
+     * @throws ApiDocNotFoundException when the service declares APIs and none of them is the one requested
+     */
+    private String declaredApi(String serviceId, List<String> declared, String apiId) {
+        if (declared == null || declared.isEmpty() || apiId == null) {
+            return null;
         }
 
-        for (String apiId : apiIds) {
-            if (apiId != null && !declared.contains(apiId)) {
-                throw new ApiDocNotFoundException("Service '" + serviceId + "' declares no API '" + apiId + "'");
-            }
-        }
+        return declared.stream()
+            .filter(candidate -> candidate.equals(apiId) || readsAsTheSameApi(candidate, apiId))
+            .findFirst()
+            .orElseThrow(() -> new ApiDocNotFoundException("Service '" + serviceId + "' declares no API '" + apiId + "'"));
+    }
+
+    /**
+     * Whether a declared API and a requested one name the same thing once read the way the retrieval reads them.
+     * <p>
+     * {@code ApiDocService.findApi} splits an API id on the space and drops 'v' from the version, so '{@code x v1}'
+     * and '{@code x 1}' both reach the same API. Comparing the two strings as they are would answer 404 to the
+     * second, which the retrieval accepted before this check existed.
+     */
+    private boolean readsAsTheSameApi(String declared, String requested) {
+        return asRetrievalReadsIt(declared).equals(asRetrievalReadsIt(requested));
+    }
+
+    private String asRetrievalReadsIt(String apiId) {
+        String[] parts = apiId.split(" ");
+        String id = parts.length > 0 ? parts[0] : "";
+        String version = parts.length > 1 ? parts[1].replace("v", "") : "";
+        return id + " " + version;
+    }
+
+    /**
+     * The id under which the diff of two documents is tracked.
+     * <p>
+     * Both sides are declared ids, or the single document of a service that declares none, so a service can be
+     * tracked under the pairs of the versions it declares and under nothing else.
+     */
+    private String diffId(String firstApi, String secondApi) {
+        return nameOfDocument(firstApi) + " / " + nameOfDocument(secondApi);
+    }
+
+    private String nameOfDocument(String apiId) {
+        return apiId == null ? "default" : apiId;
     }
 
     private ResponseEntity<Object> apiDocResponse(String serviceId, String apiId, String apiDoc) {
@@ -153,14 +193,17 @@ public class ApiDocController {
         @PathVariable(value = "serviceId") String serviceId,
         @Parameter(name = "apiId", description = "The API ID and version, separated by a space, of the API documentation", required = true, example = "zowe.apiml.apicatalog v1.0.0")
         @PathVariable(value = "apiId") String apiId) {
-        requireDeclaredDocument(serviceId, apiId);
+        // The document is named as the registration names it, so that the same document is retrieved, reported and
+        // cleared under one id however the request spelled it.
+        String documentId = declaredApi(serviceId, declaredApis(serviceId), apiId);
+        String requestedApi = documentId != null ? documentId : apiId;
 
         // Mono.defer because the instance lookup happens before the Mono is returned: without it a service that is
         // not registered, or whose documentation URL is not accepted, throws past this chain and is answered with
         // the text of the exception rather than with the explanation of the cause.
-        return Mono.defer(() -> apiDocService.retrieveApiDoc(serviceId, apiId))
-            .map(apiDoc -> apiDocResponse(serviceId, apiId, apiDoc))
-            .onErrorResume(e -> explain(serviceId, apiId, e));
+        return Mono.defer(() -> apiDocService.retrieveApiDoc(serviceId, requestedApi))
+            .map(apiDoc -> apiDocResponse(serviceId, documentId, apiDoc))
+            .onErrorResume(e -> explain(serviceId, documentId, e));
     }
 
     /**
@@ -186,7 +229,9 @@ public class ApiDocController {
     public Mono<ResponseEntity<Object>> getDefaultApiDocInfo(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId) {
-        requireDeclaredDocument(serviceId);
+        // Only that the service is registered: which APIs it declares does not matter for its default document,
+        // and null is the id that document is tracked under.
+        declaredApis(serviceId);
 
         return Mono.defer(() -> apiDocService.retrieveDefaultApiDoc(serviceId))
             .map(apiDoc -> apiDocResponse(serviceId, null, apiDoc))
@@ -214,16 +259,21 @@ public class ApiDocController {
         @PathVariable(value = "apiId1") String apiId1,
         @Parameter(name = "apiId2", description = "The API ID and version, separated by a space, of the API documentation", required = true, example = "zowe.apiml.apicatalog v2.0.0")
         @PathVariable(value = "apiId2") String apiId2) {
-        requireDeclaredDocument(serviceId, apiId1, apiId2);
+        var declared = declaredApis(serviceId);
+        String firstApi = declaredApi(serviceId, declared, apiId1);
+        String secondApi = declaredApi(serviceId, declared, apiId2);
 
         // A diff is a document of its own: it fails on its own and is reported on its own, so that it neither
-        // hides nor is hidden by the failure of a version the user is also looking at. Both versions are declared
-        // ones, checked above, so the pairs a service can be tracked under are limited to the versions it declares.
-        String diffId = apiId1 + " / " + apiId2;
+        // hides nor is hidden by the failure of a version the user is also looking at. Both sides are named as the
+        // registration names them, so a service can be tracked under the pairs of the versions it declares and
+        // under nothing else.
+        String diffId = diffId(firstApi, secondApi);
+        String first = firstApi != null ? firstApi : apiId1;
+        String second = secondApi != null ? secondApi : apiId2;
 
         return Mono.defer(() -> Mono.zip(
-            apiDocService.retrieveApiDoc(serviceId, apiId1),
-            apiDocService.retrieveApiDoc(serviceId, apiId2)
+            apiDocService.retrieveApiDoc(serviceId, first),
+            apiDocService.retrieveApiDoc(serviceId, second)
         )).<ResponseEntity<Object>>flatMap(tuple -> Mono.fromCallable(() -> {
             ChangedOpenApi diff = OpenApiCompare.fromContents(tuple.getT1(), tuple.getT2());
             HtmlRender render = new HtmlRender();

@@ -102,6 +102,11 @@ class ApiDocControllerApiDocNotFoundTest {
         // answers an empty list, which stands for a service that declares none: those requests go through to the
         // retrieval, which is the behaviour the rest of this class is about.
         when(apiDocService.retrieveApiVersions("declaring")).thenReturn(List.of(DECLARED_API));
+
+        // Registered, declares no API of its own, and cannot be reached: one document, however it is asked for.
+        when(apiDocService.retrieveApiVersions("legacy")).thenReturn(List.of());
+        when(apiDocService.retrieveApiDoc(eq("legacy"), any())).thenThrow(refused);
+        when(apiDocService.retrieveDefaultApiDoc("legacy")).thenThrow(refused);
     }
 
     @Nested
@@ -235,6 +240,55 @@ class ApiDocControllerApiDocNotFoundTest {
             webTestClient.get().uri("/apicatalog/apidoc/declaring/{apiId}", DECLARED_API).exchange()
                 .expectStatus().isOk()
                 .expectBody(String.class).isEqualTo("{\"openapi\":\"3.0.0\"}");
+        }
+
+        /**
+         * The retrieval reads '{@code x v1}' and '{@code x 1}' as the same API, so a client that wrote the version
+         * without the prefix was answered before this check existed and is answered still. What is retrieved is
+         * the API as the registration declares it.
+         */
+        @Test
+        void givenADeclaredApiWrittenWithoutThePrefix_thenTheDeclaredOneIsRetrieved() {
+            when(apiDocService.retrieveApiDoc("declaring", DECLARED_API)).thenReturn(Mono.just("{\"openapi\":\"3.0.0\"}"));
+
+            webTestClient.get().uri("/apicatalog/apidoc/declaring/{apiId}", "zowe.apiml.declaring 1.0.0").exchange()
+                .expectStatus().isOk();
+
+            verify(apiDocService).retrieveApiDoc("declaring", DECLARED_API);
+        }
+
+    }
+
+    /**
+     * A service that declares no API of its own has one document, generated or taken from a route, and answers
+     * with it whatever version the request asks for. It is therefore tracked as one document: the API id of the
+     * request names nothing of its own, and keying by it would let a caller hold one registered service in as
+     * many failures as it cares to invent.
+     */
+    @Nested
+    class WhenTheServiceDeclaresNoApi {
+
+        @Test
+        void thenEveryRequestForItIsTheSameIncident() {
+            String invented = idOf(request("/apicatalog/apidoc/legacy/{apiId}", "invented v1.0.0"));
+            String another = idOf(request("/apicatalog/apidoc/legacy/{apiId}", "invented v2.0.0"));
+            String theDefault = idOf(request("/apicatalog/apidoc/legacy"));
+
+            assertThat(another).isEqualTo(invented);
+            assertThat(theDefault).isEqualTo(invented);
+        }
+
+        private String request(String uri, Object... variables) {
+            return webTestClient.get().uri(uri, variables).exchange()
+                .expectStatus().is5xxServerError()
+                .expectBody(String.class)
+                .returnResult()
+                .getResponseBody();
+        }
+
+        private String idOf(String body) {
+            assertThat(body).contains("ZWEAC108W").contains("\"messageInstanceId\":\"");
+            return body.replaceAll("(?s).*\"messageInstanceId\":\"([^\"]+)\".*", "$1");
         }
 
     }
