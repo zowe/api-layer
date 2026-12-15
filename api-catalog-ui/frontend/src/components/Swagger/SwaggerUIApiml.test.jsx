@@ -377,6 +377,26 @@ describe('>>> Swagger component tests', () => {
             expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
         });
 
+        it('should still explain the failure of a version polled over while it was being fetched', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+            const inFlight = fetchOf(wrapper);
+
+            // The Catalog polls the default document of every service on screen every thirty seconds, which
+            // lands here while the selected version is still being fetched. It is still the fetch the user is
+            // waiting for, so its answer is still the one to explain.
+            wrapper.setProps({ service: { ...serviceWithVersions, apiDoc: JSON.stringify({ openapi: '3.0.1' }) } });
+
+            answerWith(
+                wrapper,
+                inFlight,
+                JSON.stringify({ messages: [{ messageNumber: 'ZWEAC108W', messageContent: 'not reachable' }] })
+            );
+
+            const panel = wrapper.find('ApiDocErrorPanel');
+            expect(panel.exists()).toEqual(true);
+            expect(panel.prop('apiDocError').messageNumber).toEqual('ZWEAC108W');
+        });
+
         it('should keep the documentation on screen when a Try it out call is answered with an error', () => {
             const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
 

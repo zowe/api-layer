@@ -87,8 +87,10 @@ export default class SwaggerUIApiml extends Component {
         super(props);
         // Each fetch of a document is numbered, so that an answer can be matched to the fetch that asked for it.
         this.currentLoad = 0;
+        this.currentTarget = null;
         this.state = {
             swaggerReady: false,
+            swaggerLoad: 0,
             swaggerProps: {},
             versionError: null,
         };
@@ -171,8 +173,14 @@ export default class SwaggerUIApiml extends Component {
 
     setSwaggerState = () => {
         const { service, selectedVersion } = this.props;
-        // Whatever was being fetched until now is no longer what the user is waiting for.
-        this.currentLoad += 1;
+        // A new number only where another document is now being asked for. This runs again whenever the default
+        // document is polled, every thirty seconds, and a version being fetched at that moment is still the one
+        // the user is waiting for: numbering it afresh would leave its answer belonging to nobody.
+        const target = `${service?.serviceId}/${selectedVersion ?? ''}`;
+        if (target !== this.currentTarget) {
+            this.currentTarget = target;
+            this.currentLoad += 1;
+        }
         const load = this.currentLoad;
         let codeSnippets = null;
         if (service && 'apis' in service && service.apis && service.apis.length !== 0) {
@@ -207,6 +215,7 @@ export default class SwaggerUIApiml extends Component {
 
                 this.setState({
                     swaggerReady: true,
+                    swaggerLoad: load,
                     swaggerProps: {
                         dom_id: '#swaggerContainer',
                         spec: swagger,
@@ -225,6 +234,7 @@ export default class SwaggerUIApiml extends Component {
                 this.failedResponseBody = null;
                 this.setState({
                     swaggerReady: true,
+                    swaggerLoad: load,
                     // A version is fetched by Swagger UI itself, so the outcome of the previous one says nothing
                     // about this one.
                     versionError: null,
@@ -263,7 +273,7 @@ export default class SwaggerUIApiml extends Component {
 
     render() {
         const { service, selectedVersion } = this.props;
-        const { swaggerReady, swaggerProps, versionError } = this.state;
+        const { swaggerReady, swaggerProps, swaggerLoad, versionError } = this.state;
         // A selected version is a document of its own, fetched separately: whether it loaded is what the user is
         // looking at, so the state of the default document neither hides it nor stands in for it.
         const error = selectedVersion
@@ -280,7 +290,9 @@ export default class SwaggerUIApiml extends Component {
                 )}
                 {!error && swaggerReady && (
                     <div id="swaggerContainer" data-testid="swagger">
-                        <SwaggerUi key={selectedVersion ?? 'default'} {...swaggerProps} />
+                        {/* Keyed by the fetch, so that Swagger UI, which builds its system once and keeps it,
+                            gets a new one exactly when another document is asked for and not on a poll. */}
+                        <SwaggerUi key={swaggerLoad} {...swaggerProps} />
                     </div>
                 )}
             </div>
