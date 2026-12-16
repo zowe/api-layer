@@ -30,6 +30,8 @@
 # - ZWE_configs_heap_max
 # - ZWE_configs_heap_init
 # - ZWE_configs_apiml_security_auth_provider
+# - ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds - JWT expiration in seconds when API ML generates the token (overrides the Gateway setting)
+# - ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds - JWT expiration in seconds when API ML generates the token
 # - ZWE_configs_apiml_security_auth_uniqueCookie - Overrides the Gateway unique-cookie setting
 # - ZWE_components_gateway_apiml_security_auth_uniqueCookie
 # - ZWE_configs_apiml_security_allowtokenrefresh
@@ -169,6 +171,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${ZAAS_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.ssl.nonStrictVerifySslCertificatesOfServices=${nonStrictVerifySslCertificatesOfServices} \
     -Dapiml.security.auth.zosmf.serviceId=${ZWE_configs_apiml_security_auth_zosmf_serviceId:-${ZWE_components_gateway_apiml_security_auth_zosmf_serviceId:-ibmzosmf}} \
     -Dapiml.security.auth.provider=${ZWE_configs_apiml_security_auth_provider:-${ZWE_components_gateway_apiml_security_auth_provider:-zosmf}} \
+    -Dapiml.security.auth.tokenProperties.expirationInSeconds=${ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds:-${ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds:-28800}} \
     -Dapiml.security.auth.cookieProperties.cookieName=${cookieName:-apimlAuthenticationToken} \
     -Dapiml.security.personalAccessToken.enabled=${ZWE_configs_apiml_security_personalAccessToken_enabled:-${ZWE_components_gateway_apiml_security_personalAccessToken_enabled:-false}} \
     -Dapiml.security.personalAccessToken.maxScopes=${ZWE_configs_apiml_security_personalAccessToken_maxScopes:-${ZWE_components_gateway_apiml_security_personalAccessToken_maxScopes:-64}} \
@@ -233,6 +236,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${ZAAS_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.oidc.identityMapperUser=${ZWE_configs_apiml_security_oidc_identityMapperUser:-${ZWE_components_gateway_apiml_security_oidc_identityMapperUser:-${ZWE_zowe_setup_security_users_zowe:-ZWESVUSR}}} \
     -Dapiml.security.oidc.jwks.uri=${ZWE_configs_apiml_security_oidc_jwks_uri:-${ZWE_components_gateway_apiml_security_oidc_jwks_uri:-}} \
     -Dapiml.security.oidc.jwks.refreshInternalHours=${ZWE_configs_apiml_security_oidc_jwks_refreshInternalHours:-${ZWE_components_gateway_apiml_security_oidc_jwks_refreshInternalHours:-1}} \
+    -Dapiml.security.oidc.aud=${ZWE_configs_apiml_security_oidc_aud:-${ZWE_components_gateway_apiml_security_oidc_aud:-}} \
     -Dapiml.security.oidc.userIdField=${ZWE_configs_apiml_security_oidc_userIdField:-${ZWE_components_gateway_apiml_security_oidc_userIdField:-"sub"}} \
     -Dapiml.security.oidc.userInfo.uri=${ZWE_configs_apiml_security_oidc_userInfo_uri:-${ZWE_components_gateway_apiml_security_oidc_userInfo_uri:-}} \
     -Dapiml.security.oidc.validationType=${ZWE_configs_apiml_security_oidc_validationType:-${ZWE_components_gateway_apiml_security_oidc_validationType:-"JWK"}} \
