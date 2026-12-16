@@ -157,10 +157,9 @@ task runAllIntegrationTestsForZoweModulithNonHaTestingOnZos(type: Test) {
     group "Integration tests"
     description "Run all integration tests for Zowe Non-HA testing on z/OS with modulith mode (limited)"
 
-    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : ""
+    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : "-modulith"
     systemProperty "environment.config", targetSystem
     systemProperty "environment.zos.target", "true"
-    systemProperty "environment.modulith", "true"
     systemProperties System.properties
     systemProperties.remove('java.endorsed.dirs')
 
@@ -207,11 +206,10 @@ task runAllIntegrationTestsForZoweModulithHaTestingOnZos(type: Test) {
     group "Integration tests"
     description "Run all integration tests for Zowe HA testing on z/OS with modulith mode (limited)"
 
-    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : ""
+    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : "-modulith"
     systemProperty "environment.config", targetSystem
     systemProperty "environment.zos.target", "true"
     systemProperty "environment.ha", true
-    systemProperty "environment.modulith", true
     systemProperties System.properties
     systemProperties.remove('java.endorsed.dirs')
 
@@ -291,7 +289,6 @@ task runContainerModulithTests(type: Test) {
     outputs.cacheIf { false }
     def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : "-docker-modulith"
     systemProperty "environment.config", targetSystem
-    systemProperty "environment.modulith", "true"
 
     systemProperties System.properties
     useJUnitPlatform {
@@ -327,7 +324,7 @@ task runContainerSAFProviderTests(type: Test) {
     description "Run only tests that verify SAF (non z/OSMF) authentication scenarios"
 
     outputs.cacheIf { false }
-    def envConfig = System.getenv("ENV_CONFIG") ? System.getenv("ENV_CONFIG") : "docker"
+    def envConfig = System.getenv("ENV_CONFIG") ? System.getenv("ENV_CONFIG") : "docker-modulith"
     systemProperty "environment.config", "-$envConfig"
 
     systemProperties System.properties
@@ -461,7 +458,6 @@ task runInfinispanJGroupStabilityTest(type: Test) {
 task runModulithInfinispanServiceTests(type: Test) {
     group "integration tests"
     description "Run APIML(modulith) with infinispan storage tests"
-    systemProperty "environment.modulith", "true"
 
     outputs.cacheIf { false }
 
@@ -529,7 +525,7 @@ task runChaoticHATests(type: Test) {
     group "Integration tests"
     description "Run Chaotic tests verifying High Availability"
 
-    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : ""
+    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : "-modulith"
     systemProperty "environment.config", targetSystem
     systemProperty "environment.zos.target", "true"
     systemProperty "environment.ha", true

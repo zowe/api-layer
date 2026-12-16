@@ -51,7 +51,6 @@ public class ApiMediationLayerStartupChecker {
 
     private static final long POOL_INTERVAL = 5;
 
-    private static final boolean IS_MODULITH_ENABLED = Boolean.parseBoolean(System.getProperty("environment.modulith"));
     private static final boolean VERIFY_SSL_CERTIFICATES = Boolean.parseBoolean(
         System.getProperty("apiml.security.ssl.verifySslCertificatesOfServices", "true")
     );
@@ -86,7 +85,6 @@ public class ApiMediationLayerStartupChecker {
     }
 
     public void waitUntilReady() {
-        log.debug("Modulith: {}", IS_MODULITH_ENABLED);
         initSsl();
         ApimlInstance.load().forEach(ApimlInstance::waitUntilReady);
     }
@@ -226,28 +224,22 @@ public class ApiMediationLayerStartupChecker {
         private List<Instance> getInstancesRegistryCheck(Instance ds) {
             var instances = new ArrayList<>(allInstances);
             instances.addAll(additionalRegistration);
-            if (IS_MODULITH_ENABLED) {
-                return instances.stream().filter(instance ->
-                    !Strings.CI.equalsAny(instance.getServiceId(),
-                        CoreService.API_CATALOG.getServiceId(),
-                        CoreService.DISCOVERY.getServiceId(),
-                        CoreService.CACHING.getServiceId()
-                    ) ||
-                    Strings.CI.equals(instance.getHostname(), ds.getHostname())
-                ).toList();
-            }
-            return instances;
+            return instances.stream().filter(instance ->
+                !Strings.CI.equalsAny(instance.getServiceId(),
+                    CoreService.API_CATALOG.getServiceId(),
+                    CoreService.DISCOVERY.getServiceId(),
+                    CoreService.CACHING.getServiceId()
+                ) ||
+                Strings.CI.equals(instance.getHostname(), ds.getHostname())
+            ).toList();
         }
 
         private List<Instance> getInstancesEurekaVersionCheck() {
-            var instances = allInstances.stream();
-            if (IS_MODULITH_ENABLED) {
-                instances = instances.filter(instance -> !Strings.CI.equalsAny(instance.getServiceId(),
-                    CoreService.API_CATALOG.getServiceId(),
-                    CoreService.GATEWAY.getServiceId(),
-                    CoreService.CACHING.getServiceId()
-                ));
-            }
+            var instances = allInstances.stream().filter(instance -> !Strings.CI.equalsAny(instance.getServiceId(),
+                CoreService.API_CATALOG.getServiceId(),
+                CoreService.GATEWAY.getServiceId(),
+                CoreService.CACHING.getServiceId()
+            ));
             instances = instances.filter(instance -> !Strings.CI.equalsAny(instance.getServiceId(),
                 CoreService.DISCOVERY.getServiceId(), // the source of version
                 ConfigReader.environmentConfiguration().getZosmfServiceConfiguration().getServiceId() // does not support the endpoint
@@ -256,13 +248,10 @@ public class ApiMediationLayerStartupChecker {
         }
 
         private List<Instance> getInstancesHealthCheck() {
-            if (IS_MODULITH_ENABLED) {
-                return allInstances.stream().filter(instance -> !Strings.CI.equalsAny(instance.getServiceId(),
-                    CoreService.API_CATALOG.getServiceId(),
-                    CoreService.CACHING.getServiceId()
-                )).toList();
-            }
-            return allInstances;
+            return allInstances.stream().filter(instance -> !Strings.CI.equalsAny(instance.getServiceId(),
+                CoreService.API_CATALOG.getServiceId(),
+                CoreService.CACHING.getServiceId()
+            )).toList();
         }
 
         private void awaitFor(Callable<Boolean> check, int durationMin) {
@@ -400,7 +389,7 @@ public class ApiMediationLayerStartupChecker {
         }
 
         boolean isAuthUp() {
-            var serviceId = IS_MODULITH_ENABLED ? CoreService.GATEWAY : CoreService.ZAAS;
+            var serviceId = CoreService.GATEWAY;
             var key = "$.components.zaas.details.auth";
             List<String> downZaasInstances = new ArrayList<>();
             for (var instance : get(serviceId)) {

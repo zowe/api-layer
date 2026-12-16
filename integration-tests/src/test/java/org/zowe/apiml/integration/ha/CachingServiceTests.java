@@ -52,8 +52,7 @@ import static org.zowe.apiml.util.config.ConfigReader.environmentConfiguration;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CachingServiceTests {
 
-    private static final boolean IS_MODULITH_ENABLED = Boolean.getBoolean("environment.modulith");
-    private static final String SERVLET_PATH = IS_MODULITH_ENABLED ? "" : "/cachingservice";
+    private static final String SERVLET_PATH = "";
 
     private static final String SERVICE = "service";
     private static final String KEY = "aCacheKey" + new Random().nextInt();
