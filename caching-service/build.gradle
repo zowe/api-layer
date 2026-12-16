@@ -58,3 +58,9 @@ test {
     // locale which is not installed everywhere.
     environment 'LC_MESSAGES', 'C'
 }
+
+tasks.withType(JavaCompile).configureEach {
+    // The Spring Boot plugin added -parameters; these modules are plain libraries now, but Spring 6.1
+    // no longer reads parameter names from the local variable table, so keep the flag.
+    options.compilerArgs.add('-parameters')
+}
