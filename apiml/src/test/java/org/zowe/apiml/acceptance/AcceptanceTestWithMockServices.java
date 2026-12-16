@@ -23,6 +23,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.zowe.apiml.gateway.ApplicationRegistry;
 import org.zowe.apiml.gateway.MockService;
 import org.zowe.apiml.gateway.MockWebSocketService;
+import org.zowe.apiml.gateway.MockWebSocketTyrusService;
 
 @AcceptanceTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -81,6 +82,19 @@ public class AcceptanceTestWithMockServices extends AcceptanceTestWithBasePath {
 
     protected MockWebSocketService.MockWsServiceBuilder mockServiceWs(String serviceId) {
         return MockWebSocketService.wsBuilder()
+            .statusChangedListener(mockService -> {
+                applicationRegistry.update(mockService);
+                updateRoutingRules();
+            })
+            .serviceId(serviceId);
+    }
+
+    /**
+     * Same as {@link #mockServiceWs(String)} but backed by a Tyrus server, which echoes binary messages through a
+     * JSR-356 endpoint and is used to verify framed binary payloads.
+     */
+    protected MockWebSocketTyrusService.MockWsTyrusServiceBuilder mockServiceWsTyrus(String serviceId) {
+        return MockWebSocketTyrusService.wsTyrusBuilder()
             .statusChangedListener(mockService -> {
                 applicationRegistry.update(mockService);
                 updateRoutingRules();

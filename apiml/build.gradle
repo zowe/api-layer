@@ -93,6 +93,7 @@ dependencies {
     testImplementation libs.reactor.test
     testImplementation libs.rest.assured
     testImplementation libs.rest.assured.web.test.client
+    testImplementation libs.java.websocket // WebSocket client used by the acceptance test
     testImplementation libs.opentelemetry.sdk.testing
     testImplementation libs.opentelemetry.sdk.extension.autoconfigure.spi
     testImplementation libs.bundles.infinispan
