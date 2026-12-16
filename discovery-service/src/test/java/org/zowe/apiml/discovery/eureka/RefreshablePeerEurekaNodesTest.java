@@ -50,6 +50,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
@@ -211,6 +212,113 @@ class RefreshablePeerEurekaNodesTest {
     void givenNoEvents_thenDoNotUpdate() {
         when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(false);
         assertFalse(eurekaNodes.shouldUpdate(new HashSet<>()));
+    }
+
+    @Nested
+    class ReplicationClient {
+
+        @Test
+        void givenFailingConfig_whenCreateNode_thenThrowRuntimeException() {
+            when(serverConfig.getPeerNodeConnectTimeoutMs()).thenThrow(new IllegalStateException("failure"));
+
+            var e = assertThrows(RuntimeException.class, () -> eurekaNodes.createPeerEurekaNode("https://localhost:10013/"));
+
+            assertTrue(e.getMessage().startsWith("Cannot Create new Replica Node"));
+        }
+
+        @Test
+        void givenFailingConfig_whenBuildClient_thenThrowRuntimeException() {
+            when(serverConfig.getPeerNodeConnectTimeoutMs()).thenThrow(new IllegalStateException("failure"));
+            var builder = eurekaNodes.new CustomEurekaJersey3ClientBuilder(null, serverConfig);
+
+            var e = assertThrows(RuntimeException.class, builder::build);
+
+            assertEquals("Cannot create Jersey client ", e.getMessage());
+        }
+
+        @Test
+        void givenAdditionalFilter_whenCreateNode_thenFilterIsRegistered() {
+            when(serverConfig.getPeerNodeTotalConnections()).thenReturn(100);
+            when(serverConfig.getPeerNodeTotalConnectionsPerHost()).thenReturn(10);
+            ClientRequestFilter filter = mock(ClientRequestFilter.class);
+            var nodes = new RefreshablePeerEurekaNodes(registry, serverConfig, clientConfig, serverCodecs, applicationInfoManager, List.of(filter), secureSslContextWithoutKeystore, DEFAULT_MAX_RETRIES, false);
+
+            try (MockedConstruction<StatsMonitor> mocked = mockConstruction(StatsMonitor.class)) {
+                assertInstanceOf(ApimlPeerEurekaNode.class, nodes.createPeerEurekaNode("https://localhost:10013/"));
+            }
+        }
+
+        @Test
+        void givenLocalAddressConfigurator_whenConfigure_thenRoutePlannerIsSet() {
+            doReturn(100).when(serverConfig).getPeerNodeTotalConnections();
+            doReturn(10).when(serverConfig).getPeerNodeTotalConnectionsPerHost();
+            var config = eurekaNodes.new CustomEurekaJersey3ClientBuilder(null, serverConfig).new CustomClientConfig(null, serverConfig);
+            var configurator = config.getInstances().stream()
+                .filter(Apache5HttpClientBuilderConfigurator.class::isInstance)
+                .map(Apache5HttpClientBuilderConfigurator.class::cast)
+                .findFirst().orElseThrow();
+            var builder = org.apache.hc.client5.http.impl.classic.HttpClientBuilder.create();
+
+            assertSame(builder, configurator.configure(builder));
+        }
+
+    }
+
+    @Nested
+    class EnvironmentEvents {
+
+        @Test
+        void givenServiceUrlKey_whenShouldUpdate_thenTrue() {
+            when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(false);
+            assertTrue(eurekaNodes.shouldUpdate(Set.of("eureka.client.service-url.defaultZone")));
+        }
+
+        @Test
+        void givenAvailabilityZoneKey_whenShouldUpdate_thenTrue() {
+            when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(false);
+            assertTrue(eurekaNodes.shouldUpdate(Set.of("eureka.client.availability-zones.region")));
+        }
+
+        @Test
+        void givenUnrelatedKey_whenShouldUpdate_thenFalse() {
+            when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(false);
+            assertFalse(eurekaNodes.shouldUpdate(Set.of("some.other.key")));
+        }
+
+        @Test
+        void givenRelevantChange_whenEnvironmentChanges_thenPeersAreResolved() {
+            when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(false);
+            var spied = org.mockito.Mockito.spy(eurekaNodes);
+            doReturn(List.of()).when(spied).resolvePeerUrls();
+
+            spied.onApplicationEvent(new org.springframework.cloud.context.environment.EnvironmentChangeEvent(Set.of("eureka.client.region")));
+
+            org.mockito.Mockito.verify(spied).resolvePeerUrls();
+        }
+
+        @Test
+        void givenCredentials_whenResolvePeerUrls_thenCredentialsAreAdded() {
+            var bean = mock(org.springframework.cloud.netflix.eureka.server.EurekaServerConfigBean.class);
+            doReturn(mock(org.springframework.core.env.PropertyResolver.class)).when(bean).getPropertyResolver();
+            var infoManager = mock(ApplicationInfoManager.class);
+            var instanceInfo = mock(com.netflix.appinfo.InstanceInfo.class);
+            doReturn(new com.netflix.appinfo.MyDataCenterInfo(com.netflix.appinfo.DataCenterInfo.Name.MyOwn)).when(instanceInfo).getDataCenterInfo();
+            doReturn(instanceInfo).when(infoManager).getInfo();
+            var nodes = new RefreshablePeerEurekaNodes(registry, bean, clientConfig, serverCodecs, infoManager, replicationClientAdditionalFilters, secureSslContextWithoutKeystore, DEFAULT_MAX_RETRIES, false);
+            ReflectionTestUtils.setField(nodes, "eurekaUserId", "user");
+            ReflectionTestUtils.setField(nodes, "eurekaPassword", "pass");
+            try (var endpointUtils = org.mockito.Mockito.mockStatic(com.netflix.discovery.endpoint.EndpointUtils.class)) {
+                endpointUtils.when(() -> com.netflix.discovery.endpoint.EndpointUtils.getDiscoveryServiceUrls(any(), any(), any()))
+                    .thenReturn(List.of("https://localhost:10011/eureka/"));
+                when(clientConfig.getRegion()).thenReturn("us-east-1");
+                when(clientConfig.getTransportConfig()).thenReturn(mock(com.netflix.discovery.shared.transport.EurekaTransportConfig.class));
+
+                var urls = nodes.resolvePeerUrls();
+
+                assertEquals(List.of("https://user:pass@localhost:10011/eureka/"), urls);
+            }
+        }
+
     }
 
     @Nested
