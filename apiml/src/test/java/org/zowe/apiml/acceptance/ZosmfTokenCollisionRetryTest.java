@@ -18,7 +18,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.CacheManager;
 import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.gateway.MockService;
@@ -64,7 +63,6 @@ class ZosmfTokenCollisionRetryTest extends AcceptanceTestWithMockServices {
     private String jwtAfterRetry;
 
     @Autowired
-    @Qualifier("cacheManager")
     private CacheManager cacheManager;
 
     /**

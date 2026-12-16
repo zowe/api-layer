@@ -31,6 +31,7 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 @AcceptanceTest
 @TestPropertySource(properties = {
     "caching.storage.mode=infinispan",
+    "caching.storage.infinispan.standalone=false",
     "caching.storage.infinispan.initialHosts=localhost[7800]",
     "infinispan.embedded.enabled=true",
     "jgroups.bind.port=7800",
