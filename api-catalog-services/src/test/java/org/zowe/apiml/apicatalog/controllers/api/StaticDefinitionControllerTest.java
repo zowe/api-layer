@@ -33,12 +33,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    StaticDefinitionControllerModulith.class,
+    StaticDefinitionController.class,
     StaticDefinitionControllerExceptionHandler.class,
     BeanConfig.class,
     CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = StaticDefinitionControllerModulith.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = StaticDefinitionController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 class StaticDefinitionControllerTest {
 
     private static final String STATIC_DEF_GENERATE_ENDPOINT = "/apicatalog/api/v1/static-api/generate";

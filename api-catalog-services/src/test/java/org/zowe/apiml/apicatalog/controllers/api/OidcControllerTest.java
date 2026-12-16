@@ -29,15 +29,15 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@WebFluxTest(controllers = OidcControllerModulith.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
-@ContextConfiguration(classes = OidcControllerModulith.class)
+@WebFluxTest(controllers = OidcController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@ContextConfiguration(classes = OidcController.class)
 class OidcControllerTest {
 
     @Autowired
     private WebTestClient webTestClient;
 
     @Autowired
-    private OidcControllerModulith oidcController;
+    private OidcController oidcController;
 
     @Nested
     class OidcProviders {

@@ -31,12 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    ServicesControllerModulith.class,
+    ServicesController.class,
     ApiCatalogControllerExceptionHandler.class,
     BeanConfig.class,
     CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = ServicesControllerModulith.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = ServicesController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ServicesControllerContainerRetrievalTest {
 

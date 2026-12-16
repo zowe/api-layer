@@ -63,9 +63,9 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doReturn;
 import static org.zowe.apiml.constants.EurekaMetadataDefinition.CATALOG_ID;
 
-@WebFluxTest(controllers = ServicesControllerModulith.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = ServicesController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 @ContextConfiguration(classes = {
-    ServicesControllerModulith.class,
+    ServicesController.class,
     ApiCatalogControllerExceptionHandler.class,
     ContainerService.class,
     DefaultExceptionHandler.class,

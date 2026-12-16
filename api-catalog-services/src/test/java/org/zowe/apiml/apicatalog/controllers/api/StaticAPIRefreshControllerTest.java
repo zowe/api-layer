@@ -35,14 +35,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    StaticAPIRefreshControllerModulith.class,
-    StaticDefinitionControllerModulith.class,
+    StaticAPIRefreshController.class,
+    StaticDefinitionController.class,
     StaticAPIRefreshControllerExceptionHandler.class,
     StaticDefinitionControllerExceptionHandler.class,
     BeanConfig.class,
     CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = {StaticAPIRefreshControllerModulith.class, StaticDefinitionControllerModulith.class}, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = {StaticAPIRefreshController.class, StaticDefinitionController.class}, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 class StaticAPIRefreshControllerTest {
 
     private static final String API_REFRESH_ENDPOINT = "/apicatalog/api/v1/static-api/refresh";
