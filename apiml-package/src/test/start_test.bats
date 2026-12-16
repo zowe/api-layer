@@ -543,3 +543,172 @@ assert_catalog_settings() {
     [ "${onlyDebugToFile}" = "false" ]
     [ "${loggersLevel}" = "-Dlogging.level.org.zowe.apiml.security.HttpsFactory=TRACE -Dlogging.level.org.zowe.apiml.security.HttpsFactory=ERROR -Dlogging.level.org.apache.http=INFO " ]
 }
+
+@test "apiml-start: Discovery mappings use the legacy Discovery component settings" {
+    capture_mapping_arguments \
+        ZWE_components_discovery_apiml_discovery_serviceIdPrefixReplacer=component-replacer \
+        ZWE_components_discovery_apiml_security_domains_onlyWarn=true \
+        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=true \
+        ZWE_components_discovery_port=17553
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer component-replacer
+    assert_mapping_argument apiml.security.domains.onlyWarn true
+    assert_mapping_argument apiml.security.domains.portValidationDisabled true
+    assert_mapping_argument apiml.internal-discovery.port 17553
+}
+
+@test "apiml-start: Discovery mappings fall back to APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_discovery_serviceIdPrefixReplacer=config-replacer \
+        ZWE_configs_apiml_security_domains_onlyWarn=true \
+        ZWE_configs_apiml_security_domains_portValidationDisabled=true \
+        ZWE_configs_internal_discovery_port=18553
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer config-replacer
+    assert_mapping_argument apiml.security.domains.onlyWarn true
+    assert_mapping_argument apiml.security.domains.portValidationDisabled true
+    assert_mapping_argument apiml.internal-discovery.port 18553
+}
+
+@test "apiml-start: Discovery component mappings override APIML settings including explicit false" {
+    capture_mapping_arguments \
+        ZWE_components_discovery_apiml_discovery_serviceIdPrefixReplacer=component-replacer \
+        ZWE_components_discovery_apiml_security_domains_onlyWarn=false \
+        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=false \
+        ZWE_components_discovery_port=19553 \
+        ZWE_configs_apiml_discovery_serviceIdPrefixReplacer=config-replacer \
+        ZWE_configs_apiml_security_domains_onlyWarn=true \
+        ZWE_configs_apiml_security_domains_portValidationDisabled=true \
+        ZWE_configs_internal_discovery_port=28553
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer component-replacer
+    assert_mapping_argument apiml.security.domains.onlyWarn false
+    assert_mapping_argument apiml.security.domains.portValidationDisabled false
+    assert_mapping_argument apiml.internal-discovery.port 19553
+}
+
+@test "apiml-start: Discovery mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer ''
+    assert_mapping_argument apiml.security.domains.onlyWarn false
+    assert_mapping_argument apiml.security.domains.portValidationDisabled false
+    assert_mapping_argument apiml.internal-discovery.port 7553
+}
+
+@test "apiml-start: Caching mappings use the legacy Caching Service component settings" {
+    capture_mapping_arguments \
+        ZWE_components_caching_service_storage_evictionStrategy=evict \
+        ZWE_components_caching_service_storage_infinispan_initialHosts=localhost[7099] \
+        ZWE_components_caching_service_storage_infinispan_standalone=true \
+        ZWE_components_caching_service_storage_mode=infinispan \
+        ZWE_components_caching_service_storage_size=101 \
+        ZWE_components_caching_service_storage_maxQueryKeys=12 \
+        ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs=99 \
+        ZWE_components_caching_service_storage_infinispan_numSegments=64 \
+        ZWE_components_caching_service_storage_infinispan_revocationStore_maxCount=1000 \
+        ZWE_components_caching_service_storage_infinispan_revocationStore_sizeWarningThreshold=500
+    assert_mapping_argument caching.storage.evictionStrategy evict
+    assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7099]'
+    assert_mapping_argument caching.storage.infinispan.standalone true
+    assert_mapping_argument caching.storage.mode infinispan
+    assert_mapping_argument caching.storage.size 101
+    assert_mapping_argument caching.storage.maxQueryKeys 12
+    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 99
+    assert_mapping_argument caching.storage.infinispan.numSegments 64
+    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 1000
+    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 500
+}
+
+@test "apiml-start: Caching mappings fall back to APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_storage_evictionStrategy=remove \
+        ZWE_configs_storage_infinispan_initialHosts=localhost[7100] \
+        ZWE_configs_storage_infinispan_standalone=true \
+        ZWE_configs_storage_mode=infinispan \
+        ZWE_configs_storage_size=202 \
+        ZWE_configs_storage_maxQueryKeys=24 \
+        ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs=199 \
+        ZWE_configs_storage_infinispan_numSegments=128 \
+        ZWE_configs_storage_infinispan_revocationStore_maxCount=2000 \
+        ZWE_configs_storage_infinispan_revocationStore_sizeWarningThreshold=1000
+    assert_mapping_argument caching.storage.evictionStrategy remove
+    assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7100]'
+    assert_mapping_argument caching.storage.infinispan.standalone true
+    assert_mapping_argument caching.storage.mode infinispan
+    assert_mapping_argument caching.storage.size 202
+    assert_mapping_argument caching.storage.maxQueryKeys 24
+    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 199
+    assert_mapping_argument caching.storage.infinispan.numSegments 128
+    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 2000
+    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 1000
+}
+
+@test "apiml-start: Caching component mappings override APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_caching_service_storage_size=101 \
+        ZWE_configs_storage_size=202 \
+        ZWE_components_caching_service_storage_infinispan_standalone=false \
+        ZWE_configs_storage_infinispan_standalone=true
+    assert_mapping_argument caching.storage.size 101
+    assert_mapping_argument caching.storage.infinispan.standalone false
+}
+
+@test "apiml-start: JGroups mappings use the legacy Caching Service component settings" {
+    capture_mapping_arguments \
+        ZWE_components_caching_service_storage_infinispan_jgroups_host=10.0.0.1 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_port=7700 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port=7701 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout=6000 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled=true
+    assert_mapping_argument jgroups.bind.address 10.0.0.1
+    assert_mapping_argument jgroups.bind.port 7700
+    assert_mapping_argument jgroups.keyExchange.port 7701
+    assert_mapping_argument jgroups.keyExchange.socketTimeout 6000
+    assert_mapping_argument jgroups.tcp.diag.enabled true
+}
+
+@test "apiml-start: JGroups mappings fall back to APIML settings and defaults" {
+    capture_mapping_arguments \
+        ZWE_configs_storage_infinispan_jgroups_host=10.0.0.2 \
+        ZWE_configs_storage_infinispan_jgroups_port=7800 \
+        ZWE_configs_storage_infinispan_jgroups_keyExchange_port=7801 \
+        ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout=7000 \
+        ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled=true
+    assert_mapping_argument jgroups.bind.address 10.0.0.2
+    assert_mapping_argument jgroups.bind.port 7800
+    assert_mapping_argument jgroups.keyExchange.port 7801
+    assert_mapping_argument jgroups.keyExchange.socketTimeout 7000
+    assert_mapping_argument jgroups.tcp.diag.enabled true
+}
+
+@test "apiml-start: Caching storage mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument caching.storage.evictionStrategy reject
+    assert_mapping_argument caching.storage.infinispan.initialHosts ''
+    assert_mapping_argument caching.storage.infinispan.standalone false
+    assert_mapping_argument caching.storage.mode infinispan
+    assert_mapping_argument caching.storage.size 10000
+    assert_mapping_argument caching.storage.maxQueryKeys 66
+    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 360
+    assert_mapping_argument caching.storage.infinispan.numSegments 256
+    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 100000
+    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 50000
+    assert_mapping_argument jgroups.bind.address localhost
+    assert_mapping_argument jgroups.bind.port 7600
+    assert_mapping_argument jgroups.keyExchange.port 7601
+    assert_mapping_argument jgroups.keyExchange.socketTimeout 5000
+    assert_mapping_argument jgroups.tcp.diag.enabled false
+}
+
+@test "apiml-start: Virtual threads use the legacy Caching Service component setting" {
+    capture_mapping_arguments ZWE_components_caching_service_storage_infinispan_useVirtualThreads=true
+    assert_mapping_argument org.infinispan.threads.virtual true
+    assert_mapping_argument jgroups.thread.virtual true
+}
+
+@test "apiml-start: Virtual threads fall back to the APIML setting and default to false" {
+    capture_mapping_arguments ZWE_configs_storage_infinispan_useVirtualThreads=true
+    assert_mapping_argument org.infinispan.threads.virtual true
+    assert_mapping_argument jgroups.thread.virtual true
+
+    capture_mapping_arguments
+    assert_mapping_argument org.infinispan.threads.virtual false
+    assert_mapping_argument jgroups.thread.virtual false
+}

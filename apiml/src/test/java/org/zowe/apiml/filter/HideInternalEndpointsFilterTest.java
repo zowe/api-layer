@@ -43,13 +43,13 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class HideEurekaFilterTest {
+public class HideInternalEndpointsFilterTest {
 
     @Mock private MessageService messageService;
 
     @Mock private FilterChain chain;
 
-    private HideEurekaFilter filter;
+    private HideInternalEndpointsFilter filter;
 
     @BeforeEach
     void setUp() throws IOException, ServletException {
@@ -63,7 +63,7 @@ public class HideEurekaFilterTest {
 
         lenient().doNothing().when(chain).doFilter(any(), any());
 
-        filter = new HideEurekaFilter(messageService);
+        filter = new HideInternalEndpointsFilter(messageService);
         ReflectionTestUtils.setField(filter, "externalPort", 10010);
     }
 
@@ -75,6 +75,22 @@ public class HideEurekaFilterTest {
             var request = new MockHttpServletRequest();
             request.setServerPort(10010);
             request.setRequestURI("/eureka");
+
+            var response = new MockHttpServletResponse();
+
+            filter.doFilter(request, response, chain);
+
+            assertEquals(APPLICATION_JSON, response.getHeader(CONTENT_TYPE));
+            assertTrue(response.getContentAsString() != null && response.getContentAsString().contains(""));
+            assertEquals(404, response.getStatus());
+            verify(chain, never()).doFilter(request, response);
+        }
+
+        @Test
+        void whenFilterWithDiscoveryPath_thenBlock() throws IOException, ServletException {
+            var request = new MockHttpServletRequest();
+            request.setServerPort(10010);
+            request.setRequestURI("/discovery/api/v1/staticApi");
 
             var response = new MockHttpServletResponse();
 
