@@ -10,26 +10,164 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpCookie;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.security.common.token.X509AuthenticationToken;
+import org.zowe.apiml.security.common.util.X509Util;
 import reactor.core.publisher.Mono;
 
-import java.util.Collections;
+import javax.naming.InvalidNameException;
+import javax.naming.ldap.LdapName;
+import java.net.InetSocketAddress;
+import java.security.Principal;
+import java.security.cert.X509Certificate;
+import java.util.Locale;
 
+/**
+ * Resolves the caller the rate limiter accounts a request to.
+ * <p>
+ * An authenticated request is keyed by the validated identity the reactive security context carries
+ * - the principal written by {@code BasicAuthFilter}, {@code TokenAuthFilter}, the X.509 filter or
+ * any other Spring Security authentication that ran on the exchange. Raw cookie values, token
+ * claims and client-supplied headers are never used as a key, so a caller cannot select or reset
+ * another identity's bucket by changing the credentials it presents.
+ * <p>
+ * A request without a validated identity is keyed by the client IP address, which the rate limiter
+ * counts into the per-IP and the aggregate unauthenticated bucket. The client IP is the direct peer
+ * address; the leftmost {@code X-Forwarded-For} entry is used only when the peer matches the
+ * configured trusted proxy pattern ({@code apiml.security.forwardHeader.trustedProxies}), so a
+ * client cannot choose its own bucket by forging the header.
+ */
 @Component
 public class KeyResolver implements org.springframework.cloud.gateway.filter.ratelimit.KeyResolver {
 
-    @Value("${apiml.gateway.cookieNameForRateLimit:apimlAuthenticationToken}")
-    private String cookieName;
+    static final String AUTHENTICATED_PREFIX = "user:";
+    static final String UNAUTHENTICATED_PREFIX = "ip:";
+    static final String UNKNOWN_CLIENT = "unknown";
+    static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
+
+    /**
+     * Key of a request whose client address cannot be determined (or whose resolution produced no key).
+     */
+    public static final String UNKNOWN_CLIENT_KEY = UNAUTHENTICATED_PREFIX + UNKNOWN_CLIENT;
+
+    /**
+     * Pattern of trusted proxies, the same property the forwarded-header validation uses. An empty
+     * value means no proxy is trusted and the direct peer address is always the client address.
+     */
+    @Value("${apiml.security.forwardHeader.trustedProxies:}")
+    String trustedProxies = "";
 
     @Override
-    public Mono<String> resolve(org.springframework.web.server.ServerWebExchange exchange) {
-        return Mono.just(exchange.getRequest().getCookies().getOrDefault(cookieName, Collections.emptyList())
-            .stream()
-            .findFirst()
-            .map(HttpCookie::getValue)
-            .orElse("")
-        );
+    public Mono<String> resolve(ServerWebExchange exchange) {
+        return ReactiveSecurityContextHolder.getContext()
+            .map(SecurityContext::getAuthentication)
+            .filter(KeyResolver::isVerifiedIdentity)
+            .mapNotNull(KeyResolver::identityOf)
+            .map(KeyResolver::normalizeIdentity)
+            .map(KeyResolver::authenticatedKey)
+            .switchIfEmpty(Mono.fromSupplier(() -> this.unauthenticatedKey(exchange)));
     }
+
+    /**
+     * @param key key produced by this resolver or by the filter fallback
+     * @return {@code true} when the key stands for a request without a resolved identity
+     */
+    public static boolean isUnauthenticatedKey(String key) {
+        return (key != null) && key.startsWith(UNAUTHENTICATED_PREFIX);
+    }
+
+    private static boolean isVerifiedIdentity(Authentication authentication) {
+        return (authentication != null)
+            && authentication.isAuthenticated()
+            && !(authentication instanceof AnonymousAuthenticationToken);
+    }
+
+    /**
+     * Extracts the validated identity of an authentication. The principal of a token/basic
+     * authentication is the user ID returned by the authentication service; an X.509 authentication
+     * carries the client certificate and the identity is its subject common name.
+     *
+     * @param authentication verified authentication of the exchange
+     * @return the identity or {@code null} when the authentication does not carry one
+     */
+    static String identityOf(Authentication authentication) {
+        if (authentication instanceof X509AuthenticationToken) {
+            return certificateIdentity(authentication);
+        }
+        Object principal = authentication.getPrincipal();
+        if (principal instanceof X509Util.X509Principal x509Principal) {
+            return x509Principal.getUsername();
+        }
+        if (principal instanceof UserDetails userDetails) {
+            return userDetails.getUsername();
+        }
+        if (principal instanceof Principal namedPrincipal) {
+            return namedPrincipal.getName();
+        }
+        return authentication.getName();
+    }
+
+    /**
+     * Normalizes an identity before it becomes part of a bucket key. User IDs are case-insensitive
+     * on z/OS, so two representations of one identity must share the allowance.
+     *
+     * @param identity validated identity of the caller
+     * @return normalized identity or {@code null} when there is nothing to normalize
+     */
+    static String normalizeIdentity(String identity) {
+        if (StringUtils.isBlank(identity)) {
+            return null;
+        }
+        return identity.trim().toUpperCase(Locale.ROOT);
+    }
+
+    static String authenticatedKey(String normalizedIdentity) {
+        return AUTHENTICATED_PREFIX + normalizedIdentity;
+    }
+
+    String unauthenticatedKey(ServerWebExchange exchange) {
+        return UNAUTHENTICATED_PREFIX + clientIp(exchange);
+    }
+
+    String clientIp(ServerWebExchange exchange) {
+        InetSocketAddress remoteAddress = exchange.getRequest().getRemoteAddress();
+        String peer = (remoteAddress == null) ? null : remoteAddress.getHostString();
+        if (StringUtils.isBlank(peer)) {
+            return UNKNOWN_CLIENT;
+        }
+        if (isTrustedProxy(peer)) {
+            String forwardedFor = exchange.getRequest().getHeaders().getFirst(FORWARDED_FOR_HEADER);
+            if (StringUtils.isNotBlank(forwardedFor)) {
+                String client = forwardedFor.split(",")[0].trim();
+                if (!client.isEmpty()) {
+                    return client;
+                }
+            }
+        }
+        return peer;
+    }
+
+    boolean isTrustedProxy(String host) {
+        return StringUtils.isNotBlank(trustedProxies) && host.matches(trustedProxies);
+    }
+
+    private static String certificateIdentity(Authentication authentication) {
+        if (!(authentication.getCredentials() instanceof X509Certificate[] certificates) || (certificates.length == 0)) {
+            return null;
+        }
+        try {
+            return X509FilterFactory.getCommonName(new LdapName(certificates[0].getSubjectX500Principal().getName()));
+        } catch (InvalidNameException e) {
+            return null;
+        }
+    }
+
 }

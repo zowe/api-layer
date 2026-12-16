@@ -81,6 +81,21 @@
                             "description": "Sets the time interval (in minutes) at which new requests (or tokens) are added.",
                             "default": 1
                         },
+                        "rateLimiterAnonymousCapacity": {
+                            "type": "integer",
+                            "description": "Defines the total number of requests without a validated identity that can be allowed at one time across the gateway.",
+                            "default": 100
+                        },
+                        "rateLimiterAnonymousTokens": {
+                            "type": "integer",
+                            "description": "Defines the number of requests without a validated identity that are added to the aggregate allowance at regular intervals.",
+                            "default": 100
+                        },
+                        "rateLimiterAnonymousRefillDuration": {
+                            "type": "integer",
+                            "description": "Sets the time interval (in minutes) at which new requests (or tokens) are added to the aggregate allowance for requests without a validated identity.",
+                            "default": 1
+                        },
                         "servicesToLimitRequestRate": {
                             "type": "array",
                             "description": "Array of services which the rate limiter will be applied to.",

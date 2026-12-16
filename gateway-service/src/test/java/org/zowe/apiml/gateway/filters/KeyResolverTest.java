@@ -12,56 +12,247 @@ package org.zowe.apiml.gateway.filters;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpCookie;
-import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.security.common.token.TokenAuthentication;
+import org.zowe.apiml.security.common.token.X509AuthenticationToken;
+import org.zowe.apiml.security.common.util.JWTTestUtils;
+import org.zowe.apiml.security.common.util.X509Util;
+import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
+import javax.security.auth.x500.X500Principal;
+import java.net.InetSocketAddress;
+import java.security.cert.X509Certificate;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class KeyResolverTest {
 
-    @Mock private ServerHttpRequest request;
+    private static final String CLIENT_IP = "198.51.100.9";
+    private static final String COOKIE_NAME = "apimlAuthenticationToken";
 
     private KeyResolver keyResolver;
-    private ServerWebExchange exchange;
 
     @BeforeEach
     void setUp() {
         keyResolver = new KeyResolver();
-        exchange = mock(ServerWebExchange.class);
-        ReflectionTestUtils.setField(keyResolver, "cookieName", "apimlAuthenticationToken");
+        ReflectionTestUtils.setField(keyResolver, "trustedProxies", "");
+    }
+
+    private ServerWebExchange exchange(String path, String remoteIp) {
+        MockServerHttpRequest.BaseBuilder<?> request = MockServerHttpRequest.get(path);
+        if (remoteIp != null) {
+            request.remoteAddress(new InetSocketAddress(remoteIp, 45678));
+        }
+        return MockServerWebExchange.from(request.build());
+    }
+
+    private String resolve(ServerWebExchange exchange, Authentication authentication) {
+        SecurityContext context = new SecurityContextImpl(authentication);
+        return keyResolver.resolve(exchange)
+            .contextWrite(ReactiveSecurityContextHolder.withSecurityContext(Mono.just(context)))
+            .block();
+    }
+
+    private static TokenAuthentication tokenAuthentication(String userId, String jwt) {
+        return TokenAuthentication.createAuthenticated(userId, jwt, TokenAuthentication.Type.JWT);
+    }
+
+    private static X509Certificate certificate(String subject) {
+        X509Certificate certificate = mock(X509Certificate.class);
+        when(certificate.getSubjectX500Principal()).thenReturn(new X500Principal(subject));
+        return certificate;
+    }
+
+    private static X509AuthenticationToken x509Authentication(String subject) {
+        X509AuthenticationToken authentication = new X509AuthenticationToken(
+            AuthorityUtils.createAuthorityList("TRUSTED_CERTIFICATE"),
+            new X509Certificate[]{certificate(subject)}
+        );
+        authentication.setAuthenticated(true);
+        return authentication;
     }
 
     @Test
-    void resolve_shouldReturnCookieValue_whenCookieIsPresent() {
-        HttpCookie cookie = new HttpCookie("apimlAuthenticationToken", "testToken");
-        when(exchange.getRequest()).thenReturn(request);
-        var cookies = new LinkedMultiValueMap<String, HttpCookie>();
-        cookies.add("apimlAuthenticationToken", cookie);
-        when(request.getCookies()).thenReturn(cookies);
+    void givenValidatedTokenAuthentication_whenResolve_thenKeyIsNormalizedIdentity() {
+        String key = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
 
-        StepVerifier.create(keyResolver.resolve(exchange))
-            .assertNext(result -> assertEquals("testToken", result))
-            .verifyComplete();
+        assertEquals("user:USER", key);
     }
 
     @Test
-    void resolve_shouldReturnNull_whenCookieIsNotPresent() {
-        when(exchange.getRequest()).thenReturn(request);
-        when(request.getCookies()).thenReturn(new LinkedMultiValueMap<>());
+    void givenBasicAuthentication_whenResolve_thenKeyMatchesTokenAuthenticationOfSameIdentity() {
+        String tokenKey = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
+        String basicKey = resolve(exchange("/service/api", CLIENT_IP),
+            UsernamePasswordAuthenticationToken.authenticated("user", "secret", List.of()));
 
-        StepVerifier.create(keyResolver.resolve(exchange))
-            .assertNext(result -> assertEquals("", result))
-            .verifyComplete();
+        assertEquals(tokenKey, basicKey, "A mixture of methods resolving to one identity must share the allowance");
     }
+
+    @Test
+    void givenRenewedTokenOfSameIdentity_whenResolve_thenKeyDoesNotChange() {
+        String firstTokenKey = resolve(exchange("/service/api", CLIENT_IP),
+            tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
+        String renewedTokenKey = resolve(exchange("/service/api", CLIENT_IP),
+            tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
+
+        assertEquals(firstTokenKey, renewedTokenKey, "A newly issued token must not reset the allowance");
+    }
+
+    @Test
+    void givenClientCertificateOfSameIdentity_whenResolve_thenKeyMatchesTokenAuthenticationOfSameIdentity() {
+        String tokenKey = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("USER", JWTTestUtils.createDummyAPIMLToken("USER")));
+        String certificateKey = resolve(exchange("/service/api", CLIENT_IP), x509Authentication("CN=user, OU=Security, O=Zowe, C=US"));
+
+        assertEquals(tokenKey, certificateKey, "A client certificate resolving to one identity must share the allowance");
+    }
+
+    @Test
+    void givenX509Principal_whenResolve_thenKeyIsItsUsername() {
+        X509Util.X509Principal principal = new X509Util.X509Principal(certificate("CN=user, OU=Security"), "user");
+
+        String key = resolve(exchange("/service/api", CLIENT_IP),
+            UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
+
+        assertEquals("user:USER", key);
+    }
+
+    @Test
+    void givenTwoDistinctIdentities_whenResolve_thenKeysDiffer() {
+        String firstKey = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
+        String secondKey = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("other", JWTTestUtils.createDummyAPIMLToken("other")));
+
+        assertNotEquals(firstKey, secondKey);
+    }
+
+    @Test
+    void givenEquivalentRepresentationsOfOneIdentity_whenResolve_thenKeysAreNormalizedToTheSameValue() {
+        String lowerCase = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
+        String padded = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication(" USER ", JWTTestUtils.createDummyAPIMLToken("USER")));
+
+        assertEquals("user:USER", lowerCase);
+        assertEquals(lowerCase, padded);
+    }
+
+    @Test
+    void givenUnverifiedCookie_whenResolve_thenCookieValueCannotSelectABucket() {
+        LinkedMultiValueMap<String, HttpCookie> cookies = new LinkedMultiValueMap<>();
+        cookies.put(COOKIE_NAME, List.of(new HttpCookie(COOKIE_NAME, "anotherIdentityToken")));
+        MockServerHttpRequest request = MockServerHttpRequest.get("/service/api")
+            .cookies(cookies)
+            .remoteAddress(new InetSocketAddress(CLIENT_IP, 45678))
+            .build();
+
+        String key = keyResolver.resolve(MockServerWebExchange.from(request)).block();
+
+        assertEquals("ip:" + CLIENT_IP, key);
+        assertFalse(key.contains("anotherIdentityToken"));
+    }
+
+    @Test
+    void givenClientSuppliedIdentityHeaders_whenResolve_thenHeadersCannotSelectABucket() {
+        ServerWebExchange exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/service/api")
+                .header("X-Forwarded-User", "admin")
+                .header("X-Remote-User", "admin")
+                .header("X-User", "admin")
+                .header("X-Caller", "admin")
+                .remoteAddress(new InetSocketAddress(CLIENT_IP, 45678))
+                .build()
+        );
+
+        String key = keyResolver.resolve(exchange).block();
+
+        assertEquals("ip:" + CLIENT_IP, key);
+    }
+
+    @Test
+    void givenVerifiedAuthentication_whenResolve_thenOnlyTheValidatedIdentityIsUsed() {
+        String validated = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
+
+        assertTrue(validated.equals("user:USER"));
+        assertFalse(validated.contains("eyJ"), "The token itself must never become the key: " + validated);
+    }
+
+    @Test
+    void givenAnonymousAuthentication_whenResolve_thenKeyIsClientIp() {
+        Authentication anonymous = new AnonymousAuthenticationToken("key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
+
+        String key = resolve(exchange("/service/api", CLIENT_IP), anonymous);
+
+        assertEquals("ip:" + CLIENT_IP, key);
+    }
+
+    @Test
+    void givenNotAuthenticatedAuthentication_whenResolve_thenKeyIsClientIp() {
+        Authentication unauthenticated = new UsernamePasswordAuthenticationToken("user", "secret");
+
+        String key = resolve(exchange("/service/api", CLIENT_IP), unauthenticated);
+
+        assertEquals("ip:" + CLIENT_IP, key);
+    }
+
+    @Test
+    void givenTrustedProxy_whenResolve_thenForwardedClientAddressIsUsed() {
+        ReflectionTestUtils.setField(keyResolver, "trustedProxies", "10\\.0\\.0\\..*");
+        ServerWebExchange exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/service/api")
+                .header(KeyResolver.FORWARDED_FOR_HEADER, "203.0.113.7, 10.0.0.5")
+                .remoteAddress(new InetSocketAddress("10.0.0.5", 45678))
+                .build()
+        );
+
+        String key = keyResolver.resolve(exchange).block();
+
+        assertEquals("ip:203.0.113.7", key);
+    }
+
+    @Test
+    void givenUntrustedPeer_whenResolve_thenForgedForwardedAddressIsIgnored() {
+        ReflectionTestUtils.setField(keyResolver, "trustedProxies", "10\\.0\\.0\\..*");
+        ServerWebExchange exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get("/service/api")
+                .header(KeyResolver.FORWARDED_FOR_HEADER, "203.0.113.7")
+                .remoteAddress(new InetSocketAddress("198.51.100.9", 45678))
+                .build()
+        );
+
+        String key = keyResolver.resolve(exchange).block();
+
+        assertEquals("ip:198.51.100.9", key);
+    }
+
+    @Test
+    void givenNoClientAddress_whenResolve_thenUnknownClientKeyIsUsed() {
+        StepVerifier.create(keyResolver.resolve(exchange("/service/api", null)))
+            .assertNext(key -> assertEquals(KeyResolver.UNKNOWN_CLIENT_KEY, key))
+            .verifyComplete();
+
+        assertTrue(KeyResolver.isUnauthenticatedKey(KeyResolver.UNKNOWN_CLIENT_KEY));
+    }
+
+    @Test
+    void givenKeys_whenClassified_thenOnlyTheUnauthenticatedKeyIsReportedAsAnonymous() {
+        assertFalse(KeyResolver.isUnauthenticatedKey("user:USER"));
+        assertTrue(KeyResolver.isUnauthenticatedKey("ip:198.51.100.9"));
+    }
+
 }
-

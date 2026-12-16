@@ -16,6 +16,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
+import org.springframework.cloud.gateway.filter.ratelimit.RateLimiter;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Component;
@@ -77,14 +78,17 @@ public class InMemoryRateLimiterFilterFactory extends AbstractGatewayFilterFacto
                 rateLimiter.configure(serviceId, config.getCapacity(), config.getTokens(), config.getRefillDuration());
             }
 
-            return keyResolver.resolve(exchange).flatMap(key -> {
-                if ((key == null) || key.isEmpty()) {
-                    return chain.filter(exchange);
-                }
-                return rateLimiter.isAllowed(serviceId, key).flatMap(response ->
-                    response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, key)
-                );
-            });
+            return keyResolver.resolve(exchange)
+                .defaultIfEmpty(KeyResolver.UNKNOWN_CLIENT_KEY)
+                .map(resolvedKey -> ((resolvedKey == null) || resolvedKey.isBlank()) ? KeyResolver.UNKNOWN_CLIENT_KEY : resolvedKey)
+                .flatMap(key -> {
+                    Mono<RateLimiter.Response> decision = KeyResolver.isUnauthenticatedKey(key)
+                        ? rateLimiter.isAllowedAnonymous(serviceId, key)
+                        : rateLimiter.isAllowed(serviceId, key);
+                    return decision.flatMap(response ->
+                        response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, key)
+                    );
+                });
         };
     }
 

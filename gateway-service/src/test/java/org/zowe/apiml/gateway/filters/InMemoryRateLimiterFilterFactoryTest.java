@@ -182,16 +182,61 @@ class InMemoryRateLimiterFilterFactoryTest {
         }
 
         @Test
-        void givenRequestWithoutCallerKey_whenRequestArrives_thenRequestIsForwardedWithoutLimiting() {
+        void givenRequestWithoutCallerKey_whenRequestArrives_thenAnonymousPolicyIsApplied() {
             var exchange = exchange("/serviceA/api");
             when(keyResolver.resolve(exchange)).thenReturn(Mono.just(""));
+            when(rateLimiter.isAllowedAnonymous(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
 
             StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
                 .expectComplete()
                 .verify();
 
             verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, times(1)).isAllowedAnonymous(SERVICE_ID, KeyResolver.UNKNOWN_CLIENT_KEY);
             verify(rateLimiter, never()).isAllowed(anyString(), anyString());
+        }
+
+        @Test
+        void givenRequestWithoutResolvedKeyAtAll_whenRequestArrives_thenAnonymousPolicyIsApplied() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.empty());
+            when(rateLimiter.isAllowedAnonymous(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, times(1)).isAllowedAnonymous(SERVICE_ID, KeyResolver.UNKNOWN_CLIENT_KEY);
+        }
+
+        @Test
+        void givenUnauthenticatedRequest_whenRequestArrives_thenPerIpAndAggregateBucketsAreConsumed() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just("ip:198.51.100.9"));
+            when(rateLimiter.isAllowedAnonymous(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, times(1)).isAllowedAnonymous(SERVICE_ID, "ip:198.51.100.9");
+            verify(rateLimiter, never()).isAllowed(anyString(), anyString());
+        }
+
+        @Test
+        void givenAuthenticatedRequest_whenRequestArrives_thenOnlyTheIdentityBucketIsConsumed() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange)).thenReturn(Mono.just("user:USER"));
+            when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(rateLimiter, times(1)).isAllowed(SERVICE_ID, "user:USER");
+            verify(rateLimiter, never()).isAllowedAnonymous(anyString(), anyString());
         }
 
         @Test
