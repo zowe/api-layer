@@ -76,7 +76,7 @@ import static org.zowe.apiml.constants.EurekaMetadataDefinition.CATALOG_ID;
 })
 class ServicesControllerTests {
 
-    private final String pathToContainers = "/apicatalog/containers";
+    private final String pathToContainers = "/apicatalog/api/v1/containers";
 
     @Autowired
     private WebTestClient webTestClient;
@@ -274,7 +274,7 @@ class ServicesControllerTests {
         void thenReturnNotFound() {
             given(discoveryClient.getServices()).willReturn(Collections.emptyList());
 
-            String pathToServices = "/apicatalog/services";
+            String pathToServices = "/apicatalog/api/v1/services";
             webTestClient.get().uri(pathToServices + "/" + serviceId).exchange()
                 .expectStatus().isNotFound();
         }

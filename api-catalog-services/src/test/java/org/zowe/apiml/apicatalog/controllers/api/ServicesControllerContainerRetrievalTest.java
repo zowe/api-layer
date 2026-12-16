@@ -57,7 +57,7 @@ class ServicesControllerContainerRetrievalTest {
 
     @Test
     void getContainers() {
-        webTestClient.get().uri("/apicatalog/containers").exchange()
+        webTestClient.get().uri("/apicatalog/api/v1/containers").exchange()
             .expectStatus().is5xxServerError()
             .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC104E')].messageContent")
                 .value(List.class, contents -> assertThat(contents).contains("Could not retrieve container statuses, java.lang.NullPointerException"));

@@ -57,7 +57,7 @@ class ApiDocControllerApiDocNotFoundTest {
 
     @Test
     void getApiDocAndFailThenThrowApiDocNotFoundException() {
-        webTestClient.get().uri("/apicatalog/apidoc/service2/v1").exchange()
+        webTestClient.get().uri("/apicatalog/api/v1/apidoc/service2/v1").exchange()
             .expectStatus().isNotFound()
             .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC103E')].messageContent")
                 .value(List.class, contents -> assertThat(contents).contains("API Documentation not retrieved, Really bad stuff happened"));

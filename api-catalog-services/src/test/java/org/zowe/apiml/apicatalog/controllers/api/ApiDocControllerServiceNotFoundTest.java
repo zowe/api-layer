@@ -54,7 +54,7 @@ class ApiDocControllerServiceNotFoundTest {
 
     @Test
     void getApiDocForServiceDown() {
-        webTestClient.get().uri("/apicatalog/apidoc/service1/v1").exchange()
+        webTestClient.get().uri("/apicatalog/api/v1/apidoc/service1/v1").exchange()
             .expectStatus().isNotFound()
             .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC706E')].messageContent")
                 .value(List.class, contents -> assertThat(contents).contains("Service not located, API Documentation not retrieved, The service is running."));

@@ -621,7 +621,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             headers.set(AUTHORIZATION, "Bearer " + token);
             HttpEntity<Void> requestEntity = new HttpEntity<>(headers);
             ResponseEntity<Void> responseEntity = ResponseEntity.ok().build();
-            when(restTemplate.exchange("http://localhost:0/zaas/api/v1/auth/invalidate",
+            when(restTemplate.exchange("http://localhost:0/gateway/api/v1/auth/invalidate",
                 DELETE,
                 requestEntity,
                 Void.class)).thenReturn(responseEntity);
@@ -874,12 +874,12 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             authService.distributeInvalidate(instanceInfo.getInstanceId());
 
             verify(restTemplate, times(1))
-                .exchange(EurekaUtils.getUrl(instanceInfo) + "/zaas/api/v1/auth/invalidate",
+                .exchange(EurekaUtils.getUrl(instanceInfo) + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("a"),
                     Void.class);
             verify(restTemplate, times(1))
-                .exchange(EurekaUtils.getUrl(instanceInfo) + "/zaas/api/v1/auth/invalidate",
+                .exchange(EurekaUtils.getUrl(instanceInfo) + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("b"),
                     Void.class);

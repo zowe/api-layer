@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
 @WebFluxTest(controllers = {StaticAPIRefreshControllerModulith.class, StaticDefinitionControllerModulith.class}, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 class StaticAPIRefreshControllerTest {
 
-    private static final String API_REFRESH_ENDPOINT = "/apicatalog/static-api/refresh";
+    private static final String API_REFRESH_ENDPOINT = "/apicatalog/api/v1/static-api/refresh";
 
     @Autowired
     private WebTestClient webTestClient;
