@@ -11,7 +11,13 @@
 package org.zowe.apiml.gateway.filters;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpCookie;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -25,6 +31,7 @@ import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.gateway.filters.proxyheaders.AdditionalRegistrationGatewayRegistry;
 import org.zowe.apiml.security.common.token.TokenAuthentication;
 import org.zowe.apiml.security.common.token.X509AuthenticationToken;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
@@ -36,10 +43,13 @@ import javax.security.auth.x500.X500Principal;
 import java.net.InetSocketAddress;
 import java.security.cert.X509Certificate;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -333,5 +343,143 @@ class KeyResolverTest {
 
         assertEquals("ip:" + CLIENT_IP, key);
     }
+
+    @Nested
+    class ForwardedForChain {
+
+        private static final String TRUSTED_PATTERN = "10\\.0\\.0\\..*|fd00:.*";
+
+        private String resolveWith(String peer, String... forwardedForLines) {
+            ReflectionTestUtils.setField(keyResolver, "trustedProxies", TRUSTED_PATTERN);
+            MockServerHttpRequest.BaseBuilder<?> request = MockServerHttpRequest.get("/service/api")
+                .remoteAddress(new InetSocketAddress(peer, 45678));
+            for (String line : forwardedForLines) {
+                request.header(KeyResolver.FORWARDED_FOR_HEADER, line);
+            }
+            return keyResolver.resolve(MockServerWebExchange.from(request.build())).block();
+        }
+
+        static Stream<Arguments> chains() {
+            return Stream.of(
+                // spoofed leftmost entries are ignored, the entry appended by the trusted proxy wins
+                Arguments.of("single trusted proxy appends the client", "10.0.0.5", new String[]{"203.0.113.7"}, "ip:203.0.113.7"),
+                Arguments.of("client-supplied leftmost entry is ignored", "10.0.0.5", new String[]{"1.1.1.1, 203.0.113.7"}, "ip:203.0.113.7"),
+                Arguments.of("rotating the spoofed entry keeps the key", "10.0.0.5", new String[]{"2.2.2.2, 203.0.113.7"}, "ip:203.0.113.7"),
+                Arguments.of("spoofed trusted-looking entry in front", "10.0.0.5", new String[]{"10.0.0.9, 203.0.113.7"}, "ip:203.0.113.7"),
+                // several trusted hops
+                Arguments.of("multiple trusted hops", "10.0.0.5", new String[]{"6.6.6.6, 203.0.113.7, 10.0.0.7, 10.0.0.6"}, "ip:203.0.113.7"),
+                Arguments.of("header split in several lines", "10.0.0.5", new String[]{"6.6.6.6", "203.0.113.7, 10.0.0.7", "10.0.0.6"}, "ip:203.0.113.7"),
+                // all hops trusted
+                Arguments.of("all trusted, leftmost is used", "10.0.0.5", new String[]{"10.0.0.9, 10.0.0.7, 10.0.0.6"}, "ip:10.0.0.9"),
+                Arguments.of("single trusted entry", "10.0.0.5", new String[]{"10.0.0.9"}, "ip:10.0.0.9"),
+                // no or empty header
+                Arguments.of("no header", "10.0.0.5", new String[]{}, "ip:10.0.0.5"),
+                Arguments.of("blank header", "10.0.0.5", new String[]{"  "}, "ip:10.0.0.5"),
+                Arguments.of("only commas", "10.0.0.5", new String[]{" , ,"}, "ip:10.0.0.5"),
+                // blank and garbage entries
+                Arguments.of("blank entries are skipped", "10.0.0.5", new String[]{"203.0.113.7, , 10.0.0.6, "}, "ip:203.0.113.7"),
+                Arguments.of("garbage entry stops the walk at the nearest trusted hop", "10.0.0.5", new String[]{"203.0.113.7, <script>, 10.0.0.6"}, "ip:10.0.0.6"),
+                Arguments.of("garbage entry from the proxy falls back to the peer", "10.0.0.5", new String[]{"203.0.113.7, unknown"}, "ip:10.0.0.5"),
+                Arguments.of("host name entry is not resolved", "10.0.0.5", new String[]{"example.com"}, "ip:10.0.0.5"),
+                Arguments.of("unterminated bracket", "10.0.0.5", new String[]{"[2001:db8::1"}, "ip:10.0.0.5"),
+                // ports and IPv6
+                Arguments.of("IPv4 with port", "10.0.0.5", new String[]{"203.0.113.7:51234"}, "ip:203.0.113.7"),
+                Arguments.of("IPv6 client", "10.0.0.5", new String[]{"6.6.6.6, 2001:db8::1"}, "ip:2001:db8:0:0:0:0:0:1"),
+                Arguments.of("IPv6 client with port", "10.0.0.5", new String[]{"[2001:db8::1]:51234"}, "ip:2001:db8:0:0:0:0:0:1"),
+                Arguments.of("IPv6 trusted hop", "10.0.0.5", new String[]{"203.0.113.7, fd00::1"}, "ip:203.0.113.7"),
+                Arguments.of("IPv6 trusted peer", "fd00::2", new String[]{"6.6.6.6, 2001:db8::1"}, "ip:2001:db8:0:0:0:0:0:1"),
+                // untrusted peer
+                Arguments.of("untrusted peer ignores the header", "198.51.100.9", new String[]{"203.0.113.7"}, "ip:198.51.100.9"),
+                Arguments.of("untrusted peer ignores a trusted-looking entry", "198.51.100.9", new String[]{"10.0.0.5"}, "ip:198.51.100.9")
+            );
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("chains")
+        void whenResolve_thenClientIsTheFirstUntrustedEntryFromTheRight(String name, String peer, String[] header, String expectedKey) {
+            assertEquals(expectedKey, resolveWith(peer, header));
+        }
+
+        @Test
+        void givenNoTrustedProxyPattern_whenResolve_thenHeaderIsIgnored() {
+            ReflectionTestUtils.setField(keyResolver, "trustedProxies", "");
+            ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/service/api")
+                    .header(KeyResolver.FORWARDED_FOR_HEADER, "203.0.113.7")
+                    .remoteAddress(new InetSocketAddress("10.0.0.5", 45678))
+                    .build()
+            );
+
+            assertEquals("ip:10.0.0.5", keyResolver.resolve(exchange).block());
+        }
+
+        @Test
+        void givenPeerIsAdditionalRegistrationGateway_whenResolve_thenForwardedClientIsUsed() {
+            AdditionalRegistrationGatewayRegistry registry = new AdditionalRegistrationGatewayRegistry();
+            registry.getAdditionalGatewayIpAddressesReference().set(Set.of("192.0.2.10"));
+            keyResolver = new KeyResolver((exchange, serviceId) -> Mono.empty(), registry);
+            ReflectionTestUtils.setField(keyResolver, "trustedProxies", "");
+            ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/service/api")
+                    .header(KeyResolver.FORWARDED_FOR_HEADER, "6.6.6.6, 203.0.113.7")
+                    .remoteAddress(new InetSocketAddress("192.0.2.10", 45678))
+                    .build()
+            );
+
+            assertEquals("ip:203.0.113.7", keyResolver.resolve(exchange).block());
+        }
+
+        @Test
+        void givenAdditionalRegistrationGatewayInTheChain_whenResolve_thenItIsSkippedLikeATrustedProxy() {
+            AdditionalRegistrationGatewayRegistry registry = new AdditionalRegistrationGatewayRegistry();
+            registry.getAdditionalGatewayIpAddressesReference().set(Set.of("192.0.2.10"));
+            keyResolver = new KeyResolver((exchange, serviceId) -> Mono.empty(), registry);
+            ReflectionTestUtils.setField(keyResolver, "trustedProxies", TRUSTED_PATTERN);
+            ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/service/api")
+                    .header(KeyResolver.FORWARDED_FOR_HEADER, "6.6.6.6, 203.0.113.7, 192.0.2.10")
+                    .remoteAddress(new InetSocketAddress("10.0.0.5", 45678))
+                    .build()
+            );
+
+            assertEquals("ip:203.0.113.7", keyResolver.resolve(exchange).block());
+        }
+
+        @Test
+        void givenPeerNotInAdditionalRegistrations_whenResolve_thenHeaderIsIgnored() {
+            AdditionalRegistrationGatewayRegistry registry = new AdditionalRegistrationGatewayRegistry();
+            registry.getAdditionalGatewayIpAddressesReference().set(Set.of("192.0.2.10"));
+            keyResolver = new KeyResolver((exchange, serviceId) -> Mono.empty(), registry);
+            ReflectionTestUtils.setField(keyResolver, "trustedProxies", "");
+            ServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.get("/service/api")
+                    .header(KeyResolver.FORWARDED_FOR_HEADER, "203.0.113.7")
+                    .remoteAddress(new InetSocketAddress("192.0.2.11", 45678))
+                    .build()
+            );
+
+            assertEquals("ip:192.0.2.11", keyResolver.resolve(exchange).block());
+        }
+
+        @ParameterizedTest
+        @CsvSource(delimiter = '|', value = {
+            "203.0.113.7|203.0.113.7",
+            "203.0.113.7:80|203.0.113.7",
+            "2001:db8::1|2001:db8:0:0:0:0:0:1",
+            "[2001:db8::1]|2001:db8:0:0:0:0:0:1",
+            "[2001:db8::1]:443|2001:db8:0:0:0:0:0:1"
+        })
+        void givenAddressEntry_whenParsed_thenCanonicalAddressIsReturned(String entry, String expected) {
+            assertEquals(expected, KeyResolver.parseAddress(entry));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"unknown", "example.com", "[::1", "999.1.1.1", "1.2.3", "_hidden", "1.2.3.4:5:6"})
+        void givenNotAnAddress_whenParsed_thenNullIsReturned(String entry) {
+            assertNull(KeyResolver.parseAddress(entry));
+        }
+
+    }
+
 
 }
