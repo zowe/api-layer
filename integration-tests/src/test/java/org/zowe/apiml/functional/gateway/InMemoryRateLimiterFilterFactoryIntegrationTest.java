@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.zowe.apiml.util.SecurityUtils;
 import org.zowe.apiml.util.categories.RateLimitTest;
 import org.zowe.apiml.util.config.ConfigReader;
 import org.zowe.apiml.util.http.HttpRequestUtils;
@@ -40,15 +41,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>
  * This test sends cookie values that are not valid credentials, so no deployment mode can
  * validate them. The request has no resolved identity: it is counted in the per-client-IP bucket
- * and in the aggregate unauthenticated bucket, and the cookie it carries does not select a bucket
- * of its own. With valid credentials, the modulith deployment validates the request in-process
- * through the ZAAS authentication sources and accounts it to the user ID; that behaviour is
- * covered by {@code CallerIdentityResolverApiTest} and exercised against a running modulith. The
- * authenticated acceptance matrix of the rate limiter itself (cookie, Basic, PAT, client
- * certificate, shared allowance across methods, token renewal, service isolation) runs in
- * {@code RateLimiterCallerIdentityAcceptanceTest} of the gateway-service module, where the
- * validated authentication can be placed on the reactive security context the way the Spring
- * Security filters of the Gateway do.
+ * and in the aggregate unauthenticated bucket, and neither the cookie it carries nor a forged
+ * {@code X-Forwarded-For} header (the test runner is not a trusted proxy) selects a bucket of its
+ * own. A request with valid credentials is not counted in these buckets: once the allowance of the
+ * client IP is exhausted, it is still admitted.
+ * <p>
+ * The accounting of requests with valid credentials (cookie, Bearer token, personal access token,
+ * client certificate) to the user ID is covered against a running modulith by
+ * {@link ValidatedIdentityRateLimiterIntegrationTest}. The acceptance matrix of the rate limiter
+ * with the validated authentication placed on the reactive security context, which the standalone
+ * Gateway relies on, runs in {@code RateLimiterCallerIdentityAcceptanceTest} of the gateway-service
+ * module. Basic authentication on a routed service is counted as unauthenticated in every
+ * deployment mode.
  */
 @RateLimitTest
 public class InMemoryRateLimiterFilterFactoryIntegrationTest {
@@ -105,6 +109,19 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
             .expectBody()
             .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I");
+
+        // a forged X-Forwarded-For of an untrusted peer does not give a fresh per-IP allowance either
+        client.get()
+            .cookie("apimlAuthenticationToken", "cookie-forged")
+            .header("X-Forwarded-For", "203.0.113.77")
+            .exchange()
+            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+
+        // a request with valid credentials is not counted in the exhausted per-IP bucket
+        client.get()
+            .cookie("apimlAuthenticationToken", SecurityUtils.gatewayToken("USER2", SecurityUtils.PASSWORD))
+            .exchange()
+            .expectStatus().isOk();
     }
 
     @Test
