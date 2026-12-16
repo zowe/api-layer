@@ -521,6 +521,20 @@ task runStickySessionLbHaTests(type: Test) {
 
 }
 
+task runModulithFederationTests(type: Test) {
+    group "Integration tests"
+    description "Run tests verifying routing between federated API ML modulith nodes (X-Forward-To domains)"
+
+    outputs.cacheIf { false }
+
+    systemProperties System.getProperties()
+    useJUnitPlatform {
+        includeTags(
+            'ModulithFederationTest'
+        )
+    }
+}
+
 task runChaoticHATests(type: Test) {
     group "Integration tests"
     description "Run Chaotic tests verifying High Availability"
