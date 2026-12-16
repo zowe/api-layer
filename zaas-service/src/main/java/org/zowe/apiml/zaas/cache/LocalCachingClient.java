@@ -12,7 +12,6 @@ package org.zowe.apiml.zaas.cache;
 
 import lombok.RequiredArgsConstructor;
 import org.zowe.apiml.cache.Storage;
-import org.zowe.apiml.caching.model.KeyValue;
 import org.zowe.apiml.security.HttpsConfig;
 
 import java.util.Collection;

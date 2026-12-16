@@ -10,7 +10,6 @@
 
 package org.zowe.apiml.zaas.zaas;
 
-import org.zowe.apiml.zaas.zaas.ZaasExceptionHandler;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
