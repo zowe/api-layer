@@ -1,0 +1,17 @@
+services:
+    - serviceId: g5staticclient
+      catalogUiTileId: g5tile
+      title: G5 Static Service
+      description: Static service definition used by the G5 discovery acceptance test
+      instanceBaseUrls:
+        - https://localhost:19999/g5staticclient
+      homePageRelativeUrl: /
+      statusPageRelativeUrl: /application/info
+      healthCheckRelativeUrl: /application/health
+      routes:
+        - gatewayUrl: api/v1
+          serviceRelativeUrl: /api/v1
+catalogUiTiles:
+    g5tile:
+        title: G5 tile
+        description: Tile for the G5 static service
