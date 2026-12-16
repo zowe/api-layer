@@ -24,9 +24,25 @@ jobs:
 
             -   uses: ./.github/actions/setup
 
+            # The service input names the container directory in containers/; the Gradle
+            # project that produces its artifacts has a different name.
+            -   name: Map service to Gradle project
+                id: gradle-project
+                if: ${{ github.event.inputs.service != 'all' }}
+                env:
+                    SERVICE: ${{ github.event.inputs.service }}
+                run: |
+                    case "$SERVICE" in
+                        apiml-service) echo "project=:apiml" >> "$GITHUB_OUTPUT" ;;
+                        *)
+                            echo "::error::No Gradle project mapped for service '$SERVICE'"
+                            exit 1
+                            ;;
+                    esac
+
             -   name: Build service for image
                 if: ${{ github.event.inputs.service != 'all' }}
-                run: ./gradlew ${{ github.event.inputs.service }}:build
+                run: ./gradlew ${{ steps.gradle-project.outputs.project }}:build
 
             -   name: Build all services for images
                 if: ${{ github.event.inputs.service == 'all' }}
