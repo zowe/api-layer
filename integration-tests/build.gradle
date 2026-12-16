@@ -446,7 +446,8 @@ task runCITests(type: Test) {
             'ChaoticHATest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
+            'InfinispanJGroupStabilityTest',
+            'RateLimitTest'
         )
     }
 }
@@ -485,6 +486,7 @@ task runContainerModulithTests(type: Test) {
             'ApiCatalogStandaloneTest',
             'NonModulithTest',
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest'
         )
     }
@@ -521,6 +523,7 @@ task runContainerTests(type: Test) {
             'GatewayCentralRegistry',
             'ZaasTest',
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest'
         )
     }
@@ -602,6 +605,20 @@ task runDiscoveryBasicAuthTests(type: Test) {
     useJUnitPlatform {
         includeTags(
             'DiscoveryBasicAuthTest'
+        )
+    }
+}
+
+task runRateLimitTests(type: Test) {
+    group "integration tests"
+    description "Run the rate limiter tests against a deployment with the rate limiter enabled"
+
+    outputs.cacheIf { false }
+
+    systemProperties System.getProperties()
+    useJUnitPlatform {
+        includeTags(
+            'RateLimitTest'
         )
     }
 }

@@ -29,13 +29,27 @@ import javax.net.ssl.SSLException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Duration;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * End-to-end check of the unauthenticated rate-limit policy against a running deployment.
+ * <p>
+ * This test sends cookie values that are not valid credentials, so no deployment mode can
+ * validate them. The request has no resolved identity: it is counted in the per-client-IP bucket
+ * and in the aggregate unauthenticated bucket, and the cookie it carries does not select a bucket
+ * of its own. With valid credentials, the modulith deployment validates the request in-process
+ * through the ZAAS authentication sources and accounts it to the user ID; that behaviour is
+ * covered by {@code CallerIdentityResolverApiTest} and exercised against a running modulith. The
+ * authenticated acceptance matrix of the rate limiter itself (cookie, Basic, PAT, client
+ * certificate, shared allowance across methods, token renewal, service isolation) runs in
+ * {@code RateLimiterCallerIdentityAcceptanceTest} of the gateway-service module, where the
+ * validated authentication can be placed on the reactive security context the way the Spring
+ * Security filters of the Gateway do.
+ */
 @RateLimitTest
 public class InMemoryRateLimiterFilterFactoryIntegrationTest {
 
@@ -66,19 +80,13 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
     }
 
     @Test
-    void testRateLimitingWhenAllowedWithCookie() {
-        client.get()
-            .cookie("apimlAuthenticationToken", "someCookie")
-            .exchange()
-            .expectStatus().isOk();
-    }
-
-    @Test
-    void testRateLimitingWhenExceeded() {
-        IntStream.range(0, bucketCapacity).parallel().forEach(i -> client.get()
-            .cookie("apimlAuthenticationToken", "validTokenValue")
-            .exchange().expectStatus().isOk());
-
+    void testRateLimitingByClientIpWithoutValidatedIdentity() {
+        for (int request = 0; request < bucketCapacity; request++) {
+            client.get()
+                .cookie("apimlAuthenticationToken", "cookie-" + request)
+                .exchange()
+                .expectStatus().isOk();
+        }
 
         client.get()
             .cookie("apimlAuthenticationToken", "validTokenValue")
@@ -89,37 +97,14 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
             .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
             .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "validTokenValue"));
-    }
 
-    @Test
-    void testRateLimiterAllowsAccessToAnotherUser() {
-        // the first user requires access
-        IntStream.range(0, bucketCapacity).parallel().forEach(i -> client.get()
-            .cookie("apimlAuthenticationToken", "theFirstUser")
-            .exchange().expectStatus().isOk());
-        //access should be denied
-        client.get()
-            .cookie("apimlAuthenticationToken", "theFirstUser")
-            .exchange()
-            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
-            .expectBody()
-            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
-            .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
-            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
-            .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "theFirstUser"));
-
-        // the second user requires access
+        // changing the cookie does not give the same unauthenticated client a fresh allowance
         client.get()
             .cookie("apimlAuthenticationToken", "theSecondUser")
             .exchange()
-            .expectStatus().isOk();
-    }
-
-    @Test
-    void testRateLimitingWithEmptyCookie() {
-        client.get()
-            .exchange()
-            .expectStatus().isOk();
+            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
+            .expectBody()
+            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I");
     }
 
     @Test
