@@ -77,10 +77,11 @@ public final class PeerReplicator implements RegistryListener {
                     .ifPresent(instance -> broadcast(ReplicationItem.register(instance)));
             }
         } else if (event instanceof RegistryEvent.InstanceCancelled cancelled) {
-            // An eviction is deliberately replicated too: the peer's own lease for that instance may not have
-            // lapsed yet, and leaving it advertised there would keep routing traffic to something this node has
-            // already given up on.
-            if (!cancelled.fromPeer()) {
+            // Only an explicit cancellation is replicated, never an eviction. Eureka never replicated evictions:
+            // each node expires instances on its own view of the heartbeats. Replicating one turns a degraded
+            // replication link into an eviction war - this node stops seeing the peer's heartbeats, evicts a
+            // service that is alive on the peer, and the peer in turn removes it here.
+            if (!cancelled.fromPeer() && !cancelled.expired()) {
                 broadcast(cancelTombstone(cancelled));
             }
         }

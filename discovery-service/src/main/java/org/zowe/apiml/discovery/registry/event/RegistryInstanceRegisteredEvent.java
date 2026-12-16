@@ -27,7 +27,8 @@ public class RegistryInstanceRegisteredEvent extends ApplicationEvent {
 
     private static final long serialVersionUID = 1L;
 
-    private final ServiceInstance instance;
+    /** Transient: the event is never sent over the wire, and the instance is not serializable as a Java object. */
+    private final transient ServiceInstance instance;
     private final boolean replication;
 
     public RegistryInstanceRegisteredEvent(Object source, ServiceInstance instance, boolean replication) {

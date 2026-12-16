@@ -5,6 +5,7 @@ dependencies {
     implementation libs.jackson.dataformat.xml
 
     implementation libs.apache.commons.lang3
+    implementation libs.slf4j.api
 
     compileOnly libs.lombok
     annotationProcessor libs.lombok

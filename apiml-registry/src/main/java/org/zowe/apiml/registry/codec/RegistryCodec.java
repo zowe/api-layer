@@ -37,6 +37,15 @@ import java.util.List;
  */
 public final class RegistryCodec {
 
+    private static final String FIELD_REPLICATION_LIST = "replicationList";
+    private static final String FIELD_RESPONSE_LIST = "responseList";
+    private static final String FIELD_RESPONSE_ENTITY = "responseEntity";
+    private static final String FIELD_APP_NAME = "appName";
+    private static final String FIELD_LAST_DIRTY_TIMESTAMP = "lastDirtyTimestamp";
+    private static final String FIELD_OVERRIDDEN_STATUS = "overriddenStatus";
+    private static final String FIELD_STATUS = "status";
+    private static final String FIELD_INSTANCE_INFO = "instanceInfo";
+
     private final JsonFactory jsonFactory = new JsonFactory();
     private final WireParsers parsers = new WireParsers();
 
@@ -93,11 +102,11 @@ public final class RegistryCodec {
     public String encode(ReplicationBatch batch) {
         return write(WireFormat.JSON_FULL, writer -> {
             writer.beginObject(null);
-            writer.beginArray("replicationList");
+            writer.beginArray(FIELD_REPLICATION_LIST);
             for (ReplicationItem item : batch.items()) {
-                writer.beginArrayElement("replicationList");
+                writer.beginArrayElement(FIELD_REPLICATION_LIST);
                 writeReplicationItem(writer, item);
-                writer.endArrayElement("replicationList");
+                writer.endArrayElement(FIELD_REPLICATION_LIST);
             }
             writer.endArray();
             writer.endObject(null);
@@ -105,19 +114,19 @@ public final class RegistryCodec {
     }
 
     private void writeReplicationItem(WireWriter writer, ReplicationItem item) throws IOException {
-        writer.optionalString("appName", item.appName());
+        writer.optionalString(FIELD_APP_NAME, item.appName());
         writer.optionalString("id", item.id());
         if (item.lastDirtyTimestamp() != null) {
-            writer.number("lastDirtyTimestamp", item.lastDirtyTimestamp());
+            writer.number(FIELD_LAST_DIRTY_TIMESTAMP, item.lastDirtyTimestamp());
         }
-        writer.optionalString("overriddenStatus", item.overriddenStatus());
-        writer.optionalString("status", item.status());
+        writer.optionalString(FIELD_OVERRIDDEN_STATUS, item.overriddenStatus());
+        writer.optionalString(FIELD_STATUS, item.status());
         // Absent rather than null for everything except a registration - the codec omits nulls, and a peer
         // distinguishes "no body" from "empty body".
         if (item.instance() != null) {
-            writer.beginObject("instanceInfo");
+            writer.beginObject(FIELD_INSTANCE_INFO);
             writeInstanceFields(writer, item.instance(), WireFormat.JSON_FULL);
-            writer.endObject("instanceInfo");
+            writer.endObject(FIELD_INSTANCE_INFO);
         }
         writer.optionalString("action", item.action() == null ? null : item.action().name());
     }
@@ -125,16 +134,16 @@ public final class RegistryCodec {
     public String encode(ReplicationResponse response) {
         return write(WireFormat.JSON_FULL, writer -> {
             writer.beginObject(null);
-            writer.beginArray("responseList");
+            writer.beginArray(FIELD_RESPONSE_LIST);
             for (ReplicationResponse.Item item : response.items()) {
-                writer.beginArrayElement("responseList");
+                writer.beginArrayElement(FIELD_RESPONSE_LIST);
                 writer.number("statusCode", item.statusCode());
                 if (item.responseEntity() != null) {
-                    writer.beginObject("responseEntity");
+                    writer.beginObject(FIELD_RESPONSE_ENTITY);
                     writeInstanceFields(writer, item.responseEntity(), WireFormat.JSON_FULL);
-                    writer.endObject("responseEntity");
+                    writer.endObject(FIELD_RESPONSE_ENTITY);
                 }
-                writer.endArrayElement("responseList");
+                writer.endArrayElement(FIELD_RESPONSE_LIST);
             }
             writer.endArray();
             writer.endObject(null);
@@ -144,15 +153,15 @@ public final class RegistryCodec {
     public ReplicationBatch decodeReplicationBatch(String payload) {
         WireNode root = parse(payload);
         List<ReplicationItem> items = new ArrayList<>();
-        for (WireNode node : root.all("replicationList")) {
-            WireNode instance = node.child("instanceInfo");
+        for (WireNode node : root.all(FIELD_REPLICATION_LIST)) {
+            WireNode instance = node.child(FIELD_INSTANCE_INFO);
             items.add(new ReplicationItem(
                 ReplicationAction.fromWire(node.string("action")),
-                node.string("appName"),
+                node.string(FIELD_APP_NAME),
                 node.string("id"),
-                node.child("lastDirtyTimestamp") == null ? null : node.number(0L, "lastDirtyTimestamp"),
-                node.string("status"),
-                node.string("overriddenStatus"),
+                node.child(FIELD_LAST_DIRTY_TIMESTAMP) == null ? null : node.number(0L, FIELD_LAST_DIRTY_TIMESTAMP),
+                node.string(FIELD_STATUS),
+                node.string(FIELD_OVERRIDDEN_STATUS),
                 instance == null ? null : WireMapper.toInstance(instance)
             ));
         }
@@ -162,8 +171,8 @@ public final class RegistryCodec {
     public ReplicationResponse decodeReplicationResponse(String payload) {
         WireNode root = parse(payload);
         List<ReplicationResponse.Item> items = new ArrayList<>();
-        for (WireNode node : root.all("responseList")) {
-            WireNode entity = node.child("responseEntity");
+        for (WireNode node : root.all(FIELD_RESPONSE_LIST)) {
+            WireNode entity = node.child(FIELD_RESPONSE_ENTITY);
             items.add(new ReplicationResponse.Item(
                 (int) node.number(0L, "statusCode"),
                 entity == null ? null : WireMapper.toInstance(entity)
@@ -313,9 +322,9 @@ public final class RegistryCodec {
         }
         writer.dataCenterInfo(instance.dataCenterInfo());
         writer.optionalString("hostName", instance.hostName());
-        writer.optionalString("status", instance.status() == null ? null : instance.status().name());
+        writer.optionalString(FIELD_STATUS, instance.status() == null ? null : instance.status().name());
         if (full) {
-            writer.optionalString("overriddenStatus",
+            writer.optionalString(FIELD_OVERRIDDEN_STATUS,
                 instance.overriddenStatus() == null ? null : instance.overriddenStatus().name());
             writeLease(writer, instance);
             writer.bool("isCoordinatingDiscoveryServer", instance.coordinatingDiscoveryServer());
@@ -328,7 +337,7 @@ public final class RegistryCodec {
 
         writer.number("lastUpdatedTimestamp", instance.lastUpdatedTimestamp());
         if (full) {
-            writer.number("lastDirtyTimestamp", instance.lastDirtyTimestamp());
+            writer.number(FIELD_LAST_DIRTY_TIMESTAMP, instance.lastDirtyTimestamp());
         }
         writer.optionalString("actionType", instance.actionType() == null ? null : instance.actionType().name());
         writer.optionalString("asgName", instance.asgName());

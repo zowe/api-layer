@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.registry;
 
+import lombok.extern.slf4j.Slf4j;
 import org.zowe.apiml.registry.internal.MeasuredRate;
 import org.zowe.apiml.registry.model.ActionType;
 import org.zowe.apiml.registry.model.Application;
@@ -54,6 +55,7 @@ import java.util.function.LongSupplier;
  * Thread safety: the instance map is concurrent and the mutating operations synchronise on {@link #lock} where
  * they touch more than one field, which is what keeps the renew-threshold accounting consistent with the map.
  */
+@Slf4j
 public class InMemoryServiceRegistry implements ServiceRegistry {
 
     private static final long RENEWAL_WINDOW_MS = 60_000L;
@@ -134,7 +136,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 && existing.instance().lastDirtyTimestamp() > incoming.lastDirtyTimestamp()) {
                 Lease lease = existing.kind().permanentLease()
                     ? Lease.permanent(now)
-                    : leaseFor(existing.instance(), now, existing);
+                    : leaseFor(existing.instance(), now, existing, existing.kind());
                 ServiceInstance kept = existing.instance().toBuilder().lease(lease).build();
                 instances.put(incoming.instanceId(), new Entry(kept, lease, existing.kind()));
                 renewals.increment(now);
@@ -174,7 +176,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
             Lease lease = kind.permanentLease()
                 ? Lease.permanent(now)
-                : leaseFor(incoming, now, existing);
+                : leaseFor(incoming, now, existing, kind);
 
             ServiceInstance stored = incoming.toBuilder()
                 .status(resolved)
@@ -193,11 +195,25 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     /**
      * Builds the lease for a dynamic registration, carrying over {@code serviceUpTimestamp} from any lease being
      * replaced so that "how long has this been up" survives a re-registration - matching Eureka.
+     * <p>
+     * A permanent lease never arrives here for a local STATIC or SELF registration; but one can arrive in a
+     * replicated registration, because the owner registered the instance as static and the copy carries its
+     * permanent lease on the wire. Applying that duration verbatim would give the peer a renewable lease of
+     * ~50 days for an instance the owner will stop heartbeating the moment it dies, and would count it as an
+     * expected client that never renews - both leaving a dead node's statics UP on the peer indefinitely and
+     * skewing self-preservation. The peer therefore holds the copy on the ordinary lease cadence: the owner's
+     * replicated heartbeats keep it alive, and it expires like any other instance when they stop.
      */
-    private Lease leaseFor(ServiceInstance incoming, long now, Entry existing) {
+    private Lease leaseFor(ServiceInstance incoming, long now, Entry existing, RegistrationKind kind) {
         Lease requested = incoming.lease();
-        int duration = requested == null ? config.defaultLeaseDurationSecs() : requested.durationSecs();
-        int interval = requested == null ? config.defaultRenewalIntervalSecs() : requested.renewalIntervalSecs();
+        boolean permanentRequest = requested != null
+            && (requested.permanent() || requested.durationSecs() >= Lease.PERMANENT_DURATION_SECS);
+        int duration = requested == null || (kind.fromPeer() && permanentRequest)
+            ? config.defaultLeaseDurationSecs()
+            : requested.durationSecs();
+        int interval = requested == null || (kind.fromPeer() && permanentRequest)
+            ? config.defaultRenewalIntervalSecs()
+            : requested.renewalIntervalSecs();
         long serviceUp = existing != null ? existing.lease().serviceUpTimestamp() : now;
 
         return Lease.builder()
@@ -253,10 +269,18 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         }
 
         synchronized (lock) {
-            Entry removed = instances.remove(instanceId);
-            if (removed == null) {
+            Entry existing = instances.get(instanceId);
+            if (existing == null) {
                 return false;
             }
+            if (fromPeer && existing.kind().permanentLease()) {
+                // A peer's copy of a static or self registration is not authoritative over the owner's own
+                // definition: a replicated cancel for it (Eureka never replicated evictions, and a peer that
+                // evicted its copy must not remove ours) is acknowledged and ignored.
+                log.debug("Ignoring a replicated cancel of static instance {}/{}", app, instanceId);
+                return true;
+            }
+            Entry removed = instances.remove(instanceId);
             if (removed.kind().countsTowardsRenewThreshold() && expectedClientsSendingRenews > 0) {
                 expectedClientsSendingRenews--;
             }
@@ -580,9 +604,21 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         }
     }
 
+    /**
+     * Notifies every listener of a state change.
+     * <p>
+     * A throwing listener is logged and skipped rather than propagated. Every caller runs this while holding
+     * {@link #lock} after the state has already changed, so letting the exception out reported a 500 for a write
+     * that had been applied - and skipped every listener after the one that threw, including replication.
+     */
     private void publish(RegistryEvent event) {
         for (RegistryListener listener : listeners) {
-            listener.onRegistryEvent(event);
+            try {
+                listener.onRegistryEvent(event);
+            } catch (RuntimeException e) {
+                log.warn("A registry listener {} failed to handle {}: {}", listener.getClass().getName(),
+                    event.getClass().getSimpleName(), e.getMessage(), e);
+            }
         }
     }
 

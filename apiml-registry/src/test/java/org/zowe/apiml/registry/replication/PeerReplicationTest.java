@@ -93,7 +93,7 @@ class PeerReplicationTest {
         transport = new StubTransport();
         registry = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> now);
         peer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250,
-            (app, id) -> registry.instance(app, id).orElse(null), () -> now);
+            (app, id) -> registry.instance(app, id).orElse(null));
         replicator = new PeerReplicator(List.of(peer), registry);
         registry.addListener(replicator);
     }
@@ -143,25 +143,84 @@ class PeerReplicationTest {
     }
 
     @Test
-    @DisplayName("an eviction is replicated, so the peer stops routing to it too")
-    void replicatesEvictions() {
+    @DisplayName("an eviction is NOT replicated - each node expires on its own view of the heartbeats")
+    void doesNotReplicateEvictions() {
         InMemoryServiceRegistry evicting = new InMemoryServiceRegistry(
             RegistrySettings.defaults().withSelfPreservation(false), List.of(), () -> now);
         PeerNode evictingPeer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250,
-            (app, id) -> evicting.instance(app, id).orElse(null), () -> now);
+            (app, id) -> evicting.instance(app, id).orElse(null));
         evicting.addListener(new PeerReplicator(List.of(evictingPeer), evicting));
 
         evicting.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
         evicting.openForTraffic(1);
         evictingPeer.flush();
+        transport.sent.clear();
 
         now += 10 * 60 * 1000;
-        evicting.evict(0);
+        assertEquals(1, evicting.evict(0));
 
-        assertEquals(1, evictingPeer.pendingCount());
-        evictingPeer.flush();
-        ReplicationBatch last = transport.sent.get(transport.sent.size() - 1);
-        assertEquals(ReplicationAction.Cancel, last.items().get(0).action());
+        assertEquals(0, evictingPeer.pendingCount(),
+            "replicating an eviction lets a degraded replication link cancel a live instance on the peer");
+    }
+
+    @Test
+    @DisplayName("an explicit cancel is still replicated")
+    void replicatesExplicitCancels() {
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        peer.flush();
+        transport.sent.clear();
+
+        registry.cancel("GATEWAY", "localhost:gateway:10010", false);
+        peer.flush();
+
+        assertEquals(ReplicationAction.Cancel, transport.sent.get(0).items().get(0).action());
+    }
+
+    @Test
+    @DisplayName("a replicated cancel cannot remove this node's own static or self registration")
+    void replicatedCancelDoesNotRemoveStaticOrSelf() {
+        registry.register(instance("gateway", 10010), RegistrationKind.STATIC);
+        registry.register(instance("discovery", 10011), RegistrationKind.SELF);
+
+        assertTrue(registry.cancel("GATEWAY", "localhost:gateway:10010", true));
+        assertTrue(registry.cancel("DISCOVERY", "localhost:discovery:10011", true));
+
+        assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").isPresent());
+        assertTrue(registry.instance("DISCOVERY", "localhost:discovery:10011").isPresent());
+
+        // A local cancel is authoritative and still removes it.
+        assertTrue(registry.cancel("GATEWAY", "localhost:gateway:10010", false));
+        assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").isEmpty());
+    }
+
+    @Test
+    @DisplayName("a replicated static registration gets an ordinary renewable lease, so a dead owner's statics expire")
+    void replicatedStaticRegistrationIsHeldOnAnOrdinaryLease() {
+        InMemoryServiceRegistry peerRegistry = new InMemoryServiceRegistry(
+            RegistrySettings.defaults(), List.of(), () -> now);
+        ServiceInstance gateway = instance("gateway", 10010).toBuilder()
+            .lease(Lease.permanent(now))
+            .build();
+        peerRegistry.openForTraffic(1);
+
+        peerRegistry.register(gateway, RegistrationKind.REPLICATED);
+
+        ServiceInstance stored = peerRegistry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
+        assertEquals(Lease.Kind.RENEWABLE, stored.lease().kind());
+        assertEquals(RegistrySettings.DEFAULT_LEASE_DURATION_SECS, stored.lease().durationSecs());
+        assertEquals(RegistrySettings.DEFAULT_RENEWAL_INTERVAL_SECS, stored.lease().renewalIntervalSecs());
+        assertEquals(2, peerRegistry.expectedClientsSendingRenews(),
+            "the peer counts the replicated copy as a client that renews - the owner's replicated heartbeats");
+
+        long afterLease = now + 2L * RegistrySettings.DEFAULT_LEASE_DURATION_SECS * 1000L + 1000L;
+        assertTrue(stored.lease().expired(afterLease),
+            "with the owner gone the copy has to expire; a permanent-or-50-day lease would stay UP for weeks");
+        assertFalse(gateway.lease().expired(afterLease));
+
+        // While the owner is alive its replicated heartbeats keep the copy from expiring.
+        assertTrue(peerRegistry.renew("GATEWAY", "localhost:gateway:10010", true));
+        ServiceInstance renewed = peerRegistry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
+        assertFalse(renewed.lease().expired(now + 60_000L));
     }
 
     @Test
@@ -193,6 +252,69 @@ class PeerReplicationTest {
         ReplicationItem item = transport.sent.get(0).items().get(0);
         assertEquals(ReplicationAction.Register, item.action());
         assertEquals("https://example.org", item.instance().metadata().get("apiml.externalUrl"));
+    }
+
+    @Test
+    @DisplayName("Register, Cancel, Register for the same instance reaches the peer in creation order")
+    void queueKeepsCreationOrderForTheSameInstance() {
+        ServiceInstance gateway = instance("gateway", 10010);
+        peer.enqueue(ReplicationItem.register(gateway));
+        peer.enqueue(ReplicationItem.cancel(gateway));
+        peer.enqueue(ReplicationItem.register(gateway));
+        peer.flush();
+
+        ReplicationBatch sent = transport.sent.get(0);
+        assertEquals(List.of(ReplicationAction.Cancel, ReplicationAction.Register),
+            sent.items().stream().map(ReplicationItem::action).toList(),
+            "the newer registration must be last, otherwise the peer ends up with the instance cancelled");
+    }
+
+    @Test
+    @DisplayName("a failed older change is re-queued ahead of a newer one queued while the flush was in flight")
+    void requeueKeepsOrderBeforeNewerChanges() {
+        ServiceInstance gateway = instance("gateway", 10010);
+        peer.enqueue(ReplicationItem.register(gateway));
+        transport.willFail();
+        assertEquals(0, peer.flush());
+
+        peer.enqueue(ReplicationItem.cancel(gateway));
+        peer.flush();
+
+        ReplicationBatch sent = transport.sent.get(transport.sent.size() - 1);
+        assertEquals(List.of(ReplicationAction.Register, ReplicationAction.Cancel),
+            sent.items().stream().map(ReplicationItem::action).toList());
+    }
+
+    @Test
+    @DisplayName("a newer change for the same key supersedes the re-queued older one")
+    void newerChangeDropsTheRequeuedOlderOne() {
+        ServiceInstance gateway = instance("gateway", 10010);
+        peer.enqueue(ReplicationItem.register(gateway));
+        transport.willFail();
+        peer.flush();
+
+        peer.enqueue(ReplicationItem.register(gateway.toBuilder().status(InstanceStatus.OUT_OF_SERVICE).build()));
+        peer.flush();
+
+        ReplicationBatch sent = transport.sent.get(transport.sent.size() - 1);
+        assertEquals(1, sent.items().size());
+        assertEquals(InstanceStatus.OUT_OF_SERVICE.name(), sent.items().get(0).status());
+    }
+
+    @Test
+    @DisplayName("a per-item refusal drops that item only, does not retry it, and does not mark the peer down")
+    void refusedItemIsDroppedWithoutRetry() {
+        ServiceInstance gateway = instance("gateway", 10010);
+        ServiceInstance catalog = instance("catalog", 10011);
+        peer.enqueue(ReplicationItem.register(gateway));
+        peer.enqueue(ReplicationItem.register(catalog));
+        transport.willRespond(new ReplicationResponse(List.of(
+            new ReplicationResponse.Item(409, null),
+            new ReplicationResponse.Item(200, null))));
+
+        assertEquals(1, peer.flush());
+        assertEquals(0, peer.pendingCount(), "a per-item refusal is not retried");
+        assertEquals(0, peer.consecutiveFailures());
     }
 
     // -----------------------------------------------------------------------------------------------------
@@ -229,7 +351,7 @@ class PeerReplicationTest {
         @Test
         void respectsTheMaximumBatchSize() {
             PeerNode small = new PeerNode("https://peer:10011/eureka/", transport, 3, 2,
-                (app, id) -> registry.instance(app, id).orElse(null), () -> now);
+                (app, id) -> registry.instance(app, id).orElse(null));
             for (int i = 0; i < 5; i++) {
                 small.enqueue(ReplicationItem.register(instance("service" + i, 10100 + i)));
             }
@@ -300,7 +422,7 @@ class PeerReplicationTest {
         void oneDeadPeerDoesNotStopTheOthers() {
             StubTransport deadTransport = new StubTransport();
             PeerNode dead = new PeerNode("https://dead:10011/eureka/", deadTransport, 0, 250,
-                (app, id) -> null, () -> now);
+                (app, id) -> null);
             PeerReplicator two = new PeerReplicator(List.of(peer, dead), registry);
             registry.addListener(two);
 

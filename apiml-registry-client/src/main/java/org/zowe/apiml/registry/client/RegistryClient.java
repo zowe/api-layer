@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A service's client for the registry: keeps a cached view current, and keeps its own registration alive.
@@ -43,7 +44,7 @@ public final class RegistryClient {
      * so a re-registration after a lost lease carries the status the service last advertised, not the initial
      * STARTING one.
      */
-    private volatile ServiceInstance self;
+    private final AtomicReference<ServiceInstance> self = new AtomicReference<>();
 
     private final AtomicBoolean registered = new AtomicBoolean(false);
     private final AtomicLong consecutiveFetchFailures = new AtomicLong();
@@ -55,7 +56,7 @@ public final class RegistryClient {
 
     public RegistryClient(RegistryTransport transport, ServiceInstance self) {
         this.transport = transport;
-        this.self = self;
+        this.self.set(self);
     }
 
     public RegistryCache cache() {
@@ -72,7 +73,7 @@ public final class RegistryClient {
 
     /** This service's own registration, or null when the client only reads the registry. */
     public ServiceInstance self() {
-        return self;
+        return self.get();
     }
 
     public long consecutiveFetchFailures() {
@@ -144,12 +145,12 @@ public final class RegistryClient {
 
     /** Registers this service. No-op when the client was built without a self instance. */
     public boolean register() {
-        if (self == null) {
+        if (self.get() == null) {
             log.debug("Not registering: this client was built without a self instance, so it is read-only.");
             return false;
         }
         try {
-            transport.register(self);
+            transport.register(self.get());
             registered.set(true);
             return true;
         } catch (RegistryTransport.RegistryTransportException e) {
@@ -173,12 +174,13 @@ public final class RegistryClient {
      * @return true when the lease is current afterwards
      */
     public boolean heartbeat() {
-        if (self == null) {
+        ServiceInstance current = self.get();
+        if (current == null) {
             log.debug("Not renewing: this client was built without a self instance, so it has no lease to renew.");
             return false;
         }
         try {
-            if (transport.renew(self.appName(), self.instanceId())) {
+            if (transport.renew(current.appName(), current.instanceId())) {
                 registered.set(true);
                 return true;
             }
@@ -207,7 +209,7 @@ public final class RegistryClient {
      * @return true when the registry accepted the change
      */
     public boolean updateStatus(InstanceStatus status) {
-        ServiceInstance current = self;
+        ServiceInstance current = self.get();
         if (current == null) {
             return false;
         }
@@ -222,7 +224,7 @@ public final class RegistryClient {
             // Kept, not just sent: the lifecycle promotes the service once and does not re-promote on every
             // heartbeat, so a re-registration built from the old self re-advertised STARTING after the registry
             // forgot the instance, and discovery clients hid it until health flapped.
-            self = updated;
+            self.set(updated);
             registered.set(true);
             return true;
         } catch (RegistryTransport.RegistryTransportException e) {
@@ -232,11 +234,12 @@ public final class RegistryClient {
     }
 
     public void unregister() {
-        if (self == null) {
+        ServiceInstance current = self.get();
+        if (current == null) {
             return;
         }
         try {
-            transport.cancel(self.appName(), self.instanceId());
+            transport.cancel(current.appName(), current.instanceId());
         } catch (RegistryTransport.RegistryTransportException e) {
             // Shutting down; a peer that never hears the cancel will expire the lease on its own.
         } finally {

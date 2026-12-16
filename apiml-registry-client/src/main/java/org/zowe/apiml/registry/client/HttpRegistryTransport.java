@@ -55,6 +55,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class HttpRegistryTransport implements RegistryTransport, AutoCloseable {
 
+    /**
+     * A syntactically valid stand-in for the per-request URI. Apache HttpClient requests are immutable in the
+     * path they were built with, and the real address is only known inside the per-URL failover loop, so each
+     * request is created with this and re-addressed there.
+     */
+    private static final String PLACEHOLDER_URI = "https://placeholder.invalid/";
+
     private final List<String> serviceUrls;
     private final CloseableHttpClient client;
     private final RegistryCodec codec;
@@ -98,17 +105,23 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
         var effectiveUserid = embedded == null ? userid : embedded.userid();
         var effectivePassword = embedded == null ? password : embedded.password();
         this.codec = codec;
-        this.basicAuthHeader = (effectiveUserid == null || effectiveUserid.isEmpty())
-            ? null
-            : "Basic " + Base64.getEncoder().encodeToString(
-                (effectiveUserid + ":" + (effectivePassword == null ? "" : effectivePassword))
-                    .getBytes(StandardCharsets.UTF_8));
+        String credentials = null;
+        if (effectiveUserid != null && !effectiveUserid.isEmpty()) {
+            String secret = effectivePassword == null ? "" : effectivePassword;
+            credentials = "Basic " + Base64.getEncoder().encodeToString(
+                (effectiveUserid + ":" + secret).getBytes(StandardCharsets.UTF_8));
+        }
+        this.basicAuthHeader = credentials;
 
+        // Non-strict mode skips hostname matching only; the certificate chain is still checked by the trust
+        // store in the SSLContext, exactly as HttpsFactory.getHostnameVerifier() decides it for the rest of
+        // APIML. // NOSONAR - the no-op verifier is the non-strict mode, never a trust-all context.
+        var hostnameVerifier = strictHostnameVerification
+            ? new DefaultHostnameVerifier()
+            : NoopHostnameVerifier.INSTANCE; // NOSONAR
         var socketFactory = SSLConnectionSocketFactoryBuilder.create()
             .setSslContext(sslContext)
-            .setHostnameVerifier(strictHostnameVerification
-                ? new DefaultHostnameVerifier()
-                : NoopHostnameVerifier.INSTANCE)
+            .setHostnameVerifier(hostnameVerifier)
             .build();
 
         this.client = HttpClients.custom()
@@ -191,7 +204,7 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
 
     @Override
     public void register(ServiceInstance instance) throws RegistryTransportException {
-        var post = new HttpPost("PLACEHOLDER");
+        var post = new HttpPost(PLACEHOLDER_URI);
         post.setEntity(new StringEntity(
             codec.encode(instance, WireFormat.JSON_FULL), ContentType.APPLICATION_JSON, "UTF-8", false));
         execute(post, "apps/" + instance.appName(), status -> status >= 200 && status < 300);
@@ -201,14 +214,14 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
     public boolean renew(String appName, String instanceId) throws RegistryTransportException {
         // 404 is not a failure: it is the registry saying it does not know this instance, which the caller turns
         // into a re-registration. Anything else non-2xx is a transport problem.
-        var result = execute(new HttpPut("PLACEHOLDER"), path(appName, instanceId),
+        var result = execute(new HttpPut(PLACEHOLDER_URI), path(appName, instanceId),
             status -> (status >= 200 && status < 300) || status == 404);
         return result.status() != 404;
     }
 
     @Override
     public void cancel(String appName, String instanceId) throws RegistryTransportException {
-        execute(new HttpDelete("PLACEHOLDER"), path(appName, instanceId),
+        execute(new HttpDelete(PLACEHOLDER_URI), path(appName, instanceId),
             status -> (status >= 200 && status < 300) || status == 404);
     }
 
@@ -216,7 +229,7 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
     public void updateStatus(String appName, String instanceId, InstanceStatus status)
         throws RegistryTransportException {
 
-        execute(new HttpPut("PLACEHOLDER"), path(appName, instanceId) + "/status?value=" + status.name(),
+        execute(new HttpPut(PLACEHOLDER_URI), path(appName, instanceId) + "/status?value=" + status.name(),
             code -> (code >= 200 && code < 300) || code == 404);
     }
 
@@ -232,7 +245,7 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
     }
 
     private String get(String path) throws RegistryTransportException {
-        return execute(new HttpGet("PLACEHOLDER"), path, status -> status >= 200 && status < 300).body();
+        return execute(new HttpGet(PLACEHOLDER_URI), path, status -> status >= 200 && status < 300).body();
     }
 
     /**

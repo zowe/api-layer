@@ -10,14 +10,16 @@
 
 package org.zowe.apiml.registry.replication;
 
+import lombok.extern.slf4j.Slf4j;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
-import java.util.function.LongSupplier;
 
 /**
  * One peer Discovery Service, with an outbound queue.
@@ -36,14 +38,18 @@ import java.util.function.LongSupplier;
  *         instance, and the correct response is to send it the full registration. Dropping that leaves the
  *         instance permanently missing from that peer after a partition.</li>
  * </ul>
+ * Ordering: every queued change carries the sequence number it was created at, and a batch is sent in sequence
+ * order. Replacing an entry (or re-queuing a failed batch) therefore never moves an older change after a newer
+ * one for the same instance - which for a {@code Register}, {@code Cancel}, {@code Register} sequence of the same
+ * id would otherwise deliver the cancel last and leave the instance absent on the peer.
  */
+@Slf4j
 public final class PeerNode {
 
     private final String peerUrl;
     private final ReplicationTransport transport;
     private final int maxRetries;
     private final int maxBatchSize;
-    private final LongSupplier clock;
 
     /**
      * Resolves an instance for re-registration after a 404. Supplied rather than holding a registry reference so
@@ -51,34 +57,43 @@ public final class PeerNode {
      */
     private final BiFunction<String, String, ServiceInstance> instanceLookup;
 
-    /** Keyed for de-duplication; insertion-ordered so a Register still precedes the Heartbeat that follows it. */
-    private final Map<String, ReplicationItem> pending = new LinkedHashMap<>();
+    /** A queued change together with the point in time it was created, used to order a batch. */
+    private record Queued(ReplicationItem item, long sequence) {
+    }
 
-    private volatile int consecutiveFailures;
+    private final Map<String, Queued> pending = new LinkedHashMap<>();
+    private long nextSequence;
+
+    private final AtomicInteger consecutiveFailures = new AtomicInteger();
 
     public PeerNode(
         String peerUrl,
         ReplicationTransport transport,
         int maxRetries,
         int maxBatchSize,
-        BiFunction<String, String, ServiceInstance> instanceLookup,
-        LongSupplier clock
+        BiFunction<String, String, ServiceInstance> instanceLookup
     ) {
         this.peerUrl = peerUrl;
         this.transport = transport;
         this.maxRetries = maxRetries;
         this.maxBatchSize = maxBatchSize;
         this.instanceLookup = instanceLookup;
-        this.clock = clock;
     }
 
     public String peerUrl() {
         return peerUrl;
     }
 
-    /** Queue a change, superseding any earlier one for the same instance and action. */
+    /**
+     * Queue a change, superseding any earlier one for the same instance and action.
+     * <p>
+     * The superseded entry is removed and re-added so it moves to the tail: {@code LinkedHashMap.put} keeps the
+     * original position of an existing key, which delivered {@code Register}, {@code Cancel}, {@code Register} as
+     * {@code Register}, {@code Cancel}.
+     */
     public synchronized void enqueue(ReplicationItem item) {
-        pending.put(item.dedupeKey(), item);
+        pending.remove(item.dedupeKey());
+        pending.put(item.dedupeKey(), new Queued(item, nextSequence++));
     }
 
     public synchronized int pendingCount() {
@@ -86,12 +101,12 @@ public final class PeerNode {
     }
 
     public int consecutiveFailures() {
-        return consecutiveFailures;
+        return consecutiveFailures.get();
     }
 
     /** Whether this peer has failed more times in a row than {@code maxRetries} allows. */
     public boolean exhausted() {
-        return consecutiveFailures > maxRetries;
+        return consecutiveFailures.get() > maxRetries;
     }
 
     /**
@@ -100,31 +115,33 @@ public final class PeerNode {
      * @return the number of items the peer accepted
      */
     public int flush() {
-        List<ReplicationItem> batch;
+        List<Queued> batch;
         synchronized (this) {
             if (pending.isEmpty()) {
                 return 0;
             }
             batch = new ArrayList<>(pending.values());
+            batch.sort(Comparator.comparingLong(Queued::sequence));
             if (batch.size() > maxBatchSize) {
                 batch = new ArrayList<>(batch.subList(0, maxBatchSize));
             }
-            batch.forEach(item -> pending.remove(item.dedupeKey()));
+            batch.forEach(queued -> pending.remove(queued.item().dedupeKey()));
         }
 
         try {
-            ReplicationResponse response = transport.send(peerUrl, new ReplicationBatch(batch));
-            if (response == null || response.items() == null || response.items().size() > batch.size()) {
+            List<ReplicationItem> sent = batch.stream().map(Queued::item).toList();
+            ReplicationResponse response = transport.send(peerUrl, new ReplicationBatch(sent));
+            if (response == null || response.items() == null || response.items().size() > sent.size()) {
                 // A malformed response is a failed flush, not a crash: escaping here would drop the batch,
                 // leave the failure uncounted so the peer never looks exhausted, and abort replication to every
                 // peer after this one in PeerReplicator.flushAll().
                 throw new IllegalStateException("malformed replication response from " + peerUrl);
             }
             int accepted = handle(batch, response);
-            consecutiveFailures = 0;
+            consecutiveFailures.set(0);
             return accepted;
         } catch (ReplicationTransport.ReplicationTransportException | RuntimeException e) {
-            consecutiveFailures++;
+            consecutiveFailures.incrementAndGet();
             // Re-queue so the change is not lost, but only while retries remain. Past that the peer is treated as
             // down and the queue is dropped rather than grown without bound - an unreachable peer must not turn
             // into a memory leak on a node that is otherwise healthy.
@@ -135,45 +152,55 @@ public final class PeerNode {
         }
     }
 
-    private void requeue(List<ReplicationItem> batch) {
+    private void requeue(List<Queued> batch) {
         synchronized (this) {
-            for (ReplicationItem item : batch) {
-                pending.putIfAbsent(item.dedupeKey(), item);
+            for (Queued queued : batch) {
+                // Kept at its original sequence: a newer change for the same key (queued while the batch was in
+                // flight) wins, and for any other key the failed item is still sent before what came after it.
+                pending.putIfAbsent(queued.item().dedupeKey(), queued);
             }
         }
     }
 
-    private int handle(List<ReplicationItem> batch, ReplicationResponse response) {
+    private int handle(List<Queued> batch, ReplicationResponse response) {
         int accepted = 0;
-        List<ReplicationItem> unanswered = new ArrayList<>();
+        List<Queued> unanswered = new ArrayList<>();
         for (int i = 0; i < batch.size(); i++) {
-            ReplicationItem sent = batch.get(i);
-            if (i >= response.items().size()) {
+            Queued queued = batch.get(i);
+            if (i >= response.items().size() || response.items().get(i) == null) {
                 // The peer answered fewer items than were sent; keep the rest queued rather than lose them.
-                unanswered.add(sent);
+                unanswered.add(queued);
                 continue;
             }
-            ReplicationResponse.Item verdict = response.items().get(i);
-            if (verdict == null) {
-                unanswered.add(sent);
-                continue;
-            }
-            if (verdict.success()) {
-                accepted++;
-                continue;
-            }
-            if (verdict.notFound() && sent.action() != ReplicationAction.Register) {
-                // The peer does not know this instance. Promote to a full registration so it learns about it.
-                ServiceInstance instance = instanceLookup.apply(sent.appName(), sent.id());
-                if (instance != null) {
-                    enqueue(ReplicationItem.register(instance));
-                }
-            }
+            accepted += handle(batch.get(i).item(), response.items().get(i));
         }
         if (!unanswered.isEmpty()) {
             requeue(unanswered);
         }
         return accepted;
+    }
+
+    /**
+     * @return 1 when the peer accepted the item
+     */
+    private int handle(ReplicationItem sent, ReplicationResponse.Item verdict) {
+        if (verdict.success()) {
+            return 1;
+        }
+        if (verdict.notFound() && sent.action() != ReplicationAction.Register) {
+            // The peer does not know this instance. Promote to a full registration so it learns about it.
+            ServiceInstance instance = instanceLookup.apply(sent.appName(), sent.id());
+            if (instance != null) {
+                enqueue(ReplicationItem.register(instance));
+            }
+            return 0;
+        }
+        // Refused for this item only (for instance an allow-list rejection on a peer with a different policy).
+        // The peer is reachable, so the failure counter is still reset; the change is dropped rather than
+        // retried forever, and the reason is logged because nothing else reports a per-item refusal.
+        log.warn("Peer {} refused replicated {} for {}/{} with status {}",
+            peerUrl, sent.action(), sent.appName(), sent.id(), verdict.statusCode());
+        return 0;
     }
 
 }
