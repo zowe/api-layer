@@ -10,7 +10,6 @@
 
 package org.zowe.apiml.product.eureka.web;
 
-import com.netflix.appinfo.InstanceInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,7 +21,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.cloud.netflix.eureka.EurekaServiceInstance;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.message.log.ApimlLogger;
@@ -31,7 +29,6 @@ import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
 import java.net.SocketException;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -42,27 +39,44 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MetadataFilterServiceTest {
 
     @Mock
     private ApimlLogger apimlLogger;
-    @Mock
-    private InstanceInfo instanceInfo;
 
     private MetadataFilterService metadataFilterService;
+
+    /** The registration under test. */
+    private String candidateIpAddr;
+    private String candidateHostName = "localhost";
+    private int candidatePort = 8080;
+    private String candidateHomePageUrl;
+    private String candidateHealthCheckUrl;
+    private String candidateStatusPageUrl;
+    private String candidateSecureHealthCheckUrl;
 
     @BeforeEach
     void setUp() {
         metadataFilterService = new MetadataFilterService();
         ReflectionTestUtils.setField(metadataFilterService, "apimlLogger", apimlLogger);
-        lenient().when(instanceInfo.getHostName()).thenReturn("localhost");
-        lenient().when(instanceInfo.getSecurePort()).thenReturn(8080);
+    }
+
+    /**
+     * These cases used to be written against Netflix {@code InstanceInfo} objects. The service takes a
+     * {@link MetadataFilterService.Candidate} - plain fields, no framework - so they call it directly.
+     */
+    private MetadataFilterService.Candidate candidate() {
+        return candidate(Map.of());
+    }
+
+    private MetadataFilterService.Candidate candidate(Map<String, String> metadata) {
+        return new MetadataFilterService.Candidate(
+            "test-instance", candidateIpAddr, candidateHostName, candidatePort, candidateHomePageUrl,
+            candidateHealthCheckUrl, candidateStatusPageUrl, candidateSecureHealthCheckUrl, metadata);
     }
 
     @ParameterizedTest
@@ -75,7 +89,7 @@ class MetadataFilterServiceTest {
         var info = localInstance(hostname, port);
 
         runner.run(context -> assertThrows(DomainAllowListMetadataException.class,
-            () -> context.getBean(MetadataFilterService.class).verifyAllowedDomains(new EurekaServiceInstance(info))));
+            () -> context.getBean(MetadataFilterService.class).verifyAllowedDomains(info)));
     }
 
     @ParameterizedTest
@@ -88,24 +102,18 @@ class MetadataFilterServiceTest {
             .run(context -> {
                 var filter = context.getBean(MetadataFilterService.class);
                 if (allowed) {
-                    assertDoesNotThrow(() -> filter.verifyAllowedDomains(new EurekaServiceInstance(info)));
+                    assertDoesNotThrow(() -> filter.verifyAllowedDomains(info));
                 } else {
                     assertThrows(DomainAllowListMetadataException.class,
-                        () -> filter.verifyAllowedDomains(new EurekaServiceInstance(info)));
+                        () -> filter.verifyAllowedDomains(info));
                 }
             });
     }
 
-    private static InstanceInfo localInstance(String hostname, int port) {
-        return InstanceInfo.Builder.newBuilder()
-            .setAppName("gateway")
-            .setInstanceId(hostname + ":gateway:" + port)
-            .setHostName(hostname)
-            .setSecurePort(port)
-            .enablePort(InstanceInfo.PortType.SECURE, true)
-            .enablePort(InstanceInfo.PortType.UNSECURE, false)
-            .setHomePageUrl(null, "https://" + hostname + ":" + port + "/")
-            .build();
+    private static MetadataFilterService.Candidate localInstance(String hostname, int port) {
+        return new MetadataFilterService.Candidate(
+            hostname + ":gateway:" + port, null, hostname, port,
+            "https://" + hostname + ":" + port + "/", null, null, null, Map.of());
     }
 
     @Nested
@@ -143,10 +151,8 @@ class MetadataFilterServiceTest {
         void shouldVerifyMetadataKeysAndDomains(String metadataKey, String metadataValue, boolean isAllowed, String expectedLogKey) {
             Map<String, String> metadata = new HashMap<>();
             metadata.put(metadataKey, metadataValue);
-            when(instanceInfo.getMetadata()).thenReturn(metadata);
-            lenient().when(instanceInfo.getInstanceId()).thenReturn("test-instance");
 
-            var instance = new EurekaServiceInstance(instanceInfo);
+            var instance = candidate(metadata);
             if (isAllowed) {
                 metadataFilterService.verifyAllowedDomains(instance);
                 verify(apimlLogger, never()).log(anyString(), eq(metadataKey), eq(metadataValue), anyString());
@@ -167,13 +173,11 @@ class MetadataFilterServiceTest {
             "HTTPS://INVALID.ORG, 8080, false"
         })
         void shouldVerifyHostname(String hostname, int port, boolean isAllowed) {
-            when(instanceInfo.getMetadata()).thenReturn(Collections.emptyMap());
-            when(instanceInfo.getHostName()).thenReturn(hostname);
-            when(instanceInfo.getPort()).thenReturn(port);
+            Map<String, String> metadata = new HashMap<>();
+            candidateHostName = hostname;
+            candidatePort = port;
 
-            lenient().when(instanceInfo.getInstanceId()).thenReturn("test-instance");
-
-            var instance = new EurekaServiceInstance(instanceInfo);
+            var instance = candidate(metadata);
 
             if (isAllowed) {
                 metadataFilterService.verifyAllowedDomains(instance);
@@ -191,9 +195,8 @@ class MetadataFilterServiceTest {
             void whenUsingWildcard_thenWarningIsLogged() {
                 Map<String, String> metadata = new HashMap<>();
                 metadata.put("apiml.corsAllowedOrigins", "*");
-                when(instanceInfo.getMetadata()).thenReturn(metadata);
 
-                metadataFilterService.verifyAllowedDomains(new EurekaServiceInstance(instanceInfo));
+                metadataFilterService.verifyAllowedDomains(candidate(metadata));
 
                 verify(apimlLogger).log("org.zowe.apiml.common.patternNotRecommendedInCorsAllowedOrigins");
                 verify(apimlLogger, never()).log(eq("org.zowe.apiml.common.urlNotAllowed"), anyString(), anyString(), anyString());
@@ -203,9 +206,8 @@ class MetadataFilterServiceTest {
             void whenUsingSpecificURL_thenNoWarningIsLogged() {
                 Map<String, String> metadata = new HashMap<>();
                 metadata.put("apiml.corsAllowedOrigins", "https://localhost:3000");
-                when(instanceInfo.getMetadata()).thenReturn(metadata);
 
-                metadataFilterService.verifyAllowedDomains(new EurekaServiceInstance(instanceInfo));
+                metadataFilterService.verifyAllowedDomains(candidate(metadata));
 
                 verify(apimlLogger, never()).log("org.zowe.apiml.common.patternNotRecommendedInCorsAllowedOrigins");
                 verify(apimlLogger, never()).log(eq("org.zowe.apiml.common.urlNotAllowed"), anyString(), anyString(), anyString());
@@ -215,10 +217,8 @@ class MetadataFilterServiceTest {
             void whenUsingInvalidURL_thenExceptionIsThrownAndLogged() {
                 Map<String, String> metadata = new HashMap<>();
                 metadata.put("apiml.corsAllowedOrigins", "https://invalid.org:3000");
-                when(instanceInfo.getMetadata()).thenReturn(metadata);
-                when(instanceInfo.getInstanceId()).thenReturn("test-instance");
 
-                var instance = new EurekaServiceInstance(instanceInfo);
+                var instance = candidate(metadata);
                 assertThrows(MetadataValidationException.class, () -> metadataFilterService.verifyAllowedDomains(instance));
 
                 verify(apimlLogger).log("org.zowe.apiml.common.urlNotAllowed", "API ML CORS Allowed Origin", "https://invalid.org:3000", "test-instance");
@@ -229,10 +229,8 @@ class MetadataFilterServiceTest {
                 ReflectionTestUtils.setField(metadataFilterService, "isClientAttlsEnabled", false);
                 Map<String, String> metadata = new HashMap<>();
                 metadata.put("apiml.corsAllowedOrigins", "http://localhost:3000");
-                when(instanceInfo.getMetadata()).thenReturn(metadata);
-                when(instanceInfo.getInstanceId()).thenReturn("test-instance");
 
-                var instance = new EurekaServiceInstance(instanceInfo);
+                var instance = candidate(metadata);
                 assertThrows(MetadataValidationException.class, () -> metadataFilterService.verifyAllowedDomains(instance));
 
                 verify(apimlLogger).log("org.zowe.apiml.common.schemeNotAllowed", "API ML CORS Allowed Origin", "http://localhost:3000", "test-instance");
@@ -246,10 +244,9 @@ class MetadataFilterServiceTest {
             @Test
             void whenHttpAndAttlsDisabled_thenSchemeNotAllowedLoggedAndExceptionThrown() {
                 ReflectionTestUtils.setField(metadataFilterService, "isClientAttlsEnabled", false);
-                when(instanceInfo.getHomePageUrl()).thenReturn("http://localhost:8080");
-                when(instanceInfo.getInstanceId()).thenReturn("test-instance");
+                candidateHomePageUrl = "http://localhost:8080";
 
-                var instance = new EurekaServiceInstance(instanceInfo);
+                var instance = candidate();
                 assertThrows(MetadataValidationException.class, () -> metadataFilterService.verifyAllowedDomains(instance));
 
                 verify(apimlLogger).log("org.zowe.apiml.common.schemeNotAllowed", "Home Page URL", "http://localhost:8080", "test-instance");
@@ -258,10 +255,10 @@ class MetadataFilterServiceTest {
             @Test
             void whenHttpAndAttlsEnabled_thenAllowed() {
                 ReflectionTestUtils.setField(metadataFilterService, "isClientAttlsEnabled", true);
-                when(instanceInfo.getHomePageUrl()).thenReturn("http://localhost:8080");
-                when(instanceInfo.getPort()).thenReturn(8080);
+                candidateHomePageUrl = "http://localhost:8080";
+                candidatePort = 8080;
 
-                metadataFilterService.verifyAllowedDomains(new EurekaServiceInstance(instanceInfo));
+                metadataFilterService.verifyAllowedDomains(candidate());
 
                 verify(apimlLogger, never()).log(eq("org.zowe.apiml.common.schemeNotAllowed"), anyString(), anyString(), anyString());
             }
@@ -269,9 +266,9 @@ class MetadataFilterServiceTest {
             @Test
             void whenHttpsAndAttlsDisabled_thenAllowed() {
                 ReflectionTestUtils.setField(metadataFilterService, "isClientAttlsEnabled", false);
-                when(instanceInfo.getHomePageUrl()).thenReturn("https://localhost:8080");
+                candidateHomePageUrl = "https://localhost:8080";
 
-                metadataFilterService.verifyAllowedDomains(new EurekaServiceInstance(instanceInfo));
+                metadataFilterService.verifyAllowedDomains(candidate());
 
                 verify(apimlLogger, never()).log(eq("org.zowe.apiml.common.schemeNotAllowed"), anyString(), anyString(), anyString());
             }
@@ -287,20 +284,16 @@ class MetadataFilterServiceTest {
                 "1.0.1.0,false"
             })
             void givenIpAddress_whenOnboarding_thenVerify(String ipAddress, boolean isAllowed) {
-                var ii = InstanceInfo.Builder.newBuilder()
-                    .setInstanceId("test")
-                    .setAppName("test")
-                    .setIPAddr(ipAddress)
-                    .setHostName("localhost")
-                    .build();
+                var candidate = new MetadataFilterService.Candidate(
+                    "test", ipAddress, "localhost", 8080, null, null, null, null, Map.of());
 
-                var result = metadataFilterService.verifyAllowedDomains(new EurekaServiceInstance(ii));
+                var result = metadataFilterService.verifyAllowedDomains(candidate);
                 if (isAllowed) {
                     verify(apimlLogger, never()).log(eq("org.zowe.apiml.common.urlNotAllowed"), eq("IP Address"), eq(ipAddress), anyString());
                 } else {
                     verify(apimlLogger).log(eq("org.zowe.apiml.common.urlNotAllowed"), eq("IP Address"), eq(ipAddress), anyString());
                 }
-                assertEquals("127.0.0.1", result.getInstanceInfo().getIPAddr());
+                assertEquals("127.0.0.1", result);
             }
 
             @ParameterizedTest(name = "Given local address {0} when validate then fail")
@@ -309,14 +302,10 @@ class MetadataFilterServiceTest {
                 ReflectionTestUtils.setField(metadataFilterService, "allowedDomains", "non-local:*");
                 metadataFilterService.afterPropertiesSet();
 
-                var ii = InstanceInfo.Builder.newBuilder()
-                    .setIPAddr(ipAddress)
-                    .setAppName("service")
-                    .setInstanceId("test-instance")
-                    .setHostName("non-local")
-                    .build();
+                var candidate = new MetadataFilterService.Candidate(
+                    "test-instance", ipAddress, "non-local", 8080, null, null, null, null, Map.of());
 
-                metadataFilterService.verifyAllowedDomains(new EurekaServiceInstance(ii));
+                metadataFilterService.verifyAllowedDomains(candidate);
                 verify(apimlLogger).log(eq("org.zowe.apiml.common.urlNotAllowed"), eq("IP Address"), eq(ipAddress), anyString());
             }
 
@@ -329,16 +318,11 @@ class MetadataFilterServiceTest {
 
             @Test
             void givenInvalidIpAddress_whenValidate_thenReturnUpdatedInstanceInfo() {
-                var ii = InstanceInfo.Builder.newBuilder()
-                    .setInstanceId("testNotAllowedIpAddress")
-                    .setAppName("test-service")
-                    .setIPAddr("1.2.3.4")
-                    .setHostName("localhost")
-                    .build();
+                var candidate = new MetadataFilterService.Candidate(
+                    "testNotAllowedIpAddress", "1.2.3.4", "localhost", 8080, null, null, null, null, Map.of());
 
-                var resultIi = metadataFilterService.verifyAllowedDomains(new EurekaServiceInstance(ii));
-                assertEquals("127.0.0.1", resultIi.getInstanceInfo().getIPAddr());
-                assertEquals("localhost", resultIi.getInstanceInfo().getHostName());
+                var ipAddr = metadataFilterService.verifyAllowedDomains(candidate);
+                assertEquals("127.0.0.1", ipAddr);
             }
 
         }

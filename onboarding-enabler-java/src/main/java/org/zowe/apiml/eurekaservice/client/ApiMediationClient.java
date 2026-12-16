@@ -10,18 +10,17 @@
 
 package org.zowe.apiml.eurekaservice.client;
 
-import com.netflix.appinfo.InstanceInfo;
 import org.zowe.apiml.eurekaservice.client.config.ApiMediationServiceConfig;
 import org.zowe.apiml.exception.ServiceDefinitionException;
-import com.netflix.discovery.EurekaClient;
+import org.zowe.apiml.registry.client.RegistryClient;
 
 
 /**
  * Defines {@link ApiMediationClient} methods for registering and unregistering REST service with API Mediation Layer
- * Discovery service. Registration method creates an instance of {@link com.netflix.discovery.EurekaClient} which is
- * stored in a member variable for later use. The client instance is internally used during unregistering.
- * Getter method is provided for accessing the instance. isRegistered method is provided to indicate if the client
- * has successfully registered with the Discovery Service.
+ * Discovery service. Registration method creates an instance of {@link RegistryClient} which is stored in a member
+ * variable for later use. The client instance is internally used during unregistering. Getter method is provided for
+ * accessing the instance. isRegistered method is provided to indicate if the client has successfully registered with
+ * the Discovery Service.
  */
 public interface ApiMediationClient {
     /**
@@ -38,17 +37,26 @@ public interface ApiMediationClient {
     void unregister();
 
     /**
-     * The Eureka client used to register the service and communicate with Eureka server.
+     * The registry client used to register the service and communicate with the Discovery Service.
+     * <p>
+     * <b>Breaking change (API ML 4.0):</b> this replaces {@code getEurekaClient()}, which returned Netflix's
+     * {@code com.netflix.discovery.EurekaClient}. The Netflix client is no longer on the enabler's classpath, so
+     * there is no deprecated bridge to keep the old signature. Implementations of this interface and callers of
+     * the old getter must migrate to the registry client: read instances through {@link RegistryClient#cache()}
+     * (or {@link RegistryClient#instance(String, String)}) instead of {@code getApplications()}, and note that
+     * {@code EurekaClientProvider} / {@code EurekaClientConfigProvider} changed their method signatures for the
+     * same reason. The returned client is passive until {@link #register} has been called; {@code null} afterwards
+     * only when {@link #unregister} has torn it down.
      *
-     * @return
+     * @return the registry client, or null before the first registration and after unregistering
      */
-    EurekaClient getEurekaClient();
+    RegistryClient getRegistryClient();
 
     /**
-     * @return boolean indicating if the Eureka client is registered with the Discovery Service.
+     * @return boolean indicating if the client is registered with the Discovery Service.
      */
     default boolean isRegistered() {
-        EurekaClient eurekaClient = getEurekaClient();
-        return eurekaClient != null && eurekaClient.getInstanceRemoteStatus() != InstanceInfo.InstanceStatus.UNKNOWN;
+        RegistryClient registryClient = getRegistryClient();
+        return registryClient != null && registryClient.registered();
     }
 }

@@ -10,12 +10,11 @@
 
 package org.zowe.apiml.product.eureka.web;
 
-import com.netflix.appinfo.InstanceInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.Strings;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cloud.netflix.eureka.EurekaServiceInstance;
+import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.exception.MetadataValidationException;
@@ -142,58 +141,111 @@ public class MetadataFilterService implements InitializingBean {
     }
 
     /**
+     * The subset of a registration this service actually inspects.
+     * <p>
+     * Introduced so the allow-list check is not tied to {@code com.netflix.appinfo.InstanceInfo}. The replacement
+     * registry applies the same check as a registration interceptor, and both models can populate this.
      *
-     * @param instance InstanceInfo to validate
-     * @return InstanceInfo, may be updated
-     * @throws MetadataValidationException If one or more validations failed
+     * @param instanceId           used only for log and error messages
+     * @param ipAddr               may be replaced by the resolved host address if it is not allowed
+     * @param hostName             checked against the allow list
+     * @param port                 checked against the allowed port when port validation is on
+     * @param homePageUrl          checked against the allow list
+     * @param healthCheckUrl       checked against the allow list
+     * @param statusPageUrl        checked against the allow list
+     * @param secureHealthCheckUrl checked against the allow list
+     * @param metadata             every entry is checked; {@code apiml.corsAllowedOrigins} additionally
+     */
+    public record Candidate(
+        String instanceId,
+        String ipAddr,
+        String hostName,
+        int port,
+        String homePageUrl,
+        String healthCheckUrl,
+        String statusPageUrl,
+        String secureHealthCheckUrl,
+        Map<String, String> metadata
+    ) {
+
+        /**
+         * Builds a candidate from an instance discovered through Spring Cloud.
+         * <p>
+         * Spring's {@code ServiceInstance} carries no home-page, health-check or status-page URL, so those are
+         * left unset - {@code validateEntry} treats a blank value as allowed. That is not a hole: an instance's
+         * own URLs are checked when it registers, by the allow-list interceptor in the Discovery Service. What a
+         * consumer needs re-checked here is the <em>metadata</em> - swaggerUrl, graphqlUrl, documentationUrl,
+         * externalUrl - because that is what it is about to dereference, and those are all present.
+         */
+        public static Candidate of(ServiceInstance instance) {
+            return new Candidate(
+                instance.getInstanceId(),
+                null,
+                instance.getHost(),
+                instance.getPort(),
+                null,
+                null,
+                null,
+                null,
+                instance.getMetadata()
+            );
+        }
+
+    }
+
+    /**
+     * Applies the domain allow list.
+     *
+     * @return the IP address the registration should use - the supplied one when it is allowed, otherwise the
+     *         address resolved from the hostname. A disallowed IP address is corrected rather than rejected,
+     *         which is long-standing behaviour: services behind NAT report an address the registry cannot verify.
+     * @throws DomainAllowListMetadataException when something is not allowed and {@code onlyWarn} is off
      */
     @SuppressWarnings("java:S3776")
-    public EurekaServiceInstance verifyAllowedDomains(EurekaServiceInstance instance) throws MetadataValidationException {
+    public String verifyAllowedDomains(Candidate candidate) throws MetadataValidationException {
         var result = new AtomicBoolean(true);
-        var resultInstance = instance;
+        var instanceId = candidate.instanceId();
+        var ipAddr = candidate.ipAddr();
 
         var validator = MetadataValidator.builder()
             .allowedDomainsSet(allowedDomainsSet)
             .apimlLogger(apimlLogger)
-            .instanceInfo(instance.getInstanceInfo())
+            .instanceId(instanceId)
             .isClientAttlsEnabled(isClientAttlsEnabled)
             .disablePortValidation(disablePortValidation)
             .build();
 
-        if (!validator.validateEntry("IP Address", instance.getInstanceInfo().getIPAddr(), false)) {
-            log.debug("IP address {} is not allowed. It is removed from the registration data.", instance.getInstanceInfo().getIPAddr());
-            // this is updating the same instance even it looks like creating a new instance of InstanceInfo
-            resultInstance = new EurekaServiceInstance(new InstanceInfo.Builder(instance.getInstanceInfo()).setIPAddr(IPAddressUtil.getIpAddress(instance.getHost())).build());
+        if (!validator.validateEntry("IP Address", ipAddr, false)) {
+            log.debug("IP address {} is not allowed. It is removed from the registration data.", ipAddr);
+            ipAddr = IPAddressUtil.getIpAddress(candidate.hostName());
         }
-        if (disablePortValidation) {
-            if (!validator.validateEntry(INSTANCE_HOSTNAME, instance.getHost(), false)) {
-                result.set(false);
-            }
-        } else if (!validator.validateEntry(INSTANCE_HOSTNAME, instance.getHost() + ":" + instance.getPort(), true)) {
+
+        var hostWithPort = candidate.hostName() + ":" + candidate.port();
+        if (!validator.validateEntry(INSTANCE_HOSTNAME, hostWithPort, true)) {
+            result.set(false);
+        }
+        if (!validator.validateEntry("Home Page URL", candidate.homePageUrl(), true)) {
+            result.set(false);
+        }
+        if (!validator.validateEntry("HealthCheck URL", candidate.healthCheckUrl(), true)) {
+            result.set(false);
+        }
+        if (!validator.validateEntry("Status Page URL", candidate.statusPageUrl(), true)) {
+            result.set(false);
+        }
+        if (!validator.validateEntry("Secure Health Check URL", candidate.secureHealthCheckUrl(), true)) {
             result.set(false);
         }
 
-        if (!validator.validateEntry("Home Page URL", instance.getInstanceInfo().getHomePageUrl(), true)) {
-            result.set(false);
-        }
-        if (!validator.validateEntry("HealthCheck URL", instance.getInstanceInfo().getHealthCheckUrl(), true)) {
-            result.set(false);
-        }
-        if (!validator.validateEntry("Status Page URL", instance.getInstanceInfo().getStatusPageUrl(), true)) {
-            result.set(false);
-        }
-        if (!validator.validateEntry("Secure Health Check URL", instance.getInstanceInfo().getSecureHealthCheckUrl(), true)) {
-            result.set(false);
-        }
-
-        if (instance.getMetadata().containsKey("apiml.corsAllowedOrigins")) {
-            var corsVerificationResult = verifyCorsAllowedOrigins(instance.getMetadata().get("apiml.corsAllowedOrigins"), validator);
+        var metadata = candidate.metadata() == null ? Map.<String, String>of() : candidate.metadata();
+        if (metadata.containsKey("apiml.corsAllowedOrigins")) {
+            var corsVerificationResult = verifyCorsAllowedOrigins(metadata.get("apiml.corsAllowedOrigins"), validator);
             if (!corsVerificationResult) {
                 result.set(false);
             }
         }
 
-        for (Map.Entry<String, String> entry : instance.getMetadata().entrySet()) {
+        for (Map.Entry<String, String> entry : metadata.entrySet()) {
             var metadataVerificationResult = validateMetadataEntry(entry.getKey(), entry.getValue(), validator);
             if (!metadataVerificationResult) {
                 result.set(false);
@@ -201,10 +253,10 @@ public class MetadataFilterService implements InitializingBean {
         }
 
         if (!result.get() && !onlyWarn) {
-            throw new DomainAllowListMetadataException("URLs not allowed found for instance " + instance.getInstanceId());
+            throw new DomainAllowListMetadataException("URLs not allowed found for instance " + instanceId);
         }
 
-        return resultInstance;
+        return ipAddr;
     }
 
 }

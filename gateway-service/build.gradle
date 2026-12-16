@@ -69,13 +69,17 @@ configurations.all {
 }
 
 dependencies {
+    api project(':apiml-registry-client-spring')
     api project(':apiml-utility')
     api project(':apiml-tomcat-common')
     api project(':apiml-security-common')
 
     implementation libs.spring.boot.starter.security
+    // Previously arrived transitively through spring-cloud-starter-netflix-eureka-client. Declared now
+    // that the starter is gone, so the module states what it actually uses.
+    implementation libs.http.client5
+    implementation libs.spring.cloud.loadbalancer
     implementation libs.spring.cloud.circuit.breaker
-    implementation libs.spring.cloud.starter.eureka.client
     implementation libs.spring.boot.jackson2
     implementation libs.spring.cloud.starter.gateway
     implementation libs.spring.boot.starter.actuator
@@ -118,7 +122,9 @@ dependencies {
     testFixturesImplementation libs.http.client5
     testFixturesImplementation libs.rest.assured
     testFixturesImplementation libs.lombok
-    testFixturesImplementation libs.spring.cloud.starter.eureka.client
+    testFixturesImplementation libs.spring.cloud.commons
+    // MockService builds JSON with Jackson; the web starter no longer brings it on Spring Boot 4.
+    testFixturesImplementation libs.jackson2.databind
     testFixturesImplementation libs.guava
     testFixturesImplementation libs.jaxbApi
     testFixturesImplementation libs.java.websocket
