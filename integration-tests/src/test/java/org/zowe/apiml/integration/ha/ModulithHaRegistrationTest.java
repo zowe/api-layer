@@ -96,11 +96,17 @@ class ModulithHaRegistrationTest implements TestWithStartedInstances {
 
     private boolean registeredOnEveryNode(String serviceId) {
         return IntStream.range(0, haDiscoveryRequests.existing())
-            .allMatch(node -> haDiscoveryRequests.getAmountOfRegisteredInstancesForService(node, serviceId.toUpperCase()) == 1);
+            .allMatch(node -> haDiscoveryRequests.up(node)
+                && haDiscoveryRequests.getAmountOfRegisteredInstancesForService(node, serviceId.toUpperCase()) == 1);
     }
 
+    /**
+     * The discovery helper reports zero instances when the node cannot be reached. Requiring the node to be
+     * UP as well makes sure that "gone" means "reachable and absent" rather than "unreachable".
+     */
     private boolean notRegisteredOnAnyNode(String serviceId) {
         return IntStream.range(0, haDiscoveryRequests.existing())
-            .allMatch(node -> haDiscoveryRequests.getAmountOfRegisteredInstancesForService(node, serviceId.toUpperCase()) == 0);
+            .allMatch(node -> haDiscoveryRequests.up(node)
+                && haDiscoveryRequests.getAmountOfRegisteredInstancesForService(node, serviceId.toUpperCase()) == 0);
     }
 }
