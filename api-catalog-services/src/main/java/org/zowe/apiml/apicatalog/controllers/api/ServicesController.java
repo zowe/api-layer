@@ -40,6 +40,8 @@ import java.util.stream.StreamSupport;
  */
 @Slf4j
 @Tag(name = "API Catalog")
+@RestController
+@RequestMapping("/apicatalog/api/v1/")
 @RequiredArgsConstructor
 public class ServicesController {
 
@@ -212,16 +214,6 @@ public class ServicesController {
         }
         return StreamSupport.stream(iterable.spliterator(), false)
             .toList();
-    }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/api/v1/")
-class ServicesControllerModulith extends ServicesController {
-
-    public ServicesControllerModulith(ContainerService containerService, ApiDocService apiDocService) {
-        super(containerService, apiDocService);
     }
 
 }

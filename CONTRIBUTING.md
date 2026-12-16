@@ -26,8 +26,8 @@ Get in touch using [Zowe Communication Channels](https://github.com/zowe/communi
 
 | Package Folder                          | Purpose                            |
 |-----------------------------------------|------------------------------------|
-| api-catalog-services                    | Core Service - API Catalog         |
-| api-catalog-ui                          | Core Service - API Catalog UI      |
+| api-catalog-services                    | Library - API Catalog (part of apiml) |
+| api-catalog-ui                          | Library - API Catalog UI (part of apiml) |
 | apiml-common                            | Library - Common code with Spring  |
 | apiml-security-common                   | Library - Common security code     |
 | apiml-utility                           | Library - Utilities                |
@@ -35,10 +35,10 @@ Get in touch using [Zowe Communication Channels](https://github.com/zowe/communi
 | common-service-core                     | Library - Common code Java         |
 | config                                  | Config - Local config              |
 | discoverable-client                     | Test Service - Discoverable Client |
-| discovery-service                       | Core Service - Discovery Service   |
+| discovery-service                       | Library - Discovery Service (part of apiml) |
 | docker                                  | Tool - Dev Docker Container        |
 | docs                                    | Documentation                      |
-| gateway-service                         | Core Service - Gateway Service     |
+| gateway-service                         | Library - Gateway Service (part of apiml) |
 | gradle                                  | Config - Project-wide Gradle tasks |
 | integration-tests                       | Test - Integration test            |
 | keystore                                | Config - Local TLS config          |
@@ -209,15 +209,15 @@ Usage of workflows:
 - all flavors of integration tests: integration-tests.yml
 - publish identify federation plugin: zowe-cli-deploy-component.yml
 
-Services are using JIB containers which are built by PublishJibContainers and all other jobs that are using JIBs must depend on this, so they have the latest build
+The single API ML component (`apiml`) is built as a JIB container by PublishJibContainers and all other jobs that are using JIBs must depend on this, so they have the latest build
 JIB definition is stored in gradle/jib.gradle
 - docs https://github.com/GoogleContainerTools/jib/blob/master/jib-maven-plugin/README.md
 - directories whose content is copied into images: ['../config', '../keystore', '../scripts']
 - additional config location is set to `/docker` and config location is therefore stored in `<root>/config/docker`
-  How to start new component
-- define a new record in `services`
-- the name of the component will become its hostname
-- select image
+  How to start the component
+- define a record in `services`
+- the name of the component is used as its hostname
+- select the `apiml` image
 - change configuration using environment variable in `env`
 
 

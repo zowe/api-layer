@@ -29,6 +29,8 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Slf4j
 @Tag(name = "OIDC integration")
+@RestController
+@RequestMapping({"/apicatalog/oidc", "/apicatalog/api/v1/oidc"})
 public class OidcController {
 
     private AtomicReference<List<String>> oidcProviderCache = new AtomicReference<>();
@@ -41,12 +43,6 @@ public class OidcController {
 
         return Mono.just(new ResponseEntity<>(oidcProviderCache.get(), oidcProviderCache.get().isEmpty() ? HttpStatus.NO_CONTENT : HttpStatus.OK));
     }
-
-}
-
-@RestController
-@RequestMapping({"/apicatalog/oidc", "/apicatalog/api/v1/oidc"})
-class OidcControllerModulith extends  OidcController {
 
 }
 

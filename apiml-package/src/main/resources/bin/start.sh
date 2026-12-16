@@ -123,7 +123,6 @@
 # - ZWE_configs_storage_mode
 # - ZWE_configs_storage_infinispan_standalone
 # - ZWE_configs_storage_size
-# - ZWE_configs_storage_vsam_name
 # - ZWE_configs_jvm_* - Any environment variable with this prefix will be passed as a JVM parameter
 #                       Example: ZWE_configs_jvm_Xss=512k becomes -Xss512k
 #                                ZWE_configs_jvm_Dmy_custom_property=value becomes -Dmy.custom.property=value

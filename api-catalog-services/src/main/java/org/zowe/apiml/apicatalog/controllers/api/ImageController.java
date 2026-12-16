@@ -23,6 +23,8 @@ import reactor.core.publisher.Mono;
 
 import java.io.File;
 
+@RestController
+@RequestMapping("/apicatalog/api/v1/")
 public class ImageController {
 
     @Value("${apiml.catalog.customStyle.logo:}")
@@ -62,12 +64,6 @@ public class ImageController {
             .headers(headers)
             .body(new FileSystemResource(imageFile)));
     }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/api/v1/")
-class ImageControllerModulith extends ImageController {
 
 }
 

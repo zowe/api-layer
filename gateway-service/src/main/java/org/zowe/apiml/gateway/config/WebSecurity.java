@@ -12,7 +12,6 @@ package org.zowe.apiml.gateway.config;
 
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.jose4j.lang.HashUtil;
@@ -604,15 +603,14 @@ public class WebSecurity {
     @RequiredArgsConstructor
     static class ApimlStrictServerWebExchangeFirewall extends StrictServerWebExchangeFirewall {
 
-        private static final String[] BASE_PATH_MICROSERVICES = {
+        private static final String[] BASE_PATHS = {
             "/gateway",
             "/application",
             "/images",
-            "/v3/api-docs"
+            "/v3/api-docs",
+            "/apicatalog",
+            "/cachingservice"
         };
-
-        private static final String[] BASE_PATHS_MODULITH = ArrayUtils.addAll(BASE_PATH_MICROSERVICES, "/apicatalog",
-            "/cachingservice");
 
         @Value("${server.port}")
         private int gatewayPort;
@@ -642,7 +640,7 @@ public class WebSecurity {
                 return false;
             }
 
-            return isPathToRoute(request, BASE_PATHS_MODULITH);
+            return isPathToRoute(request, BASE_PATHS);
         }
 
 

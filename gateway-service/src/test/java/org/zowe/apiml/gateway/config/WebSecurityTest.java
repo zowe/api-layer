@@ -807,51 +807,46 @@ class WebSecurityTest {
             ReflectionTestUtils.setField(apimlStrictServerWebExchangeFirewall, "gatewayPort", GATEWAY_PORT);
         }
 
-        @Nested
-        class Modulith {
+        @ParameterizedTest(name = "givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(port={0}, path={1})")
+        @CsvSource({
+            "10010,/",
+            "10010,/gateway",
+            "10010,/gateway/api/v1/anyUrl",
+            "10010,/images",
+            "10010,/images/homepage/picture.gif",
+            "10010,/application",
+            "10010,/application/health",
+            "10010,/v3/api-docs",
+            "10010,/v3/api-docs/apicatalog",
+            "10010,/apicatalog",
+            "10010,/apicatalog/index.html",
+            "10010,/cachingservice",
+            "10010,/cachingservice/map",
+            "10011,/",
+            "10011,/application",
+            "10011,/eureka"
+        })
+        void givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(int port, String path) {
+            var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
+            var exchange = MockServerWebExchange.from(request);
 
-            @ParameterizedTest(name = "givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(port={0}, path={1})")
-            @CsvSource({
-                "10010,/",
-                "10010,/gateway",
-                "10010,/gateway/api/v1/anyUrl",
-                "10010,/images",
-                "10010,/images/homepage/picture.gif",
-                "10010,/application",
-                "10010,/application/health",
-                "10010,/v3/api-docs",
-                "10010,/v3/api-docs/apicatalog",
-                "10010,/apicatalog",
-                "10010,/apicatalog/index.html",
-                "10010,/cachingservice",
-                "10010,/cachingservice/map",
-                "10011,/",
-                "10011,/application",
-                "10011,/eureka"
-            })
-            void givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(int port, String path) {
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
-                var exchange = MockServerWebExchange.from(request);
+            apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
 
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
+            verify(nonRoutingFirewall).getFirewalledExchange(any());
+        }
 
-                verify(nonRoutingFirewall).getFirewalledExchange(any());
-            }
+        @ParameterizedTest(name = "givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(port={0}, path={1})")
+        @CsvSource({
+            "10010,/service/api/v1",
+            "10010,/v3/a/strange/service"
+        })
+        void givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(int port, String path) {
+            var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
+            var exchange = MockServerWebExchange.from(request);
 
-            @ParameterizedTest(name = "givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(port={0}, path={1})")
-            @CsvSource({
-                "10010,/service/api/v1",
-                "10010,/v3/a/strange/service"
-            })
-            void givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(int port, String path) {
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
-                var exchange = MockServerWebExchange.from(request);
+            apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
 
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
-
-                verify(nonRoutingFirewall, never()).getFirewalledExchange(any());
-            }
-
+            verify(nonRoutingFirewall, never()).getFirewalledExchange(any());
         }
 
 }

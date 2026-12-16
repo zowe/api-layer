@@ -213,4 +213,4 @@ If your editor of choice happens to be Idea and you want to use its 'Run Dashboa
 
 ### Running multiple instances of API ML locally
 
-Multiple API ML (modulith) instances can run locally by reusing the `config/local-multi/` configuration, for example `config/local-multi/apiml-1.yml` and `config/local-multi/apiml-2.yml`. Each instance needs its own hostname, ports and workspace directory, and all instances must share the same discovery peer list (`apiml.discovery.allPeersUrls`) and Infinispan cluster settings (`caching.storage.infinispan.initialHosts`).
+Multiple API ML (modulith) instances can run locally by reusing the `config/local/` configuration, for example `config/local/apiml-service.yml` and `config/local/apiml-service-2.yml`. Each instance needs its own hostname, ports and workspace directory, and all instances must share the same discovery peer list (`apiml.discovery.allPeersUrls`) and Infinispan cluster settings (`caching.storage.infinispan.initialHosts`).

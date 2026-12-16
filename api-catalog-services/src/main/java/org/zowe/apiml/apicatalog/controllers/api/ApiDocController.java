@@ -40,6 +40,8 @@ import static org.apache.hc.core5.http.HttpStatus.SC_OK;
  */
 @Slf4j
 @Tag(name = "API Documentation")
+@RestController
+@RequestMapping("/apicatalog/api/v1/apidoc")
 @RequiredArgsConstructor
 public class ApiDocController {
 
@@ -160,16 +162,6 @@ public class ApiDocController {
                 e
             );
         });
-    }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/api/v1/apidoc")
-class ApiDocControllerModulith extends ApiDocController {
-
-    public ApiDocControllerModulith(ApiDocService apiDocService) {
-        super(apiDocService);
     }
 
 }

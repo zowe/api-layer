@@ -26,6 +26,8 @@ import java.io.IOException;
  * a static definition file from the Wizard interface
  */
 @RequiredArgsConstructor
+@RestController
+@RequestMapping("/apicatalog/api/v1/static-api")
 @PreAuthorize("@safMethodSecurityExpressionRoot.hasSafServiceResourceAccess('SERVICES', 'READ',#root)")
 public class StaticDefinitionController {
 
@@ -66,16 +68,6 @@ public class StaticDefinitionController {
     public Mono<ResponseEntity<String>> deleteStaticDef(@RequestHeader(value = "Service-Id") String serviceId) throws IOException {
         StaticAPIResponse staticAPIResponse = staticDefinitionGenerator.deleteFile(serviceId);
         return Mono.just(ResponseEntity.status(staticAPIResponse.getStatusCode()).body(staticAPIResponse.getBody()));
-    }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/api/v1/static-api")
-class StaticDefinitionControllerModulith extends StaticDefinitionController {
-
-    public StaticDefinitionControllerModulith(StaticDefinitionGenerator staticDefinitionGenerator) {
-        super(staticDefinitionGenerator);
     }
 
 }

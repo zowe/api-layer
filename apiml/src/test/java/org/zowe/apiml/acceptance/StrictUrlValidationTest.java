@@ -64,7 +64,7 @@ class StrictUrlValidationTest {
     /**
      * Internal base paths, which are strictly validated even when the option is disabled. In the modulith the
      * Gateway also fronts the API Catalog and Caching service, so this set is broader than in a standalone Gateway.
-     * Matches {@code BASE_PATHS_MODULITH} in {@code WebSecurity}.
+     * Matches {@code BASE_PATHS} in {@code WebSecurity}.
      */
     private static final List<String> INTERNAL_ENDPOINTS = List.of(
         "/gateway", "/application", "/images", "/v3/api-docs", "/apicatalog", "/cachingservice"

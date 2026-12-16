@@ -21,6 +21,8 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
 @RequiredArgsConstructor
+@RestController
+@RequestMapping("/apicatalog/api/v1/static-api")
 public class StaticAPIRefreshController {
 
     private final StaticRegistrationService staticRegistrationService;
@@ -33,16 +35,6 @@ public class StaticAPIRefreshController {
                 .body(staticAPIResponse.getBody())
             )
             .subscribeOn(Schedulers.boundedElastic());
-    }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/api/v1/static-api")
-class StaticAPIRefreshControllerModulith extends StaticAPIRefreshController {
-
-    public StaticAPIRefreshControllerModulith(StaticRegistrationService staticRegistrationService) {
-        super(staticRegistrationService);
     }
 
 }
