@@ -16,6 +16,7 @@ import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Import;
 import org.springframework.retry.annotation.EnableRetry;
 import org.zowe.apiml.enable.EnableApiDiscovery;
@@ -45,6 +46,7 @@ public class CachingServiceApplication {
     }
 
     @Bean
+    @ConditionalOnProperty(name = "infinispan.embedded.enabled", havingValue = "false", matchIfMissing = true)
     public org.infinispan.spring.starter.embedded.InfinispanEmbeddedConfigurationProperties infinispanEmbeddedConfigurationProperties() {
         return new org.infinispan.spring.starter.embedded.InfinispanEmbeddedConfigurationProperties();
     }
