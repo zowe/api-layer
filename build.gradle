@@ -265,7 +265,7 @@ task 'buildEnablers' {
     }
 }
 
-task buildCore(dependsOn: [':api-catalog-ui:build',
+task buildCore(dependsOn: [':apiml:build', ':api-catalog-ui:build',
                            ':discoverable-client:build', ':zaas-client:build', ':apiml-sample-extension:build']) {
     description "Build core components"
     group "build"
