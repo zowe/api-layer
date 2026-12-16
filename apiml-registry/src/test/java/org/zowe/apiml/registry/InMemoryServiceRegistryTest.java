@@ -712,4 +712,74 @@ class InMemoryServiceRegistryTest {
         }
     }
 
+    // -----------------------------------------------------------------------------------------------------
+    // Registration validation
+    // -----------------------------------------------------------------------------------------------------
+
+    @Nested
+    class GivenAnInvalidRegistration {
+
+        @Test
+        void aBodyMissingARequiredFieldIsRefusedAndCreatesNoApplication() throws Exception {
+            for (ServiceInstance invalid : List.of(
+                instance("junk", 10090).toBuilder().instanceId(null).build(),
+                instance("junk", 10090).toBuilder().instanceId("  ").build(),
+                instance("junk", 10090).toBuilder().appNameFromWire(null).build(),
+                instance("junk", 10090).toBuilder().appNameFromWire("").build(),
+                instance("junk", 10090).toBuilder().hostName(null).build(),
+                instance("junk", 10090).toBuilder().ipAddr(null).build(),
+                instance("junk", 10090).toBuilder().dataCenterInfo(null).build()
+            )) {
+                assertThrows(IllegalArgumentException.class,
+                    () -> registry.register(invalid, RegistrationKind.DYNAMIC));
+            }
+
+            assertEquals(0, registry.size());
+            assertTrue(events.isEmpty(), "a refused registration must not publish an event");
+            assertTrue(applicationMaps().isEmpty(),
+                "a refused entry must not have created its application map - unbounded growth with junk names");
+        }
+
+        @Test
+        @DisplayName("the refusal names the missing field, which is what the 400 response reports")
+        void theRefusalNamesTheMissingField() {
+            IllegalArgumentException missingHost = assertThrows(IllegalArgumentException.class,
+                () -> registry.register(instance("junk", 10090).toBuilder().hostName(null).build(),
+                    RegistrationKind.DYNAMIC));
+            assertTrue(missingHost.getMessage().contains("hostName"));
+
+            IllegalArgumentException missingDataCenter = assertThrows(IllegalArgumentException.class,
+                () -> registry.register(instance("junk", 10090).toBuilder().dataCenterInfo(null).build(),
+                    RegistrationKind.DYNAMIC));
+            assertTrue(missingDataCenter.getMessage().contains("dataCenterInfo"));
+        }
+
+        @Test
+        void aRefusedRegistrationDoesNotPoisonTheNextValidOne() {
+            assertThrows(IllegalArgumentException.class,
+                () -> registry.register(instance("gateway", 10090).toBuilder().ipAddr(null).build(),
+                    RegistrationKind.DYNAMIC));
+
+            registry.register(instance("gateway", 10090), RegistrationKind.DYNAMIC);
+
+            assertEquals(1, registry.size());
+            assertTrue(registry.instance("GATEWAY", "localhost:gateway:10090").isPresent());
+        }
+
+        @Test
+        void interceptedKindsAreValidatedTooSoAReplicatedJunkItemIsRefused() {
+            assertThrows(IllegalArgumentException.class,
+                () -> registry.register(instance("junk", 10090).toBuilder().hostName(null).build(),
+                    RegistrationKind.REPLICATED));
+            assertEquals(0, registry.size());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, ?> applicationMaps() throws Exception {
+        var field = InMemoryServiceRegistry.class.getDeclaredField("registry");
+        field.setAccessible(true);
+        return (Map<String, ?>) field.get(registry);
+    }
+
 }

@@ -129,7 +129,7 @@ public class RegistryController {
         @RequestBody String payload,
         @Nullable @RequestHeader(value = REPLICATION_HEADER, required = false) String replication
     ) {
-        return toResponse(endpoints.register(payload, RegistryEndpoints.isReplication(replication)));
+        return toResponse(endpoints.register(appId, payload, RegistryEndpoints.isReplication(replication)));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}")

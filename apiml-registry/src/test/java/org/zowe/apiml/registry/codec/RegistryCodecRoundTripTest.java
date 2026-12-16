@@ -10,21 +10,29 @@
 
 package org.zowe.apiml.registry.codec;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
+import org.zowe.apiml.registry.model.Application;
+import org.zowe.apiml.registry.model.Applications;
+import org.zowe.apiml.registry.model.DataCenterInfo;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.PortInfo;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
+import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.IOException;
+import java.io.StringReader;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -175,6 +183,64 @@ class RegistryCodecRoundTripTest {
     void upperCasesAppGroupNameTheSameWay() {
         assertEquals("ZOWE_GROUP", ServiceInstance.builder()
             .instanceId("h:s:1").appName("S").appGroupName("zowe_group").build().appGroupName());
+    }
+
+    @Test
+    @DisplayName("hostile metadata keys and values cannot break the XML document")
+    void encodesHostileMetadataAsWellFormedXmlWithoutTouchingValidKeys() throws Exception {
+        Map<String, String> metadata = new LinkedHashMap<>();
+        // Ordinary keys as the wire contract carries them must be byte-identical.
+        metadata.put("apiml.apiInfo.0.apiId", "zowe.apiml.discoverableclient");
+        metadata.put("apiml.routes.api-v1.gatewayUrl", "/api/v1");
+        // Registrant-controlled poison: an injected element, a space in a key, a control character in a value.
+        metadata.put("a><x>1</x><b", "value");
+        metadata.put("key with space", "value");
+        metadata.put("1startsWithDigit", "value");
+        metadata.put("apiml.service.title",
+            "title" + (char) 0 + "with" + (char) 8 + "control" + (char) 7 + "chars");
+
+        ServiceInstance poisoned = ServiceInstance.builder()
+            .instanceId("localhost:poisoned:10050")
+            .appName("POISONED")
+            .hostName("localhost")
+            .ipAddr("127.0.0.1")
+            .securePort(10050, true)
+            .status(InstanceStatus.UP)
+            .dataCenterInfo(DataCenterInfo.MY_OWN)
+            .metadata(metadata)
+            .lease(Lease.renewable(30, 90, 1_700_000_000_000L))
+            .build();
+        Applications applications = new Applications(
+            List.of(new Application("POISONED", List.of(poisoned))), 1L, "UP_1_");
+
+        String xml = codec.encode(applications, WireFormat.XML_FULL);
+
+        // Strictly parsed with the JDK parser: an illegal element name or a raw control character throws here.
+        var factory = DocumentBuilderFactory.newInstance();
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+        var document = factory.newDocumentBuilder().parse(new org.xml.sax.InputSource(new StringReader(xml)));
+        assertEquals("applications", document.getDocumentElement().getNodeName());
+
+        // The valid contract keys are untouched...
+        assertTrue(xml.contains("<apiml.apiInfo.0.apiId>zowe.apiml.discoverableclient</apiml.apiInfo.0.apiId>"));
+        assertTrue(xml.contains("<apiml.routes.api-v1.gatewayUrl>/api/v1</apiml.routes.api-v1.gatewayUrl>"));
+        // ...and the poisoned key became a legal element name rather than closing the metadata element.
+        assertTrue(xml.contains("<_x31_startsWithDigit>value</_x31_startsWithDigit>"));
+        assertTrue(xml.contains("<key_x20_with_x20_space>value</key_x20_with_x20_space>"));
+        assertFalse(xml.contains("<x>1</x>"), "an injected element must not appear in the output");
+
+        // The decoder reads its own output back without throwing.
+        Applications decodedXml = codec.decodeApplications(xml);
+        assertEquals(1, decodedXml.applications().size());
+
+        // JSON is not affected by any of this: the original keys and values round-trip.
+        String json = codec.encode(applications, WireFormat.JSON_FULL);
+        Applications decodedJson = codec.decodeApplications(json);
+        Map<String, String> restored = decodedJson.applications().get(0).instances().get(0).metadata();
+        assertEquals("value", restored.get("a><x>1</x><b"));
+        assertEquals("value", restored.get("key with space"));
+        assertEquals("title" + (char) 0 + "with" + (char) 8 + "control" + (char) 7 + "chars",
+            restored.get("apiml.service.title"));
     }
 
     @Test

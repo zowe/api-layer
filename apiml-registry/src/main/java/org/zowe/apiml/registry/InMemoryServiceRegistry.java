@@ -110,9 +110,38 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     // Mutation
     // ---------------------------------------------------------------------------------------------------------
 
+    /**
+     * Rejects a registration that cannot be stored or reported on the wire.
+     * <p>
+     * Checked before the interceptors and before any map is touched: Eureka answered 400 for a registration
+     * missing instanceId, hostName, ipAddr, appName or dataCenterInfo, and this registry must not create an
+     * empty application map for junk it is about to refuse (or store an entry keyed on a null instance id).
+     *
+     * @throws IllegalArgumentException with the missing field named, mapped to HTTP 400 by the adapters
+     */
+    private static ServiceInstance validateRegistration(ServiceInstance instance) {
+        if (instance == null) {
+            throw new IllegalArgumentException("Registration body is empty");
+        }
+        requireField(instance.instanceId(), "instanceId");
+        requireField(instance.appName(), "appName");
+        requireField(instance.hostName(), "hostName");
+        requireField(instance.ipAddr(), "ipAddr");
+        if (instance.dataCenterInfo() == null) {
+            throw new IllegalArgumentException("Registration is missing dataCenterInfo");
+        }
+        return instance;
+    }
+
+    private static void requireField(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Registration is missing " + name);
+        }
+    }
+
     @Override
     public void register(ServiceInstance instance, RegistrationKind kind) {
-        ServiceInstance incoming = instance;
+        ServiceInstance incoming = validateRegistration(instance);
         if (kind.subjectToInterceptors()) {
             for (RegistrationInterceptor interceptor : interceptors) {
                 incoming = interceptor.intercept(incoming);

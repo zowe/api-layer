@@ -150,8 +150,22 @@ public class RegistryEndpoints {
     // Writes
     // ---------------------------------------------------------------------------------------------------------
 
-    public Result register(String payload, boolean replication) {
+    /**
+     * Registers an instance, validating the path against the body first.
+     * <p>
+     * Eureka compared the application name in the path with the one in the body and answered 400 when they
+     * disagreed, and it answered 400 for a body missing instanceId, hostName, ipAddr, appName or dataCenterInfo.
+     * The field checks live in the registry ({@code InMemoryServiceRegistry.validateRegistration}) so that
+     * every write path - standalone, modulith and peer replication - refuses the same junk; both failure
+     * modes raise {@link IllegalArgumentException}, which the adapters map to 400.
+     */
+    public Result register(String appId, String payload, boolean replication) {
         ServiceInstance instance = codec.decodeInstance(payload);
+        if (appId != null && instance.appName() != null && !appId.equalsIgnoreCase(instance.appName())) {
+            throw new IllegalArgumentException(
+                "Application name in the path (" + appId + ") does not match the appName in the body ("
+                    + instance.appName() + ")");
+        }
         registry.register(instance, replication ? RegistrationKind.REPLICATED : RegistrationKind.DYNAMIC);
         // 204, matching Eureka: register returns no content and a client treats a body here as unexpected.
         return Result.noContent();
@@ -276,9 +290,29 @@ public class RegistryEndpoints {
         ReplicationBatch batch = codec.decodeReplicationBatch(payload);
         List<ReplicationResponse.Item> results = new ArrayList<>(batch.size());
         for (ReplicationItem item : batch.items()) {
-            results.add(new ReplicationResponse.Item(apply(item), null));
+            results.add(applySafely(item));
         }
         return Result.json(codec.encode(new ReplicationResponse(results)));
+    }
+
+    /**
+     * Applies one item in isolation so a refusal on it cannot reject the rest of the batch.
+     * <p>
+     * An interceptor on this peer can refuse an item the sender accepted locally - typically a peer with a
+     * different domain allow list. Without this, the exception escaped the loop: the items before it were
+     * applied, the ones after it were not, the whole batch came back as one HTTP 400, and the sender requeued
+     * and resubmitted it until its retry budget was gone, then dropped all of it. The verdict is per item, as
+     * Eureka's {@code ReplicationListResponse} was: the 200/404 semantics for the accepted and unknown cases,
+     * 400 for the refused item alone.
+     */
+    private ReplicationResponse.Item applySafely(ReplicationItem item) {
+        try {
+            return new ReplicationResponse.Item(apply(item), null);
+        } catch (RuntimeException e) {
+            log.warn("Refused replicated {} for {}/{}: {}", item.action(), item.appName(), item.id(),
+                e.getMessage());
+            return new ReplicationResponse.Item(400, null);
+        }
     }
 
     /**

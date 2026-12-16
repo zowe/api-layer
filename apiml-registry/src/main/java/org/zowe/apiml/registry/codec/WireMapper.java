@@ -75,8 +75,10 @@ final class WireMapper {
         builder.securePort(readPort(node.child("securePort"), PortInfo.DEFAULT_SECURE_PORT));
 
         WireNode dataCenterInfo = node.child("dataCenterInfo");
+        // Absent stays null rather than defaulting: the registry rejects a registration without one (400, as
+        // Eureka did), so the reader must not hide the absence behind the model's default.
         builder.dataCenterInfo(dataCenterInfo == null
-            ? DataCenterInfo.MY_OWN
+            ? null
             : DataCenterInfo.fromWire(dataCenterInfo.string("name")));
 
         builder.lease(readLease(node.child("leaseInfo")));

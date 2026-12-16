@@ -264,9 +264,55 @@ interface WireWriter extends AutoCloseable {
             }
             out.append("<metadata>");
             for (Map.Entry<String, String> entry : metadata.entrySet()) {
-                optionalString(entry.getKey(), entry.getValue());
+                // The key becomes an element name, so a registrant-supplied key containing '>' or a space
+                // would otherwise close or corrupt the element and make the whole document unparseable for
+                // every XML client. Valid XML names (dots and hyphens included, as the captured wire
+                // contract uses) pass through unchanged; anything else is encoded to a well-formed name.
+                String name = xmlName(entry.getKey());
+                out.append('<').append(name).append('>');
+                escape(entry.getValue());
+                out.append("</").append(name).append('>');
             }
             out.append("</metadata>");
+        }
+
+        /**
+         * A well-formed XML element name for a metadata key.
+         * <p>
+         * Any character that is not a legal XML name character (and the first character when it is not a
+         * legal name start) is replaced by {@code _x<hex>_}. A key that is already a valid name is returned
+         * byte-for-byte, so the wire contract for every key APIML itself writes is untouched.
+         */
+        private static String xmlName(String key) {
+            if (key == null || key.isEmpty()) {
+                return "_x0_";
+            }
+            boolean valid = true;
+            for (int i = 0; i < key.length() && valid; i++) {
+                char c = key.charAt(i);
+                valid = i == 0 ? isNameStart(c) : isNameChar(c);
+            }
+            if (valid) {
+                return key;
+            }
+            StringBuilder encoded = new StringBuilder(key.length() + 8);
+            for (int i = 0; i < key.length(); i++) {
+                char c = key.charAt(i);
+                if (i == 0 ? isNameStart(c) : isNameChar(c)) {
+                    encoded.append(c);
+                } else {
+                    encoded.append("_x").append(Integer.toHexString(c)).append('_');
+                }
+            }
+            return encoded.toString();
+        }
+
+        private static boolean isNameStart(char c) {
+            return Character.isLetter(c) || c == '_';
+        }
+
+        private static boolean isNameChar(char c) {
+            return isNameStart(c) || Character.isDigit(c) || c == '.' || c == '-' || c == '\u00B7';
         }
 
         @Override
@@ -305,17 +351,30 @@ interface WireWriter extends AutoCloseable {
         }
 
         private void escape(String value) {
-            for (int i = 0; i < value.length(); i++) {
-                char c = value.charAt(i);
-                switch (c) {
+            for (int i = 0; i < value.length(); ) {
+                int codePoint = value.codePointAt(i);
+                i += Character.charCount(codePoint);
+                // XML 1.0 forbids most control characters outright - not merely as literals. Emitting one
+                // (a NUL or BEL in a metadata value, say) makes the whole document unparseable.
+                if (!isXmlChar(codePoint)) {
+                    continue;
+                }
+                switch (codePoint) {
                     case '&' -> out.append("&amp;");
                     case '<' -> out.append("&lt;");
                     case '>' -> out.append("&gt;");
                     case '"' -> out.append("&quot;");
                     case '\'' -> out.append("&apos;");
-                    default -> out.append(c);
+                    default -> out.appendCodePoint(codePoint);
                 }
             }
+        }
+
+        private static boolean isXmlChar(int codePoint) {
+            return codePoint == 0x9 || codePoint == 0xA || codePoint == 0xD
+                || (codePoint >= 0x20 && codePoint <= 0xD7FF)
+                || (codePoint >= 0xE000 && codePoint <= 0xFFFD)
+                || (codePoint >= 0x10000 && codePoint <= 0x10FFFF);
         }
 
     }

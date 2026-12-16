@@ -320,7 +320,9 @@ public final class RegistryCodec {
         if (full) {
             writer.number("countryId", instance.countryId());
         }
-        writer.dataCenterInfo(instance.dataCenterInfo());
+        if (instance.dataCenterInfo() != null) {
+            writer.dataCenterInfo(instance.dataCenterInfo());
+        }
         writer.optionalString("hostName", instance.hostName());
         writer.optionalString(FIELD_STATUS, instance.status() == null ? null : instance.status().name());
         if (full) {
