@@ -240,11 +240,6 @@ else
     externalProtocol="http"
 fi
 
-# VSAM file name for caching
-if [ -n "${ZWE_configs_storage_vsam_name:-${ZWE_components_caching_service_storage_vsam_name}}" ]; then
-    VSAM_FILE_NAME=//\'${ZWE_configs_storage_vsam_name:-${ZWE_components_caching_service_storage_vsam_name}}\'
-fi
-
 # External URL
 if [ -n "${externalProtocol}" ] && [ -n "${ZWE_zowe_externalDomains_0}" ] && [ -n "${ZWE_zowe_externalPort}" ]; then
     EXTERNAL_URL="-Dapiml.service.externalUrl=${externalProtocol}://${ZWE_zowe_externalDomains_0}:${ZWE_zowe_externalPort}"
@@ -414,7 +409,6 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dcaching.storage.infinispan.standalone=${ZWE_components_caching_service_storage_infinispan_standalone:-${ZWE_configs_storage_infinispan_standalone:-false}} \
     -Dcaching.storage.mode=${ZWE_components_caching_service_storage_mode:-${ZWE_configs_storage_mode:-infinispan}} \
     -Dcaching.storage.size=${ZWE_components_caching_service_storage_size:-${ZWE_configs_storage_size:-10000}} \
-    -Dcaching.storage.vsam.name=${VSAM_FILE_NAME} \
     -Dcaching.storage.maxQueryKeys=${ZWE_components_caching_service_storage_maxQueryKeys:-${ZWE_configs_storage_maxQueryKeys:-66}} \
     -Dcaching.storage.infinispan.distributedSyncTimeoutSecs=${ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs:-${ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs:-360}} \
     -Dcaching.storage.infinispan.numSegments=${ZWE_components_caching_service_storage_infinispan_numSegments:-${ZWE_configs_storage_infinispan_numSegments:-256}} \

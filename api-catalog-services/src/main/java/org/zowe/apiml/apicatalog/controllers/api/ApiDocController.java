@@ -21,8 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.openapitools.openapidiff.core.OpenApiCompare;
 import org.openapitools.openapidiff.core.model.ChangedOpenApi;
 import org.openapitools.openapidiff.core.output.HtmlRender;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -168,7 +166,6 @@ public class ApiDocController {
 
 @RestController
 @RequestMapping("/apicatalog/api/v1/apidoc")
-@ConditionalOnBean(name = "modulithConfig")
 class ApiDocControllerModulith extends ApiDocController {
 
     public ApiDocControllerModulith(ApiDocService apiDocService) {
@@ -177,13 +174,3 @@ class ApiDocControllerModulith extends ApiDocController {
 
 }
 
-@RestController
-@RequestMapping("/apicatalog/apidoc")
-@ConditionalOnMissingBean(name = "modulithConfig")
-class ApiDocControllerMicroservice extends ApiDocController {
-
-    public ApiDocControllerMicroservice(ApiDocService apiDocService) {
-        super(apiDocService);
-    }
-
-}

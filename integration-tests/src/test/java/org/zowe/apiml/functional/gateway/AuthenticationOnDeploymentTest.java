@@ -45,9 +45,9 @@ import static org.zowe.apiml.util.SecurityUtils.*;
  * This test requires to allow endpoint routes on gateway (ie profile dev)
  * <p>
  * Instance settings
- * - gateway-service.yml
+ * - apiml-service.yml
  * - apiml.security.auth.provider = dummy
- * - environment-configuration.yml
+ * - environment-configuration-docker-modulith.yml
  * - credentials.user = user
  * - credentials.password = user
  */

@@ -59,7 +59,7 @@ public class ApiDocV2Service extends AbstractApiDocService<Swagger, Path> {
          * One specific case is microservices and API Catalog. Even the api doc is downloaded locally it has to be
          * handled by Gateway, so the routes should be added.
          */
-        if (!isDefinedOnlyBypassRoutes(apiDocInfo) && !(apiDocInfo.isLocal() && applicationInfo.isModulith())) {
+        if (!isDefinedOnlyBypassRoutes(apiDocInfo) && !apiDocInfo.isLocal()) {
             updateSchemeHost(swagger, serviceId);
             updatePaths(swagger, serviceId, apiDocInfo, hidden);
         }

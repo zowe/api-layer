@@ -30,7 +30,6 @@ import org.infinispan.partitionhandling.AvailabilityException;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -60,7 +59,6 @@ import static org.zowe.apiml.security.SecurityUtils.isKeyring;
 @Slf4j
 @Configuration
 @ConfigurationProperties(value = "caching.storage.infinispan")
-@ConditionalOnProperty(name = "caching.storage.mode", havingValue = "infinispan")
 public class InfinispanConfig implements InitializingBean {
 
     private static final String KEYRING_PASSWORD = "password";
@@ -111,10 +109,10 @@ public class InfinispanConfig implements InitializingBean {
     @Value("${server.ssl.trustStorePassword}")
     private String trustStorePass;
 
-    @Value("${jgroups.bind.port}")
+    @Value("${jgroups.bind.port:7600}")
     private String port;
 
-    @Value("${jgroups.bind.address}")
+    @Value("${jgroups.bind.address:localhost}")
     private String address;
 
     @Value("${jgroups.keyExchange.socketTimeout:5000}")
@@ -336,7 +334,7 @@ public class InfinispanConfig implements InitializingBean {
     @Bean(destroyMethod = "stop")
     LazyCacheManager cacheManager(ResourceLoader resourceLoader, ApplicationInfo applicationInfo) {
         if (standalone) {
-            validateStandaloneConfiguration(System.getenv(), applicationInfo.isModulith() ? "apiml" : "caching_service");
+            validateStandaloneConfiguration(System.getenv(), "apiml");
         } else {
             configureClusterProperties();
         }
@@ -346,7 +344,6 @@ public class InfinispanConfig implements InitializingBean {
         caches.put(CACHE_ZOWE_INVALIDATED_TOKEN_ITEM, getRevocationCacheConfig());
         caches.put(CACHE_ZOWE_INVALIDATED_TOKEN, getPersistentCacheConfig());
 
-        if (applicationInfo.isModulith()) {
             caches.put("invalidatedJwtTokens", getPersistentCacheConfig());
 
             // 1 minute to force zosmf tokens validation against zosmf for invalidated tokens
@@ -361,7 +358,6 @@ public class InfinispanConfig implements InitializingBean {
             caches.put("trustedCertificates", getSimpleCacheConfig(BIG_CACHE_SIZE, Duration.ofHours(1)));
             caches.put("parseOIDCToken", getSimpleCacheConfig(BIG_CACHE_SIZE, Duration.ofSeconds(20)));
             caches.put("validationOIDCToken", getSimpleCacheConfig(BIG_CACHE_SIZE, Duration.ofSeconds(20)));
-        }
 
         return new LazyCacheManager(getCacheManagerConfig(resourceLoader), caches);
     }

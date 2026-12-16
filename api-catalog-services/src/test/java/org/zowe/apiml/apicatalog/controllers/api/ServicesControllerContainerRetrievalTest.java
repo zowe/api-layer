@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
+import org.zowe.apiml.apicatalog.config.CatalogTestMessageConfig;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -30,11 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    ServicesControllerMicroservice.class,
+    ServicesControllerModulith.class,
     ApiCatalogControllerExceptionHandler.class,
-    BeanConfig.class
+    BeanConfig.class,
+    CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = ServicesControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = ServicesControllerModulith.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ServicesControllerContainerRetrievalTest {
 

@@ -24,33 +24,6 @@ buildscript {
 
 apply from: "$rootDir/gradle/lite-project.gradle"
 
-tasks.register('liteJar', BootJar) {
-    //Do not allow duplicates by ignoring subsequent items to be created at the same path.
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    targetJavaVersion = JavaVersion.VERSION_17
-    includeTools = false
-
-    manifest {
-        attributes 'Main-Class': 'org.springframework.boot.loader.launch.PropertiesLauncher'
-    }
-    def nestedJars = getNestedModulesJarNames()
-    archiveFileName = getBaseNameLite() + ".jar"
-    mainClass = getSpringBootApp()
-    exclude { details -> details.file && details.file.name.endsWith('.jar') && !nestedJars().contains(details.file.name) }
-    with bootJar
-    archiveClassifier = "lite"
-}
-
-configurations {
-    liteJarConfiguration
-}
-
-artifacts {
-    liteJarConfiguration(liteJar) {
-        builtBy(liteJar)
-    }
-}
-
 tasks.register('liteLibJar', Jar) {
     archiveFileName = getBaseNameLite() + "-lib.jar"
     entryCompression = ZipEntryCompression.STORED
@@ -64,4 +37,3 @@ tasks.register('liteLibJar', Jar) {
 }
 
 jar.dependsOn liteLibJar
-jar.dependsOn liteJar

@@ -62,7 +62,7 @@ class AuthExceptionHandlerTest {
 
     @BeforeEach
     void setup() {
-        authExceptionHandler = new AuthExceptionHandler(messageService, objectMapper, ApplicationInfo.builder().isModulith(false).build());
+        authExceptionHandler = new AuthExceptionHandler(messageService, objectMapper);
         httpServletRequest = new MockHttpServletRequest();
         httpServletRequest.setRequestURI("URI");
 
@@ -204,13 +204,13 @@ class AuthExceptionHandlerTest {
     }
 
     @Test
-    void testAuthenticationFailure_whenOccurUnexpectedException() {
-        assertThrows(ServletException.class, () -> {
-            authExceptionHandler.handleException(
-                httpServletRequest.getRequestURI(),
-                function, addHeader,
-                new RuntimeException("unexpectedException"));
-        });
+    void testAuthenticationFailure_whenOccurUnexpectedException() throws ServletException {
+        authExceptionHandler.handleException(
+            httpServletRequest.getRequestURI(),
+            function, addHeader,
+            new RuntimeException("unexpectedException"));
+
+        verify(function).accept(any(), eq(HttpStatus.INTERNAL_SERVER_ERROR));
     }
 
     @Test

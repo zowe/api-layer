@@ -59,7 +59,7 @@ The following tools are required to build and develop the API Mediation Layer:
 3. Run all service on your local machine:
 
   ```sh
-   npm run api-layer
+   npm run api-layer-modulith
    ```
 
 ### Using docker
@@ -71,7 +71,7 @@ These steps require docker or equivalent
     Example:
 
     ```shell
-        ./gradlew :apiml:jibDockerBuild :api-catalog-services:jibDockerBuild :caching-service:jibDockerBuild -Pzowe.docker.debug=true
+        ./gradlew :apiml:jibDockerBuild -Pzowe.docker.debug=true
     ```
 
     **Note:** zowe.docker.debug enables Java remote debugging port
@@ -92,7 +92,7 @@ The API Mediation Layer can also use dummy credentials for development purposes.
 
   ### Configure `dummy` credentials provider
 
-  Modify [gateway-service.yml](/config/local/gateway-service.yml)
+  Modify [apiml-service.yml](/config/local/apiml-service.yml)
 
   ```yaml
         apiml:

@@ -156,7 +156,6 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             applicationContext, authConfigurationProperties, jwtSecurityInitializer,
             zosmfService, eurekaClient, restTemplate, cacheManager, cacheUtils
         );
-        authService.afterPropertiesSet();
 
         scopes = new HashSet<>();
         scopes.add("Service1");
@@ -578,7 +577,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void givenNoInstancesAvailable_thenReturnFalse() {
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId())).thenReturn(null);
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId())).thenReturn(null);
             assertFalse(authService.invalidateJwtToken(JWT_TOKEN, true));
         }
 
@@ -606,7 +605,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             ApplicationInfoManager applicationInfoManager = mock(ApplicationInfoManager.class);
             InstanceInfo instanceInfo = mock(InstanceInfo.class);
             InstanceInfo instanceInfo2 = mock(InstanceInfo.class);
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId())).thenReturn(application);
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId())).thenReturn(application);
             when(eurekaClient.getApplicationInfoManager()).thenReturn(applicationInfoManager);
             when(applicationInfoManager.getInfo()).thenReturn(instanceInfo);
             when(instanceInfo.getInstanceId()).thenReturn("instanceId");
@@ -777,6 +776,12 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;
 
+        @MockitoBean
+        private org.zowe.apiml.cache.Storage storage;
+
+        @MockitoBean
+        private org.zowe.apiml.security.HttpsConfig httpsConfig;
+
         @Autowired
         private AuthenticationService authService;
 
@@ -839,7 +844,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void whenNoServiceAvailable_thenReturnFailure() {
-            when(eurekaClient.getApplication("zaas")).thenReturn(null);
+            when(eurekaClient.getApplication("gateway")).thenReturn(null);
             assertFalse(authService.distributeInvalidate("instanceId"));
         }
 
@@ -848,7 +853,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             Application application = mock(Application.class);
             when(application.getByInstanceId("instanceId")).thenReturn(null);
 
-            when(eurekaClient.getApplication("zaas")).thenReturn(application);
+            when(eurekaClient.getApplication("gateway")).thenReturn(application);
             assertFalse(authService.distributeInvalidate("instanceId"));
         }
 
@@ -859,7 +864,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
             Application application = mock(Application.class);
             when(application.getByInstanceId("instanceId")).thenReturn(instanceInfo);
-            when(eurekaClient.getApplication("zaas")).thenReturn(application);
+            when(eurekaClient.getApplication("gateway")).thenReturn(application);
 
             List<Object> elementsInCache = new ArrayList<>();
             elementsInCache.add("a");
@@ -890,7 +895,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             InstanceInfo myInstance = mock(InstanceInfo.class);
             InstanceInfo otherInstance = mock(InstanceInfo.class);
 
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId()))
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(application);
 
             when(eurekaClient.getApplicationInfoManager())
@@ -923,7 +928,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             InstanceInfo myInstance = mock(InstanceInfo.class);
             InstanceInfo otherInstance = mock(InstanceInfo.class);
 
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId()))
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(application);
 
             when(eurekaClient.getApplicationInfoManager())

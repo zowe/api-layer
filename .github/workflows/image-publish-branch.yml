@@ -10,11 +10,7 @@ on:
                 type: choice
                 options:
                     - all
-                    - zaas-service
-                    - gateway-service
-                    - discovery-service
-                    - api-catalog-services
-                    - caching-service
+                    - apiml-service
                 required: true
                 default: 'all'
 

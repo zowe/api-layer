@@ -11,8 +11,6 @@
 package org.zowe.apiml.apicatalog.controllers.api;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,7 +39,6 @@ public class StaticAPIRefreshController {
 
 @RestController
 @RequestMapping("/apicatalog/api/v1/static-api")
-@ConditionalOnBean(name = "modulithConfig")
 class StaticAPIRefreshControllerModulith extends StaticAPIRefreshController {
 
     public StaticAPIRefreshControllerModulith(StaticRegistrationService staticRegistrationService) {
@@ -50,13 +47,3 @@ class StaticAPIRefreshControllerModulith extends StaticAPIRefreshController {
 
 }
 
-@RestController
-@RequestMapping("/apicatalog/static-api")
-@ConditionalOnMissingBean(name = "modulithConfig")
-class StaticAPIRefreshControllerMicroservice extends StaticAPIRefreshController {
-
-    public StaticAPIRefreshControllerMicroservice(StaticRegistrationService staticRegistrationService) {
-        super(staticRegistrationService);
-    }
-
-}

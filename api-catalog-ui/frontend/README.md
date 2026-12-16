@@ -53,7 +53,7 @@ We are using [cypress](https://github.com/cypress-io/cypress) to control headles
 
 to run e2e tests follow these steps:
 
-1. Have some running instance to test (for example local instance `npm run api-layer-ci` from the repository root or some remote instance)
+1. Have some running instance to test (for example local instance `npm run api-layer-modulith` from the repository root or some remote instance)
 
 2. Run the e2e tests
    

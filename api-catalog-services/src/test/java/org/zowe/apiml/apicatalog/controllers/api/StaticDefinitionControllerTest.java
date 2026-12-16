@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
+import org.zowe.apiml.apicatalog.config.CatalogTestMessageConfig;
 import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -32,11 +33,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    StaticDefinitionControllerMicroservice.class,
+    StaticDefinitionControllerModulith.class,
     StaticDefinitionControllerExceptionHandler.class,
-    BeanConfig.class
+    BeanConfig.class,
+    CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = StaticDefinitionControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = StaticDefinitionControllerModulith.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 class StaticDefinitionControllerTest {
 
     private static final String STATIC_DEF_GENERATE_ENDPOINT = "/apicatalog/static-api/generate";

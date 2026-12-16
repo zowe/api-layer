@@ -17,7 +17,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,7 +41,6 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.server.WebFilter;
 import org.zowe.apiml.apicatalog.security.ApiCatalogLogoutSuccessHandler;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.MessageService;
@@ -87,7 +85,6 @@ public class SecurityConfiguration {
     private static final String STATIC_REFRESH_ROUTE = "/static-api/refresh";
     private static final String APPLICATION_HEALTH = "/application/health";
 
-    private final ApplicationInfo applicationInfo;
     private final GatewaySecurity gatewaySecurity;
     private final AuthConfigurationProperties authConfigurationProperties;
     private final MessageService messageService;
@@ -108,125 +105,11 @@ public class SecurityConfiguration {
     }
 
     private String[] getFullUrls(String... baseUrl) {
-        String prefix = applicationInfo.isModulith() ? "/apicatalog/api/v1" : "/apicatalog";
+        String prefix = "/apicatalog/api/v1";
         for (int i = 0; i < baseUrl.length; i++) {
             baseUrl[i] = prefix + baseUrl[i];
         }
         return baseUrl;
-    }
-
-    @Bean
-    @Order(1)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain loginSecurityWebFilterChain(ServerHttpSecurity http, ServerAuthenticationEntryPoint serverAuthenticationEntryPoint) {
-        return baseConfiguration(http, serverAuthenticationEntryPoint)
-            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, getFullUrls(authConfigurationProperties.getServiceLoginEndpoint())))
-            .authorizeExchange(exchange -> exchange
-                .pathMatchers(HttpMethod.POST, getFullUrls(authConfigurationProperties.getServiceLoginEndpoint())).permitAll()
-            )
-            .build();
-    }
-
-    @Bean
-    @Order(2)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain logoutSecurityWebFilterChain(ServerHttpSecurity http, ServerAuthenticationEntryPoint serverAuthenticationEntryPoint) {
-        return baseConfiguration(http, serverAuthenticationEntryPoint)
-            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, getFullUrls(authConfigurationProperties.getServiceLogoutEndpoint())))
-            .logout(logout -> logout
-                .requiresLogout(ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, getFullUrls(authConfigurationProperties.getServiceLogoutEndpoint())))
-                .logoutSuccessHandler(new ApiCatalogLogoutSuccessHandler(authConfigurationProperties))
-            )
-            .build();
-    }
-
-    /**
-     * Filter chain for protecting /apidoc/** endpoints with MF credentials for client certificate.
-     */
-    @Bean
-    @Order(3)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain basicAuthOrTokenOrCertApiDocFilterChain(
-        ServerHttpSecurity http,
-        ServerAuthenticationEntryPoint serverAuthenticationEntryPoint
-    ) {
-        baseConfiguration(
-            http.securityMatcher(ServerWebExchangeMatchers.pathMatchers(getFullUrls(APIDOC_ROUTES, STATIC_REFRESH_ROUTE))),
-            serverAuthenticationEntryPoint,
-            basicAuthenticationFilter, tokenAuthenticationFilter, oidcAuthenticationFilter
-        )
-            .authorizeExchange(exchange -> exchange.anyExchange().authenticated());
-
-        if (verifySslCertificatesOfServices) {
-            http.x509(x509 -> x509
-                .principalExtractor(X509Util.x509PrincipalExtractor())
-                .authenticationManager(X509Util.x509ReactiveAuthenticationManager())
-            );
-        }
-
-        return http.build();
-    }
-
-    @Bean
-    @Order(4)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain healthEndpointSecurityWebFilterChain(
-        ServerHttpSecurity http,
-        @Value("${apiml.health.protected:true}") boolean isHealthEndpointProtected,
-        ServerAuthenticationEntryPoint serverAuthenticationEntryPoint
-    ) {
-        http = baseConfiguration(
-            http.securityMatcher(ServerWebExchangeMatchers.pathMatchers(getFullUrls(APPLICATION_HEALTH))),
-            serverAuthenticationEntryPoint,
-            basicAuthenticationFilter, tokenAuthenticationFilter, oidcAuthenticationFilter
-        );
-
-        if (isHealthEndpointProtected) {
-            http.authorizeExchange(exchange -> exchange
-                .pathMatchers(getFullUrls(APPLICATION_HEALTH)).authenticated());
-        } else {
-            http.authorizeExchange(exchange -> exchange
-                .pathMatchers(getFullUrls(APPLICATION_HEALTH)).permitAll());
-        }
-
-        return http.build();
-    }
-
-    @Bean
-    @Order(5)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain basicAuthOrTokenAllEndpointsFilterChain(
-        ServerHttpSecurity http,
-        ServerAuthenticationEntryPoint serverAuthenticationEntryPoint
-    ) {
-        return baseConfiguration(http.securityMatcher(ServerWebExchangeMatchers.pathMatchers(
-                getFullUrls("/static-api/**", "/containers", "/containers/**", "/application/**", "/services/**", APIDOC_ROUTES))),
-            serverAuthenticationEntryPoint,
-            basicAuthenticationFilter, tokenAuthenticationFilter, oidcAuthenticationFilter
-        )
-            .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
-            .build();
-    }
-
-    /**
-     * Security filter chain specifically for API Catalog UI static resources and SPA routes.
-     */
-    @Bean
-    @Order(6)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain apiCatalogUiSecurityWebFilterChain(
-        ServerHttpSecurity http,
-        ServerAuthenticationEntryPoint serverAuthenticationEntryPoint
-    ) {
-        return baseConfiguration(http, serverAuthenticationEntryPoint)
-            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET,
-                getFullUrls(
-                    "/ui/v1/",
-                    "/ui/v1/index.html"
-                )
-            ))
-            .authorizeExchange(authorizeExchangeSpec -> authorizeExchangeSpec.anyExchange().permitAll())
-            .build();
     }
 
     /**

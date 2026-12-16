@@ -28,8 +28,6 @@ import org.ehcache.impl.copy.SerializingCopier;
 import org.ehcache.jsr107.EhcacheCachingProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -49,7 +47,6 @@ import org.zowe.apiml.security.HttpsConfig;
 import org.zowe.apiml.security.common.token.TokenAuthentication;
 import org.zowe.apiml.util.CacheUtils;
 import org.zowe.apiml.zaas.cache.CachingClient;
-import org.zowe.apiml.zaas.cache.CachingServiceClient;
 import org.zowe.apiml.zaas.cache.LocalCachingClient;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 
@@ -98,19 +95,8 @@ public class CacheConfig {
 
     @Primary
     @Bean("cacheManager")
-    @ConditionalOnBean(name = "modulithConfig")
     @ConditionalOnProperty(value = "apiml.caching.enabled", havingValue = "true", matchIfMissing = true)
-    @ConditionalOnProperty(name = "caching.storage.mode", havingValue = "inMemory", matchIfMissing = true)
-    public CacheManager cacheManagerModulith() {
-        return createCacheManager();
-    }
-
-    // fix for Redis IT (see setting CACHING_STORAGE_MODE='redis' for all service). This property is not related to microservices at all
-    @Primary
-    @Bean("cacheManager")
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    @ConditionalOnProperty(value = "apiml.caching.enabled", havingValue = "true", matchIfMissing = true)
-    public CacheManager cacheManagerZaas() {
+    public CacheManager cacheManager() {
         return createCacheManager();
     }
 
@@ -197,7 +183,6 @@ public class CacheConfig {
 
     @ConditionalOnProperty(value = "apiml.caching.enabled", havingValue = "false")
     @Bean("cacheManager")
-    @ConditionalOnMissingBean(name = "modulithConfig")
     public CacheManager cacheManagerNoOp() {
         return new NoOpCacheManager();
     }
@@ -218,13 +203,6 @@ public class CacheConfig {
     }
 
     @Bean
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    public CachingClient cachingServiceClient(GatewayClient gatewayClient, @Qualifier("restTemplateWithKeystore") RestTemplate restTemplate) {
-        return new CachingServiceClient(restTemplate, gatewayClient);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
     public CachingClient cachingClient(Storage storage, HttpsConfig httpsConfig) {
         return new LocalCachingClient(storage, httpsConfig);
     }

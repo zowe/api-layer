@@ -140,7 +140,6 @@ public class ModulithConfig {
     @Bean
     ApplicationInfo applicationInfo() {
         return ApplicationInfo.builder()
-            .isModulith(true)
             .authServiceId(CoreService.GATEWAY.getServiceId()).build();
     }
 

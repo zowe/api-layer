@@ -20,15 +20,15 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-@WebFluxTest(controllers = ImageControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
-@ContextConfiguration(classes = ImageControllerMicroservice.class)
+@WebFluxTest(controllers = ImageControllerModulith.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@ContextConfiguration(classes = ImageControllerModulith.class)
 class ImageControllerTest {
 
     @Autowired
     private WebTestClient webTestClient;
 
     @Autowired
-    private ImageControllerMicroservice imageController;
+    private ImageControllerModulith imageController;
 
     @Nested
     class GivenImageEndpointRequest {

@@ -62,7 +62,7 @@ In this case you are using either Windows machine or want to start services your
 3. Run all service on your local machine:
 
   ```sh
-   npm run api-layer-ci
+   npm run api-layer-modulith
    ```
 
 4. Run integration tests
@@ -80,7 +80,7 @@ In this case the services are running somewhere, and the integration tests verif
 1. Run the following shell script:
 
     ```sh
-   ./gradlew runAllIntegrationTests \
+   ./gradlew runLocalIntegrationTests \
         -Dcredentials.user=${MF_USERID} \
         -Dcredentials.password=${MF_PASSWORD}
     ```
@@ -121,13 +121,13 @@ public void shouldCallLongButBelowTimeoutRequest() throws IOException {
 Start the suite of slow tests by executing the following shell script:
 
 ```shell
-./gradlew :integration-tests:runAllIntegrationTests
+./gradlew :integration-tests:runLocalIntegrationTests
 ```
 
 ## Running a Specific Test
 
 ```sh
-./gradlew :integration-tests:runAllIntegrationTests --tests org.zowe.apiml.gatewayservice.PassTicketTest
+./gradlew :integration-tests:runLocalIntegrationTests --tests org.zowe.apiml.gatewayservice.PassTicketTest
 ```
 
 ## Running specific tests to test Zowe RC
@@ -135,7 +135,7 @@ Start the suite of slow tests by executing the following shell script:
 Run special integration tests to test a Zowe instance as part of the RC testing process.
 
 ```shell
-./gradlew :integration-tests:runAllIntegrationTestsForZoweTesting
+./gradlew :integration-tests:runLocalIntegrationTestsForZoweTesting
 ```
 
 Tests annotated with `@TestsNotMeantForZowe` are excluded from this test suite (e.g Discoverable Client tests, PassTicket tests, etc...).

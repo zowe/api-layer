@@ -20,7 +20,6 @@ import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.gateway.filter.headers.XForwardedHeadersFilter;
@@ -435,54 +434,6 @@ public class WebSecurity {
     }
 
     @Bean
-    @Order(1)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain securityWebFilterChain(
-        ServerHttpSecurity http,
-        AuthConfigurationProperties authConfigurationProperties,
-        AuthExceptionHandlerReactive authExceptionHandlerReactive,
-        SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager
-    ) {
-        return defaultSecurityConfig(http)
-            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(
-                REGISTRY_PATH,
-                REGISTRY_PATH + "/**",
-                SERVICES_SHORT_URL,
-                SERVICES_SHORT_URL + "/**",
-                SERVICES_FULL_URL,
-                SERVICES_FULL_URL + "/**",
-                APPLICATION,
-                APPLICATION_VERSION_GW,
-                APPLICATION_VERSION_GW_ROUTE
-            ))
-            .authorizeExchange(authorizeExchangeSpec -> {
-                    if (!isHealthEndpointProtected) {
-                        authorizeExchangeSpec
-                            .pathMatchers("/application/info", "/application/version", "/application/health", APPLICATION_VERSION_GW, APPLICATION_VERSION_GW_ROUTE)
-                            .permitAll();
-                    }
-                }
-            )
-            .authorizeExchange(exchange -> exchange.matchers(
-                    new OrServerWebExchangeMatcher(
-                        pathMatchers(HttpMethod.GET, APPLICATION),
-                        pathMatchers(HttpMethod.HEAD, APPLICATION)
-                    ))
-                .authenticated()
-            )
-            .authorizeExchange(exchange -> exchange.matchers(pathMatchers(APPLICATION))
-                .access(actuatorAuthorizationManager)
-            )
-            .authorizeExchange(authorizeExchangeSpec ->
-                authorizeExchangeSpec
-                    .anyExchange().authenticated()
-            )
-            .addFilterAfter(new TokenAuthFilter(tokenProvider, authConfigurationProperties, authExceptionHandlerReactive), SecurityWebFiltersOrder.AUTHENTICATION)
-            .addFilterAfter(new BasicAuthFilter(basicAuthProvider), SecurityWebFiltersOrder.AUTHENTICATION)
-            .build();
-    }
-
-    @Bean
     @Primary
     ReactiveUserDetailsService userDetailsService() {
 
@@ -676,9 +627,6 @@ public class WebSecurity {
         @Value("${server.port}")
         private int gatewayPort;
 
-        @Autowired
-        private ApplicationInfo applicationInfo;
-
         private final StrictServerWebExchangeFirewall nonRoutingFirewall;
 
         boolean isPathToRoute(ServerHttpRequest request, String[] prefixes) {
@@ -699,16 +647,12 @@ public class WebSecurity {
         }
 
         boolean isPathToRoute(ServerHttpRequest request) {
-            if (applicationInfo.isModulith()) {
-                // check if the request is to DS on the internal port
-                if (request.getLocalAddress().getPort() != gatewayPort) {
-                    return false;
-                }
-
-                return isPathToRoute(request, BASE_PATHS_MODULITH);
+            // check if the request is to DS on the internal port
+            if (request.getLocalAddress().getPort() != gatewayPort) {
+                return false;
             }
 
-            return isPathToRoute(request, BASE_PATH_MICROSERVICES);
+            return isPathToRoute(request, BASE_PATHS_MODULITH);
         }
 
 

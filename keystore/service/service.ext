@@ -31,7 +31,7 @@ ST                      = "Prague"
 L                       = "Prague"
 O                       = "Zowe Sample"
 OU                      = "API Mediation Layer"
-# Asserted on by config/local/gateway-service.yml (x509.registry.allowedUsers)
+# Asserted on by config/local/apiml-service.yml (x509.registry.allowedUsers)
 # and apiml-security-common TrustedCertificatesProviderTest. Do not change.
 CN                      = "Zowe Service"
 

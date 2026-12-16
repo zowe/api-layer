@@ -18,15 +18,6 @@ normalization {
 }
 
 apply plugin: 'org.springframework.boot'
-apply plugin: 'com.google.cloud.tools.jib'
-apply from: "../gradle/jib.gradle"
-
-def applicationPort = '10016'
-def javaAgentPort = '6306'
-def debugPort = '5126'
-def componentName = "caching-service"
-
-setJib(componentName, javaAgentPort, debugPort, applicationPort)
 
 springBoot {
     // This statement tells the Gradle Spring Boot plugin to generate a file
@@ -74,7 +65,6 @@ dependencies {
 
     implementation libs.janino
     implementation libs.jakarta.servlet.api
-    implementation libs.lettuce
 
     testImplementation(testFixtures(project(":apiml-common")))
 

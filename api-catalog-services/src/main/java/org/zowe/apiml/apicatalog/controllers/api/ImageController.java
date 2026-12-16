@@ -11,8 +11,6 @@
 package org.zowe.apiml.apicatalog.controllers.api;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -69,14 +67,7 @@ public class ImageController {
 
 @RestController
 @RequestMapping("/apicatalog/api/v1/")
-@ConditionalOnBean(name = "modulithConfig")
 class ImageControllerModulith extends ImageController {
 
 }
 
-@RestController
-@RequestMapping("/apicatalog")
-@ConditionalOnMissingBean(name = "modulithConfig")
-class ImageControllerMicroservice extends ImageController {
-
-}

@@ -21,6 +21,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestTemplate;
 import org.zowe.apiml.product.gateway.GatewayClient;
+import org.zowe.apiml.cache.Storage;
+import org.zowe.apiml.security.HttpsConfig;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,6 +40,12 @@ class CacheConfigTest {
 
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;
+
+        @MockitoBean
+        private Storage storage;
+
+        @MockitoBean
+        private HttpsConfig httpsConfig;
 
         @Autowired
         private CacheManager cacheManager;
@@ -62,6 +70,12 @@ class CacheConfigTest {
 
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;
+
+        @MockitoBean
+        private Storage storage;
+
+        @MockitoBean
+        private HttpsConfig httpsConfig;
 
         @Autowired
         private CacheManager cacheManager;

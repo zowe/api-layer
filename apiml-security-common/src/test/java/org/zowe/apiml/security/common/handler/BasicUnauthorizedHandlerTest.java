@@ -48,7 +48,7 @@ class BasicUnauthorizedHandlerTest {
     @Test
     void testCommence() throws IOException, ServletException {
         BasicAuthUnauthorizedHandler basicAuthUnauthorizedHandler = new BasicAuthUnauthorizedHandler(
-            new AuthExceptionHandler(messageService, objectMapper, ApplicationInfo.builder().isModulith(false).build()));
+            new AuthExceptionHandler(messageService, objectMapper));
 
         MockHttpServletRequest httpServletRequest = new MockHttpServletRequest();
         httpServletRequest.setRequestURI("URI");

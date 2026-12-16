@@ -52,7 +52,7 @@ public class ConfigReader {
                         Path path = Paths.get(Objects.requireNonNull(classLoader.getResource(configFileName)).toURI());
                         configFile = path.toFile();
                     } catch (URISyntaxException e) {
-                        log.error("Incorrect environment-configuration.yml location: " + e.getMessage(), e);
+                        log.error("Incorrect environment-configuration file location: " + e.getMessage(), e);
                         configFile = new File(Objects.requireNonNull(classLoader.getResource(configFileName)).getFile());
                     }
                     ObjectMapper mapper = new ObjectMapper(new YAMLFactory());

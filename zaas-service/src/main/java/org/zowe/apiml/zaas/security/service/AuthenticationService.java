@@ -18,7 +18,6 @@ import com.nimbusds.jose.JWSVerifier;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.proc.BadJWTException;
 import com.nimbusds.jwt.proc.ExpiredJWTException;
-import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.NonNull;
@@ -31,7 +30,6 @@ import org.jose4j.jwt.JwtClaims;
 import org.jose4j.jwt.NumericDate;
 import org.jose4j.lang.JoseException;
 import org.jose4j.lang.UncheckedJoseException;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationContext;
@@ -71,7 +69,6 @@ import static org.zowe.apiml.zaas.security.service.zosmf.ZosmfService.TokenType.
 @Service
 @RequiredArgsConstructor
 @Scope(proxyMode = ScopedProxyMode.TARGET_CLASS)
-@ConditionalOnMissingBean(name = "modulithConfig")
 public class AuthenticationService {
 
     public static final String LTPA_CLAIM_NAME = "ltpa";
@@ -89,14 +86,8 @@ public class AuthenticationService {
     private final RestTemplate restTemplate;
     private final CacheManager cacheManager;
     private final CacheUtils cacheUtils;
-    private boolean isModulithMode;
     private final AtomicReference<Cache> validatedJwtTokensCache = new AtomicReference<>();
     private final AtomicReference<Cache> invalidatedJwtTokensCache = new AtomicReference<>();
-
-    @PostConstruct
-    public void afterPropertiesSet() {
-        isModulithMode = applicationContext.containsBean("modulithConfig");
-    }
 
     private Cache getCacheLazy(AtomicReference<Cache> holder, String cacheName) {
         return holder.updateAndGet(prev ->
@@ -196,9 +187,7 @@ public class AuthenticationService {
             return Boolean.TRUE;
         }
 
-        Application app = isModulithMode
-            ? eurekaClient.getApplication(CoreService.GATEWAY.getServiceId())
-            : eurekaClient.getApplication(CoreService.ZAAS.getServiceId());
+        Application app = eurekaClient.getApplication(CoreService.GATEWAY.getServiceId());
 
         return doInvalidateAndUpdateCaches(jwtToken, distribute, app);
     }
@@ -283,7 +272,7 @@ public class AuthenticationService {
      * @return the URL
      */
     protected String getInvalidateUrl(InstanceInfo instanceInfo) {
-        return EurekaUtils.getUrl(instanceInfo) + AuthController.CONTROLLER_PATH + "/invalidate";
+        return EurekaUtils.getUrl(instanceInfo) + "/gateway/api/v1/auth/invalidate";
     }
 
     private boolean invalidateTokenOnAnotherInstance(String jwtToken, Application application) {

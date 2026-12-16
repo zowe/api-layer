@@ -11,8 +11,6 @@
 package org.zowe.apiml.apicatalog.controllers.api;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -74,7 +72,6 @@ public class StaticDefinitionController {
 
 @RestController
 @RequestMapping("/apicatalog/api/v1/static-api")
-@ConditionalOnBean(name = "modulithConfig")
 class StaticDefinitionControllerModulith extends StaticDefinitionController {
 
     public StaticDefinitionControllerModulith(StaticDefinitionGenerator staticDefinitionGenerator) {
@@ -83,13 +80,3 @@ class StaticDefinitionControllerModulith extends StaticDefinitionController {
 
 }
 
-@RestController
-@RequestMapping("/apicatalog/static-api")
-@ConditionalOnMissingBean(name = "modulithConfig")
-class StaticDefinitionControllerMicroservice extends StaticDefinitionController {
-
-    public StaticDefinitionControllerMicroservice(StaticDefinitionGenerator staticDefinitionGenerator) {
-        super(staticDefinitionGenerator);
-    }
-
-}

@@ -45,7 +45,6 @@ import org.springframework.web.bind.annotation.RestController;
 import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
-import org.zowe.apiml.product.config.NonModulithApplicationInfoConfig;
 import org.zowe.apiml.security.common.auth.saf.SafMethodSecurityExpressionRoot;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessDummy;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
@@ -64,7 +63,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = SafMethodSecurityExpressionControllerTest.TestController.class)
 @ContextConfiguration(classes = {
-    NonModulithApplicationInfoConfig.class,
     SecurityControllerExceptionHandler.class,
     SafMethodSecurityExpressionControllerTest.SecurityConfiguration.class,
     SafSecurityConfigurationProperties.class,
@@ -139,8 +137,8 @@ class SafMethodSecurityExpressionControllerTest {
         }
 
         @Bean
-        AuthExceptionHandler authExceptionHandler(ApplicationInfo applicationInfo) {
-            return new AuthExceptionHandler(messageService(), objectMapper(), applicationInfo);
+        AuthExceptionHandler authExceptionHandler() {
+            return new AuthExceptionHandler(messageService(), objectMapper());
         }
 
         @Bean
