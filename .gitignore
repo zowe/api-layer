@@ -141,3 +141,6 @@ otel/otel-collector/export/*.json
 zaas-client/src/test/resources/localhost.keystore.p12
 zaas-client/src/test/resources/localhost.truststore.p12
 common-service-core/src/test/resources/jwt-public-key.pub
+
+# Runtime state written by a locally started Caching Service (StandaloneStateTracker's marker, caches).
+apiml/caching-service/
