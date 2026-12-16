@@ -46,6 +46,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * larger than a single client's allowance by default, so one client cannot consume the whole
  * budget and the per-IP allowance still bounds it. The aggregate bucket is kept per service, so
  * unauthenticated traffic to one service cannot exhaust the allowance of another service.
+ * <p>
+ * Caller buckets (per user ID and per client IP) are never evicted, see
+ * <a href="https://github.com/zowe/api-layer/issues/5113">#5113</a>.
  */
 @Slf4j
 @Component
@@ -289,6 +292,13 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
 
         private final RateLimitConfiguration configuration;
         private final CallerBucket anonymousAggregate;
+        /**
+         * Buckets of the callers of the service, by caller key (validated user ID or client IP). The
+         * buckets are never evicted: the map grows with the number of distinct callers that reach
+         * the service and is released only when the configuration of the service changes or the
+         * Gateway restarts. Eviction of idle buckets is tracked in
+         * <a href="https://github.com/zowe/api-layer/issues/5113">#5113</a>.
+         */
         private final Map<String, CallerBucket> buckets = new ConcurrentHashMap<>();
 
         private ServiceRateLimit(RateLimitConfiguration configuration, CallerBucket anonymousAggregate) {
