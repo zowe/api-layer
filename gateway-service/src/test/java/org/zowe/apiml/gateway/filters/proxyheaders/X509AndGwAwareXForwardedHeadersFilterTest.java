@@ -1,0 +1,198 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+package org.zowe.apiml.gateway.filters.proxyheaders;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.server.reactive.SslInfo;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import org.zowe.apiml.security.HttpsConfig;
+
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.security.KeyStore;
+import java.security.cert.X509Certificate;
+import java.util.Collections;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter.FORWARDED_HEADER;
+import static org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter.X_FORWARDED_FOR_HEADER;
+import static org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter.X_FORWARDED_HOST_HEADER;
+import static org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter.X_FORWARDED_PORT_HEADER;
+import static org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter.X_FORWARDED_PREFIX_HEADER;
+import static org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter.X_FORWARDED_PROTO_HEADER;
+
+/**
+ * Unit coverage of the trust decision of {@link X509AndGwAwareXForwardedHeadersFilter}: forged
+ * X-Forwarded-* / Forwarded headers must be stripped unless the request comes from a configured
+ * trusted proxy, from a gateway registered through additional registration, or is authenticated
+ * by the gateway's own certificate.
+ */
+class X509AndGwAwareXForwardedHeadersFilterTest {
+
+    private static final String TRUSTED_PROXIES_PATTERN = "6\\.6\\.6\\.6";
+    private static final String TRUSTED_PROXY_ADDRESS = "6.6.6.6";
+    private static final String UNTRUSTED_ADDRESS = "1.2.3.4";
+    private static final String ADDITIONAL_GATEWAY_ADDRESS = "7.7.7.7";
+
+    private static final String REQUEST_URL = "https://localhost:40985/service/api/v1/test";
+    private static final String FORGED_FOR = "1.1.1.1";
+    private static final String FORGED_PREFIX = "/forged";
+    private static final String FORWARDED_VALUE = "for=1.1.1.1;prefix=/forged";
+
+    private static X509Certificate gatewayCertificate;
+    private static X509Certificate otherCertificate;
+
+    @BeforeAll
+    static void loadCertificates() throws Exception {
+        gatewayCertificate = loadCertificate("../keystore/service/service.keystore.p12", "localhost");
+        otherCertificate = loadCertificate("../keystore/client/client-certs.p12", "apimtst");
+    }
+
+    private static X509Certificate loadCertificate(String keyStorePath, String alias) throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("PKCS12");
+        try (InputStream inputStream = new FileInputStream(keyStorePath)) {
+            keyStore.load(inputStream, "password".toCharArray());
+        }
+        return (X509Certificate) keyStore.getCertificate(alias);
+    }
+
+    private static X509AndGwAwareXForwardedHeadersFilter filter(String trustedProxies, Set<String> additionalGatewayIps) throws Exception {
+        AdditionalRegistrationGatewayRegistry registry = new AdditionalRegistrationGatewayRegistry();
+        registry.getAdditionalGatewayIpAddressesReference().set(additionalGatewayIps);
+        HttpsConfig httpsConfig = HttpsConfig.builder()
+            .keyStore("../keystore/service/service.keystore.p12")
+            .keyStorePassword("password".toCharArray())
+            .keyPassword("password".toCharArray())
+            .keyAlias("localhost")
+            .build();
+        return new X509AndGwAwareXForwardedHeadersFilter(httpsConfig, trustedProxies, registry);
+    }
+
+    private static MockServerWebExchange exchange(String remoteAddress, X509Certificate peerCertificate, boolean withSpoofedHeaders) {
+        MockServerHttpRequest.BaseBuilder<?> builder = MockServerHttpRequest.get(REQUEST_URL)
+            .header("X-Custom", "kept");
+        if (withSpoofedHeaders) {
+            builder.header(X_FORWARDED_FOR_HEADER, FORGED_FOR)
+                .header(X_FORWARDED_PREFIX_HEADER, FORGED_PREFIX)
+                .header(X_FORWARDED_HOST_HEADER, "forged.example.com")
+                .header(X_FORWARDED_PROTO_HEADER, "http")
+                .header(X_FORWARDED_PORT_HEADER, "666")
+                .header(FORWARDED_HEADER, FORWARDED_VALUE);
+        }
+        if (remoteAddress != null) {
+            builder.remoteAddress(new InetSocketAddress(remoteAddress, 0));
+        }
+        if (peerCertificate != null) {
+            SslInfo sslInfo = mock(SslInfo.class);
+            when(sslInfo.getPeerCertificates()).thenReturn(new X509Certificate[]{peerCertificate});
+            builder.sslInfo(sslInfo);
+        }
+        return MockServerWebExchange.from(builder.build());
+    }
+
+    private static HttpHeaders apply(X509AndGwAwareXForwardedHeadersFilter filter, MockServerWebExchange exchange) {
+        HttpHeaders input = new HttpHeaders();
+        exchange.getRequest().getHeaders().forEach(input::addAll);
+        return filter.filter(input, exchange);
+    }
+
+    @Test
+    void whenNoForwardedHeaders_thenHeadersAreCreatedFromRemoteAddress() throws Exception {
+        MockServerWebExchange exchange = exchange(UNTRUSTED_ADDRESS, null, false);
+
+        HttpHeaders headers = apply(filter(null, Collections.emptySet()), exchange);
+
+        assertEquals(UNTRUSTED_ADDRESS, headers.getFirst(X_FORWARDED_FOR_HEADER));
+        assertEquals("localhost:40985", headers.getFirst(X_FORWARDED_HOST_HEADER));
+        assertEquals("https", headers.getFirst(X_FORWARDED_PROTO_HEADER));
+        assertEquals("40985", headers.getFirst(X_FORWARDED_PORT_HEADER));
+        assertNull(headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+        assertNull(headers.getFirst(FORWARDED_HEADER));
+    }
+
+    @Test
+    void whenSpoofedHeadersFromUntrustedClient_thenHeadersAreStrippedAndRegenerated() throws Exception {
+        MockServerWebExchange exchange = exchange(UNTRUSTED_ADDRESS, null, true);
+
+        HttpHeaders headers = apply(filter(null, Collections.emptySet()), exchange);
+
+        assertNull(headers.getFirst(X_FORWARDED_FOR_HEADER));
+        assertNull(headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+        assertNull(headers.getFirst(FORWARDED_HEADER));
+        assertEquals("localhost:40985", headers.getFirst(X_FORWARDED_HOST_HEADER));
+        assertEquals("https", headers.getFirst(X_FORWARDED_PROTO_HEADER));
+        assertEquals("40985", headers.getFirst(X_FORWARDED_PORT_HEADER));
+        assertEquals("kept", headers.getFirst("X-Custom"));
+    }
+
+    @Test
+    void whenSpoofedHeadersFromUnknownRemoteAddress_thenHeadersAreStripped() throws Exception {
+        MockServerWebExchange exchange = exchange(null, null, true);
+
+        HttpHeaders headers = apply(filter(TRUSTED_PROXIES_PATTERN, Collections.emptySet()), exchange);
+
+        assertNull(headers.getFirst(X_FORWARDED_FOR_HEADER));
+        assertNull(headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+        assertNull(headers.getFirst(FORWARDED_HEADER));
+        assertEquals("localhost:40985", headers.getFirst(X_FORWARDED_HOST_HEADER));
+    }
+
+    @Test
+    void whenSpoofedHeadersFromTrustedProxy_thenHeadersAreForwarded() throws Exception {
+        MockServerWebExchange exchange = exchange(TRUSTED_PROXY_ADDRESS, null, true);
+
+        HttpHeaders headers = apply(filter(TRUSTED_PROXIES_PATTERN, Collections.emptySet()), exchange);
+
+        assertEquals(FORGED_FOR + "," + TRUSTED_PROXY_ADDRESS, headers.getFirst(X_FORWARDED_FOR_HEADER));
+        assertEquals(FORGED_PREFIX, headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+        assertEquals(FORWARDED_VALUE, headers.getFirst(FORWARDED_HEADER));
+    }
+
+    @Test
+    void whenSpoofedHeadersFromTrustedGatewayCertificate_thenHeadersAreForwarded() throws Exception {
+        MockServerWebExchange exchange = exchange(UNTRUSTED_ADDRESS, gatewayCertificate, true);
+
+        HttpHeaders headers = apply(filter(null, Collections.emptySet()), exchange);
+
+        assertEquals(FORGED_FOR + "," + UNTRUSTED_ADDRESS, headers.getFirst(X_FORWARDED_FOR_HEADER));
+        assertEquals(FORGED_PREFIX, headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+    }
+
+    @Test
+    void whenSpoofedHeadersFromUntrustedCertificate_thenHeadersAreStripped() throws Exception {
+        MockServerWebExchange exchange = exchange(UNTRUSTED_ADDRESS, otherCertificate, true);
+
+        HttpHeaders headers = apply(filter(null, Collections.emptySet()), exchange);
+
+        assertNull(headers.getFirst(X_FORWARDED_FOR_HEADER));
+        assertNull(headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+        assertNull(headers.getFirst(FORWARDED_HEADER));
+    }
+
+    @Test
+    void whenSpoofedHeadersFromAdditionalGateway_thenHeadersAreForwarded() throws Exception {
+        MockServerWebExchange exchange = exchange(ADDITIONAL_GATEWAY_ADDRESS, null, true);
+
+        HttpHeaders headers = apply(filter(null, Set.of(ADDITIONAL_GATEWAY_ADDRESS)), exchange);
+
+        assertEquals(FORGED_FOR + "," + ADDITIONAL_GATEWAY_ADDRESS, headers.getFirst(X_FORWARDED_FOR_HEADER));
+        assertEquals(FORGED_PREFIX, headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+    }
+
+}
