@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -39,12 +40,20 @@ import java.util.Locale;
  * claims and client-supplied headers are never used as a key, so a caller cannot select or reset
  * another identity's bucket by changing the credentials it presents.
  * <p>
+ * When the reactive security context carries no authenticated principal, the credentials of the
+ * request are resolved by the {@link CallerIdentityResolver} of the deployment. The modulith
+ * deployment validates them against the in-process ZAAS authentication source services, so a
+ * routed request carrying a valid cookie, Basic credentials or personal access token is accounted
+ * to the validated user ID without changing the authentication flow of the request. A deployment
+ * without such a resolver resolves no identity for those credentials.
+ * <p>
  * A request without a validated identity is keyed by the client IP address, which the rate limiter
  * counts into the per-IP and the aggregate unauthenticated bucket. The client IP is the direct peer
  * address; the leftmost {@code X-Forwarded-For} entry is used only when the peer matches the
  * configured trusted proxy pattern ({@code apiml.security.forwardHeader.trustedProxies}), so a
  * client cannot choose its own bucket by forging the header.
  */
+@Slf4j
 @Component
 public class KeyResolver implements org.springframework.cloud.gateway.filter.ratelimit.KeyResolver {
 
@@ -65,14 +74,48 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
     @Value("${apiml.security.forwardHeader.trustedProxies:}")
     String trustedProxies = "";
 
+    private final CallerIdentityResolver callerIdentityResolver;
+
+    public KeyResolver(CallerIdentityResolver callerIdentityResolver) {
+        this.callerIdentityResolver = callerIdentityResolver;
+    }
+
     @Override
     public Mono<String> resolve(ServerWebExchange exchange) {
+        return resolve(exchange, null);
+    }
+
+    /**
+     * Resolves the caller key of a request to a service.
+     *
+     * @param exchange  the request exchange
+     * @param serviceId ID of the service the request is routed to, used to validate
+     *                  service-scoped credentials of a routed request
+     * @return key of the validated caller identity, or the key of the client IP when the request
+     *         has no validated identity
+     */
+    public Mono<String> resolve(ServerWebExchange exchange, String serviceId) {
+        return resolveFromSecurityContext()
+            .switchIfEmpty(Mono.defer(() -> resolveFromCredentials(exchange, serviceId)));
+    }
+
+    private Mono<String> resolveFromSecurityContext() {
         return ReactiveSecurityContextHolder.getContext()
             .map(SecurityContext::getAuthentication)
             .filter(KeyResolver::isVerifiedIdentity)
             .mapNotNull(KeyResolver::identityOf)
             .map(KeyResolver::normalizeIdentity)
+            .map(KeyResolver::authenticatedKey);
+    }
+
+    private Mono<String> resolveFromCredentials(ServerWebExchange exchange, String serviceId) {
+        return callerIdentityResolver.resolve(exchange, serviceId)
+            .mapNotNull(KeyResolver::normalizeIdentity)
             .map(KeyResolver::authenticatedKey)
+            .onErrorResume(e -> {
+                log.debug("Cannot resolve the caller identity from the request credentials: {}", e.getMessage());
+                return Mono.empty();
+            })
             .switchIfEmpty(Mono.fromSupplier(() -> this.unauthenticatedKey(exchange)));
     }
 

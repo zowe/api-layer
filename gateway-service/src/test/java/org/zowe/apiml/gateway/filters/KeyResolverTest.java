@@ -42,6 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class KeyResolverTest {
@@ -53,7 +54,7 @@ class KeyResolverTest {
 
     @BeforeEach
     void setUp() {
-        keyResolver = new KeyResolver();
+        keyResolver = new KeyResolver((exchange, serviceId) -> Mono.empty());
         ReflectionTestUtils.setField(keyResolver, "trustedProxies", "");
     }
 
@@ -253,6 +254,66 @@ class KeyResolverTest {
     void givenKeys_whenClassified_thenOnlyTheUnauthenticatedKeyIsReportedAsAnonymous() {
         assertFalse(KeyResolver.isUnauthenticatedKey("user:USER"));
         assertTrue(KeyResolver.isUnauthenticatedKey("ip:198.51.100.9"));
+    }
+
+    @Test
+    void givenNoSecurityContext_whenCredentialResolverValidatesIdentity_thenKeyIsNormalizedIdentity() {
+        CallerIdentityResolver callerIdentityResolver = mock(CallerIdentityResolver.class);
+        ServerWebExchange exchange = exchange("/service/api", CLIENT_IP);
+        when(callerIdentityResolver.resolve(exchange, "discoverableclient")).thenReturn(Mono.just(" user "));
+        keyResolver = new KeyResolver(callerIdentityResolver);
+
+        String key = keyResolver.resolve(exchange, "discoverableclient").block();
+
+        assertEquals("user:USER", key);
+    }
+
+    @Test
+    void givenVerifiedAuthentication_whenResolve_thenCredentialResolverIsNotConsulted() {
+        CallerIdentityResolver callerIdentityResolver = mock(CallerIdentityResolver.class);
+        keyResolver = new KeyResolver(callerIdentityResolver);
+
+        String key = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
+
+        assertEquals("user:USER", key);
+        verifyNoInteractions(callerIdentityResolver);
+    }
+
+    @Test
+    void givenCredentialResolverValidatesNothing_whenResolve_thenKeyIsClientIp() {
+        CallerIdentityResolver callerIdentityResolver = mock(CallerIdentityResolver.class);
+        ServerWebExchange exchange = exchange("/service/api", CLIENT_IP);
+        when(callerIdentityResolver.resolve(exchange, "discoverableclient")).thenReturn(Mono.empty());
+        keyResolver = new KeyResolver(callerIdentityResolver);
+
+        String key = keyResolver.resolve(exchange, "discoverableclient").block();
+
+        assertEquals("ip:" + CLIENT_IP, key);
+    }
+
+    @Test
+    void givenCredentialResolverReturnsBlankIdentity_whenResolve_thenKeyIsClientIp() {
+        CallerIdentityResolver callerIdentityResolver = mock(CallerIdentityResolver.class);
+        ServerWebExchange exchange = exchange("/service/api", CLIENT_IP);
+        when(callerIdentityResolver.resolve(exchange, "discoverableclient")).thenReturn(Mono.just(" "));
+        keyResolver = new KeyResolver(callerIdentityResolver);
+
+        String key = keyResolver.resolve(exchange, "discoverableclient").block();
+
+        assertEquals("ip:" + CLIENT_IP, key);
+    }
+
+    @Test
+    void givenCredentialResolverFails_whenResolve_thenKeyIsClientIp() {
+        CallerIdentityResolver callerIdentityResolver = mock(CallerIdentityResolver.class);
+        ServerWebExchange exchange = exchange("/service/api", CLIENT_IP);
+        when(callerIdentityResolver.resolve(exchange, "discoverableclient"))
+            .thenReturn(Mono.error(new IllegalStateException("Authentication service failure")));
+        keyResolver = new KeyResolver(callerIdentityResolver);
+
+        String key = keyResolver.resolve(exchange, "discoverableclient").block();
+
+        assertEquals("ip:" + CLIENT_IP, key);
     }
 
 }

@@ -76,7 +76,7 @@ class RateLimiterCallerIdentityAcceptanceTest {
     private static final String ANOTHER_USER = "IBMUSER";
 
     private final ManualTimeMeter timeMeter = new ManualTimeMeter();
-    private final KeyResolver keyResolver = new KeyResolver();
+    private final KeyResolver keyResolver = new KeyResolver((exchange, serviceId) -> Mono.empty());
     private final ObjectMapper objectMapper = new ObjectMapper();
     private InMemoryRateLimiter rateLimiter;
     private InMemoryRateLimiterFilterFactory filterFactory;

@@ -38,12 +38,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * End-to-end check of the unauthenticated rate-limit policy against a running deployment.
  * <p>
- * Discoverable client is onboarded with the X.509 authentication scheme, so the Gateway does not
- * validate the cookie or any other credential of a request routed to it. Such requests have no
- * resolved identity: they are counted in the per-client-IP bucket and in the aggregate
- * unauthenticated bucket, and the credential they carry does not select a bucket of its own. The
- * authenticated acceptance matrix (cookie, Basic, PAT, client certificate, shared allowance across
- * methods, token renewal, service isolation) runs in
+ * This test sends cookie values that are not valid credentials, so no deployment mode can
+ * validate them. The request has no resolved identity: it is counted in the per-client-IP bucket
+ * and in the aggregate unauthenticated bucket, and the cookie it carries does not select a bucket
+ * of its own. With valid credentials, the modulith deployment validates the request in-process
+ * through the ZAAS authentication sources and accounts it to the user ID; that behaviour is
+ * covered by {@code CallerIdentityResolverApiTest} and exercised against a running modulith. The
+ * authenticated acceptance matrix of the rate limiter itself (cookie, Basic, PAT, client
+ * certificate, shared allowance across methods, token renewal, service isolation) runs in
  * {@code RateLimiterCallerIdentityAcceptanceTest} of the gateway-service module, where the
  * validated authentication can be placed on the reactive security context the way the Spring
  * Security filters of the Gateway do.

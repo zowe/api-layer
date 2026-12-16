@@ -78,7 +78,7 @@ public class InMemoryRateLimiterFilterFactory extends AbstractGatewayFilterFacto
                 rateLimiter.configure(serviceId, config.getCapacity(), config.getTokens(), config.getRefillDuration());
             }
 
-            return keyResolver.resolve(exchange)
+            return keyResolver.resolve(exchange, serviceId)
                 .defaultIfEmpty(KeyResolver.UNKNOWN_CLIENT_KEY)
                 .map(resolvedKey -> ((resolvedKey == null) || resolvedKey.isBlank()) ? KeyResolver.UNKNOWN_CLIENT_KEY : resolvedKey)
                 .flatMap(key -> {
