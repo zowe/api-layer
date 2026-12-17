@@ -98,6 +98,11 @@ function Tile({service, fetchNewService, searchCriteria, matchingOperations}) {
                                     (SSO)
                                 </Typography>
                             )}
+                            {service.mcp?.enabled && (
+                                <Typography variant="h6" id="grid-tile-mcp" data-testid="mcp-chip">
+                                    MCP
+                                </Typography>
+                            )}
                         </div>
                     </div>
                 </CardContent>
