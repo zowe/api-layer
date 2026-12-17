@@ -104,4 +104,33 @@ describe('>>> Search suggestions tests', () => {
 
         expect(screen.queryByTestId('search-suggestions')).toBeNull();
     });
+
+    it('should offer what the browser matched even when the Catalog answered nothing', () => {
+        // An installation that does not have the search yet, or one that cannot be reached: the list still holds
+        // the services the browser can match for itself, which is what the dashboard filters by.
+        render(
+            <SearchSuggestions
+                searchCriteria="security"
+                services={[{ serviceId: 'security', title: 'Security Service' }]}
+                searchResults={[]}
+            />
+        );
+
+        screen.getByTestId('search-suggestions');
+        screen.getByText('Security Service');
+    });
+
+    it('should not offer the same service twice', () => {
+        // The Catalog answers for a service the browser has already matched by what it registered.
+        render(
+            <SearchSuggestions
+                searchCriteria="security"
+                services={[{ serviceId: 'security', title: 'Security Service' }]}
+                searchResults={[{ serviceId: 'security', title: 'Security Service', operations: [] }]}
+            />
+        );
+
+        expect(screen.getAllByTestId('search-suggestion')).toHaveLength(1);
+    });
+
 });

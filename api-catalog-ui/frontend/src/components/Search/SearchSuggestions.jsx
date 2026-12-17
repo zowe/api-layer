@@ -10,6 +10,7 @@
 import { Typography } from '@material-ui/core';
 import { useNavigate } from 'react-router';
 import PropTypes from 'prop-types';
+import { serviceMatches } from '../../utils/service-search';
 
 /**
  * What answers to what is being typed, under the search bar.
@@ -18,6 +19,10 @@ import PropTypes from 'prop-types';
  * an endpoint cannot be a tile: it is a line of a document. These are the answers themselves - a service, or an
  * operation of its API - so that the one being looked for can be opened from here instead of being hunted for
  * among the tiles.
+ * <p>
+ * The services the browser can match for itself are offered first and without waiting for anything, so the list is
+ * there while the Catalog is still being asked, and is there at all where the Catalog cannot answer - an older
+ * installation, or one that is not reachable. The endpoints are the part only the Catalog knows.
  */
 function SearchSuggestions({ searchCriteria, services, searchResults, limit }) {
     const navigate = useNavigate();
@@ -32,26 +37,31 @@ function SearchSuggestions({ searchCriteria, services, searchResults, limit }) {
     const byServiceId = new Map((services ?? []).map((service) => [service.serviceId, service]));
     const titleOf = (serviceId, fallback) => byServiceId.get(serviceId)?.title ?? fallback ?? serviceId;
 
-    // A service that answers for itself first, then the operations that answered, which is the order the Catalog
-    // puts them in. Both are cut to the same number, so a long document cannot push the services off the list.
-    const suggestions = (searchResults ?? [])
-        .flatMap((result) =>
-            result.operations?.length > 0
-                ? result.operations.map((operation) => ({
-                      key: `${result.serviceId}#${operation.method}#${operation.path}`,
-                      serviceId: result.serviceId,
-                      title: titleOf(result.serviceId, result.title),
-                      operation,
-                  }))
-                : [
-                      {
-                          key: result.serviceId,
-                          serviceId: result.serviceId,
-                          title: titleOf(result.serviceId, result.title),
-                      },
-                  ]
-        )
-        .slice(0, limit);
+    // What the browser knows by itself: here at once, and here even where the Catalog cannot be asked.
+    const foundHere = (services ?? [])
+        .filter((service) => serviceMatches(typed, service))
+        .map((service) => ({ key: service.serviceId, serviceId: service.serviceId, title: service.title }));
+    const alreadyOffered = new Set(foundHere.map((suggestion) => suggestion.serviceId));
+
+    // What only the Catalog knows: the operations of the documents it holds. A service it answers for without
+    // naming an operation is one the browser has already offered.
+    const foundByTheCatalog = (searchResults ?? []).flatMap((result) =>
+        (result.operations ?? []).map((operation) => ({
+            key: `${result.serviceId}#${operation.method}#${operation.path}`,
+            serviceId: result.serviceId,
+            title: titleOf(result.serviceId, result.title),
+            operation,
+        }))
+    );
+    const servicesTheCatalogFound = (searchResults ?? [])
+        .filter((result) => !(result.operations?.length > 0) && !alreadyOffered.has(result.serviceId))
+        .map((result) => ({
+            key: result.serviceId,
+            serviceId: result.serviceId,
+            title: titleOf(result.serviceId, result.title),
+        }));
+
+    const suggestions = [...foundHere, ...servicesTheCatalogFound, ...foundByTheCatalog].slice(0, limit);
 
     if (suggestions.length === 0) {
         return null;
