@@ -80,6 +80,9 @@ public class APIService implements Serializable {
 
     private List<String> instances = new ArrayList<>();
 
+    @Schema(description = "The MCP information of the API service")
+    private McpInfo mcp = new McpInfo();
+
     private APIService(String serviceId) {
         this.serviceId = serviceId;
         this.status = "UP";
@@ -150,6 +153,11 @@ public class APIService implements Serializable {
 
         public Builder apis(Map<String, ApiInfo> apis) {
             apiService.apis = apis;
+            return this;
+        }
+
+        public Builder mcp(McpInfo mcp) {
+            apiService.mcp = mcp;
             return this;
         }
 
