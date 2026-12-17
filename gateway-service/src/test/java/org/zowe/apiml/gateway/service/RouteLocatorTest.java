@@ -10,10 +10,15 @@
 
 package org.zowe.apiml.gateway.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.ReactiveDiscoveryClient;
 import org.springframework.cloud.gateway.filter.FilterDefinition;
@@ -52,7 +57,7 @@ class RouteLocatorTest {
     };
 
     private static final McpAuthenticationPolicy MCP_AUTHENTICATION_POLICY =
-        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"));
+        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
 
     private McpAuthenticationPolicy mcpAuthenticationPolicy;
 
@@ -62,7 +67,7 @@ class RouteLocatorTest {
 
     @BeforeEach
     void init() {
-        mcpAuthenticationPolicy = new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"));
+        mcpAuthenticationPolicy = new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
         routeLocator = spy(new RouteLocator(
             discoveryClient,
             Arrays.asList(COMMON_FILTERS),
@@ -348,6 +353,36 @@ class RouteLocatorTest {
                 instance.getMetadata().put(AUTHENTICATION_SCHEME, scheme);
             }
             return instance;
+        }
+
+        @Test
+        void givenMcpEnabledServiceAndNoAudience_whenGetRouteDefinitions_thenWarnOnceWithMessageKey() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            ch.qos.logback.classic.Logger logger = context.getLogger(McpAuthenticationPolicy.class);
+            Level previousLevel = logger.getLevel();
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.setContext(context);
+            appender.start();
+            logger.setLevel(Level.WARN);
+            logger.addAppender(appender);
+            try {
+                routeLocator.getRouteDefinitions().toStream().toList();
+                routeLocator.getRouteDefinitions().toStream().toList();
+            } finally {
+                logger.detachAppender(appender);
+                logger.setLevel(previousLevel);
+            }
+
+            List<ILoggingEvent> warnings = appender.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .toList();
+            assertEquals(1, warnings.size(), appender.list.toString());
+            String message = warnings.get(0).getFormattedMessage();
+            assertTrue(message.contains("ZWEAG728W"), message);
+            assertTrue(message.contains("'service1'"), message);
         }
 
         private ServiceInstance createRateLimitedInstance(
