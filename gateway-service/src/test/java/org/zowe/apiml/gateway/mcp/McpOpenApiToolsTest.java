@@ -28,6 +28,7 @@ import org.springframework.cloud.client.discovery.ReactiveDiscoveryClient;
 import org.springframework.cloud.netflix.eureka.EurekaServiceInstance;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import reactor.core.publisher.Flux;
@@ -116,8 +117,9 @@ class McpOpenApiToolsTest {
         Map<String, String> metadata = new HashMap<>();
         metadata.put(McpServiceMetadata.MCP_OPENAPI_ENABLED, "true");
         if (swaggerUrl != null) {
-            metadata.put("apiml.apiInfo.0.apiId", API_ID);
-            metadata.put("apiml.apiInfo.0.swaggerUrl", swaggerUrl);
+            metadata.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_API_ID, API_ID);
+            metadata.put(EurekaMetadataDefinition.API_INFO + ".0."
+                + EurekaMetadataDefinition.API_INFO_SWAGGER_URL, swaggerUrl);
         }
         return metadata;
     }
@@ -240,10 +242,12 @@ class McpOpenApiToolsTest {
     @Test
     void givenApiIdConfigured_whenResolvingDocumentUrl_thenSelectedApiInfoIsUsed() {
         Map<String, String> metadata = new HashMap<>();
-        metadata.put("apiml.apiInfo.0.apiId", "first.api");
-        metadata.put("apiml.apiInfo.0.swaggerUrl", "https://first.example.com/openapi.json");
-        metadata.put("apiml.apiInfo.1.apiId", "second.api");
-        metadata.put("apiml.apiInfo.1.swaggerUrl", "https://second.example.com/openapi.json");
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_API_ID, "first.api");
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_SWAGGER_URL,
+            "https://first.example.com/openapi.json");
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".1." + EurekaMetadataDefinition.API_INFO_API_ID, "second.api");
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".1." + EurekaMetadataDefinition.API_INFO_SWAGGER_URL,
+            "https://second.example.com/openapi.json");
         metadata.put(McpServiceMetadata.MCP_OPENAPI_API_ID, "SECOND.API");
 
         ServiceInstance instance = new DefaultServiceInstance("svc-1", "svc", "localhost", 8080, false, metadata);
@@ -259,7 +263,8 @@ class McpOpenApiToolsTest {
     @Test
     void givenRelativeSwaggerUrl_whenResolvingDocumentUrl_thenItIsResolvedAgainstTheInstance() {
         Map<String, String> metadata = new HashMap<>();
-        metadata.put("apiml.apiInfo.0.swaggerUrl", "/v3/api-docs");
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_SWAGGER_URL,
+            "/v3/api-docs");
 
         ServiceInstance http = new DefaultServiceInstance("svc-1", "svc", "host.example.com", 8080, false, metadata);
         assertEquals("http://host.example.com:8080/v3/api-docs", McpOpenApiTools.documentUrl(http));
@@ -268,7 +273,8 @@ class McpOpenApiToolsTest {
         assertEquals("https://host.example.com:8443/v3/api-docs", McpOpenApiTools.documentUrl(https));
 
         Map<String, String> unsupported = new HashMap<>();
-        unsupported.put("apiml.apiInfo.0.swaggerUrl", "file:/etc/passwd");
+        unsupported.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_SWAGGER_URL,
+            "file:/etc/passwd");
         assertNull(McpOpenApiTools.documentUrl(
             new DefaultServiceInstance("svc-1", "svc", "host.example.com", 8080, false, unsupported)));
 
