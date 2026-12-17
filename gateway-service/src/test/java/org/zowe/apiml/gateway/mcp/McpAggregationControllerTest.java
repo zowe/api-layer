@@ -26,6 +26,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import org.zowe.apiml.product.version.VersionInfo;
 import org.zowe.apiml.product.version.VersionInfoDetails;
 import org.zowe.apiml.product.version.VersionService;
+import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -96,8 +97,11 @@ class McpAggregationControllerTest {
     }
 
     private McpAggregationController controller(McpMessageProperties messageProperties) {
+        McpAggregationBackends backends = mock(McpAggregationBackends.class);
+        when(backends.discover()).thenReturn(Mono.just(List.of()));
         return new McpAggregationController(
-            properties, registry, messageProperties, objectMapper, versionService, new McpProperties("", EXTERNAL_URL));
+            properties, registry, messageProperties, objectMapper, versionService, new McpProperties("", EXTERNAL_URL),
+            backends, mock(McpAggregationBackendClient.class));
     }
 
     private WebTestClient client(McpAggregationController controller, String principal) {
