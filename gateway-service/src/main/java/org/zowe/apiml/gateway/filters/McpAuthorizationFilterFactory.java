@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
-import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpAuthorizationDenials;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
@@ -64,23 +64,23 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
     /**
      * Message key of the INFO audit line logged for a denied MCP target.
      */
-    public static final String AUTHORIZATION_DENIED_KEY = "org.zowe.apiml.gateway.mcp.authorizationDenied";
+    public static final String AUTHORIZATION_DENIED_KEY = McpAuthorizationDenials.AUTHORIZATION_DENIED_KEY;
 
     /**
      * OTel decision recorded when the target was authorized.
      */
-    public static final String DECISION_ALLOWED = "allowed";
+    public static final String DECISION_ALLOWED = McpAuthorizationDenials.DECISION_ALLOWED;
 
     /**
      * OTel decision recorded when the target was denied.
      */
-    public static final String DECISION_DENIED = "denied";
+    public static final String DECISION_DENIED = McpAuthorizationDenials.DECISION_DENIED;
 
     /**
      * OTel decision recorded when no authorization took place (switch off, or the method is
      * not authorized by this filter).
      */
-    public static final String DECISION_NOT_EVALUATED = "not_evaluated";
+    public static final String DECISION_NOT_EVALUATED = McpAuthorizationDenials.DECISION_NOT_EVALUATED;
 
     private final McpAuthorizationProperties properties;
     private final McpAuthorizer authorizer;
@@ -115,7 +115,6 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
             }
 
             String userId = McpRequestUserId.recorded(exchange);
-            String agentId = McpAgentIdentity.recorded(exchange);
             return Mono.fromCallable(() ->
                     authorizer.isAllowed(serviceId, target.kind(), target.name(), userId))
                 .subscribeOn(Schedulers.boundedElastic())
@@ -126,7 +125,7 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
                 })
                 .flatMap(allowed -> allowed
                     ? allow(exchange, chain)
-                    : deny(exchange, message, target, serviceId, userId, agentId));
+                    : deny(exchange, message, target, serviceId, userId));
         };
     }
 
@@ -140,28 +139,18 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
         McpMessage message,
         McpTarget target,
         String serviceId,
-        String userId,
-        String agentId
+        String userId
     ) {
-        recordDecision(exchange, DECISION_DENIED);
-        String targetName = StringUtils.defaultString(target.name());
-        log.info(messageService.createMessage(AUTHORIZATION_DENIED_KEY,
-            target.kind().label(), auditText(targetName), auditText(serviceId),
-            auditText(userId), auditText(agentId)).mapToLogMessage());
+        McpAuthorizationDenials.recordDenial(exchange, messageService, target.kind(),
+            StringUtils.defaultString(target.name()), serviceId, userId);
         if (message.isNotification()) {
             return McpJsonRpc.writeEmpty(exchange, HttpStatus.FORBIDDEN);
         }
-        String denial = "Access to " + target.kind().label() + " '" + targetName + "' is denied";
-        return McpJsonRpc.writeError(exchange, HttpStatus.FORBIDDEN,
-            McpJsonRpc.ACCESS_DENIED_CODE, denial, message.rawId());
+        return McpAuthorizationDenials.writeDenial(exchange, message.rawId(), target.kind(), target.name());
     }
 
     private static void recordDecision(ServerWebExchange exchange, String decision) {
         OtelRequestContext.of(exchange).mcpAuthorizationDecision(decision);
-    }
-
-    private static String auditText(String value) {
-        return StringUtils.defaultString(value).replace('\r', '_').replace('\n', '_');
     }
 
     @Data
