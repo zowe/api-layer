@@ -87,6 +87,13 @@ messages:
       reason: "The gateway could not complete the OpenID Connect login."
       action: "Start a new login attempt. If the problem persists, ask your administrator to check the API ML authentication logs using the request ID."
 
+    - key: org.zowe.apiml.gateway.mcp.issuerNotConfigured
+      number: ZWEAG725
+      type: WARNING
+      text: "Protected Resource Metadata cannot be provided for MCP-enabled service '%s' because the OIDC issuer is not configured."
+      reason: "The service is registered as MCP-enabled, but 'apiml.security.oidc.issuer' is not set on the Gateway."
+      action: "Configure 'components.gateway.apiml.security.oidc.issuer' (or 'components.apiml.apiml.security.oidc.issuer')."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired
