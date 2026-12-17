@@ -382,6 +382,10 @@
                                     "type": "string",
                                     "description": "Required audience for accepted OIDC."
                                 },
+                                "issuer": {
+                                    "type": "string",
+                                    "description": "OIDC issuer URL used as the authorization server in RFC 9728 Protected Resource Metadata."
+                                },
                                 "enabled": {
                                     "type": "boolean",
                                     "description": "Enable authentication with OIDC token.",
