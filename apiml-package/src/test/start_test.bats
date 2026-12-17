@@ -640,3 +640,50 @@ assert_catalog_settings() {
     capture_mapping_arguments
     assert_mapping_argument apiml.mcp.authorization.enabled false
 }
+
+@test "apiml-start: MCP aggregation mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_aggregation_enabled=true \
+        ZWE_components_gateway_apiml_mcp_aggregation_sessionTimeout=15m \
+        ZWE_components_gateway_apiml_mcp_aggregation_maxSessions=50 \
+        ZWE_components_gateway_apiml_mcp_aggregation_separator=- \
+        ZWE_components_gateway_apiml_mcp_aggregation_backendTimeout=5s
+    assert_mapping_argument apiml.mcp.aggregation.enabled true
+    assert_mapping_argument apiml.mcp.aggregation.sessionTimeout 15m
+    assert_mapping_argument apiml.mcp.aggregation.maxSessions 50
+    assert_mapping_argument apiml.mcp.aggregation.separator -
+    assert_mapping_argument apiml.mcp.aggregation.backendTimeout 5s
+}
+
+@test "apiml-start: MCP aggregation mappings fall back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_aggregation_enabled=true \
+        ZWE_configs_apiml_mcp_aggregation_sessionTimeout=20m \
+        ZWE_configs_apiml_mcp_aggregation_maxSessions=75 \
+        ZWE_configs_apiml_mcp_aggregation_separator=. \
+        ZWE_configs_apiml_mcp_aggregation_backendTimeout=8s
+    assert_mapping_argument apiml.mcp.aggregation.enabled true
+    assert_mapping_argument apiml.mcp.aggregation.sessionTimeout 20m
+    assert_mapping_argument apiml.mcp.aggregation.maxSessions 75
+    assert_mapping_argument apiml.mcp.aggregation.separator .
+    assert_mapping_argument apiml.mcp.aggregation.backendTimeout 8s
+}
+
+@test "apiml-start: Gateway MCP aggregation mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_aggregation_enabled=true \
+        ZWE_components_gateway_apiml_mcp_aggregation_maxSessions=50 \
+        ZWE_configs_apiml_mcp_aggregation_enabled=false \
+        ZWE_configs_apiml_mcp_aggregation_maxSessions=75
+    assert_mapping_argument apiml.mcp.aggregation.enabled true
+    assert_mapping_argument apiml.mcp.aggregation.maxSessions 50
+}
+
+@test "apiml-start: MCP aggregation mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.aggregation.enabled false
+    assert_mapping_argument apiml.mcp.aggregation.sessionTimeout 30m
+    assert_mapping_argument apiml.mcp.aggregation.maxSessions 1000
+    assert_mapping_argument apiml.mcp.aggregation.separator __
+    assert_mapping_argument apiml.mcp.aggregation.backendTimeout 10s
+}

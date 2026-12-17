@@ -215,6 +215,37 @@
                     "type": "object",
                     "description": "Configuration of MCP-enabled services (Model Context Protocol).",
                     "properties": {
+                        "aggregation": {
+                            "type": "object",
+                            "description": "Configuration of the aggregated MCP endpoint of the Gateway (/gateway/api/v1/mcp) that exposes the MCP-enabled services under one MCP server.",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "When true, the Gateway serves the aggregated MCP endpoint at /gateway/api/v1/mcp. When false, the endpoint does not exist.",
+                                    "default": false
+                                },
+                                "sessionTimeout": {
+                                    "type": "string",
+                                    "description": "Idle timeout of an aggregated MCP session, for example '30m' or '1800s'. An expired session is answered like an unknown one.",
+                                    "default": "30m"
+                                },
+                                "maxSessions": {
+                                    "type": "integer",
+                                    "description": "Largest number of concurrent aggregated MCP sessions. A new 'initialize' request over the cap is rejected with HTTP 503.",
+                                    "default": 1000
+                                },
+                                "separator": {
+                                    "type": "string",
+                                    "description": "Separator between the service ID and the tool name in the name of an aggregated tool.",
+                                    "default": "__"
+                                },
+                                "backendTimeout": {
+                                    "type": "string",
+                                    "description": "Timeout of a call from the aggregated MCP endpoint to a backend MCP server, for example '10s'.",
+                                    "default": "10s"
+                                }
+                            }
+                        },
                         "authorization": {
                             "type": "object",
                             "description": "Per-target SAF authorization of MCP requests.",
