@@ -72,4 +72,19 @@ describe('>>> service search', () => {
 
         expect(serviceMatches('transactions', withAnotherDocument)).toEqual(true);
     });
+
+    it('should find an operation by what its description says, in the document the Catalog really serves', () => {
+        // Taken from the document of the API Catalog itself rather than from a fixture written here: a search
+        // that works against made-up data and not against the real thing is the failure this test is for.
+        // eslint-disable-next-line global-require
+        const apiDoc = require('fs').readFileSync(`${__dirname}/../../mocked-backend/assets/apidoc/apicatalog.json`, 'utf8');
+        const apicatalog = { serviceId: 'apicatalog', title: 'API Catalog', apiDoc };
+
+        // 'Returns information for a specific tile' is the description of an operation and appears in no
+        // summary, so this passes only while descriptions are searched.
+        expect(serviceMatches('Returns information for a specific tile', apicatalog)).toEqual(true);
+        expect(serviceMatches('dashboard tiles', apicatalog)).toEqual(true);
+        expect(serviceMatches('/apicatalog/api/v1/apidoc/{serviceId}', apicatalog)).toEqual(true);
+    });
+
 });

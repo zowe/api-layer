@@ -37,15 +37,23 @@ function operationsText(apiDoc) {
     }
 
     const paths = document?.paths ?? {};
-    return Object.entries(paths)
-        .flatMap(([path, operations]) => [
-            path,
-            ...Object.values(operations ?? {})
-                .filter((operation) => operation && typeof operation === 'object')
-                .flatMap((operation) => [operation.summary, operation.operationId, ...(operation.tags ?? [])]),
-        ])
-        .filter(Boolean)
-        .join(' ');
+    const operations = Object.entries(paths).flatMap(([path, methods]) => [
+        path,
+        ...Object.values(methods ?? {})
+            .filter((operation) => operation && typeof operation === 'object')
+            .flatMap((operation) => [
+                operation.summary,
+                // What an operation does is often said here and not in the summary: the Catalog's own document
+                // says 'Returns the API documentation for a specific service...' in the description alone.
+                operation.description,
+                operation.operationId,
+                ...(operation.tags ?? []),
+            ]),
+    ]);
+
+    const tags = (document?.tags ?? []).flatMap((tag) => [tag?.name, tag?.description]);
+
+    return [document?.info?.title, document?.info?.description, ...tags, ...operations].filter(Boolean).join(' ');
 }
 
 export function searchableText(service) {
