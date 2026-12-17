@@ -229,3 +229,21 @@ label.MuiFormLabel-root.MuiInputLabel-root.MuiInputLabel-formControl.MuiInputLab
     line-height: 1.4;
     color: rgba(0, 0, 0, 0.7);
 }
+
+/* What a step writes, shown under its fields: an aid while filling them in, so it stays quieter
+   than the fields themselves and never takes width away from them. */
+.wizardStepYaml {
+    margin-top: 16px;
+    padding: 8px 12px;
+    border-left: 2px solid var(--apiml-accent);
+    background-color: var(--apiml-surface-sunken);
+    max-width: 400px;
+    overflow-x: auto;
+}
+
+.wizardStepYaml pre {
+    margin: 4px 0 0;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
+}

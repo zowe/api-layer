@@ -199,4 +199,30 @@ describe('>>> Wizard navigation tests', () => {
         );
         expect(screen.getByLabelText('problem')).toBeInTheDocument();
     });
+
+    it('should show what the step on screen writes into the document', () => {
+        const inputData = [
+            {
+                nav: 'Basics',
+                text: 'Basic info',
+                content: [{ serviceId: { value: 'hello', question: 'Service ID:' } }],
+                indentation: 'services',
+            },
+        ];
+
+        render(
+            <WizardNavigation
+                selectedCategory={0}
+                inputData={inputData}
+                navsObj={{ Basics: {} }}
+                validateInput={jest.fn()}
+                changeWizardCategory={jest.fn()}
+                nextWizardCategory={jest.fn()}
+                assertAuthorization={jest.fn()}
+            />
+        );
+
+        expect(screen.getByTestId('step-yaml-Basics')).toHaveTextContent('serviceId: hello');
+    });
+
 });

@@ -8,7 +8,9 @@
  * Copyright Contributors to the Zowe Project.
  */
 import { Component } from 'react';
-import { Box, Card, CardContent, Link, Step, StepButton, StepLabel, Stepper } from '@material-ui/core';
+import { Box, Card, CardContent, Link, Step, StepButton, StepLabel, Stepper, Typography } from '@material-ui/core';
+import * as YAML from 'yaml';
+import { yamlFragmentOf } from '../../../actions/wizard-actions';
 import ReportProblemIcon from '@material-ui/icons/ReportProblem';
 import WizardInputsContainer from './WizardInputsContainer';
 import YAMLVisualizerContainer from '../YAML/YAMLVisualizerContainer';
@@ -122,9 +124,38 @@ class WizardNavigation extends Component {
         return steps;
     };
 
+    /**
+     * What this step writes into the document, shown under its fields.
+     * <p>
+     * The whole document is a step of its own, one click away, and it is the thing the user leaves with: what is
+     * hard to see is which field goes where, which is the question someone onboarding a service for the first time
+     * actually has. Only the lines of the step on screen are shown, so that the fields keep their width and a
+     * narrow dialog does not have to hold two columns.
+     */
+    renderStepYaml = (navName) => {
+        let fragment;
+        try {
+            fragment = yamlFragmentOf(navName, this.props.inputData);
+        } catch {
+            // The document is built from a step that is still being filled in, which the builder is not written
+            // for: a category can be half there. This is an aid beside the fields, so when it cannot be built
+            // there is simply nothing to show - the YAML step, which is built from the whole, is unaffected.
+            return null;
+        }
+        if (fragment === undefined || Object.keys(fragment).length === 0) {
+            return null;
+        }
+        return (
+            <Box className="wizardStepYaml" data-testid={`step-yaml-${navName}`}>
+                <Typography variant="caption">This step writes:</Typography>
+                <pre>{YAML.stringify(fragment)}</pre>
+            </Box>
+        );
+    };
+
     loadWizard = () => {
         const { selectedCategory } = this.props;
-        const panels = Object.values(this.returnNavs()).map((categoryArr, index) => (
+        const panels = Object.entries(this.returnNavs()).map(([navName, categoryArr], index) => (
             <div
                 key={`panel#${index}`}
                 role="region"
@@ -132,7 +163,12 @@ class WizardNavigation extends Component {
                 id={`wizard-step-panel-${index}`}
                 aria-labelledby={`wizard-step-${index}`}
             >
-                {selectedCategory === index && <Box sx={{ width: 400 }}>{categoryArr}</Box>}
+                {selectedCategory === index && (
+                    <Box sx={{ width: 400 }}>
+                        {categoryArr}
+                        {this.renderStepYaml(navName)}
+                    </Box>
+                )}
             </div>
         ));
         const yamlIndex = panels.length;
