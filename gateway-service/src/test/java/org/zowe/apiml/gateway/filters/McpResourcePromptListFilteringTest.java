@@ -36,7 +36,6 @@ import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,6 +73,8 @@ class McpResourcePromptListFilteringTest {
 
     private static final String PROMPT_ALLOWED_NAME = "greeting";
     private static final String PROMPT_DENIED_NAME = "admin-prompt";
+    private static final String PROMPT_ALLOWED_PROFILE = PROFILE_PREFIX + "PROMPT.GREETING";
+    private static final String PROMPT_DENIED_PROFILE = PROFILE_PREFIX + "PROMPT.ADMIN-PROMPT";
 
     private static final String RESOURCES_BODY = "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"resources\":["
         + "{\"uri\":\"" + RESOURCE_ALLOWED_URI + "\",\"name\":\"b\",\"title\":\"B\",\"mimeType\":\"text/plain\"},"
@@ -100,35 +101,15 @@ class McpResourcePromptListFilteringTest {
     }
 
     private void allowResource(String uri) {
-        when(saf.hasSafResourceAccess(any(), eq("ZOWE"), eq(resourceProfile(uri)), eq("READ")))
+        String profile = RESOURCE_ALLOWED_URI.equals(uri) ? RESOURCE_ALLOWED_PROFILE : RESOURCE_DENIED_PROFILE;
+        when(saf.hasSafResourceAccess(any(), eq("ZOWE"), eq(profile), eq("READ")))
             .thenReturn(true);
     }
 
     private void allowPrompt(String name) {
-        when(saf.hasSafResourceAccess(any(), eq("ZOWE"), eq(promptProfile(name)), eq("READ")))
+        String profile = PROMPT_ALLOWED_NAME.equals(name) ? PROMPT_ALLOWED_PROFILE : PROMPT_DENIED_PROFILE;
+        when(saf.hasSafResourceAccess(any(), eq("ZOWE"), eq(profile), eq("READ")))
             .thenReturn(true);
-    }
-
-    private static String resourceProfile(String uri) {
-        return PROFILE_PREFIX + "RESOURCE." + sanitize(uri);
-    }
-
-    private static String promptProfile(String name) {
-        return PROFILE_PREFIX + "PROMPT." + sanitize(name);
-    }
-
-    private static String sanitize(String value) {
-        String upperCase = value.toUpperCase(Locale.ROOT);
-        StringBuilder sanitized = new StringBuilder(upperCase.length());
-        for (int i = 0; i < upperCase.length(); i++) {
-            char character = upperCase.charAt(i);
-            boolean allowed = ((character >= 'A') && (character <= 'Z'))
-                || ((character >= '0') && (character <= '9'))
-                || (character == '@') || (character == '#') || (character == '$')
-                || (character == '_') || (character == '-');
-            sanitized.append(allowed ? character : '_');
-        }
-        return sanitized.toString();
     }
 
     private GatewayFilter filter(boolean enabled) {
@@ -354,6 +335,20 @@ class McpResourcePromptListFilteringTest {
         }
 
         @Test
+        void givenResourcesListResultWithAToolsArray_whenAuthorizationEnabled_thenTheToolRegistryIsStillNotFed() {
+            allowResource(RESOURCE_ALLOWED_URI);
+            String body = "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"resources\":[{\"uri\":\""
+                + RESOURCE_ALLOWED_URI + "\"}],\"tools\":[{\"name\":\"weather\"}]}}";
+            MockServerWebExchange exchange = exchange(resourcesList("7"));
+
+            filter(true).filter(exchange, writeResponse(HttpStatus.OK, MediaType.APPLICATION_JSON, body)).block();
+
+            assertEquals(1, readTree(responseBody(exchange)).get("result").get("resources").size());
+            assertTrue(registry.getTools(SERVICE_ID).isEmpty(),
+                "only a tools/list response is recorded in the tool registry");
+        }
+
+        @Test
         void givenServerErrorResponseOfResourcesList_whenAuthorizationEnabled_thenResponseIsRelayedUnchanged() {
             String body = "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32601,\"message\":\"Method not found\"}}";
             MockServerWebExchange exchange = exchange(resourcesList("7"));
@@ -409,8 +404,8 @@ class McpResourcePromptListFilteringTest {
             filter(true).filter(exchange, writeResponse(HttpStatus.OK, MediaType.APPLICATION_JSON, PROMPTS_BODY))
                 .block();
 
-            verify(saf).hasSafResourceAccess(any(), eq("ZOWE"), eq(promptProfile(PROMPT_ALLOWED_NAME)), eq("READ"));
-            verify(saf).hasSafResourceAccess(any(), eq("ZOWE"), eq(promptProfile(PROMPT_DENIED_NAME)), eq("READ"));
+            verify(saf).hasSafResourceAccess(any(), eq("ZOWE"), eq(PROMPT_ALLOWED_PROFILE), eq("READ"));
+            verify(saf).hasSafResourceAccess(any(), eq("ZOWE"), eq(PROMPT_DENIED_PROFILE), eq("READ"));
             verifyNoMoreInteractions(saf);
         }
 
