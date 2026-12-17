@@ -64,15 +64,15 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
     @Value("${apiml.discovery.allPeersUrls:#{null}}")
     private String allPeersUrls;
 
-    private AtomicBoolean discoveryAvailable = new AtomicBoolean(false);
-    private AtomicBoolean zaasAvailable = new AtomicBoolean(false);
-    private AtomicBoolean catalogAvailable = new AtomicBoolean(false);
+    private final AtomicBoolean discoveryAvailable = new AtomicBoolean(false);
+    private final AtomicBoolean zaasAvailable = new AtomicBoolean(false);
+    private final AtomicBoolean catalogAvailable = new AtomicBoolean(false);
 
-    private AtomicBoolean startedInformationPublished = new AtomicBoolean(false);
-    private AtomicBoolean startedHaInformationPublished = new AtomicBoolean(false);
+    private final AtomicBoolean startedInformationPublished = new AtomicBoolean(false);
+    private final AtomicBoolean startedHaInformationPublished = new AtomicBoolean(false);
 
-    private AtomicInteger gatewayCount = new AtomicInteger(0);
-    private AtomicInteger zaasCount = new AtomicInteger(0);
+    private final AtomicInteger gatewayCount = new AtomicInteger(0);
+    private final AtomicInteger zaasCount = new AtomicInteger(0);
 
     private Integer expectedInstanceCount;
 
