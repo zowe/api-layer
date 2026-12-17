@@ -359,7 +359,7 @@ class RateLimiterServiceIsolationTest {
                 Collections.emptyList(),
                 Collections.emptyList(),
                 Collections.emptyList(),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"))
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
             );
             routeLocator.otelDisabled = true;
             routeLocator.servicesToLimitRequestRateProperty = servicesToLimit;

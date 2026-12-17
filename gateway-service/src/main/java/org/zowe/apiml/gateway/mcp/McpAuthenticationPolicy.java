@@ -11,12 +11,15 @@
 package org.zowe.apiml.gateway.mcp;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.message.core.MessageService;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Security policy of MCP-enabled services: an MCP-enabled service must never receive the
@@ -41,11 +44,23 @@ public class McpAuthenticationPolicy {
      */
     public static final String NO_SCHEME = "none";
 
-    private final MessageService messageService;
-    private final Set<String> warnedServices = ConcurrentHashMap.newKeySet();
+    /**
+     * Message key of the warning logged when an MCP-enabled service is registered without
+     * a configured audience of the OIDC access tokens.
+     */
+    public static final String AUDIENCE_NOT_CONFIGURED_KEY = "org.zowe.apiml.gateway.mcp.audienceNotConfigured";
 
-    public McpAuthenticationPolicy(MessageService messageService) {
+    private final MessageService messageService;
+    private final boolean audienceConfigured;
+    private final Set<String> warnedServices = ConcurrentHashMap.newKeySet();
+    private final AtomicBoolean audienceWarned = new AtomicBoolean();
+
+    public McpAuthenticationPolicy(
+        MessageService messageService,
+        @Value("${apiml.security.oidc.aud:}") String audience
+    ) {
         this.messageService = messageService;
+        this.audienceConfigured = StringUtils.isNotBlank(audience);
     }
 
     /**
@@ -68,7 +83,8 @@ public class McpAuthenticationPolicy {
 
     /**
      * Logs the configuration warnings of an MCP-enabled service whose routes are being built.
-     * Every warning is logged only once per service.
+     * The scheme warning is logged once per service, the audience warning once for the Gateway
+     * as a whole.
      *
      * @param serviceId ID of the MCP-enabled service
      * @param scheme    authentication scheme of the service, {@code null} when it is not declared
@@ -76,6 +92,9 @@ public class McpAuthenticationPolicy {
     public void warnOnRouteBuild(String serviceId, AuthenticationScheme scheme) {
         if (forwardsClientCredentials(scheme) && warnedServices.add(serviceId)) {
             log.warn(messageService.createMessage(UNSUPPORTED_AUTHENTICATION_SCHEME_KEY, serviceId, schemeName(scheme)).mapToLogMessage());
+        }
+        if (!audienceConfigured && audienceWarned.compareAndSet(false, true)) {
+            log.warn(messageService.createMessage(AUDIENCE_NOT_CONFIGURED_KEY, serviceId).mapToLogMessage());
         }
     }
 
