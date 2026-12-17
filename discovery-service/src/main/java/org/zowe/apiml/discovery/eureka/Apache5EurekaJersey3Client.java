@@ -56,7 +56,7 @@ public class Apache5EurekaJersey3Client implements EurekaJersey3Client {
             });
             connectionCleaner.scheduleWithFixedDelay(connectionCleanerTask,
                 CONNECTION_CLEANER_INTERVAL_MS, CONNECTION_CLEANER_INTERVAL_MS, TimeUnit.MILLISECONDS);
-        } catch (Throwable e) {
+        } catch (Exception e) {
             throw new RuntimeException("Cannot create Jersey3 client", e);
         }
     }

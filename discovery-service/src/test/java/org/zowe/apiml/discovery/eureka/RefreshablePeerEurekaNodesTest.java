@@ -11,24 +11,32 @@
 package org.zowe.apiml.discovery.eureka;
 
 import com.netflix.appinfo.ApplicationInfoManager;
+import com.netflix.appinfo.DataCenterInfo;
+import com.netflix.appinfo.InstanceInfo;
+import com.netflix.appinfo.MyDataCenterInfo;
 import com.netflix.discovery.EurekaClientConfig;
+import com.netflix.discovery.endpoint.EndpointUtils;
+import com.netflix.discovery.provider.DiscoveryJerseyProvider;
+import com.netflix.discovery.shared.transport.EurekaTransportConfig;
 import com.netflix.eureka.EurekaServerConfig;
 import com.netflix.eureka.cluster.PeerEurekaNode;
 import com.netflix.eureka.registry.PeerAwareInstanceRegistry;
 import com.netflix.eureka.resources.ServerCodecs;
 import com.netflix.servo.monitor.StatsMonitor;
-import com.netflix.discovery.provider.DiscoveryJerseyProvider;
 import jakarta.ws.rs.client.ClientRequestContext;
 import jakarta.ws.rs.client.ClientRequestFilter;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MultivaluedHashMap;
 import org.apache.hc.client5.http.config.RequestConfig;
+import org.apache.hc.client5.http.impl.classic.HttpClientBuilder;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManager;
+import org.apache.hc.client5.http.protocol.HttpClientContext;
+import org.apache.hc.client5.http.ssl.DefaultHostnameVerifier;
+import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
+import org.apache.hc.core5.http.HttpHost;
 import org.glassfish.jersey.apache5.connector.Apache5ClientProperties;
 import org.glassfish.jersey.apache5.connector.Apache5HttpClientBuilderConfigurator;
 import org.glassfish.jersey.client.ClientProperties;
-import org.apache.hc.client5.http.ssl.DefaultHostnameVerifier;
-import org.apache.hc.client5.http.ssl.NoopHostnameVerifier;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.TestInstance.Lifecycle;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,23 +46,21 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.MockedConstruction;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cloud.context.environment.EnvironmentChangeEvent;
+import org.springframework.cloud.netflix.eureka.server.EurekaServerConfigBean;
+import org.springframework.core.env.PropertyResolver;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.product.eureka.client.ApimlPeerEurekaNode;
 
 import javax.net.ssl.SSLContext;
+import java.net.InetAddress;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doReturn;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockConstruction;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @TestInstance(Lifecycle.PER_CLASS)
 @ExtendWith(MockitoExtension.class)
@@ -106,22 +112,22 @@ class RefreshablePeerEurekaNodesTest {
     class PortAndEvents {
 
         private RefreshablePeerEurekaNodes nodesWithProperties(java.util.Map<String, String> properties) {
-            var bean = mock(org.springframework.cloud.netflix.eureka.server.EurekaServerConfigBean.class);
-            var resolver = mock(org.springframework.core.env.PropertyResolver.class);
-            properties.forEach((k, v) -> org.mockito.Mockito.lenient().doReturn(v).when(resolver).getProperty(k));
+            var bean = mock(EurekaServerConfigBean.class);
+            var resolver = mock(PropertyResolver.class);
+            properties.forEach((k, v) -> lenient().doReturn(v).when(resolver).getProperty(k));
             doReturn(resolver).when(bean).getPropertyResolver();
             return new RefreshablePeerEurekaNodes(registry, bean, clientConfig, serverCodecs, applicationInfoManager, replicationClientAdditionalFilters, secureSslContextWithoutKeystore, DEFAULT_MAX_RETRIES, false);
         }
 
         @Test
         void givenInternalDiscoveryPortDifferentFromUrl_whenIsThisMyUrl_thenFalse() {
-            var nodes = nodesWithProperties(java.util.Map.of("apiml.internal-discovery.port", "9999"));
+            var nodes = nodesWithProperties(Map.of("apiml.internal-discovery.port", "9999"));
             assertFalse(nodes.isThisMyUrl("https://localhost:10013/eureka/"));
         }
 
         @Test
         void givenServicePortDifferentFromUrl_whenIsThisMyUrl_thenFalse() {
-            var nodes = nodesWithProperties(java.util.Map.of("apiml.service.port", "9998"));
+            var nodes = nodesWithProperties(Map.of("apiml.service.port", "9998"));
             assertFalse(nodes.isThisMyUrl("https://localhost:10013/eureka/"));
         }
 
@@ -130,7 +136,7 @@ class RefreshablePeerEurekaNodesTest {
             when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(true);
 
             assertDoesNotThrow(() -> eurekaNodes.onApplicationEvent(
-                new org.springframework.cloud.context.environment.EnvironmentChangeEvent(Set.of("eureka.client.region"))));
+                new EnvironmentChangeEvent(Set.of("eureka.client.region"))));
         }
 
     }
@@ -175,10 +181,10 @@ class RefreshablePeerEurekaNodesTest {
 
     @Test
     void givenRoute_whenPlanWithLocalAddressPlanner_thenRouteIsBoundToLocalAddress() throws Exception {
-        var localAddress = java.net.InetAddress.getLoopbackAddress();
+        var localAddress = InetAddress.getLoopbackAddress();
         var planner = new RefreshablePeerEurekaNodes.LocalAddressRoutePlanner(localAddress);
 
-        var route = planner.determineRoute(new org.apache.hc.core5.http.HttpHost("https", "localhost", 443), org.apache.hc.client5.http.protocol.HttpClientContext.create());
+        var route = planner.determineRoute(new HttpHost("https", "localhost", 443), HttpClientContext.create());
 
         assertEquals(localAddress, route.getLocalAddress());
         assertTrue(route.isSecure());
@@ -257,7 +263,7 @@ class RefreshablePeerEurekaNodesTest {
                 .filter(Apache5HttpClientBuilderConfigurator.class::isInstance)
                 .map(Apache5HttpClientBuilderConfigurator.class::cast)
                 .findFirst().orElseThrow();
-            var builder = org.apache.hc.client5.http.impl.classic.HttpClientBuilder.create();
+            var builder = HttpClientBuilder.create();
 
             assertSame(builder, configurator.configure(builder));
         }
@@ -288,30 +294,31 @@ class RefreshablePeerEurekaNodesTest {
         @Test
         void givenRelevantChange_whenEnvironmentChanges_thenPeersAreResolved() {
             when(clientConfig.shouldUseDnsForFetchingServiceUrls()).thenReturn(false);
-            var spied = org.mockito.Mockito.spy(eurekaNodes);
+            var spied = spy(eurekaNodes);
             doReturn(List.of()).when(spied).resolvePeerUrls();
 
-            spied.onApplicationEvent(new org.springframework.cloud.context.environment.EnvironmentChangeEvent(Set.of("eureka.client.region")));
+            spied.onApplicationEvent(new EnvironmentChangeEvent(Set.of("eureka.client.region")));
 
-            org.mockito.Mockito.verify(spied).resolvePeerUrls();
+            verify(spied).resolvePeerUrls();
         }
 
         @Test
         void givenCredentials_whenResolvePeerUrls_thenCredentialsAreAdded() {
-            var bean = mock(org.springframework.cloud.netflix.eureka.server.EurekaServerConfigBean.class);
-            doReturn(mock(org.springframework.core.env.PropertyResolver.class)).when(bean).getPropertyResolver();
+            var bean = mock(EurekaServerConfigBean.class);
+            doReturn(mock(PropertyResolver.class)).when(bean).getPropertyResolver();
             var infoManager = mock(ApplicationInfoManager.class);
-            var instanceInfo = mock(com.netflix.appinfo.InstanceInfo.class);
-            doReturn(new com.netflix.appinfo.MyDataCenterInfo(com.netflix.appinfo.DataCenterInfo.Name.MyOwn)).when(instanceInfo).getDataCenterInfo();
+            var instanceInfo = mock(InstanceInfo.class);
+            doReturn(new MyDataCenterInfo(DataCenterInfo.Name.MyOwn)).when(instanceInfo).getDataCenterInfo();
             doReturn(instanceInfo).when(infoManager).getInfo();
             var nodes = new RefreshablePeerEurekaNodes(registry, bean, clientConfig, serverCodecs, infoManager, replicationClientAdditionalFilters, secureSslContextWithoutKeystore, DEFAULT_MAX_RETRIES, false);
             ReflectionTestUtils.setField(nodes, "eurekaUserId", "user");
             ReflectionTestUtils.setField(nodes, "eurekaPassword", "pass");
-            try (var endpointUtils = org.mockito.Mockito.mockStatic(com.netflix.discovery.endpoint.EndpointUtils.class)) {
-                endpointUtils.when(() -> com.netflix.discovery.endpoint.EndpointUtils.getDiscoveryServiceUrls(any(), any(), any()))
+            try (var endpointUtils = mockStatic(EndpointUtils.class)) {
+                endpointUtils.when(() -> EndpointUtils.getDiscoveryServiceUrls(any(), any(), any()))
                     .thenReturn(List.of("https://localhost:10011/eureka/"));
                 when(clientConfig.getRegion()).thenReturn("us-east-1");
-                when(clientConfig.getTransportConfig()).thenReturn(mock(com.netflix.discovery.shared.transport.EurekaTransportConfig.class));
+                var eurekaTransportConfigMock = mock(EurekaTransportConfig.class);
+                when(clientConfig.getTransportConfig()).thenReturn(eurekaTransportConfigMock);
 
                 var urls = nodes.resolvePeerUrls();
 
