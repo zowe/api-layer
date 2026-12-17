@@ -1,0 +1,49 @@
+.mcpPanel {
+    margin: 20px 0 0 55px;
+    padding-bottom: 40px;
+}
+
+.mcpPanel .mcp-endpoints {
+    margin-bottom: 16px;
+}
+
+.mcpPanel .mcp-endpoints label {
+    margin-right: 5px;
+    display: inline-block;
+}
+
+.mcpPanel .mcp-error {
+    color: #de1b1b;
+}
+
+.mcpPanel .mcp-tools {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.mcpPanel .mcp-tool {
+    border: 1px solid #c9c8c5;
+    border-radius: 3px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+}
+
+.mcpPanel .mcp-tool-header {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.mcpPanel .mcp-tool-schema {
+    margin-top: 6px;
+}
+
+.mcpPanel .mcp-schema {
+    background: #f5f5f5;
+    border: 1px solid #c9c8c5;
+    border-radius: 3px;
+    padding: 10px;
+    overflow-x: auto;
+    white-space: pre;
+}
