@@ -54,20 +54,25 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Route filter of MCP-enabled services: inspects the {@code tools/list} responses of the service.
+ * Route filter of MCP-enabled services: inspects the list responses of the service
+ * ({@code tools/list}, {@code resources/list} and {@code prompts/list}).
  * <p>
  * Every successful response with a JSON or Server-Sent Events content type to a
  * {@code tools/list} request is buffered and its tools are recorded in the
  * {@link McpToolRegistry} from the unfiltered list. When
- * {@code apiml.mcp.authorization.enabled} is off, the response is relayed byte-for-byte.
+ * {@code apiml.mcp.authorization.enabled} is off, the response is relayed byte-for-byte; a
+ * {@code resources/list} or {@code prompts/list} response is then not even buffered.
  * <p>
- * When {@code apiml.mcp.authorization.enabled} is on, every tool the caller would be denied by
- * the {@link McpAuthorizer} is removed from {@code result.tools} before the response reaches the
- * client; {@code nextCursor} and all other fields and Server-Sent Events are kept. The SAF access
- * decision is computed once per tool per response. A successful response the Gateway cannot
- * decode (or one larger than {@code apiml.mcp.maxResponseBodySize}) is never relayed unfiltered:
- * it is replaced by the JSON-RPC error {@value McpJsonRpc#INTERNAL_ERROR_CODE} (fail closed, the
- * content type of the response is kept) and a warning is logged.
+ * When {@code apiml.mcp.authorization.enabled} is on, every target the caller would be denied by
+ * the {@link McpAuthorizer} is removed from the list before the response reaches the client: the
+ * tools of {@code result.tools} (denied by tool name), the resources of
+ * {@code result.resources} (denied by {@code uri}) and the prompts of {@code result.prompts}
+ * (denied by {@code name}); {@code nextCursor} and all other fields and Server-Sent Events are
+ * kept. The SAF access decision is computed once per target per response. A successful response
+ * the Gateway cannot decode (or one larger than {@code apiml.mcp.maxResponseBodySize}) is never
+ * relayed unfiltered: it is replaced by the JSON-RPC error
+ * {@value McpJsonRpc#INTERNAL_ERROR_CODE} (fail closed, the content type of the response is
+ * kept) and a warning is logged.
  * <p>
  * Every other response (for example the streamed Server-Sent Events response of a
  * {@code tools/call}, an error status, or a response to another request) is relayed as a stream
@@ -76,8 +81,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * The response is decorated by a filter ordered before
  * {@link NettyWriteResponseFilter#WRITE_RESPONSE_FILTER_ORDER} because the Gateway writes the
  * response body through the exchange present at that filter, so a decorator installed later in
- * the chain would not see the body. The decision whether the response belongs to a
- * {@code tools/list} request is therefore taken when the response is written, from the
+ * the chain would not see the body. The decision whether the response belongs to a list request
+ * is therefore taken when the response is written, from the
  * {@link McpMessage} recorded on the exchange by {@link McpMessageFilterFactory}.
  */
 @Service
@@ -93,10 +98,25 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
     public static final String RESPONSE_NOT_INSPECTED_KEY = "org.zowe.apiml.gateway.mcp.responseNotInspected";
 
     /**
-     * Message key of the warning logged when a {@code tools/list} response cannot be decoded and
-     * the request is answered with a JSON-RPC error instead (fail closed).
+     * Message key of the warning logged when a list response cannot be decoded and the request is
+     * answered with a JSON-RPC error instead (fail closed).
      */
     public static final String RESPONSE_NOT_DECODED_KEY = "org.zowe.apiml.gateway.mcp.responseNotDecoded";
+
+    /**
+     * Field of a {@code resources/list} result carrying the array of resources.
+     */
+    static final String FIELD_RESOURCES = "resources";
+
+    /**
+     * Field of a {@code prompts/list} result carrying the array of prompts.
+     */
+    static final String FIELD_PROMPTS = "prompts";
+
+    /**
+     * Field of a resource entry carrying its URI.
+     */
+    static final String FIELD_URI = "uri";
 
     private final McpToolRegistry registry;
     private final McpResponseProperties properties;
@@ -260,13 +280,14 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         }
 
         /**
-         * @return the {@code tools/list} request of the exchange, {@code null} when the response
-         *     belongs to another request and must be relayed unchanged
+         * @return the list request of the exchange ({@code tools/list}, {@code resources/list}
+         *     or {@code prompts/list}), {@code null} when the response belongs to another
+         *     request and must be relayed unchanged
          */
-        private McpMessage toolsListMessage() {
+        private McpMessage listMessage() {
             McpMessage message = exchange.getAttribute(McpMessage.EXCHANGE_ATTRIBUTE);
             if ((message == null) || !message.isRequest()
-                || !McpMessageParser.METHOD_TOOLS_LIST.equals(message.method())) {
+                || (ListedKind.ofMethod(message.method()) == null)) {
                 return null;
             }
             return message;
@@ -274,11 +295,12 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
 
         @Override
         public Mono<Void> writeWith(org.reactivestreams.Publisher<? extends DataBuffer> body) {
-            McpMessage message = toolsListMessage();
+            McpMessage message = listMessage();
             if (message == null) {
                 return super.writeWith(body);
             }
-            if (!shouldInspect()) {
+            ListedKind kind = ListedKind.ofMethod(message.method());
+            if (!shouldInspect(kind)) {
                 if (!mustFailClosed()) {
                     return super.writeWith(body);
                 }
@@ -288,18 +310,19 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             if (filterTools) {
                 prepareRewrite();
             }
-            return super.writeWith(inspect(message, body));
+            return super.writeWith(inspect(message, kind, body));
         }
 
         @Override
         public Mono<Void> writeAndFlushWith(
             org.reactivestreams.Publisher<? extends org.reactivestreams.Publisher<? extends DataBuffer>> body
         ) {
-            McpMessage message = toolsListMessage();
+            McpMessage message = listMessage();
             if (message == null) {
                 return super.writeAndFlushWith(body);
             }
-            if (!shouldInspect()) {
+            ListedKind kind = ListedKind.ofMethod(message.method());
+            if (!shouldInspect(kind)) {
                 if (!mustFailClosed()) {
                     return super.writeAndFlushWith(body);
                 }
@@ -309,11 +332,16 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             if (filterTools) {
                 prepareRewrite();
             }
-            return super.writeWith(inspect(message, Flux.from(body).concatMap(Flux::from)));
+            return super.writeWith(inspect(message, kind, Flux.from(body).concatMap(Flux::from)));
         }
 
-        private boolean shouldInspect() {
-            if (!isSuccessful()) {
+        /**
+         * @return {@code true} when the response is a successful JSON or Server-Sent Events
+         *     response the Gateway must buffer: a tools list is always inspected (it is recorded
+         *     in the registry), a resources or prompts list only when the authorization is on
+         */
+        private boolean shouldInspect(ListedKind kind) {
+            if (!isSuccessful() || !(kind.recorded() || filterTools)) {
                 return false;
             }
             MediaType contentType = getHeaders().getContentType();
@@ -367,8 +395,12 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             return failClosedBody(contentType, message.rawId());
         }
 
-        private Flux<DataBuffer> inspect(McpMessage message, org.reactivestreams.Publisher<? extends DataBuffer> body) {
-            return filterTools ? inspectAndFilter(message, body) : inspectAndRecord(message, body);
+        private Flux<DataBuffer> inspect(
+            McpMessage message,
+            ListedKind kind,
+            org.reactivestreams.Publisher<? extends DataBuffer> body
+        ) {
+            return filterTools ? inspectAndFilter(message, kind, body) : inspectAndRecord(message, body);
         }
 
         /**
@@ -464,6 +496,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
          */
         private Flux<DataBuffer> inspectAndFilter(
             McpMessage message,
+            ListedKind kind,
             org.reactivestreams.Publisher<? extends DataBuffer> body
         ) {
             int limit = properties.getMaxResponseBodySize();
@@ -473,7 +506,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
                 BufferedBody buffered = new BufferedBody(limit);
                 return Flux.from(body)
                     .doOnNext(buffered::add)
-                    .then(Mono.fromCallable(() -> filterResponse(message, buffered, contentType))
+                    .then(Mono.fromCallable(() -> filterResponse(message, kind, buffered, contentType))
                         .subscribeOn(Schedulers.boundedElastic()))
                     .flatMapMany(bytes -> {
                         if (bytes.length == 0) {
@@ -487,12 +520,17 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
 
         /**
          * Records the unfiltered tools of the response in the registry, then filters the denied
-         * tools out of the response relayed to the client.
+         * targets out of the response relayed to the client.
          *
          * @return bytes of the response to relay: the original bytes when nothing was removed, the
          *     rewritten response document, or the fail-closed JSON-RPC error
          */
-        private byte[] filterResponse(McpMessage message, BufferedBody buffered, MediaType contentType) {
+        private byte[] filterResponse(
+            McpMessage message,
+            ListedKind kind,
+            BufferedBody buffered,
+            MediaType contentType
+        ) {
             if (buffered.isOverflow()) {
                 return failClosed(message, contentType);
             }
@@ -505,14 +543,15 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
                 }
                 JsonNode response = decoded.response();
                 JsonNode result = response.get(McpJsonRpc.FIELD_RESULT);
-                if (!response.has(McpJsonRpc.FIELD_ERROR) && (result != null) && result.isObject()) {
-                    // the registry always sees the unfiltered list
+                if (kind.recorded() && !response.has(McpJsonRpc.FIELD_ERROR)
+                    && (result != null) && result.isObject()) {
+                    // the registry always sees the unfiltered tools list
                     registry.record(serviceId, message.cursor(), result);
                 }
                 String userId = McpRequestUserId.recorded(exchange);
                 McpResponseListFilter.Outcome outcome = McpResponseListFilter.filter(
-                    response, McpToolRegistry.FIELD_TOOLS, McpToolRegistry.FIELD_NAME,
-                    name -> authorizer.isAllowed(serviceId, McpSafProfile.Kind.TOOL, name, userId));
+                    response, kind.listField(), kind.nameField(),
+                    name -> authorizer.isAllowed(serviceId, kind.safKind(), name, userId));
                 if (outcome.isUndecodable()) {
                     return failClosed(message, contentType);
                 }
@@ -523,6 +562,71 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             } catch (RuntimeException e) {
                 return failClosed(message, contentType);
             }
+        }
+
+    }
+
+    /**
+     * Kinds of MCP list responses the Gateway inspects. Only a tools list is recorded in the
+     * {@link McpToolRegistry}; a resources list is filtered by {@code uri} and a prompts list by
+     * {@code name}, both without being recorded.
+     */
+    private enum ListedKind {
+
+        TOOLS(McpMessageParser.METHOD_TOOLS_LIST, McpToolRegistry.FIELD_TOOLS, McpToolRegistry.FIELD_NAME,
+            McpSafProfile.Kind.TOOL, true),
+        RESOURCES(McpMessageParser.METHOD_RESOURCES_LIST, FIELD_RESOURCES, FIELD_URI,
+            McpSafProfile.Kind.RESOURCE, false),
+        PROMPTS(McpMessageParser.METHOD_PROMPTS_LIST, FIELD_PROMPTS, McpToolRegistry.FIELD_NAME,
+            McpSafProfile.Kind.PROMPT, false);
+
+        private final String method;
+        private final String listField;
+        private final String nameField;
+        private final McpSafProfile.Kind safKind;
+        private final boolean recorded;
+
+        ListedKind(
+            String method,
+            String listField,
+            String nameField,
+            McpSafProfile.Kind safKind,
+            boolean recorded
+        ) {
+            this.method = method;
+            this.listField = listField;
+            this.nameField = nameField;
+            this.safKind = safKind;
+            this.recorded = recorded;
+        }
+
+        /**
+         * @param method JSON-RPC method of a request
+         * @return kind of the list response to that request, {@code null} for any other method
+         */
+        static ListedKind ofMethod(String method) {
+            for (ListedKind kind : values()) {
+                if (kind.method.equals(method)) {
+                    return kind;
+                }
+            }
+            return null;
+        }
+
+        private String listField() {
+            return listField;
+        }
+
+        private String nameField() {
+            return nameField;
+        }
+
+        private McpSafProfile.Kind safKind() {
+            return safKind;
+        }
+
+        private boolean recorded() {
+            return recorded;
         }
 
     }

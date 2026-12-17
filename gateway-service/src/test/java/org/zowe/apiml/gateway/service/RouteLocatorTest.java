@@ -446,6 +446,23 @@ class RouteLocatorTest {
         }
 
         @Test
+        void givenNonMcpInstance_whenGetRouteDefinitions_thenNoResourceOrPromptListIsInspectedOrAuthorized() {
+            doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
+                .when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            routes.forEach(route -> {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertFalse(names.contains("McpToolRegistryFilterFactory"), names.toString());
+                assertFalse(names.contains("McpAuthorizationFilterFactory"), names.toString());
+                assertTrue(names.stream().noneMatch(name -> (name != null) && name.startsWith("Mcp")),
+                    "a non-MCP route must not get any MCP filter: " + names);
+            });
+        }
+
+        @Test
         void givenMcpEnabledInstance_whenGetRouteDefinitions_thenForwardAgentIdentityAfterAuthScheme() {
             ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
             doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
