@@ -364,6 +364,19 @@ class ZaasSchemeTransformApiTest {
             }
 
             @Test
+            void whenValidAuthSource_returnsMappedUserId() throws ServiceNotFoundException {
+                when(parsed.getUserId()).thenReturn("USER1");
+                when(zosmfService.exchangeAuthenticationForZosmfToken(anyString(), eq(parsed)))
+                    .thenReturn(ZaasTokenResponse.builder().cookieName(ZosmfService.TokenType.JWT.getCookieName()).token("zosmf-token").build());
+
+                StepVerifier.create(transformApi.zosmf(credentials, mock(ServerWebExchange.class))).assertNext(result -> {
+
+                    assertNotNull(result);
+                    assertEquals("USER1", result.getBody().getUserId());
+                }).verifyComplete();
+            }
+
+            @Test
             void testZosmf_serviceThrowsException_returnsError() throws ServiceNotFoundException {
 
                 when(zosmfService.exchangeAuthenticationForZosmfToken(any(), any()))

@@ -241,6 +241,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
             var authSourceParsed = authSourceService.parse(authSource.get());
 
             var response = zosmfService.exchangeAuthenticationForZosmfToken(authSource.get().getRawSource().toString(), authSourceParsed);
+            response.setUserId(authSourceParsed.getUserId());
             response.setAuthSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null));
 
             authSource.filter(OIDCAuthSource.class::isInstance)
