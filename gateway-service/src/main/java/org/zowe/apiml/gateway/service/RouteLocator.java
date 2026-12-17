@@ -25,6 +25,8 @@ import org.springframework.util.PatternMatchUtils;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
+import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
+import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
 import org.zowe.apiml.mcp.McpServiceMetadata;
@@ -81,6 +83,7 @@ public class RouteLocator implements RouteDefinitionLocator {
     private final List<FilterDefinition> commonNoRetryFilters;
     private final List<RouteDefinitionProducer> routeDefinitionProducers;
     private final List<SchemeHandler> schemeHandlersList;
+    private final McpAuthenticationPolicy mcpAuthenticationPolicy;
     private final Map<AuthenticationScheme, SchemeHandler> schemeHandlers = new EnumMap<>(AuthenticationScheme.class);
 
     @PostConstruct
@@ -275,13 +278,19 @@ public class RouteLocator implements RouteDefinitionLocator {
                         routeDefinition.setOrder(orderHolder.getAndIncrement());
                         routeDefinition.getFilters().addAll(getPostRoutingFilters(serviceInstance, routedService, rateLimiterSettings));
                         boolean mcpEnabled = McpServiceMetadata.isMcpEnabled(serviceInstance);
-                        if (mcpEnabled) {
-                            // must precede the service path rewrite to observe the caller's request path
-                            routeDefinition.getFilters().add(0, mcpFilter("McpCredentialFilterFactory"));
-                        }
-                        setAuth(serviceInstance, routeDefinition, auth);
-                        if (mcpEnabled) {
-                            routeDefinition.getFilters().add(mcpFilter("McpAuthFailureFilterFactory"));
+                        if (mcpEnabled && McpAuthenticationPolicy.forwardsClientCredentials(schemeOf(auth))) {
+                            // the client token must never be forwarded, so reject the request before
+                            // any filter inspects the credentials or the request path is rewritten
+                            routeDefinition.getFilters().add(0, mcpRejectFilter(serviceInstance, auth));
+                        } else {
+                            if (mcpEnabled) {
+                                // must precede the service path rewrite to observe the caller's request path
+                                routeDefinition.getFilters().add(0, mcpFilter("McpCredentialFilterFactory"));
+                            }
+                            setAuth(serviceInstance, routeDefinition, auth);
+                            if (mcpEnabled) {
+                                routeDefinition.getFilters().add(mcpFilter("McpAuthFailureFilterFactory"));
+                            }
                         }
 
                         return routeDefinition;
@@ -307,6 +316,7 @@ public class RouteLocator implements RouteDefinitionLocator {
         return getServiceInstances()
             .flatMap(serviceInstances -> {
                 Map<String, Optional<RateLimiterSettings>> rateLimiterSettings = resolveRateLimiterSettings(serviceInstances);
+                warnMcpServices(serviceInstances);
                 return Flux.fromIterable(serviceInstances).map(serviceInstance ->
                     // generate route definition per services and its routing rules
                     getAuthFilterPerRoute(
@@ -323,6 +333,33 @@ public class RouteLocator implements RouteDefinitionLocator {
         FilterDefinition filterDefinition = new FilterDefinition();
         filterDefinition.setName(name);
         return filterDefinition;
+    }
+
+    private static FilterDefinition mcpRejectFilter(ServiceInstance serviceInstance, Authentication auth) {
+        FilterDefinition filterDefinition = mcpFilter(McpUnsupportedSchemeFilterFactory.NAME);
+        filterDefinition.addArg(SERVICE_ID_ARG, serviceInstance.getServiceId());
+        filterDefinition.addArg("authenticationScheme", McpAuthenticationPolicy.schemeName(schemeOf(auth)));
+        return filterDefinition;
+    }
+
+    private static AuthenticationScheme schemeOf(Authentication auth) {
+        return (auth == null) ? null : auth.getScheme();
+    }
+
+    /**
+     * Reports the configuration of every registered MCP-enabled service. The warnings are logged
+     * once per service (or once for the Gateway) even though the routes are rebuilt on every
+     * refresh of the registry.
+     *
+     * @param serviceInstances instances of one service from one discovery snapshot
+     */
+    private void warnMcpServices(List<ServiceInstance> serviceInstances) {
+        for (ServiceInstance serviceInstance : serviceInstances) {
+            if (McpServiceMetadata.isMcpEnabled(serviceInstance)) {
+                Authentication auth = metadataParser.parseAuthentication(serviceInstance.getMetadata());
+                mcpAuthenticationPolicy.warnOnRouteBuild(serviceInstance.getServiceId(), schemeOf(auth));
+            }
+        }
     }
 
     private boolean filterIgnored(String serviceId) {

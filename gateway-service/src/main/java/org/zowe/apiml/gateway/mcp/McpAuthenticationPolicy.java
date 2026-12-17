@@ -1,0 +1,82 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+package org.zowe.apiml.gateway.mcp;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.message.core.MessageService;
+
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Security policy of MCP-enabled services: an MCP-enabled service must never receive the
+ * credentials of the caller, therefore its authentication scheme has to replace them with
+ * service credentials.
+ * <p>
+ * A violation is a configuration error of a registered service, so it is reported as a warning
+ * once per service when the routes of the service are built.
+ */
+@Component
+@Slf4j
+public class McpAuthenticationPolicy {
+
+    /**
+     * Message key of the warning logged for an MCP-enabled service whose authentication scheme
+     * would forward the client credentials to the service.
+     */
+    public static final String UNSUPPORTED_AUTHENTICATION_SCHEME_KEY = "org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme";
+
+    /**
+     * Name of the scheme reported for a service without an authentication scheme.
+     */
+    public static final String NO_SCHEME = "none";
+
+    private final MessageService messageService;
+    private final Set<String> warnedServices = ConcurrentHashMap.newKeySet();
+
+    public McpAuthenticationPolicy(MessageService messageService) {
+        this.messageService = messageService;
+    }
+
+    /**
+     * @param scheme authentication scheme of an MCP-enabled service, may be {@code null} when the
+     *               service does not declare any
+     * @return {@code true} when the scheme leaves the credentials of the caller in the request
+     *     ({@code bypass} or no scheme at all), so the client token would be forwarded to the service
+     */
+    public static boolean forwardsClientCredentials(AuthenticationScheme scheme) {
+        return (scheme == null) || (scheme == AuthenticationScheme.BYPASS);
+    }
+
+    /**
+     * @param scheme authentication scheme of an MCP-enabled service, may be {@code null}
+     * @return name of the scheme for the log message
+     */
+    public static String schemeName(AuthenticationScheme scheme) {
+        return (scheme == null) ? NO_SCHEME : scheme.getScheme();
+    }
+
+    /**
+     * Logs the configuration warnings of an MCP-enabled service whose routes are being built.
+     * Every warning is logged only once per service.
+     *
+     * @param serviceId ID of the MCP-enabled service
+     * @param scheme    authentication scheme of the service, {@code null} when it is not declared
+     */
+    public void warnOnRouteBuild(String serviceId, AuthenticationScheme scheme) {
+        if (forwardsClientCredentials(scheme) && warnedServices.add(serviceId)) {
+            log.warn(messageService.createMessage(UNSUPPORTED_AUTHENTICATION_SCHEME_KEY, serviceId, schemeName(scheme)).mapToLogMessage());
+        }
+    }
+
+}
