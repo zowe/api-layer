@@ -28,6 +28,7 @@ import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpMessageProperties;
+import org.zowe.apiml.gateway.mcp.McpOtelAttributes;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -92,6 +93,7 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
             request.getHeaders().getFirst(McpMessage.PROTOCOL_VERSION_HEADER)
         );
         exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
+        McpOtelAttributes.record(exchange, message);
         log.debug("MCP message parsed: kind={}, method={}", message.kind(), message.method());
         return chain.filter(withBody(exchange, bytes));
     }

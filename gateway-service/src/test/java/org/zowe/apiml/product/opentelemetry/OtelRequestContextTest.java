@@ -153,6 +153,36 @@ class OtelRequestContextTest {
     }
 
     @Test
+    void givenOtelContext_whenSetMcpMethodName_thenStoreIt() {
+        OtelRequestContext.of(exchange).mcpMethodName("tools/call");
+        assertEquals("tools/call", getValue("mcp.method.name"));
+    }
+
+    @Test
+    void givenOtelContext_whenSetMcpSessionId_thenStoreIt() {
+        OtelRequestContext.of(exchange).mcpSessionId("session-1");
+        assertEquals("session-1", getValue("mcp.session.id"));
+    }
+
+    @Test
+    void givenOtelContext_whenSetMcpProtocolVersion_thenStoreIt() {
+        OtelRequestContext.of(exchange).mcpProtocolVersion("2025-11-25");
+        assertEquals("2025-11-25", getValue("mcp.protocol.version"));
+    }
+
+    @Test
+    void givenOtelContext_whenSetJsonRpcRequestId_thenStoreIt() {
+        OtelRequestContext.of(exchange).jsonRpcRequestId("7");
+        assertEquals("7", getValue("jsonrpc.request.id"));
+    }
+
+    @Test
+    void givenOtelContext_whenSetGenAiToolName_thenStoreIt() {
+        OtelRequestContext.of(exchange).genAiToolName("weather");
+        assertEquals("weather", getValue("gen_ai.tool.name"));
+    }
+
+    @Test
     void givenOtelContext_whenSetDistributedUserId_thenStoreAsArray() {
         OtelRequestContext.of(exchange).distributedIds(Arrays.asList("userId1", "userId2"));
         List<String> value = getValue("user.distributed.id", AttributeKey::stringArrayKey);
