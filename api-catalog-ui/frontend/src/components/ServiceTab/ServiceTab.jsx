@@ -9,7 +9,8 @@
  */
 
 import { Button, Link, MenuItem, Select, Tooltip, Typography } from '@material-ui/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import SwaggerContainer from '../Swagger/SwaggerContainer';
 import ServiceVersionDiffContainer from '../ServiceVersionDiff/ServiceVersionDiffContainer';
@@ -22,7 +23,35 @@ function ServiceTab({service}) {
         return service && 'apiVersions' in service && service.apiVersions;
     }
 
-    const [selectedVersion, setSelectedVersion] = useState(null);
+    // The version on screen is held in the address bar, so that a link to the documentation of a
+    // particular version can be sent to someone else and the browser's Back button returns to the
+    // version that was open before. The diff is a view rather than a version and stays out of it.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const versionInUrl = searchParams.get('version');
+    const [selectedVersion, setVersionOnScreen] = useState(versionInUrl);
+
+    const setSelectedVersion = (version) => {
+        setVersionOnScreen(version);
+        if (version === 'diff') {
+            return;
+        }
+        const parameters = new URLSearchParams(searchParams);
+        if (version) {
+            parameters.set('version', version);
+        } else {
+            parameters.delete('version');
+        }
+        setSearchParams(parameters);
+    };
+
+    useEffect(() => {
+        // Back and Forward change the address without going through the selector above.
+        if (selectedVersion !== 'diff' && versionInUrl !== selectedVersion) {
+            setVersionOnScreen(versionInUrl);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [versionInUrl]);
+
     const [previousVersion, setPreviousVersion] = useState(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 

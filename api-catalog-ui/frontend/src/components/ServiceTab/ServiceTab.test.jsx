@@ -10,6 +10,7 @@
 
 import {screen} from '@testing-library/react';
 import ServiceTab from './ServiceTab';
+import { MemoryRouter, useSearchParams } from 'react-router';
 import {renderWithProviders} from "../../helpers/test-utils";
 import '@testing-library/jest-dom';
 import userEvent from "@testing-library/user-event";
@@ -93,9 +94,9 @@ describe('>>> ServiceTab component tests', () => {
     it('should display service tab information', () => {
 
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={service}
-            />
+            /></MemoryRouter>
         );
         const link = screen.getByTestId('link')
 
@@ -108,9 +109,9 @@ describe('>>> ServiceTab component tests', () => {
 
     it('should change selected version when clicking v2 api version', async () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={service}
-            />
+            /></MemoryRouter>
         );
         await userEvent.click(screen.getByText('org.zowe v1'))
         await userEvent.click(screen.getByText('org.zowe v2'))
@@ -121,18 +122,18 @@ describe('>>> ServiceTab component tests', () => {
 
     it('should display information that service is not running if service down', () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={serviceDown}
-            />
+            /></MemoryRouter>
         );
         screen.getByTitle('API Homepage navigation is disabled as the service is not running')
     });
 
     it('should display graphql when service provides graphql url', () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={serviceGraphql}
-            />
+            /></MemoryRouter>
         );
         expect(GraphQLUIApiml).toHaveBeenCalled();
     });
@@ -140,9 +141,9 @@ describe('>>> ServiceTab component tests', () => {
 
     it('should call handleDialogOpen on button click', async () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={service}
-            />
+            /></MemoryRouter>
         );
         await userEvent.click(screen.getByTestId('diff-button'));
         expect(ServiceVersionDiffContainer).toHaveBeenCalled()
@@ -150,9 +151,9 @@ describe('>>> ServiceTab component tests', () => {
 
     const renderWithOperations = (operations) =>
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={{...service, apiDoc: JSON.stringify({paths: {'/auth/login': operations}})}}
-            />
+            /></MemoryRouter>
         );
 
     it('should warn how many operations of the API version are deprecated', () => {
@@ -184,6 +185,40 @@ describe('>>> ServiceTab component tests', () => {
         await userEvent.click(screen.getByTestId('diff-button'));
 
         expect(screen.queryByTestId('deprecation-warning')).not.toBeInTheDocument();
+    });
+
+
+    it('should open the version named in the address bar', () => {
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service?version=org.zowe v2']}>
+                <ServiceTab service={service} />
+            </MemoryRouter>
+        );
+
+        // Shared as a link, the page opens on the version the link names rather than on the
+        // default one: the selector shows it, which getByText alone would not tell apart from the
+        // same text sitting in the menu.
+        expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v2');
+    });
+
+    it('should put the version on screen in the address bar', async () => {
+        function AddressBar() {
+            const [parameters] = useSearchParams();
+            return <span data-testid="address-version">{parameters.get('version') ?? ''}</span>;
+        }
+
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service']}>
+                <ServiceTab service={service} />
+                <AddressBar />
+            </MemoryRouter>
+        );
+        expect(screen.getByTestId('address-version')).toHaveTextContent('');
+
+        await userEvent.click(screen.getByText('org.zowe v1'));
+        await userEvent.click(screen.getByText('org.zowe v2'));
+
+        expect(screen.getByTestId('address-version')).toHaveTextContent('org.zowe v2');
     });
 
 });
