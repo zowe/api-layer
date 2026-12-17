@@ -55,6 +55,15 @@ public final class OtelRequestContext {
      */
     public static final String OTEL_ATTRIBUTE_AGENT_ID = "zowe.apiml.agent.id";
 
+    /**
+     * MCP attributes of the request span (OTel MCP semantic conventions, development status).
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_METHOD_NAME = "mcp.method.name";
+    public static final String OTEL_ATTRIBUTE_MCP_SESSION_ID = "mcp.session.id";
+    public static final String OTEL_ATTRIBUTE_MCP_PROTOCOL_VERSION = "mcp.protocol.version";
+    public static final String OTEL_ATTRIBUTE_JSONRPC_REQUEST_ID = "jsonrpc.request.id";
+    public static final String OTEL_ATTRIBUTE_GEN_AI_TOOL_NAME = "gen_ai.tool.name";
+
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private AttributesBuilder attributesBuilder = Attributes.builder();
@@ -141,6 +150,26 @@ public final class OtelRequestContext {
 
     public OtelRequestContext agentId(String agentId) {
         return put(OTEL_ATTRIBUTE_AGENT_ID, agentId);
+    }
+
+    public OtelRequestContext mcpMethodName(String methodName) {
+        return put(OTEL_ATTRIBUTE_MCP_METHOD_NAME, methodName);
+    }
+
+    public OtelRequestContext mcpSessionId(String sessionId) {
+        return put(OTEL_ATTRIBUTE_MCP_SESSION_ID, sessionId);
+    }
+
+    public OtelRequestContext mcpProtocolVersion(String protocolVersion) {
+        return put(OTEL_ATTRIBUTE_MCP_PROTOCOL_VERSION, protocolVersion);
+    }
+
+    public OtelRequestContext jsonRpcRequestId(String requestId) {
+        return put(OTEL_ATTRIBUTE_JSONRPC_REQUEST_ID, requestId);
+    }
+
+    public OtelRequestContext genAiToolName(String toolName) {
+        return put(OTEL_ATTRIBUTE_GEN_AI_TOOL_NAME, toolName);
     }
 
     @VisibleForTesting
