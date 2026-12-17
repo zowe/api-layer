@@ -63,6 +63,9 @@ public class APIService implements Serializable {
     @Schema(description = "The error message occurred when trying to retrieve the API doc")
     private String apiDocErrorMessage;
 
+    @Schema(description = "Why the API doc could not be retrieved, as a documented message with a reason and an action")
+    private ApiDocError apiDocError;
+
     @Schema(description = "The available API versions for this service")
     private List<String> apiVersions;
 
