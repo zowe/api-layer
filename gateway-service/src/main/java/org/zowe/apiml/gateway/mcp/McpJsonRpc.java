@@ -58,6 +58,13 @@ public final class McpJsonRpc {
     public static final String METHOD_NOT_FOUND_MESSAGE = "Method not found";
 
     /**
+     * Code and message of the JSON-RPC Invalid params error, used when the parameters of a method
+     * invocation are not accepted.
+     */
+    public static final int INVALID_PARAMS_CODE = -32602;
+    public static final String INVALID_PARAMS_MESSAGE = "Invalid params";
+
+    /**
      * Code of the JSON-RPC error answering an MCP request whose target the caller is not
      * allowed to access.
      */
