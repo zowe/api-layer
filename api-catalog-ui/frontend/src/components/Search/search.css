@@ -43,8 +43,8 @@ svg.MuiSvgIcon-root.clear-text-search {
     font-style: italic;
     margin-top: 7px;
     margin-left: 40px;
-    background: #FFFFFF;
-    border: 1px solid #C9C8C5;
+    background: var(--apiml-surface);
+    border: 1px solid var(--apiml-border);
 }
 
 #search-input {

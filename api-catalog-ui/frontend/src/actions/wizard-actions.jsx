@@ -229,13 +229,19 @@ export const addCategoryToYamlObject = (category, parent, inputData) => {
 };
 
 /**
- * Receives the array containing all of user's input divided into categories and calls addCategoryToYamlObject for each.
- * @param inputData array with all categories (already filled by user)
+ * Builds the document out of the given categories.
+ * <p>
+ * The categories to put in are passed separately from the whole of the user's input, because the indentation of a
+ * category can depend on a value held by another one: a part of the document can be built on its own, and still be
+ * indented as it will be in the whole.
+ *
+ * @param categories the categories to put in the document
+ * @param inputData  all the categories, which is what an indentation dependency is resolved against
  */
-export function createYamlObject(inputData) {
+function buildYamlObject(categories, inputData) {
     let result = {};
     const arr = [];
-    inputData.forEach((category) => {
+    categories.forEach((category) => {
         if (category.inArr) {
             result = addCategoryToYamlObject(category, result, inputData);
         }
@@ -247,11 +253,32 @@ export function createYamlObject(inputData) {
     if (arr.length > 0) {
         finalResult = { services: arr };
     }
-    inputData.forEach((cat) => {
+    categories.forEach((cat) => {
         if (cat.inArr === undefined) {
             finalResult = addCategoryToYamlObject(cat, finalResult, inputData);
         }
     });
+    return finalResult;
+}
+
+/**
+ * The part of the document that one step of the wizard produces, so that the fields on screen can be shown beside
+ * what they are writing. Answers undefined where the step has nothing in it yet.
+ *
+ * @param navName   the step, which is the 'nav' its categories carry
+ * @param inputData array with all categories (already filled by user)
+ */
+export function yamlFragmentOf(navName, inputData) {
+    const ofThisStep = (inputData ?? []).filter((category) => category.nav === navName);
+    return ofThisStep.length === 0 ? undefined : buildYamlObject(ofThisStep, inputData);
+}
+
+/**
+ * Receives the array containing all of user's input divided into categories and calls addCategoryToYamlObject for each.
+ * @param inputData array with all categories (already filled by user)
+ */
+export function createYamlObject(inputData) {
+    const finalResult = buildYamlObject(inputData, inputData);
     return {
         type: READY_YAML_OBJECT,
         payload: { yaml: finalResult },

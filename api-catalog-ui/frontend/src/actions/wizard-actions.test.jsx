@@ -9,7 +9,7 @@
  */
 import * as constants from '../constants/wizard-constants';
 import * as actions from './wizard-actions';
-import { addCategoryToYamlObject, handleArrayIndentation, handleIndentationDependency, insert } from './wizard-actions';
+import { addCategoryToYamlObject, handleArrayIndentation, handleIndentationDependency, insert, yamlFragmentOf } from './wizard-actions';
 
 describe('>>> Wizard actions tests', () => {
     it('should get next category', () => {
@@ -291,4 +291,31 @@ describe('>>> Wizard actions tests', () => {
         };
         expect(actions.updateUploadedYamlTitle('TestTitle')).toEqual(expectedAction);
     });
+
+    it('should build only the part of the document that one step writes', () => {
+        const inputData = [
+            {
+                nav: 'Basics',
+                text: 'Basic info',
+                content: [{ serviceId: { value: 'hello', question: 'Service ID:' } }],
+                indentation: 'services',
+            },
+            {
+                nav: 'URL',
+                text: 'URL',
+                content: [{ homePageRelativeUrl: { value: '/home', question: 'Home page:' } }],
+                indentation: 'services',
+            },
+        ];
+
+        // The fields on screen are shown beside what they write, so a step answers for itself.
+        expect(yamlFragmentOf('Basics', inputData)).toEqual({ services: { serviceId: 'hello' } });
+        expect(yamlFragmentOf('URL', inputData)).toEqual({ services: { homePageRelativeUrl: '/home' } });
+    });
+
+    it('should answer nothing for a step that has no categories', () => {
+        expect(yamlFragmentOf('Nothing here', [{ nav: 'Basics', content: [{}] }])).toBeUndefined();
+        expect(yamlFragmentOf('Basics', undefined)).toBeUndefined();
+    });
+
 });

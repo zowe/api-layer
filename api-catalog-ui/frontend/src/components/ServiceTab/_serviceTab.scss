@@ -83,7 +83,7 @@ button.MuiButtonBase-root.MuiIconButton-root.more-content-button {
     width: fit-content;
     border-radius: 3px;
     margin-left: 25%;
-    border: 1px solid var(--tertiary, #0056B3);
+    border: 1px solid var(--tertiary, var(--apiml-accent-dark));
     margin-top: 13px;
     padding: 8px 12px;
     align-items: center;
@@ -117,13 +117,13 @@ button.MuiButtonBase-root.MuiIconButton-root.more-content-button {
     font-size: var( --fontLarge );
 }
 .pub-date {
-    color: var(--text-secondary, #3B4151);
+    color: var(--text-secondary, var(--apiml-text-slate));
 }
 .blog-description {
-    color: var(--text-secondary, #3B4151);
+    color: var(--text-secondary, var(--apiml-text-slate));
 }
 .author {
-    color: var(--text-secondary, #3B4151);
+    color: var(--text-secondary, var(--apiml-text-slate));
 }
 
 #single-api-version-label {

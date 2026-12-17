@@ -34,7 +34,7 @@ export default class Shield extends Component {
         if (this.state.error) {
             return (
                 <div style={{ width: '40%' }}>
-                    <h4 style={{ color: '#de1b1b' }}>{title}</h4>
+                    <h4 style={{ color: 'var(--apiml-danger)' }}>{title}</h4>
                     <input id="collapsible" className="toggle" type="checkbox" />
                     <label htmlFor="collapsible" className="lbl-toggle">
                         Display the error stack

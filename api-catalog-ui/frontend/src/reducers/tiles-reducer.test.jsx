@@ -163,7 +163,8 @@ describe('>>> Tile reducer tests', () => {
             id: '',
             service: sampleTile.services[0],
             error: null,
-            serviceLoading: false
+            serviceLoading: false,
+            serviceFetching: false,
         };
 
         expect(
@@ -180,6 +181,27 @@ describe('>>> Tile reducer tests', () => {
         ).toEqual(expectedState);
     });
 
+    it('should show a service the catalog already holds instead of a spinner', () => {
+        // Moving from one service to another blanked the page behind a spinner while a request was in flight
+        // for data the dashboard had already fetched: the catalog it polls carries every service.
+        const state = tilesReducer(
+            { id: '', error: null, tiles: [sampleTile] },
+            { type: FETCH_NEW_SERVICE_REQUEST, payload: sampleTile.services[0].serviceId }
+        );
+
+        expect(state.serviceLoading).toEqual(false);
+        expect(state.service).toEqual(sampleTile.services[0]);
+    });
+
+    it('should wait behind a spinner for a service the catalog does not hold', () => {
+        const state = tilesReducer(
+            { id: '', error: null, tiles: [sampleTile] },
+            { type: FETCH_NEW_SERVICE_REQUEST, payload: 'never-heard-of-it' }
+        );
+
+        expect(state.serviceLoading).toEqual(true);
+    });
+
     it('should handle FETCH_NEW_SERVICE_REQUEST', () => {
         const expectedState = {
             tiles: [],
@@ -187,6 +209,7 @@ describe('>>> Tile reducer tests', () => {
             error: null,
             services: [],
             serviceLoading: true,
+            serviceFetching: true,
         };
 
         expect(

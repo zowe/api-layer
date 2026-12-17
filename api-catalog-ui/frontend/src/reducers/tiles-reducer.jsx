@@ -30,6 +30,16 @@ const tilesReducerDefaultState = {
     error: null,
 };
 
+/**
+ * Finds a service in the catalog the dashboard has already fetched.
+ *
+ * @param tiles     the tiles in the store, each holding the services it groups
+ * @param serviceId the service that was asked for
+ * @returns the service, or undefined where the catalog does not hold it
+ */
+const serviceFromTiles = (tiles, serviceId) =>
+    (tiles ?? []).flatMap((tile) => tile?.services ?? []).find((service) => service?.serviceId === serviceId);
+
 const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
     switch (action.type) {
         case FETCH_TILES_SUCCESS:
@@ -46,6 +56,7 @@ const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
                 service: action.payload,
                 error: null,
                 serviceLoading: false,
+                serviceFetching: false,
             };
         case FETCH_TILES_FAILED:
             return {
@@ -59,6 +70,7 @@ const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
                 ...state,
                 id: '',
                 error: action.payload,
+                serviceFetching: false,
             };
         case FETCH_TILES_REQUEST:
             return {
@@ -68,13 +80,22 @@ const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
                 tilesLoading: true,
                 error: null,
             };
-       case FETCH_NEW_SERVICE_REQUEST:
+        case FETCH_NEW_SERVICE_REQUEST: {
+            // The catalog that the dashboard polls carries every service, so the one being opened is almost
+            // always already here. Showing it at once and letting the request replace it when it answers means
+            // moving between services no longer blanks the page behind a spinner for data that was in hand.
+            const alreadyKnown = serviceFromTiles(state.tiles, action.payload);
             return {
                 ...state,
                 id: action.payload,
-                serviceLoading: true,
+                service: alreadyKnown ?? state.service,
+                serviceLoading: alreadyKnown === undefined,
+                // Shown at once out of the catalog, but its own answer is still on its way: what is on screen
+                // has no API document yet, and that is not the same as a document that could not be retrieved.
+                serviceFetching: true,
                 error: null,
             };
+        }
         case FETCH_TILES_RETRY:
             return state;
         case FETCH_TILES_STOP:

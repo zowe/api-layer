@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 import React, { Suspense, useEffect, useState} from 'react';
-import {IconButton, Typography} from '@material-ui/core';
+import {Button, Typography} from '@material-ui/core';
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import {Navigate, Route, Routes, useNavigate, useParams} from 'react-router';
 import Footer from '../Footer/Footer';
@@ -31,12 +31,16 @@ function DetailPage({
                         serviceLoading,
                         fetchServiceError,
                         fetchTilesStart,
+                        fetchTilesStop,
                     }) {
     const [error, setError] = useState(null);
     const serviceId = useParams();
 
     useEffect(() => {
         fetchTilesStart();
+        return () => {
+            fetchTilesStop();
+        };
     }, []);
     useEffect(() => {
         if (!serviceId || !serviceId['*']) {
@@ -44,7 +48,6 @@ function DetailPage({
             return;
         }
 
-        console.log("Fetching service with ID:", serviceId['*']);
         fetchNewService(serviceId['*']);
 
         if (fetchServiceError) {
@@ -54,7 +57,6 @@ function DetailPage({
         }
 
         return () => {
-            console.log("Cleaning up service fetch");
             fetchServiceStop();
         };
     }, [serviceId['*']]);
@@ -87,14 +89,14 @@ function DetailPage({
                 {fetchServiceError && (
                     <div className="no-tiles-container">
                         <br/>
-                        <IconButton id="go-back-button" onClick={handleGoBack} size="medium">
+                        <Button id="go-back-button" onClick={handleGoBack} size="medium">
                             {iconBack}
                             Back
-                        </IconButton>
+                        </Button>
                         <br/>
                         <br/>
                         <Typography
-                            style={{color: '#de1b1b'}}
+                            style={{color: 'var(--apiml-danger)'}}
                             data-testid="detail-page-error"
                             variant="subtitle2"
                         >
@@ -107,7 +109,7 @@ function DetailPage({
 
                 {!serviceLoading && !fetchServiceError && (
                     <div className="api-description-container">
-                        <IconButton
+                        <Button
                             id="go-back-button"
                             data-testid="go-back-button"
                             color="primary"
@@ -116,7 +118,7 @@ function DetailPage({
                         >
                             {iconBack}
                             Back
-                        </IconButton>
+                        </Button>
                         <div className="detailed-description-container">
                             <div className="title-api-container">
                                 {service !== undefined && (
