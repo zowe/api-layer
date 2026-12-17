@@ -29,6 +29,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.ProtectedResourceMetadata;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import reactor.core.publisher.Flux;
 
@@ -63,7 +64,7 @@ class ProtectedResourceMetadataControllerTest {
     private static ServiceInstance instance(String serviceId, String mcpEnabled, String title) {
         Map<String, String> metadata = new HashMap<>();
         if (mcpEnabled != null) {
-            metadata.put("apiml.mcp.enabled", mcpEnabled);
+            metadata.put(McpServiceMetadata.MCP_ENABLED, mcpEnabled);
         }
         if (title != null) {
             metadata.put(EurekaMetadataDefinition.SERVICE_TITLE, title);

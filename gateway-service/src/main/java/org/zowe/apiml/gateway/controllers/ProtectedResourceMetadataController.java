@@ -54,7 +54,7 @@ public class ProtectedResourceMetadataController {
         @PathVariable String serviceId,
         ServerWebExchange exchange
     ) {
-        String metadataPrefix = McpProperties.PROTECTED_RESOURCE_METADATA_PATH + "/" + serviceId;
+        String metadataPrefix = mcpProperties.getMetadataPath(serviceId, "");
         String requestPath = exchange.getRequest().getPath().pathWithinApplication().value();
         String restOfPath = requestPath.length() > metadataPrefix.length()
             ? requestPath.substring(metadataPrefix.length())
