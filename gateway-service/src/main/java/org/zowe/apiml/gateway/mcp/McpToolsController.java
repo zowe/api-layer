@@ -46,7 +46,6 @@ import reactor.core.scheduler.Schedulers;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Returns the MCP tools the Gateway recorded from the {@code tools/list} responses of an
@@ -89,6 +88,8 @@ public class McpToolsController {
     private final McpAuthorizationProperties authorizationProperties;
     private final MessageService messageService;
 
+    private static final String TRUSTED_CERTIFICATE_AUTHORITY = "TRUSTED_CERTIFICATE";
+
     @GetMapping("/{serviceId}/tools")
     @ResponseBody
     @Operation(summary = "Returns the MCP tools known to the Gateway for the requested service",
@@ -128,18 +129,19 @@ public class McpToolsController {
         String mcpPath = McpServiceMetadata.getMcpPath(instance);
         return ReactiveSecurityContextHolder.getContext()
             .map(SecurityContext::getAuthentication)
-            .map(authentication -> Optional.ofNullable(userIdOf(authentication)))
-            .defaultIfEmpty(Optional.empty())
-            .flatMap(userId -> Mono.fromCallable(() -> buildResponse(serviceId, mcpPath, userId.orElse(null)))
+            .map(Caller::of)
+            .defaultIfEmpty(Caller.ANONYMOUS)
+            .flatMap(caller -> Mono.fromCallable(() -> buildResponse(serviceId, mcpPath, caller))
                 .subscribeOn(Schedulers.boundedElastic()));
     }
 
-    private ResponseEntity<Object> buildResponse(String serviceId, String mcpPath, String userId) {
+    private ResponseEntity<Object> buildResponse(String serviceId, String mcpPath, Caller caller) {
         Map<String, McpTool> tools = toolRegistry.getTools(serviceId);
-        boolean authorize = authorizationProperties.isEnabled() && StringUtils.isNotBlank(userId);
+        boolean filter = authorizationProperties.isEnabled();
+        boolean unfiltered = !filter || caller.certificateCaller();
         List<McpToolResponse> views = new ArrayList<>(tools.size());
         for (McpTool tool : tools.values()) {
-            if (!authorize || isAllowed(serviceId, tool.name(), userId)) {
+            if (unfiltered || isAllowed(serviceId, tool.name(), caller.userId())) {
                 views.add(McpToolResponse.of(tool, objectMapper));
             }
         }
@@ -176,6 +178,27 @@ public class McpToolsController {
         }
         String userId = principal.toString();
         return StringUtils.isBlank(userId) ? null : userId;
+    }
+
+    private static boolean isCertificateCaller(Authentication authentication) {
+        return (authentication != null) && authentication.getAuthorities().stream()
+            .anyMatch(authority -> TRUSTED_CERTIFICATE_AUTHORITY.equals(authority.getAuthority()));
+    }
+
+    /**
+     * Authenticated caller of a request: its user id and whether it was authenticated by a trusted
+     * client certificate without a user id.
+     */
+    private record Caller(String userId, boolean certificateCaller) {
+
+        private static final Caller ANONYMOUS = new Caller(null, false);
+
+        private static Caller of(Authentication authentication) {
+            String userId = userIdOf(authentication);
+            boolean certificateCaller = (userId == null) && isCertificateCaller(authentication);
+            return new Caller(userId, certificateCaller);
+        }
+
     }
 
 }
