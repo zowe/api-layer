@@ -49,6 +49,11 @@ public final class OtelRequestContext {
     private static final String OTEL_ATTRIBUTE_AUTH_ERROR_MESSAGE = "auth.error.message";
     private static final String OTEL_ATTRIBUTE_USER_ID = "user.id";
     private static final String OTEL_ATTRIBUTE_DISTRIBUTED_USER_ID = "user.distributed.id";
+    /**
+     * Agent identity of the request: the OAuth client of the validated access token
+     * (name pending alignment with the OTel MCP semantic conventions).
+     */
+    public static final String OTEL_ATTRIBUTE_AGENT_ID = "zowe.apiml.agent.id";
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -132,6 +137,10 @@ public final class OtelRequestContext {
 
     public OtelRequestContext authSourceType(String authSourceType) {
         return put(OTEL_ATTRIBUTE_AUTH_SOURCE_TYPE, authSourceType);
+    }
+
+    public OtelRequestContext agentId(String agentId) {
+        return put(OTEL_ATTRIBUTE_AGENT_ID, agentId);
     }
 
     @VisibleForTesting

@@ -289,6 +289,7 @@ public class RouteLocator implements RouteDefinitionLocator {
                             }
                             setAuth(serviceInstance, routeDefinition, auth);
                             if (mcpEnabled) {
+                                routeDefinition.getFilters().add(mcpFilter("McpAgentIdentityFilterFactory"));
                                 routeDefinition.getFilters().add(mcpFilter("McpAuthFailureFilterFactory"));
                             }
                         }
