@@ -288,7 +288,25 @@ class RouteLocatorTest {
                 List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
                 assertFalse(names.contains("McpCredentialFilterFactory"), names.toString());
                 assertFalse(names.contains("McpAuthFailureFilterFactory"), names.toString());
+                assertFalse(names.contains("McpAgentIdentityFilterFactory"), names.toString());
             });
+        }
+
+        @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenForwardAgentIdentityAfterAuthScheme() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                int identity = names.indexOf("McpAgentIdentityFilterFactory");
+                int failure = names.indexOf("McpAuthFailureFilterFactory");
+                assertEquals(failure - 1, identity,
+                    "The agent identity filter must run after the authentication scheme and before the failure filter: " + names);
+            }
         }
 
         @Test
