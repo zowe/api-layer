@@ -366,6 +366,53 @@ class RouteLocatorTest {
         }
 
         @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenAddAuthorizationFilterAfterAuthScheme() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            SchemeHandler schemeHandler = mock(SchemeHandler.class);
+            doReturn(AuthenticationScheme.ZOWE_JWT).when(schemeHandler).getAuthenticationScheme();
+            doAnswer(answer -> {
+                RouteDefinition routeDefinition = answer.getArgument(1);
+                FilterDefinition schemeFilter = new FilterDefinition();
+                schemeFilter.setName("SchemeFilter");
+                routeDefinition.getFilters().add(schemeFilter);
+                return null;
+            }).when(schemeHandler).apply(any(), any(), any());
+            RouteLocator locator = spy(new RouteLocator(
+                discoveryClient,
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(PRODUCERS),
+                List.of(schemeHandler),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
+            ));
+            locator.otelDisabled = true;
+            locator.servicesToLimitRequestRateProperty = Collections.emptyList();
+            locator.servicesToDisableRetryProperty = Collections.emptyList();
+            locator.afterPropertiesSet();
+            doReturn(Flux.just(List.of(instance))).when(locator).getServiceInstances();
+
+            List<RouteDefinition> routes = locator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                int scheme = names.indexOf("SchemeFilter");
+                int authorization = names.indexOf("McpAuthorizationFilterFactory");
+                int identity = names.indexOf("McpAgentIdentityFilterFactory");
+                assertTrue(scheme >= 0, names.toString());
+                assertTrue(authorization > scheme,
+                    "Authorization must run after the authentication scheme: " + names);
+                assertTrue(authorization < identity,
+                    "Authorization must run before the agent identity header is added: " + names);
+                FilterDefinition authorizationFilter = route.getFilters().stream()
+                    .filter(filter -> "McpAuthorizationFilterFactory".equals(filter.getName()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("McpAuthorizationFilterFactory missing: " + names));
+                assertEquals(Map.of("serviceId", "service1"), authorizationFilter.getArgs(), names.toString());
+            }
+        }
+
+        @Test
         void givenNonMcpInstance_whenGetRouteDefinitions_thenDoNotAddMcpFilters() {
             doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
                 .when(routeLocator).getServiceInstances();
@@ -380,6 +427,7 @@ class RouteLocatorTest {
                 assertFalse(names.contains("McpAgentIdentityFilterFactory"), names.toString());
                 assertFalse(names.contains("McpMessageFilterFactory"), names.toString());
                 assertFalse(names.contains("McpMethodAllowListFilterFactory"), names.toString());
+                assertFalse(names.contains("McpAuthorizationFilterFactory"), names.toString());
             });
         }
 
@@ -429,6 +477,7 @@ class RouteLocatorTest {
                 assertEquals(1, names.stream().filter("McpUnsupportedSchemeFilterFactory"::equals).count(), names.toString());
                 assertFalse(names.contains("McpCredentialFilterFactory"), names.toString());
                 assertFalse(names.contains("McpAuthFailureFilterFactory"), names.toString());
+                assertFalse(names.contains("McpAuthorizationFilterFactory"), names.toString());
             });
             verify(SCHEME_HANDLER_FILTERS[0], never()).apply(any(), any(), any());
         }

@@ -57,6 +57,14 @@ public final class McpJsonRpc {
     public static final int METHOD_NOT_FOUND_CODE = -32601;
     public static final String METHOD_NOT_FOUND_MESSAGE = "Method not found";
 
+    /**
+     * Code of the JSON-RPC error answering an MCP request whose target the caller is not
+     * allowed to access.
+     */
+    public static final int ACCESS_DENIED_CODE = -32003;
+
+    private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
+
     private McpJsonRpc() {
         throw new IllegalStateException("Utility class");
     }
@@ -69,7 +77,7 @@ public final class McpJsonRpc {
      * @param exchange current exchange
      * @param status   HTTP status of the response
      * @param code     JSON-RPC error code
-     * @param message  fixed JSON-RPC error message (plain ASCII, no escaping expected)
+     * @param message  JSON-RPC error message, escaped as a JSON string
      * @param rawId    JSON value of the request id, {@code null} to answer with {@code null}
      * @return completion of the error response
      */
@@ -82,7 +90,7 @@ public final class McpJsonRpc {
     ) {
         String id = (rawId == null) ? "null" : rawId;
         byte[] body = ("{\"jsonrpc\":\"" + VERSION + "\",\"error\":{\"code\":" + code
-            + ",\"message\":\"" + message + "\"},\"id\":" + id + "}")
+            + ",\"message\":\"" + escape(message) + "\"},\"id\":" + id + "}")
             .getBytes(StandardCharsets.UTF_8);
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(status);
@@ -100,6 +108,30 @@ public final class McpJsonRpc {
     public static Mono<Void> writeEmpty(ServerWebExchange exchange, HttpStatus status) {
         exchange.getResponse().setStatusCode(status);
         return exchange.getResponse().setComplete();
+    }
+
+    private static String escape(String text) {
+        if (text == null) {
+            return "";
+        }
+        StringBuilder escaped = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char character = text.charAt(i);
+            if (character == '"') {
+                escaped.append("\\\"");
+            } else if (character == '\\') {
+                escaped.append("\\\\");
+            } else if (character < 0x20) {
+                escaped.append("\\u")
+                    .append(HEX_DIGITS[(character >> 12) & 0xF])
+                    .append(HEX_DIGITS[(character >> 8) & 0xF])
+                    .append(HEX_DIGITS[(character >> 4) & 0xF])
+                    .append(HEX_DIGITS[character & 0xF]);
+            } else {
+                escaped.append(character);
+            }
+        }
+        return escaped.toString();
     }
 
 }

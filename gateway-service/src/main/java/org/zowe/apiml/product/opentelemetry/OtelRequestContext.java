@@ -63,6 +63,11 @@ public final class OtelRequestContext {
     public static final String OTEL_ATTRIBUTE_MCP_PROTOCOL_VERSION = "mcp.protocol.version";
     public static final String OTEL_ATTRIBUTE_JSONRPC_REQUEST_ID = "jsonrpc.request.id";
     public static final String OTEL_ATTRIBUTE_GEN_AI_TOOL_NAME = "gen_ai.tool.name";
+    /**
+     * Decision of the per-tool SAF authorization: {@code allowed}, {@code denied} or
+     * {@code not_evaluated}.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_AUTHORIZATION_DECISION = "zowe.apiml.mcp.authorization.decision";
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -170,6 +175,10 @@ public final class OtelRequestContext {
 
     public OtelRequestContext genAiToolName(String toolName) {
         return put(OTEL_ATTRIBUTE_GEN_AI_TOOL_NAME, toolName);
+    }
+
+    public OtelRequestContext mcpAuthorizationDecision(String decision) {
+        return put(OTEL_ATTRIBUTE_MCP_AUTHORIZATION_DECISION, decision);
     }
 
     @VisibleForTesting

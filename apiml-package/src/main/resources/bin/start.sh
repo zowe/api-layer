@@ -342,6 +342,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.internal-discovery.port=${ZWE_components_discovery_port:-${ZWE_configs_internal_discovery_port:-7553}} \
     -Dapiml.logs.location=${ZWE_zowe_logDirectory} \
     -Dapiml.mcp.allowedMethods=${ZWE_components_gateway_apiml_mcp_allowedMethods:-${ZWE_configs_apiml_mcp_allowedMethods:-}} \
+    -Dapiml.mcp.authorization.enabled=${ZWE_components_gateway_apiml_mcp_authorization_enabled:-${ZWE_configs_apiml_mcp_authorization_enabled:-false}} \
     -Dapiml.mcp.maxRequestBodySize=${ZWE_components_gateway_apiml_mcp_maxRequestBodySize:-${ZWE_configs_apiml_mcp_maxRequestBodySize:-1048576}} \
     -Dapiml.mcp.maxResponseBodySize=${ZWE_components_gateway_apiml_mcp_maxResponseBodySize:-${ZWE_configs_apiml_mcp_maxResponseBodySize:-10485760}} \
     -Dapiml.logging.toFile.enabled=${LOG_TO_FILE:-false} \

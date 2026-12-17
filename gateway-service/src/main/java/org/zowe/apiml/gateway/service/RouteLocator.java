@@ -25,6 +25,7 @@ import org.springframework.util.PatternMatchUtils;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
+import org.zowe.apiml.gateway.filters.McpAuthorizationFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
 import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
@@ -297,6 +298,8 @@ public class RouteLocator implements RouteDefinitionLocator {
                             }
                             setAuth(serviceInstance, routeDefinition, auth);
                             if (mcpEnabled) {
+                                routeDefinition.getFilters().add(mcpFilter(
+                                    McpAuthorizationFilterFactory.NAME, serviceInstance.getServiceId()));
                                 routeDefinition.getFilters().add(mcpFilter("McpAgentIdentityFilterFactory"));
                                 routeDefinition.getFilters().add(mcpFilter("McpAuthFailureFilterFactory"));
                             }
