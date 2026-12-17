@@ -9,13 +9,14 @@
  */
 
 import { Button, Link, MenuItem, Select, Tooltip, Typography } from '@material-ui/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import SwaggerContainer from '../Swagger/SwaggerContainer';
 import ServiceVersionDiffContainer from '../ServiceVersionDiff/ServiceVersionDiffContainer';
 import GraphQLUIApiml from "../GraphQL/GraphQLUIApiml";
 import countDeprecatedOperations from '../../utils/deprecation';
+import McpPanel from '../Mcp/McpPanel';
 
 function ServiceTab({service}) {
 
@@ -30,6 +31,11 @@ function ServiceTab({service}) {
     const versionInUrl = searchParams.get('version');
     const selectedVersion = service.apiVersions?.includes(versionInUrl) ? versionInUrl : null;
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [mcpView, setMcpView] = useState('mcp');
+
+    useEffect(() => {
+        setMcpView('mcp');
+    }, [service?.serviceId]);
 
     const setSelectedVersion = (version) => {
         const parameters = new URLSearchParams(searchParams);
@@ -109,9 +115,21 @@ function ServiceTab({service}) {
         return apiKey ? apis[apiKey].graphqlUrl : null;
     };
 
+    const getSwaggerUrl = (apis) => {
+        if (!apis || typeof apis !== 'object') {
+            return null;
+        }
+        const apiKey = Object.keys(apis).find((key) => apis[key]?.swaggerUrl);
+        return apiKey ? apis[apiKey].swaggerUrl : null;
+    };
+
     const graphqlUrl = getGraphqlUrl(service.apis);
-    const title = graphqlUrl ? 'GraphQL' : 'Swagger';
-    const showVersionDiv = !graphqlUrl;
+    const swaggerUrl = getSwaggerUrl(service.apis);
+    const mcpEnabled = service?.mcp?.enabled === true && graphqlUrl === null;
+    const mcpWithSwagger = mcpEnabled && swaggerUrl !== null;
+    const showMcpPanel = mcpEnabled && (mcpView === 'mcp' || !mcpWithSwagger);
+    const title = graphqlUrl ? 'GraphQL' : showMcpPanel ? 'MCP' : 'Swagger';
+    const showVersionDiv = !graphqlUrl && !showMcpPanel;
     const message = 'The API documentation was retrieved but could not be displayed.';
     const sso = service.ssoAllInstances ? 'supported' : 'not supported';
 
@@ -218,6 +236,24 @@ function ServiceTab({service}) {
                         <Typography id="swagger-label" className="title1" size="medium" variant="outlined">
                             {title}
                         </Typography>
+{mcpWithSwagger && (
+                            <div className="mcp-view-toggle" style={{ display: 'flex', alignItems: 'center' }}>
+                                <Button
+                                    data-testid="mcp-panel-tab"
+                                    style={{ backgroundColor: mcpView === 'mcp' ? '#fff' : undefined }}
+                                    onClick={() => setMcpView('mcp')}
+                                >
+                                    MCP
+                                </Button>
+                                <Button
+                                    data-testid="swagger-panel-tab"
+                                    style={{ backgroundColor: mcpView === 'swagger' ? '#fff' : undefined }}
+                                    onClick={() => setMcpView('swagger')}
+                                >
+                                    Swagger
+                                </Button>
+                            </div>
+                        )}
                         {showVersionDiv && (av.length > 1 || singleApiVersion) && (
                             <div style={{ display: 'flex', alignItems: 'center' }}>
                                 <Typography id="version-label" variant="subtitle2">
@@ -259,7 +295,8 @@ function ServiceTab({service}) {
                         </div>
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
-                    {graphqlUrl === null && (
+{graphqlUrl === null && showMcpPanel && <McpPanel service={service} />}
+                    {graphqlUrl === null && !showMcpPanel && (
                         <SwaggerContainer
                             selectedVersion={selectedVersion}
                             filterText={searchParams.get('q') ?? ''}
@@ -267,7 +304,7 @@ function ServiceTab({service}) {
                             operationPath={searchParams.get('path')}
                         />
                     )}
-                    {graphqlUrl === null && isDialogOpen && containsVersion() && (
+                    {graphqlUrl === null && !showMcpPanel && isDialogOpen && containsVersion() && (
                         <ServiceVersionDiffContainer
                             selectedVersion={selectedVersion ?? service.defaultApiVersion}
                             handleDialog={() => setIsDialogOpen(false)}
