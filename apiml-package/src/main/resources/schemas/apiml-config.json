@@ -226,6 +226,25 @@
                         }
                     }
                 },
+                "mcp": {
+                    "type": "object",
+                    "description": "Configuration of MCP-enabled services (Model Context Protocol).",
+                    "properties": {
+                        "maxRequestBodySize": {
+                            "type": "integer",
+                            "description": "Largest request body in bytes accepted on a POST to an MCP-enabled service. Larger bodies are rejected with HTTP 413.",
+                            "default": 1048576
+                        },
+                        "allowedMethods": {
+                            "type": "array",
+                            "description": "MCP methods (JSON-RPC methods) allowed to reach an MCP-enabled service. Defaults to every client-to-server request and notification of MCP specification 2025-11-25.",
+                            "items": {
+                                "type": "string",
+                                "description": "JSON-RPC method name, for example 'tools/list' or 'notifications/initialized'."
+                            }
+                        }
+                    }
+                },
                 "security": {
                     "type": "object",
                     "description": "Security configuration of the Gateway",
