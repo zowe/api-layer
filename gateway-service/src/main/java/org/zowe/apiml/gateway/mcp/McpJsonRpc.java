@@ -1,0 +1,96 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+package org.zowe.apiml.gateway.mcp;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
+
+import java.nio.charset.StandardCharsets;
+
+/**
+ * JSON-RPC 2.0 constants and error responses of the MCP Streamable HTTP handling of the Gateway.
+ * JSON-RPC error codes are defined once here so that all MCP filters answer consistently.
+ */
+public final class McpJsonRpc {
+
+    /**
+     * Version of the JSON-RPC protocol carried by MCP messages.
+     */
+    public static final String VERSION = "2.0";
+
+    /**
+     * Code and message of the JSON-RPC Parse error.
+     */
+    public static final int PARSE_ERROR_CODE = -32700;
+    public static final String PARSE_ERROR_MESSAGE = "Parse error";
+
+    /**
+     * Code and message of the JSON-RPC Invalid Request error.
+     */
+    public static final int INVALID_REQUEST_CODE = -32600;
+    public static final String INVALID_REQUEST_MESSAGE = "Invalid Request";
+
+    /**
+     * Code and message of the JSON-RPC Method not found error, used for methods the Gateway
+     * does not allow to reach an MCP-enabled service.
+     */
+    public static final int METHOD_NOT_FOUND_CODE = -32601;
+    public static final String METHOD_NOT_FOUND_MESSAGE = "Method not found";
+
+    private McpJsonRpc() {
+        throw new IllegalStateException("Utility class");
+    }
+
+    /**
+     * Writes a JSON-RPC error response. The body never echoes anything from the request but
+     * the id, which must already be a JSON value produced by {@link McpMessageParser}
+     * (a string, a number or {@code null}).
+     *
+     * @param exchange current exchange
+     * @param status   HTTP status of the response
+     * @param code     JSON-RPC error code
+     * @param message  fixed JSON-RPC error message (plain ASCII, no escaping expected)
+     * @param rawId    JSON value of the request id, {@code null} to answer with {@code null}
+     * @return completion of the error response
+     */
+    public static Mono<Void> writeError(
+        ServerWebExchange exchange,
+        HttpStatus status,
+        int code,
+        String message,
+        String rawId
+    ) {
+        String id = (rawId == null) ? "null" : rawId;
+        byte[] body = ("{\"jsonrpc\":\"" + VERSION + "\",\"error\":{\"code\":" + code
+            + ",\"message\":\"" + message + "\"},\"id\":" + id + "}")
+            .getBytes(StandardCharsets.UTF_8);
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(status);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
+    }
+
+    /**
+     * Writes an error response without a body.
+     *
+     * @param exchange current exchange
+     * @param status   HTTP status of the response
+     * @return completion of the error response
+     */
+    public static Mono<Void> writeEmpty(ServerWebExchange exchange, HttpStatus status) {
+        exchange.getResponse().setStatusCode(status);
+        return exchange.getResponse().setComplete();
+    }
+
+}
