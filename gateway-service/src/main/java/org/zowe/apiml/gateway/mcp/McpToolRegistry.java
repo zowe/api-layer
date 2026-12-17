@@ -146,11 +146,13 @@ public class McpToolRegistry {
         if ((nameNode == null) || !nameNode.isTextual() || StringUtils.isBlank(nameNode.asText())) {
             return null;
         }
+        JsonNode schemaNode = node.get(FIELD_INPUT_SCHEMA);
         return new McpTool(
             nameNode.asText(),
             textOrNull(node.get(FIELD_TITLE)),
             textOrNull(node.get(FIELD_DESCRIPTION)),
-            sha256(canonicalJson(node.get(FIELD_INPUT_SCHEMA))),
+            (schemaNode == null) ? null : schemaNode.deepCopy(),
+            sha256(canonicalJson(schemaNode)),
             now
         );
     }

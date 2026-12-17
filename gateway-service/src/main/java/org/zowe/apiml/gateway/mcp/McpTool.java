@@ -10,21 +10,25 @@
 
 package org.zowe.apiml.gateway.mcp;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.time.Instant;
 
 /**
  * One tool known to the Gateway from a {@code tools/list} response of an MCP-enabled service.
  *
- * @param name            name of the tool
- * @param title           human-readable title of the tool, {@code null} when the server does not declare one
- * @param description     description of the tool, {@code null} when the server does not declare one
- * @param inputSchemaHash SHA-256 (lower-case hex) of the canonical JSON of the tool's {@code inputSchema}
- * @param lastSeen        time the tool was last seen in a {@code tools/list} response
+ * @param name             name of the tool
+ * @param title            human-readable title of the tool, {@code null} when the server does not declare one
+ * @param description      description of the tool, {@code null} when the server does not declare one
+ * @param inputSchema      the tool's {@code inputSchema} JSON as received, {@code null} when the server does not declare one
+ * @param inputSchemaHash  SHA-256 (lower-case hex) of the canonical JSON of the tool's {@code inputSchema}
+ * @param lastSeen         time the tool was last seen in a {@code tools/list} response
  */
 public record McpTool(
     String name,
     String title,
     String description,
+    JsonNode inputSchema,
     String inputSchemaHash,
     Instant lastSeen
 ) {
