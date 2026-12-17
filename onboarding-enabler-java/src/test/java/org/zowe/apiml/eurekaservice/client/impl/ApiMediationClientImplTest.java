@@ -134,7 +134,8 @@ class ApiMediationClientImplTest {
 
         client.register(config);
 
-        verify(clientProvider).client(any(), any(), any(), any());
+        verify(clientProvider).client(any(), any(), any(), argThat(args ->
+            List.of(args.getSSLContext().orElseThrow().getDefaultSSLParameters().getProtocols()).equals(List.of("TLSv1.2"))));
     }
 
     @Test

@@ -28,8 +28,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import javax.net.ssl.HostnameVerifier;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.BindException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -38,6 +42,8 @@ import java.net.NetworkInterface;
 import java.security.KeyStoreException;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -99,7 +105,50 @@ class HttpsFactoryTest {
         HttpsFactory httpsFactory = new HttpsFactory(httpsConfig, "0.0.0.0");
         SSLContext sslContext = httpsFactory.getSslContext();
         assertNotNull(sslContext);
-        assertEquals(SSLContext.class, sslContext.getClass());
+    }
+
+    @Test
+    void givenDefaultProtocol_whenSslContextCreatesClientEngine_thenTls13IsEnabledByDefault() {
+        HttpsFactory httpsFactory = new HttpsFactory(httpsConfigBuilder.build(), "0.0.0.0");
+        var engine = httpsFactory.getSslContext().createSSLEngine();
+        engine.setUseClientMode(true);
+
+        assertEquals(List.of("TLSv1.3"), List.of(engine.getEnabledProtocols()));
+    }
+
+    @Test
+    void tls12OnlyPeerRequiresExplicitClientOptIn() throws Exception {
+        var context = new HttpsFactory(httpsConfigBuilder.build()).getSslContext();
+        var compatible = new HttpsFactory(httpsConfigBuilder.enabledProtocols(new String[] {"TLSv1.2", "TLSv1.3"}).build()).getSslContext();
+        var loopback = InetAddress.getLoopbackAddress();
+        try (var server = (SSLServerSocket) context.getServerSocketFactory().createServerSocket(0, 2, loopback)) {
+            server.setEnabledProtocols(new String[] {"TLSv1.2"});
+            server.setSoTimeout(5000);
+            var peer = CompletableFuture.runAsync(() -> {
+                try (var first = (SSLSocket) server.accept()) {
+                    first.setSoTimeout(5000);
+                    assertThrows(SSLHandshakeException.class, first::startHandshake);
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                try (var second = (SSLSocket) server.accept()) {
+                    second.setSoTimeout(5000);
+                    second.startHandshake();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            });
+            try (var socket = (SSLSocket) context.getSocketFactory().createSocket(loopback, server.getLocalPort())) {
+                socket.setSoTimeout(5000);
+                assertThrows(SSLHandshakeException.class, socket::startHandshake);
+            }
+            try (var socket = (SSLSocket) compatible.getSocketFactory().createSocket(loopback, server.getLocalPort())) {
+                socket.setSoTimeout(5000);
+                socket.startHandshake();
+                assertEquals("TLSv1.2", socket.getSession().getProtocol());
+            }
+            peer.get(10, TimeUnit.SECONDS);
+        }
     }
 
     @Test
@@ -108,7 +157,6 @@ class HttpsFactoryTest {
         HttpsFactory httpsFactory = new HttpsFactory(httpsConfig, "0.0.0.0");
         SSLContext sslContext = httpsFactory.getSslContext();
         assertNotNull(sslContext);
-        assertEquals(SSLContext.class, sslContext.getClass());
     }
 
     @Test

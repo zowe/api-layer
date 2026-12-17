@@ -13,6 +13,8 @@ logging:
 
 apiml:
     service:
+        ssl:
+            enabled-protocols: TLSv1.2,TLSv1.3
         discoveryServiceUrls: https://localhost2:10021/eureka/,https://localhost:10011/eureka/
 
     security:

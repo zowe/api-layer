@@ -110,7 +110,7 @@ public class HttpsFactory {
     }
 
     private ConnectionSocketFactory createIgnoringSslSocketFactory() {
-        return new SSLConnectionSocketFactory(createIgnoringSslContext(), new NoopHostnameVerifier());
+        return new SSLConnectionSocketFactory(createIgnoringSslContext(), config.getEnabledProtocols(), null, new NoopHostnameVerifier());
     }
 
     private SSLContext createIgnoringSslContext() {
@@ -256,11 +256,8 @@ public class HttpsFactory {
     }
 
     public SSLContext getSslContext() {
-        if (config.isVerifySslCertificatesOfServices()) {
-            return createSecureSslContext();
-        } else {
-            return createIgnoringSslContext();
-        }
+        SSLContext context = config.isVerifySslCertificatesOfServices() ? createSecureSslContext() : createIgnoringSslContext();
+        return new ClientSslContext(context, config.getEnabledProtocols());
     }
 
     public HostnameVerifier getHostnameVerifier() {

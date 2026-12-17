@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.security.common.util;
 
+import io.netty.buffer.ByteBufAllocator;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.resolver.DefaultAddressResolverGroup;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,7 @@ import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.UnrecoverableKeyException;
 import java.security.cert.CertificateException;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -119,6 +121,15 @@ class ConnectionUtilTest {
             verify(builder, times(1)).endpointIdentificationAlgorithm(isNull());
         }
 
+    }
+
+    @Test
+    void givenEnabledProtocolsConfigured_whenGetSslContext_thenEngineEnablesOnlyThoseProtocols() throws UnrecoverableKeyException, CertificateException, NoSuchAlgorithmException, KeyStoreException, IOException {
+        when(httpConfig.getSupportedProtocols()).thenReturn(new String[] {"TLSv1.3"});
+
+        var engine = ConnectionUtil.getSslContext(httpConfig, false).newEngine(ByteBufAllocator.DEFAULT);
+
+        assertEquals(List.of("TLSv1.3"), List.of(engine.getEnabledProtocols()));
     }
 
     @Nested
