@@ -56,6 +56,7 @@ const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
                 service: action.payload,
                 error: null,
                 serviceLoading: false,
+                serviceFetching: false,
             };
         case FETCH_TILES_FAILED:
             return {
@@ -69,6 +70,7 @@ const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
                 ...state,
                 id: '',
                 error: action.payload,
+                serviceFetching: false,
             };
         case FETCH_TILES_REQUEST:
             return {
@@ -88,6 +90,9 @@ const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
                 id: action.payload,
                 service: alreadyKnown ?? state.service,
                 serviceLoading: alreadyKnown === undefined,
+                // Shown at once out of the catalog, but its own answer is still on its way: what is on screen
+                // has no API document yet, and that is not the same as a document that could not be retrieved.
+                serviceFetching: true,
                 error: null,
             };
         }

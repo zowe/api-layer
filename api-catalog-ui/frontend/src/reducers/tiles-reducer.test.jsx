@@ -163,7 +163,8 @@ describe('>>> Tile reducer tests', () => {
             id: '',
             service: sampleTile.services[0],
             error: null,
-            serviceLoading: false
+            serviceLoading: false,
+            serviceFetching: false,
         };
 
         expect(
@@ -208,6 +209,7 @@ describe('>>> Tile reducer tests', () => {
             error: null,
             services: [],
             serviceLoading: true,
+            serviceFetching: true,
         };
 
         expect(
