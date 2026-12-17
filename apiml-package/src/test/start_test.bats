@@ -687,3 +687,27 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.mcp.aggregation.separator __
     assert_mapping_argument apiml.mcp.aggregation.backendTimeout 10s
 }
+
+@test "apiml-start: MCP OpenAPI cache TTL mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_openapi_cacheTtl=5m
+    assert_mapping_argument apiml.mcp.openapi.cacheTtl 5m
+}
+
+@test "apiml-start: MCP OpenAPI cache TTL mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_openapi_cacheTtl=15m
+    assert_mapping_argument apiml.mcp.openapi.cacheTtl 15m
+}
+
+@test "apiml-start: Gateway MCP OpenAPI cache TTL mapping takes precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_openapi_cacheTtl=5m \
+        ZWE_configs_apiml_mcp_openapi_cacheTtl=15m
+    assert_mapping_argument apiml.mcp.openapi.cacheTtl 5m
+}
+
+@test "apiml-start: MCP OpenAPI cache TTL mapping retains the default when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.openapi.cacheTtl 10m
+}

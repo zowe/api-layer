@@ -175,6 +175,17 @@
                                 }
                             }
                         },
+                        "openapi": {
+                            "type": "object",
+                            "description": "Configuration of MCP tools generated from the OpenAPI documents of REST services that opt in with the 'apiml.mcp.openapi.enabled' metadata.",
+                            "properties": {
+                                "cacheTtl": {
+                                    "type": "string",
+                                    "description": "How long the Gateway caches the OpenAPI document and the generated tools of a service before fetching the document again, for example '10m' or '600s'.",
+                                    "default": "10m"
+                                }
+                            }
+                        },
                         "authorization": {
                             "type": "object",
                             "description": "Per-target SAF authorization of MCP requests.",
