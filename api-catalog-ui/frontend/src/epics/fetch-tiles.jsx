@@ -9,9 +9,9 @@
  */
 
 import * as log from 'loglevel';
-import { of, throwError, timer } from 'rxjs';
+import { fromEvent, merge, of, throwError, timer } from 'rxjs';
 import { ofType } from 'redux-observable';
-import { catchError, debounceTime, exhaustMap, map, mergeMap, retryWhen, switchMap, takeUntil } from 'rxjs/operators';
+import { catchError, debounceTime, exhaustMap, filter, map, mergeMap, retryWhen, switchMap, takeUntil } from 'rxjs/operators';
 import {
     FETCH_TILES_REQUEST,
     FETCH_TILES_STOP,
@@ -125,6 +125,23 @@ export const retryMechanism =
             })
         );
 
+/**
+ * Ticks every poll period, but only while the browser tab is being looked at, and once more as
+ * soon as it is looked at again.
+ * <p>
+ * A dashboard left open in a background tab polled the gateway all day for a screen nobody could
+ * see: a tab forgotten overnight is thousands of requests against every onboarded service, since
+ * the Catalog fetches the API document of each one. Returning to the tab refreshes it at once,
+ * so what the user comes back to is not a screen that waits up to thirty seconds to be true.
+ */
+const isVisible = () => typeof document === 'undefined' || !document.hidden;
+
+const pollWhileVisible = (scheduler) =>
+    merge(
+        timer(0, getUpdatePeriod(), scheduler),
+        typeof document === 'undefined' ? of() : fromEvent(document, 'visibilitychange')
+    ).pipe(filter(isVisible));
+
 const createFetchTilesEpic =
     (fetchActionType, fetchSuccessAction, fetchFailedAction, fetchStopAction, url, origin, retry) =>
     (action$, _store, { ajax, scheduler }) =>
@@ -132,7 +149,7 @@ const createFetchTilesEpic =
             ofType(fetchActionType),
             debounceTime(getDebounce(), scheduler),
             switchMap((action) =>
-                timer(0, getUpdatePeriod(), scheduler).pipe(
+                pollWhileVisible(scheduler).pipe(
                     exhaustMap(() =>
                         ajax({
                             url: url(action),

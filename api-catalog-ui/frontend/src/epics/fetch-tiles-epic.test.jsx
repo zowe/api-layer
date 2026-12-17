@@ -218,6 +218,34 @@ test('it should leave only one poller running when a later request supersedes an
     expect(dependencies.ajax.mock.calls.length).toBe(19);
 });
 
+test('it should not poll while the tab is hidden, and refresh as soon as it is looked at again', () => {
+    // A dashboard left open in a background tab polled all day for a screen nobody could see, and
+    // every poll fetches the API document of each onboarded service. Hidden, it stays quiet;
+    // visible again, it refreshes at once rather than leaving a stale screen for up to a poll.
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    try {
+        const ts = createTestScheduler(deepEquals);
+        ts.maxFrames = 70000; // long enough for several polls, short enough to flush quickly
+        const dependencies = { ajax: jest.fn(() => of(ajaxResponse)), scheduler: ts };
+        const actions = new Subject();
+
+        // No stop action here: the poller has to be still alive when the tab comes back.
+        ts.schedule(() => actions.next(fetchTilesStart('')), 0);
+
+        fetchTilesPollingEpic(new ActionsObservable(actions), null, dependencies).subscribe({ next: () => {} });
+        ts.flush();
+
+        expect(dependencies.ajax).not.toHaveBeenCalled();
+
+        hidden.mockReturnValue(false);
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        expect(dependencies.ajax).toHaveBeenCalledTimes(1);
+    } finally {
+        hidden.mockRestore();
+    }
+});
+
 test('it should not crash when the catalog is empty and no payload was given', () => {
     // Regression: the gateway answers 204 with an empty body when nothing is onboarded. The epic
     // read action.payload.length, but the dashboard dispatches fetchTilesStart() with no payload,
