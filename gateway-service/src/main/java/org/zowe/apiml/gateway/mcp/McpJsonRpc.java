@@ -30,6 +30,15 @@ public final class McpJsonRpc {
     public static final String VERSION = "2.0";
 
     /**
+     * Fields of the JSON-RPC 2.0 envelope, defined once for the whole MCP handling.
+     */
+    public static final String FIELD_JSONRPC = "jsonrpc";
+    public static final String FIELD_METHOD = "method";
+    public static final String FIELD_ID = "id";
+    public static final String FIELD_RESULT = "result";
+    public static final String FIELD_ERROR = "error";
+
+    /**
      * Code and message of the JSON-RPC Parse error.
      */
     public static final int PARSE_ERROR_CODE = -32700;

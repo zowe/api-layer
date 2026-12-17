@@ -30,13 +30,20 @@ public class McpMessageParser {
      */
     public static final String METHOD_TOOLS_CALL = "tools/call";
 
-    private static final String FIELD_JSONRPC = "jsonrpc";
-    private static final String FIELD_METHOD = "method";
-    private static final String FIELD_ID = "id";
+    /**
+     * Method listing the tools of an MCP server, the only method whose response is recorded in
+     * the tool registry and whose request carries a pagination cursor in {@code params.cursor}.
+     */
+    public static final String METHOD_TOOLS_LIST = "tools/list";
+
+    private static final String FIELD_JSONRPC = McpJsonRpc.FIELD_JSONRPC;
+    private static final String FIELD_METHOD = McpJsonRpc.FIELD_METHOD;
+    private static final String FIELD_ID = McpJsonRpc.FIELD_ID;
     private static final String FIELD_PARAMS = "params";
     private static final String FIELD_NAME = "name";
-    private static final String FIELD_RESULT = "result";
-    private static final String FIELD_ERROR = "error";
+    private static final String FIELD_CURSOR = "cursor";
+    private static final String FIELD_RESULT = McpJsonRpc.FIELD_RESULT;
+    private static final String FIELD_ERROR = McpJsonRpc.FIELD_ERROR;
 
     private final ObjectMapper objectMapper;
 
@@ -81,13 +88,15 @@ public class McpMessageParser {
             JsonNode idNode = root.get(FIELD_ID);
             if (idNode == null) {
                 return Result.parsed(new McpMessage(
-                    McpMessage.Kind.NOTIFICATION, method, null, toolName(method, root), null, null));
+                    McpMessage.Kind.NOTIFICATION, method, null, toolName(method, root), null, null,
+                    cursor(method, root)));
             }
             if (!isScalarId(idNode)) {
                 return Result.rejected(Error.INVALID_REQUEST);
             }
             return Result.parsed(new McpMessage(
-                McpMessage.Kind.REQUEST, method, idNode.toString(), toolName(method, root), null, null));
+                McpMessage.Kind.REQUEST, method, idNode.toString(), toolName(method, root), null, null,
+                cursor(method, root)));
         }
 
         if (root.has(FIELD_RESULT) || root.has(FIELD_ERROR)) {
@@ -119,6 +128,21 @@ public class McpMessageParser {
             return null;
         }
         return name.asText();
+    }
+
+    private static String cursor(String method, JsonNode root) {
+        if (!METHOD_TOOLS_LIST.equals(method)) {
+            return null;
+        }
+        JsonNode params = root.get(FIELD_PARAMS);
+        if ((params == null) || !params.isObject()) {
+            return null;
+        }
+        JsonNode cursor = params.get(FIELD_CURSOR);
+        if ((cursor == null) || !cursor.isTextual() || StringUtils.isBlank(cursor.asText())) {
+            return null;
+        }
+        return cursor.asText();
     }
 
     /**

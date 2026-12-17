@@ -33,11 +33,11 @@ import java.util.List;
  */
 public class McpResponseDecoder {
 
-    private static final String FIELD_JSONRPC = "jsonrpc";
-    private static final String FIELD_ID = "id";
-    private static final String FIELD_METHOD = "method";
-    private static final String FIELD_RESULT = "result";
-    private static final String FIELD_ERROR = "error";
+    private static final String FIELD_JSONRPC = McpJsonRpc.FIELD_JSONRPC;
+    private static final String FIELD_ID = McpJsonRpc.FIELD_ID;
+    private static final String FIELD_METHOD = McpJsonRpc.FIELD_METHOD;
+    private static final String FIELD_RESULT = McpJsonRpc.FIELD_RESULT;
+    private static final String FIELD_ERROR = McpJsonRpc.FIELD_ERROR;
     private static final String DATA_FIELD = "data:";
 
     private final ObjectMapper objectMapper;

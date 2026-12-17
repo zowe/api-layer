@@ -27,6 +27,7 @@ import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
+import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
@@ -291,6 +292,8 @@ public class RouteLocator implements RouteDefinitionLocator {
                                 // the message must be parsed and allowed before the scheme acts on the request
                                 routeDefinition.getFilters().add(1, mcpFilter(McpMessageFilterFactory.NAME));
                                 routeDefinition.getFilters().add(2, mcpFilter(McpMethodAllowListFilterFactory.NAME));
+                                routeDefinition.getFilters().add(3, mcpFilter(
+                                    McpToolRegistryFilterFactory.NAME, serviceInstance.getServiceId()));
                             }
                             setAuth(serviceInstance, routeDefinition, auth);
                             if (mcpEnabled) {
@@ -338,6 +341,12 @@ public class RouteLocator implements RouteDefinitionLocator {
     private static FilterDefinition mcpFilter(String name) {
         FilterDefinition filterDefinition = new FilterDefinition();
         filterDefinition.setName(name);
+        return filterDefinition;
+    }
+
+    private static FilterDefinition mcpFilter(String name, String serviceId) {
+        FilterDefinition filterDefinition = mcpFilter(name);
+        filterDefinition.addArg(SERVICE_ID_ARG, serviceId);
         return filterDefinition;
     }
 

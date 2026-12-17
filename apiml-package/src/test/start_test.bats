@@ -640,3 +640,20 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.mcp.allowedMethods ''
     assert_mapping_argument apiml.mcp.maxRequestBodySize 1048576
 }
+
+@test "apiml-start: MCP response size mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_maxResponseBodySize=65536
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 65536
+}
+
+@test "apiml-start: MCP response size mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_maxResponseBodySize=131072
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 131072
+}
+
+@test "apiml-start: MCP response size mapping retains the default when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 10485760
+}

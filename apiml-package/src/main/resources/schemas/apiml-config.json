@@ -235,6 +235,11 @@
                             "description": "Largest request body in bytes accepted on a POST to an MCP-enabled service. Larger bodies are rejected with HTTP 413.",
                             "default": 1048576
                         },
+                        "maxResponseBodySize": {
+                            "type": "integer",
+                            "description": "Largest response body in bytes of a tools/list response buffered to record the tools of an MCP-enabled service. Larger responses are relayed unchanged without inspection.",
+                            "default": 10485760
+                        },
                         "allowedMethods": {
                             "type": "array",
                             "description": "MCP methods (JSON-RPC methods) allowed to reach an MCP-enabled service. Defaults to every client-to-server request and notification of MCP specification 2025-11-25.",
