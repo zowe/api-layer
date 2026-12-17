@@ -29,6 +29,7 @@ import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.test.web.reactive.server.EntityExchangeResult;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.product.version.VersionInfo;
 import org.zowe.apiml.product.version.VersionInfoDetails;
@@ -142,8 +143,10 @@ class McpAggregationGeneratedToolsTest {
         if (optedIn) {
             metadata.put(McpServiceMetadata.MCP_OPENAPI_ENABLED, "true");
         }
-        metadata.put("apiml.apiInfo.0.apiId", "apiml." + serviceId);
-        metadata.put("apiml.apiInfo.0.swaggerUrl", swaggerUrl);
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_API_ID,
+            "apiml." + serviceId);
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_SWAGGER_URL,
+            swaggerUrl);
         services.computeIfAbsent(serviceId, key -> new ArrayList<>())
             .add(new DefaultServiceInstance(serviceId + "-1", serviceId, "localhost", 8080, false, metadata));
     }
