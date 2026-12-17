@@ -293,6 +293,41 @@ class RouteLocatorTest {
         }
 
         @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenAddToolRegistryFilterWithServiceId() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                FilterDefinition registryFilter = route.getFilters().stream()
+                    .filter(filter -> "McpToolRegistryFilterFactory".equals(filter.getName()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError(
+                        "McpToolRegistryFilterFactory missing: " + names));
+                assertEquals(Map.of("serviceId", "service1"), registryFilter.getArgs(), names.toString());
+                assertTrue(names.indexOf("McpMethodAllowListFilterFactory")
+                        < names.indexOf("McpToolRegistryFilterFactory"),
+                    "The response inspection must follow the request validation: " + names);
+            }
+        }
+
+        @Test
+        void givenNonMcpInstance_whenGetRouteDefinitions_thenDoNotAddToolRegistryFilter() {
+            doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
+                .when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            routes.forEach(route -> {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertFalse(names.contains("McpToolRegistryFilterFactory"), names.toString());
+            });
+        }
+
+        @Test
         void givenMcpEnabledInstance_whenSchemeAddsFilter_thenMcpMessageFiltersPrecedeTheScheme() {
             ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
             SchemeHandler schemeHandler = mock(SchemeHandler.class);

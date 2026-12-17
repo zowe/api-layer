@@ -24,6 +24,8 @@ import java.util.Objects;
  *                        {@code null} when the message is not a {@code tools/call} request or has no name
  * @param sessionId       value of the {@value #SESSION_ID_HEADER} request header, {@code null} when absent
  * @param protocolVersion value of the {@value #PROTOCOL_VERSION_HEADER} request header, {@code null} when absent
+ * @param cursor          value of {@code params.cursor} of a {@code tools/list} request, {@code null}
+ *                        when absent or when the message is not a {@code tools/list} request
  */
 public record McpMessage(
     Kind kind,
@@ -31,8 +33,23 @@ public record McpMessage(
     String rawId,
     String toolName,
     String sessionId,
-    String protocolVersion
+    String protocolVersion,
+    String cursor
 ) {
+
+    /**
+     * Creates a message without a pagination cursor.
+     */
+    public McpMessage(
+        Kind kind,
+        String method,
+        String rawId,
+        String toolName,
+        String sessionId,
+        String protocolVersion
+    ) {
+        this(kind, method, rawId, toolName, sessionId, protocolVersion, null);
+    }
 
     /**
      * Attribute of the exchange holding the parsed {@link McpMessage} of the request.
@@ -80,7 +97,7 @@ public record McpMessage(
      * @return copy of this message delivered with the given transport headers
      */
     public McpMessage withDelivery(String sessionId, String protocolVersion) {
-        return new McpMessage(kind, method, rawId, toolName, sessionId, protocolVersion);
+        return new McpMessage(kind, method, rawId, toolName, sessionId, protocolVersion, cursor);
     }
 
     /**

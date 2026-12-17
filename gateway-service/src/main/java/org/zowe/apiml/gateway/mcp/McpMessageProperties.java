@@ -38,7 +38,7 @@ public class McpMessageProperties {
     public static final List<String> DEFAULT_ALLOWED_METHODS = List.of(
         "initialize",
         "ping",
-        "tools/list",
+        McpMessageParser.METHOD_TOOLS_LIST,
         McpMessageParser.METHOD_TOOLS_CALL,
         "resources/list",
         "resources/read",

@@ -121,6 +121,41 @@ class McpMessageParserTest {
         }
 
         @Test
+        void givenToolsListRequestWithCursor_whenParse_thenCursorIsExtracted() {
+            McpMessageParser.Result result = parser.parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"cursor\":\"page-2\"}}");
+
+            assertTrue(result.isValid());
+            assertEquals("page-2", result.message().cursor());
+        }
+
+        @Test
+        void givenToolsListRequestWithoutCursor_whenParse_thenCursorIsNull() {
+            assertEquals(null, parser.parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}").message().cursor());
+            assertEquals(null, parser.parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"cursor\":\"\"}}")
+                .message().cursor());
+        }
+
+        @Test
+        void givenToolsCallWithCursor_whenParse_thenCursorIsNull() {
+            assertNull(parser.parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"weather\",\"cursor\":\"page-2\"}}")
+                .message().cursor());
+        }
+
+        @Test
+        void givenMessageWithCursor_whenWithDelivery_thenCursorIsKept() {
+            McpMessage message = parser.parse(
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"cursor\":\"page-2\"}}")
+                .message()
+                .withDelivery("session-1", "2025-11-25");
+
+            assertEquals("page-2", message.cursor());
+        }
+
+        @Test
         void givenMessage_whenWithDelivery_thenHeadersAreAddedWithoutChangingTheMessage() {
             McpMessage message = parser.parse("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"ping\"}")
                 .message()

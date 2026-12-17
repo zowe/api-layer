@@ -122,6 +122,13 @@ messages:
       reason: "The API Gateway only forwards MCP methods permitted by the allow-list configured on the Gateway."
       action: "Use an allowed MCP method, or ask the administrator to add the method to 'apiml.mcp.allowedMethods'."
 
+    - key: org.zowe.apiml.gateway.mcp.responseNotInspected
+      number: ZWEAG730
+      type: WARNING
+      text: "MCP response of service '%s' exceeds the maximum response body size of %s bytes. The response is relayed unchanged without inspecting its tools."
+      reason: "The API Gateway only inspects MCP responses that fit into 'apiml.mcp.maxResponseBodySize' so that large responses do not exhaust its memory."
+      action: "Increase 'apiml.mcp.maxResponseBodySize' if the tool listing of the service must be recorded by the Gateway."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

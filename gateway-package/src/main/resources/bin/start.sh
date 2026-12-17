@@ -178,6 +178,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${GATEWAY_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.logs.location=${ZWE_zowe_logDirectory} \
     -Dapiml.mcp.allowedMethods=${ZWE_configs_apiml_mcp_allowedMethods:-${ZWE_components_gateway_apiml_mcp_allowedMethods:-}} \
     -Dapiml.mcp.maxRequestBodySize=${ZWE_configs_apiml_mcp_maxRequestBodySize:-${ZWE_components_gateway_apiml_mcp_maxRequestBodySize:-1048576}} \
+    -Dapiml.mcp.maxResponseBodySize=${ZWE_configs_apiml_mcp_maxResponseBodySize:-${ZWE_components_gateway_apiml_mcp_maxResponseBodySize:-10485760}} \
     -Dapiml.security.allowedDomains=${ZWE_ALLOWED_DOMAINS} \
     -Dapiml.security.auth.cookieProperties.cookieName=${cookieName:-apimlAuthenticationToken} \
     -Dapiml.security.auth.jwt.customAuthHeader=${ZWE_configs_apiml_security_auth_jwt_customAuthHeader:-} \
