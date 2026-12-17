@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.util.config;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -29,7 +30,7 @@ class RandomPortsTest {
 
         assertNotNull(ports);
         assertEquals(size, ports.size());
-        ports.forEach(port -> assertNotNull(port));
+        ports.forEach(Assertions::assertNotNull);
         assertEquals(size, new HashSet<>(ports).size());
         ports.forEach(port -> assertTrue(RandomPort.available(port)));
     }

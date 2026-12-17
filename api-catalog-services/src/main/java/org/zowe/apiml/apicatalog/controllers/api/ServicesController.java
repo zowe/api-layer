@@ -71,7 +71,6 @@ public class ServicesController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
-    @ResponseBody
     public Mono<ResponseEntity<List<APIContainer>>> getAllAPIContainers() throws ContainerStatusRetrievalException {
         try {
             Iterable<APIContainer> allContainers = containerService.getAllContainers();
@@ -106,7 +105,6 @@ public class ServicesController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
-    @ResponseBody
     public Mono<ResponseEntity<List<APIContainer>>> getAPIContainerById(@PathVariable(value = "id") String id) throws ContainerStatusRetrievalException {
         APIContainer containerById;
         try {
@@ -169,7 +167,6 @@ public class ServicesController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
-    @ResponseBody
     public Mono<ResponseEntity<APIService>> getAPIServicesById(@PathVariable(value = "id") String id) {
 
         var service = containerService.getService(id);

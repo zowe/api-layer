@@ -388,7 +388,7 @@ jobs:
         # testrunner, which is in the allowedDomains list of config/docker/apiml.yml. Without it the
         # service registers with the container IP and the Discovery service rejects it (ZWEAM604W).
         container:
-            image: ubuntu:latest
+            image: ubuntu:24.04
             options: "--hostname testrunner"
         runs-on: ubuntu-latest
         timeout-minutes: 15
