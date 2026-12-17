@@ -464,7 +464,8 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
         if (expiration <= 0) {
             throw new AccessTokenInvalidExpirationException(
                 "The expiration time must be greater than zero. The supplied value was " + expirationTime + ".", expirationTime);
-        }        return authenticationService.createLongLivedJwtToken(username, expiration, scopes);
+        }
+        return authenticationService.createLongLivedJwtToken(username, expiration, scopes);
     }
 
     public boolean isValidForScopes(String jwtToken, String serviceId) {
