@@ -13,6 +13,7 @@ package org.zowe.apiml.gateway.mcp;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,11 +38,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
 import org.zowe.apiml.product.version.VersionInfo;
 import org.zowe.apiml.product.version.VersionService;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
@@ -55,7 +61,7 @@ import java.util.Set;
  * is answered with HTTP 401 and the {@code WWW-Authenticate} challenge pointing to the RFC 9728
  * Protected Resource Metadata of this endpoint (see {@link McpUnauthorizedResponder}).
  * <p>
- * Behaviour of this step (session and method handling, no backend fan-out yet):
+ * Behaviour of the endpoint:
  * <ul>
  *     <li>{@code initialize} creates an in-memory session bound to the calling principal and
  *     returns the {@code Mcp-Session-Id}; over {@code apiml.mcp.aggregation.maxSessions} the
@@ -64,8 +70,21 @@ import java.util.Set;
  *     the same principal; a missing, expired, unknown or foreign session is answered with HTTP
  *     404.</li>
  *     <li>{@code notifications/initialized} and {@code notifications/cancelled} are accepted
- *     with HTTP 202; {@code ping} answers an empty result; {@code tools/list} answers an empty
- *     tool list; {@code tools/call} answers JSON-RPC error {@code -32602}.</li>
+ *     with HTTP 202; {@code ping} answers an empty result.</li>
+ *     <li>{@code tools/list} merges all pages of every backend MCP server (UP instances of
+ *     MCP-enabled services with a valid {@code apiml.mcp.path}) into one page without
+ *     {@code nextCursor}, names each tool {@code <serviceId><separator><tool>} and omits a
+ *     failing or timed-out backend with one WARN; the list never fails as a whole.</li>
+ *     <li>{@code tools/call} splits the tool name on the first separator, answers JSON-RPC
+ *     error {@code -32602} for an unknown service or a malformed name and relays the answer of
+ *     the backend (JSON or Server-Sent Events, streamed) with the status of the backend, so a
+ *     {@code 403} and a {@code -32003} error are relayed as they are. A backend failure that
+ *     produced no response is answered with JSON-RPC error {@code -32603}.</li>
+ *     <li>Backend calls go through the Gateway's own route (loopback to the external URL plus
+ *     {@code apiml.mcp.path}) carrying the credential of the client, so the authentication
+ *     scheme, allow-list, per-tool SAF authorization, list filtering, OTel attributes and audit
+ *     of the MCP-enabled services apply unchanged. The sessions of the backends are opened
+ *     lazily on first use of the aggregated session and reused; DELETE ends them (best effort).</li>
  *     <li>Any other method is answered with JSON-RPC error {@code -32601} (HTTP 200 for a
  *     request, HTTP 400 for a notification, which must not receive a JSON-RPC response).</li>
  *     <li>Messages are parsed and limited with the Epic B {@link McpMessageParser},
@@ -74,6 +93,10 @@ import java.util.Set;
  *     <li>GET is answered with HTTP 405: the endpoint offers no server-initiated SSE stream;
  *     DELETE ends the session and answers HTTP 204.</li>
  * </ul>
+ * <p>
+ * The parsed message records its OTel attributes through {@link McpOtelAttributes}; a
+ * {@code tools/call} that targets a backend service also records
+ * {@code zowe.apiml.mcp.target.service}.
  */
 @Slf4j
 @RestController
@@ -143,6 +166,7 @@ public class McpAggregationController {
     private static final String FIELD_LIST_CHANGED = "listChanged";
     private static final String FIELD_SERVER_INFO = "serverInfo";
     private static final String FIELD_NAME = "name";
+    private static final String FIELD_PARAMS = "params";
     private static final String FIELD_VERSION = "version";
     private static final String ALLOWED_METHODS_GET = "POST, DELETE";
 
@@ -153,6 +177,8 @@ public class McpAggregationController {
     private final ObjectMapper objectMapper;
     private final VersionService versionService;
     private final McpProperties mcpProperties;
+    private final McpAggregationBackends backends;
+    private final McpAggregationBackendClient backendClient;
 
     public McpAggregationController(
         McpAggregationProperties properties,
@@ -160,7 +186,9 @@ public class McpAggregationController {
         McpMessageProperties messageProperties,
         ObjectMapper objectMapper,
         VersionService versionService,
-        McpProperties mcpProperties
+        McpProperties mcpProperties,
+        McpAggregationBackends backends,
+        McpAggregationBackendClient backendClient
     ) {
         this.properties = properties;
         this.sessions = sessions;
@@ -169,6 +197,8 @@ public class McpAggregationController {
         this.parser = new McpMessageParser(objectMapper);
         this.versionService = versionService;
         this.mcpProperties = mcpProperties;
+        this.backends = backends;
+        this.backendClient = backendClient;
     }
 
     @PostMapping
@@ -211,11 +241,13 @@ public class McpAggregationController {
             return McpJsonRpc.writeEmpty(exchange, HttpStatus.NOT_FOUND);
         }
         return authenticatedPrincipal(exchange).flatMap(principal -> {
-            if (!sessions.remove(sessionId(exchange), principal)) {
+            McpAggregationSession session = sessions.find(sessionId(exchange), principal);
+            if ((session == null) || !sessions.remove(session.id(), principal)) {
                 return sessionNotFound(exchange);
             }
             log.debug("Aggregated MCP session ended");
-            return McpJsonRpc.writeEmpty(exchange, HttpStatus.NO_CONTENT);
+            return endBackendSessions(exchange, session)
+                .then(McpJsonRpc.writeEmpty(exchange, HttpStatus.NO_CONTENT));
         });
     }
 
@@ -265,6 +297,7 @@ public class McpAggregationController {
         }
 
         McpMessage message = result.message().withDelivery(sessionId(exchange), protocolVersion(exchange));
+        McpOtelAttributes.record(exchange, message);
         log.debug("Aggregated MCP message received: kind={}, method={}", message.kind(), message.method());
 
         if (message.isResponse()) {
@@ -280,7 +313,8 @@ public class McpAggregationController {
             return initialize(exchange, principal, message);
         }
 
-        if (sessions.find(message.sessionId(), principal) == null) {
+        McpAggregationSession session = sessions.find(message.sessionId(), principal);
+        if (session == null) {
             return sessionNotFound(exchange);
         }
         if (!isSupported(message.method()) || !messageProperties.isAllowed(message.method())) {
@@ -289,7 +323,7 @@ public class McpAggregationController {
         if (message.isNotification()) {
             return notification(exchange, message);
         }
-        return request(exchange, message);
+        return request(exchange, session, message, bytes);
     }
 
     private Mono<Void> initialize(ServerWebExchange exchange, String principal, McpMessage message) {
@@ -317,7 +351,9 @@ public class McpAggregationController {
         return McpJsonRpc.writeEmpty(exchange, HttpStatus.ACCEPTED);
     }
 
-    private Mono<Void> request(ServerWebExchange exchange, McpMessage message) {
+    private Mono<Void> request(
+        ServerWebExchange exchange, McpAggregationSession session, McpMessage message, byte[] bytes
+    ) {
         if (isNotificationMethod(message.method())) {
             return invalidRequest(exchange, message.rawId());
         }
@@ -325,16 +361,157 @@ public class McpAggregationController {
             return writeResult(exchange, HttpStatus.OK, message.rawId(), objectMapper.createObjectNode());
         }
         if (McpMessageParser.METHOD_TOOLS_LIST.equals(message.method())) {
-            ObjectNode result = objectMapper.createObjectNode();
-            result.putArray(FIELD_TOOLS);
-            return writeResult(exchange, HttpStatus.OK, message.rawId(), result);
+            return toolsList(exchange, session, message);
         }
         if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
-            log.debug("Aggregated tools/call is not served yet: no backend aggregation in this step");
-            return McpJsonRpc.writeError(exchange, HttpStatus.OK,
-                McpJsonRpc.INVALID_PARAMS_CODE, McpJsonRpc.INVALID_PARAMS_MESSAGE, message.rawId());
+            return toolsCall(exchange, session, message, bytes);
         }
         return methodNotFound(exchange, message);
+    }
+
+    private Mono<Void> toolsList(ServerWebExchange exchange, McpAggregationSession session, McpMessage message) {
+        HttpHeaders credentials = McpAggregationCredentials.forwardable(exchange.getRequest());
+        return backends.discover()
+            .onErrorResume(error -> {
+                log.warn("Cannot discover the MCP backends of tools/list: {}", error.getClass().getSimpleName());
+                return Mono.just(List.of());
+            })
+            .flatMapMany(Flux::fromIterable)
+            .flatMapSequential(backend -> backendTools(session, backend, credentials))
+            .collectList()
+            .flatMap(toolLists -> {
+                ArrayNode tools = objectMapper.createArrayNode();
+                for (List<JsonNode> backendTools : toolLists) {
+                    tools.addAll(backendTools);
+                }
+                ObjectNode result = objectMapper.createObjectNode();
+                result.set(FIELD_TOOLS, tools);
+                return writeResult(exchange, HttpStatus.OK, message.rawId(), result);
+            });
+    }
+
+    private Mono<List<JsonNode>> backendTools(
+        McpAggregationSession session, McpAggregationBackend backend, HttpHeaders credentials
+    ) {
+        return session.backendSession(backend, () -> backendClient.initialize(backend, credentials, apiMlVersion()))
+            .flatMap(backendSessionId -> backendClient.listTools(backend, backendSessionId, credentials))
+            .timeout(properties.getBackendTimeout())
+            .onErrorResume(error -> {
+                log.warn("Omitted MCP backend '{}' from tools/list: {}", backend.serviceId(),
+                    error.getClass().getSimpleName());
+                return Mono.just(List.of());
+            });
+    }
+
+    private Mono<Void> toolsCall(
+        ServerWebExchange exchange, McpAggregationSession session, McpMessage message, byte[] bytes
+    ) {
+        String aggregatedName = message.toolName();
+        if (StringUtils.isBlank(aggregatedName)) {
+            return invalidParams(exchange, message.rawId());
+        }
+        String separator = properties.getSeparator();
+        int index = aggregatedName.indexOf(separator);
+        if (index <= 0) {
+            log.debug("Aggregated tools/call with an unknown tool name: it carries no service prefix");
+            return invalidParams(exchange, message.rawId());
+        }
+        String serviceId = aggregatedName.substring(0, index).toLowerCase(Locale.ROOT);
+        String toolName = aggregatedName.substring(index + separator.length());
+        if (StringUtils.isBlank(toolName)) {
+            return invalidParams(exchange, message.rawId());
+        }
+        JsonNode request;
+        try {
+            request = objectMapper.readTree(bytes);
+        } catch (IOException e) {
+            return invalidRequest(exchange, message.rawId());
+        }
+        if (!(request instanceof ObjectNode root)) {
+            return invalidRequest(exchange, message.rawId());
+        }
+
+        HttpHeaders credentials = McpAggregationCredentials.forwardable(exchange.getRequest());
+        return backends.discover()
+            .flatMap(list -> {
+                McpAggregationBackend backend = findBackend(list, serviceId);
+                if (backend == null) {
+                    log.debug("Aggregated tools/call for an unknown MCP service: {}", serviceId);
+                    return invalidParams(exchange, message.rawId());
+                }
+                byte[] rewritten = renameTool(root, toolName);
+                if (rewritten == null) {
+                    return invalidParams(exchange, message.rawId());
+                }
+                OtelRequestContext.of(exchange).mcpTargetService(serviceId);
+                return session.backendSession(backend,
+                        () -> backendClient.initialize(backend, credentials, apiMlVersion())
+                            .timeout(properties.getBackendTimeout()))
+                    .flatMap(backendSessionId ->
+                        backendClient.callTool(exchange, backend, backendSessionId, credentials, rewritten));
+            })
+            .onErrorResume(error -> backendCallFailed(exchange, message, serviceId, error));
+    }
+
+    private Mono<Void> backendCallFailed(
+        ServerWebExchange exchange, McpMessage message, String serviceId, Throwable error
+    ) {
+        log.warn("Aggregated MCP tools/call failed for backend '{}': {}", serviceId,
+            error.getClass().getSimpleName());
+        if (exchange.getResponse().isCommitted()) {
+            return Mono.error(error);
+        }
+        return McpJsonRpc.writeError(exchange, HttpStatus.OK,
+            McpJsonRpc.INTERNAL_ERROR_CODE, McpJsonRpc.INTERNAL_ERROR_MESSAGE, message.rawId());
+    }
+
+    private static McpAggregationBackend findBackend(List<McpAggregationBackend> list, String serviceId) {
+        for (McpAggregationBackend backend : list) {
+            if (backend.serviceId().equals(serviceId)) {
+                return backend;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Replaces the aggregated tool name of a {@code tools/call} request with the tool name of the
+     * backend. The id of the request and every other field are kept, so the response of the
+     * backend already carries the original id, also inside a Server-Sent Events stream that is
+     * relayed without being buffered.
+     *
+     * @return the rewritten request, {@code null} when the request carries no usable params
+     */
+    private byte[] renameTool(ObjectNode request, String toolName) {
+        JsonNode params = request.get(FIELD_PARAMS);
+        if (!(params instanceof ObjectNode paramsObject)) {
+            return null;
+        }
+        paramsObject.put(FIELD_NAME, toolName);
+        try {
+            return objectMapper.writeValueAsBytes(request);
+        } catch (JsonProcessingException e) {
+            log.debug("Cannot serialize an aggregated tools/call request: {}", e.getClass().getName());
+            return null;
+        }
+    }
+
+    private Mono<Void> endBackendSessions(ServerWebExchange exchange, McpAggregationSession session) {
+        List<McpAggregationSession.BackendSession> backends = session.backendSessions();
+        if (backends.isEmpty()) {
+            return Mono.empty();
+        }
+        HttpHeaders credentials = McpAggregationCredentials.forwardable(exchange.getRequest());
+        return Flux.fromIterable(backends)
+            .flatMap(backendSession -> backendClient
+                .endSession(backendSession.backend(), backendSession.sessionId(), credentials)
+                .timeout(properties.getBackendTimeout())
+                .onErrorResume(error -> {
+                    log.debug("Ending the MCP backend session of '{}' failed: {}",
+                        backendSession.backend().serviceId(), error.getClass().getSimpleName());
+                    return Mono.empty();
+                }))
+            .then();
     }
 
     private static boolean isSupported(String method) {
@@ -354,6 +531,11 @@ public class McpAggregationController {
         }
         return McpJsonRpc.writeError(exchange, HttpStatus.OK,
             McpJsonRpc.METHOD_NOT_FOUND_CODE, McpJsonRpc.METHOD_NOT_FOUND_MESSAGE, message.rawId());
+    }
+
+    private Mono<Void> invalidParams(ServerWebExchange exchange, String rawId) {
+        return McpJsonRpc.writeError(exchange, HttpStatus.OK,
+            McpJsonRpc.INVALID_PARAMS_CODE, McpJsonRpc.INVALID_PARAMS_MESSAGE, rawId);
     }
 
     private Mono<Void> invalidRequest(ServerWebExchange exchange, String rawId) {
