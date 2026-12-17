@@ -39,7 +39,7 @@ public class McpMessageProperties {
         "initialize",
         "ping",
         "tools/list",
-        "tools/call",
+        McpMessageParser.METHOD_TOOLS_CALL,
         "resources/list",
         "resources/read",
         "resources/templates/list",
