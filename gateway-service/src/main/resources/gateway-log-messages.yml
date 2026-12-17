@@ -94,6 +94,20 @@ messages:
       reason: "The service is registered as MCP-enabled, but 'apiml.security.oidc.issuer' is not set on the Gateway."
       action: "Configure 'components.gateway.apiml.security.oidc.issuer' (or 'components.apiml.apiml.security.oidc.issuer')."
 
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme
+      number: ZWEAG726
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered with the authentication scheme '%s', which would forward the credentials of the caller to the service. Requests to the service are rejected."
+      reason: "An MCP-enabled service must never receive the client credentials. The 'bypass' scheme and a missing scheme forward the original credentials of the caller to the service."
+      action: "Configure the service with an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or remove the 'apiml.mcp.enabled' metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationSchemeRejected
+      number: ZWEAG727
+      type: ERROR
+      text: "The request to the MCP-enabled service '%s' was rejected because the service is registered with the authentication scheme '%s'."
+      reason: "An MCP-enabled service must never receive the client credentials, and the authentication scheme of the service does not replace them."
+      action: "Contact the administrator of the service to configure an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or to remove the 'apiml.mcp.enabled' metadata."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

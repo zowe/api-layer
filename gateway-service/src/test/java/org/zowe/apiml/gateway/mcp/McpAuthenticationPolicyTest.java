@@ -1,0 +1,121 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+package org.zowe.apiml.gateway.mcp;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.message.yaml.YamlMessageService;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class McpAuthenticationPolicyTest {
+
+    private static final String SERVICE_ID = "mcp-service";
+
+    private final McpAuthenticationPolicy policy =
+        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"));
+
+    private List<ILoggingEvent> warnings(Runnable action) {
+        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+        ch.qos.logback.classic.Logger logger = context.getLogger(McpAuthenticationPolicy.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.setContext(context);
+        appender.start();
+        logger.setLevel(Level.WARN);
+        logger.addAppender(appender);
+        try {
+            action.run();
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+        return appender.list.stream()
+            .filter(event -> event.getLevel() == Level.WARN)
+            .toList();
+    }
+
+    @Nested
+    class SupportedSchemes {
+
+        @Test
+        void givenSchemeReplacingCredentials_whenCheck_thenClientCredentialsAreNotForwarded() {
+            for (AuthenticationScheme scheme : List.of(
+                AuthenticationScheme.ZOWE_JWT,
+                AuthenticationScheme.SAF_IDT,
+                AuthenticationScheme.HTTP_BASIC_PASSTICKET,
+                AuthenticationScheme.ZOSMF,
+                AuthenticationScheme.X509
+            )) {
+                assertFalse(McpAuthenticationPolicy.forwardsClientCredentials(scheme), scheme.toString());
+            }
+        }
+
+        @Test
+        void givenBypassOrMissingScheme_whenCheck_thenClientCredentialsWouldBeForwarded() {
+            assertTrue(McpAuthenticationPolicy.forwardsClientCredentials(AuthenticationScheme.BYPASS));
+            assertTrue(McpAuthenticationPolicy.forwardsClientCredentials(null));
+        }
+
+        @Test
+        void givenSupportedScheme_whenRoutesAreBuilt_thenNothingIsWarned() {
+            List<ILoggingEvent> warnings = warnings(() ->
+                policy.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.ZOWE_JWT));
+
+            assertTrue(warnings.isEmpty(), warnings.toString());
+        }
+
+    }
+
+    @Nested
+    class UnsupportedSchemeWarning {
+
+        @Test
+        void givenBypassService_whenRoutesAreBuiltRepeatedly_thenWarnOncePerService() {
+            List<ILoggingEvent> warnings = warnings(() -> {
+                policy.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
+                policy.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
+                policy.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
+            });
+
+            assertEquals(1, warnings.size(), warnings.toString());
+            String message = warnings.get(0).getFormattedMessage();
+            assertTrue(message.contains("ZWEAG726W"), message);
+            assertTrue(message.contains("'" + SERVICE_ID + "'"), message);
+            assertTrue(message.contains("'bypass'"), message);
+        }
+
+        @Test
+        void givenTwoUnsupportedServices_whenRoutesAreBuilt_thenWarnOncePerService() {
+            List<ILoggingEvent> warnings = warnings(() -> {
+                policy.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
+                policy.warnOnRouteBuild("another-mcp-service", null);
+                policy.warnOnRouteBuild("another-mcp-service", null);
+            });
+
+            assertEquals(2, warnings.size(), warnings.toString());
+            assertTrue(warnings.stream().anyMatch(event -> event.getFormattedMessage().contains("'none'")),
+                warnings.toString());
+        }
+
+    }
+
+}
