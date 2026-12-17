@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
+import org.zowe.apiml.gateway.mcp.McpAggregationController;
+import org.zowe.apiml.gateway.mcp.McpAggregationProperties;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.ProtectedResourceMetadata;
 import org.zowe.apiml.mcp.McpServiceMetadata;
@@ -33,7 +35,9 @@ import java.util.Optional;
 
 /**
  * Serves RFC 9728 OAuth 2.0 Protected Resource Metadata of MCP-enabled services
- * using the path-insertion form {@code /.well-known/oauth-protected-resource/{serviceId}/**}.
+ * using the path-insertion form {@code /.well-known/oauth-protected-resource/{serviceId}/**}
+ * and of the aggregated MCP endpoint of the Gateway ({@code /gateway/api/v1/mcp}) while
+ * {@code apiml.mcp.aggregation.enabled} is on.
  */
 @RestController
 @RequiredArgsConstructor
@@ -42,8 +46,14 @@ public class ProtectedResourceMetadataController {
 
     public static final String ISSUER_NOT_CONFIGURED_KEY = "org.zowe.apiml.gateway.mcp.issuerNotConfigured";
 
+    /**
+     * Human-readable name of the resource of the aggregated MCP endpoint.
+     */
+    public static final String AGGREGATED_RESOURCE_NAME = "Zowe API Mediation Layer MCP";
+
     private final ReactiveDiscoveryClient discoveryClient;
     private final McpProperties mcpProperties;
+    private final McpAggregationProperties aggregationProperties;
     private final MessageService messageService;
 
     @GetMapping({
@@ -60,6 +70,10 @@ public class ProtectedResourceMetadataController {
             ? requestPath.substring(metadataPrefix.length())
             : "";
 
+        if (isAggregatedEndpoint(requestPath)) {
+            return Mono.just(metadata(serviceId, restOfPath, AGGREGATED_RESOURCE_NAME));
+        }
+
         return discoveryClient.getInstances(serviceId)
             .filter(McpServiceMetadata::isMcpEnabled)
             .next()
@@ -67,23 +81,32 @@ public class ProtectedResourceMetadataController {
             .defaultIfEmpty(notFound());
     }
 
+    private boolean isAggregatedEndpoint(String requestPath) {
+        return aggregationProperties.isEnabled()
+            && (McpProperties.PROTECTED_RESOURCE_METADATA_PATH + McpAggregationController.MCP_URL).equals(requestPath);
+    }
+
     private Mono<ResponseEntity<ProtectedResourceMetadata>> metadataResponse(
         ServiceInstance instance,
         String serviceId,
         String restOfPath
     ) {
+        return Mono.just(metadata(serviceId, restOfPath, resolveResourceName(instance, serviceId)));
+    }
+
+    private ResponseEntity<ProtectedResourceMetadata> metadata(String serviceId, String restOfPath, String resourceName) {
         if (!mcpProperties.isIssuerConfigured()) {
             log.warn(messageService.createMessage(ISSUER_NOT_CONFIGURED_KEY, serviceId).mapToLogMessage());
-            return Mono.just(notFound());
+            return notFound();
         }
 
         var metadata = new ProtectedResourceMetadata(
             mcpProperties.getResourceUrl(serviceId, restOfPath),
             List.of(mcpProperties.getIssuer()),
             List.of("header"),
-            resolveResourceName(instance, serviceId)
+            resourceName
         );
-        return Mono.just(ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(metadata));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(metadata);
     }
 
     private static String resolveResourceName(ServiceInstance instance, String serviceId) {

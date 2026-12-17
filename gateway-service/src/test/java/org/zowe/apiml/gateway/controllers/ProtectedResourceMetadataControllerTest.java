@@ -27,12 +27,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
+import org.zowe.apiml.gateway.mcp.McpAggregationController;
+import org.zowe.apiml.gateway.mcp.McpAggregationProperties;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.ProtectedResourceMetadata;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import reactor.core.publisher.Flux;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ProtectedResourceMetadataControllerTest {
@@ -80,8 +84,22 @@ class ProtectedResourceMetadataControllerTest {
     }
 
     private ProtectedResourceMetadataController controller(String issuer, String externalUrl) {
-        return new ProtectedResourceMetadataController(discoveryClient, new McpProperties(issuer, externalUrl), messageService);
+        return controller(issuer, externalUrl, McpAggregationProperties.defaults());
     }
+
+    private ProtectedResourceMetadataController controller(
+        String issuer, String externalUrl, McpAggregationProperties aggregationProperties
+    ) {
+        return new ProtectedResourceMetadataController(
+            discoveryClient, new McpProperties(issuer, externalUrl), aggregationProperties, messageService);
+    }
+
+    private static McpAggregationProperties aggregation(boolean enabled) {
+        return new McpAggregationProperties(enabled, Duration.ofMinutes(30), 1000, "__", Duration.ofSeconds(10));
+    }
+
+    private static final String AGGREGATED_METADATA_PATH =
+        "/.well-known/oauth-protected-resource" + McpAggregationController.MCP_URL;
 
     @Nested
     class WhenServiceIsMcpEnabled {
@@ -197,6 +215,59 @@ class ProtectedResourceMetadataControllerTest {
 
             assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
             assertNull(response.getBody());
+        }
+
+    }
+
+    @Nested
+    class WhenAggregationIsConfigured {
+
+        @Test
+        void givenAggregationEnabled_whenGetAggregatedMetadata_thenReturnExactDocument() {
+            ResponseEntity<ProtectedResourceMetadata> response = call(
+                controller(ISSUER, EXTERNAL_URL, aggregation(true)), AGGREGATED_METADATA_PATH);
+
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertEquals(MediaType.APPLICATION_JSON, response.getHeaders().getContentType());
+            ProtectedResourceMetadata body = response.getBody();
+            assertNotNull(body);
+            assertEquals(EXTERNAL_URL + McpAggregationController.MCP_URL, body.resource());
+            assertEquals(List.of(ISSUER), body.authorizationServers());
+            assertEquals(List.of("header"), body.bearerMethodsSupported());
+            assertEquals(ProtectedResourceMetadataController.AGGREGATED_RESOURCE_NAME, body.resourceName());
+            verifyNoInteractions(discoveryClient);
+        }
+
+        @Test
+        void givenAggregationDisabled_whenGetAggregatedMetadata_thenReturn404() {
+            when(discoveryClient.getInstances("gateway")).thenReturn(Flux.empty());
+
+            ResponseEntity<ProtectedResourceMetadata> response = call(
+                controller(ISSUER, EXTERNAL_URL, aggregation(false)), AGGREGATED_METADATA_PATH);
+
+            assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+            assertNull(response.getBody());
+        }
+
+        @Test
+        void givenAggregationEnabledAndIssuerNotConfigured_whenGetAggregatedMetadata_thenReturn404() {
+            ResponseEntity<ProtectedResourceMetadata> response = call(
+                controller("", EXTERNAL_URL, aggregation(true)), AGGREGATED_METADATA_PATH);
+
+            assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
+            assertNull(response.getBody());
+        }
+
+        @Test
+        void givenAggregationEnabled_whenGetMetadataOfASubPath_thenServiceDiscoveryIsUsed() {
+            when(discoveryClient.getInstances("gateway")).thenReturn(Flux.empty());
+            ProtectedResourceMetadataController metadataController =
+                controller(ISSUER, EXTERNAL_URL, aggregation(true));
+
+            ResponseEntity<ProtectedResourceMetadata> response = call(
+                metadataController, "/.well-known/oauth-protected-resource/gateway/api/v1/mcp/extra");
+
+            assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         }
 
     }
