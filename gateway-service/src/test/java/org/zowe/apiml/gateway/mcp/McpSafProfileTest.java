@@ -95,6 +95,67 @@ class McpSafProfileTest {
         assertTrue(McpSafProfile.name(PREFIX, "svc", Kind.RESOURCE, uri).isEmpty());
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "svc, file:///a/b.txt, APIML.MCP.SVC.RESOURCE.FILE____A_B_TXT",
+        "svc, zos://dataset/USER.JCL(MEMBER), APIML.MCP.SVC.RESOURCE.ZOS___DATASET_USER_JCL_MEMBER_",
+        "MCPService, file:///a/b.txt, APIML.MCP.MCPSERVICE.RESOURCE.FILE____A_B_TXT"
+    })
+    void givenResourceUri_whenNameBuilt_thenResourceSegmentAndMappedUriAreUsed(
+        String serviceId,
+        String uri,
+        String expected
+    ) {
+        assertEquals(Optional.of(expected), McpSafProfile.name(PREFIX, serviceId, Kind.RESOURCE, uri));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "svc, greeting, APIML.MCP.SVC.PROMPT.GREETING",
+        "MCPService, Admin-Prompt, APIML.MCP.MCPSERVICE.PROMPT.ADMIN-PROMPT",
+        "svc, prompt@1#2$3_4-5, APIML.MCP.SVC.PROMPT.PROMPT@1#2$3_4-5",
+        "svc, greet with spaces, APIML.MCP.SVC.PROMPT.GREET_WITH_SPACES"
+    })
+    void givenPromptName_whenNameBuilt_thenPromptSegmentAndMappedNameAreUsed(
+        String serviceId,
+        String prompt,
+        String expected
+    ) {
+        assertEquals(Optional.of(expected), McpSafProfile.name(PREFIX, serviceId, Kind.PROMPT, prompt));
+    }
+
+    @Test
+    void givenUnicodeResourceUri_whenNameBuilt_thenNonAsciiCharactersAreMapped() {
+        assertEquals(Optional.of("APIML.MCP.SVC.RESOURCE.ZOS___DATASET__N_CODE"),
+            McpSafProfile.name(PREFIX, "svc", Kind.RESOURCE, "zos://dataset/\u00dcn\u00efcode"));
+    }
+
+    @Test
+    void givenUnicodePromptName_whenNameBuilt_thenNonAsciiCharactersAreMapped() {
+        assertEquals(Optional.of("APIML.MCP.SVC.PROMPT.P__LI___LU_OU_K_"),
+            McpSafProfile.name(PREFIX, "svc", Kind.PROMPT, "P\u0159\u00edli\u0161 \u017elu\u0165ou\u010dk\u00fd"));
+    }
+
+    @Test
+    void givenResourceProfileAtMaximumLength_whenNameBuilt_thenItIsAcceptedAndLongerIsDenied() {
+        assertEquals(Optional.of("APIML.MCP.SVC.RESOURCE." + "A".repeat(223)),
+            McpSafProfile.name(PREFIX, "svc", Kind.RESOURCE, "a".repeat(223)));
+        assertTrue(McpSafProfile.name(PREFIX, "svc", Kind.RESOURCE, "a".repeat(224)).isEmpty());
+    }
+
+    @Test
+    void givenPromptProfileAtMaximumLength_whenNameBuilt_thenItIsAcceptedAndLongerIsDenied() {
+        assertEquals(Optional.of("APIML.MCP.SVC.PROMPT." + "A".repeat(225)),
+            McpSafProfile.name(PREFIX, "svc", Kind.PROMPT, "a".repeat(225)));
+        assertTrue(McpSafProfile.name(PREFIX, "svc", Kind.PROMPT, "a".repeat(226)).isEmpty());
+    }
+
+    @Test
+    void givenLongResourceUri_whenNameBuilt_thenItIsDenied() {
+        assertTrue(McpSafProfile.name(PREFIX, "svc", Kind.RESOURCE,
+            "zos://dataset/" + "A".repeat(240) + "/member").isEmpty());
+    }
+
     @Test
     void givenMissingTargetParts_whenNameBuilt_thenItIsDenied() {
         assertTrue(McpSafProfile.name(PREFIX, "svc", Kind.TOOL, null).isEmpty());

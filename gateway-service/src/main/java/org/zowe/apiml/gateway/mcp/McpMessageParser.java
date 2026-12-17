@@ -36,11 +36,53 @@ public class McpMessageParser {
      */
     public static final String METHOD_TOOLS_LIST = "tools/list";
 
+    /**
+     * Method listing the resources of an MCP server, whose response is filtered by
+     * {@code params.uri} of its entries.
+     */
+    public static final String METHOD_RESOURCES_LIST = "resources/list";
+
+    /**
+     * Method reading a resource; the resource is authorized in {@code params.uri}.
+     */
+    public static final String METHOD_RESOURCES_READ = "resources/read";
+
+    /**
+     * Method subscribing to the updates of a resource; the resource is authorized in
+     * {@code params.uri}.
+     */
+    public static final String METHOD_RESOURCES_SUBSCRIBE = "resources/subscribe";
+
+    /**
+     * Method listing the prompts of an MCP server, whose response is filtered by
+     * {@code name} of its entries.
+     */
+    public static final String METHOD_PROMPTS_LIST = "prompts/list";
+
+    /**
+     * Method getting a prompt; the prompt is authorized in {@code params.name}.
+     */
+    public static final String METHOD_PROMPTS_GET = "prompts/get";
+
+    /**
+     * Method completing an argument of a prompt or a resource; only a prompt reference
+     * ({@value #REF_TYPE_PROMPT}) is authorized, in {@code params.ref.name}.
+     */
+    public static final String METHOD_COMPLETION_COMPLETE = "completion/complete";
+
+    /**
+     * Value of {@code params.ref.type} of a prompt reference of {@code completion/complete}.
+     */
+    public static final String REF_TYPE_PROMPT = "ref/prompt";
+
     private static final String FIELD_JSONRPC = McpJsonRpc.FIELD_JSONRPC;
     private static final String FIELD_METHOD = McpJsonRpc.FIELD_METHOD;
     private static final String FIELD_ID = McpJsonRpc.FIELD_ID;
     private static final String FIELD_PARAMS = "params";
     private static final String FIELD_NAME = "name";
+    private static final String FIELD_URI = "uri";
+    private static final String FIELD_REF = "ref";
+    private static final String FIELD_TYPE = "type";
     private static final String FIELD_CURSOR = "cursor";
     private static final String FIELD_RESULT = McpJsonRpc.FIELD_RESULT;
     private static final String FIELD_ERROR = McpJsonRpc.FIELD_ERROR;
@@ -89,14 +131,14 @@ public class McpMessageParser {
             if (idNode == null) {
                 return Result.parsed(new McpMessage(
                     McpMessage.Kind.NOTIFICATION, method, null, toolName(method, root), null, null,
-                    cursor(method, root)));
+                    cursor(method, root), target(method, root)));
             }
             if (!isScalarId(idNode)) {
                 return Result.rejected(Error.INVALID_REQUEST);
             }
             return Result.parsed(new McpMessage(
                 McpMessage.Kind.REQUEST, method, idNode.toString(), toolName(method, root), null, null,
-                cursor(method, root)));
+                cursor(method, root), target(method, root)));
         }
 
         if (root.has(FIELD_RESULT) || root.has(FIELD_ERROR)) {
@@ -119,30 +161,76 @@ public class McpMessageParser {
         if (!METHOD_TOOLS_CALL.equals(method)) {
             return null;
         }
-        JsonNode params = root.get(FIELD_PARAMS);
-        if ((params == null) || !params.isObject()) {
-            return null;
-        }
-        JsonNode name = params.get(FIELD_NAME);
-        if ((name == null) || !name.isTextual() || StringUtils.isBlank(name.asText())) {
-            return null;
-        }
-        return name.asText();
+        return paramsText(root, FIELD_NAME);
     }
 
     private static String cursor(String method, JsonNode root) {
         if (!METHOD_TOOLS_LIST.equals(method)) {
             return null;
         }
+        return paramsText(root, FIELD_CURSOR);
+    }
+
+    /**
+     * Resolves the target the request is authorized against.
+     *
+     * @param method method of the message
+     * @param root   root of the JSON-RPC message
+     * @return target of a method the Gateway authorizes (the name is {@code null} when the
+     *     request carries no usable name, which denies it); {@code null} for a method the Gateway
+     *     does not authorize
+     */
+    private static McpTarget target(String method, JsonNode root) {
+        if (METHOD_TOOLS_CALL.equals(method)) {
+            return new McpTarget(McpSafProfile.Kind.TOOL, toolName(method, root));
+        }
+        if (METHOD_RESOURCES_READ.equals(method) || METHOD_RESOURCES_SUBSCRIBE.equals(method)) {
+            return new McpTarget(McpSafProfile.Kind.RESOURCE, paramsText(root, FIELD_URI));
+        }
+        if (METHOD_PROMPTS_GET.equals(method)) {
+            return new McpTarget(McpSafProfile.Kind.PROMPT, paramsText(root, FIELD_NAME));
+        }
+        if (METHOD_COMPLETION_COMPLETE.equals(method)) {
+            return promptReferenceTarget(root);
+        }
+        return null;
+    }
+
+    /**
+     * @return target of a {@code completion/complete} of a prompt reference, {@code null} when
+     *     the request references a resource (which the Gateway does not authorize)
+     */
+    private static McpTarget promptReferenceTarget(JsonNode root) {
+        JsonNode params = params(root);
+        if (params == null) {
+            return null;
+        }
+        JsonNode ref = params.get(FIELD_REF);
+        if ((ref == null) || !ref.isObject()) {
+            return null;
+        }
+        JsonNode type = ref.get(FIELD_TYPE);
+        if ((type == null) || !type.isTextual() || !REF_TYPE_PROMPT.equals(type.asText())) {
+            return null;
+        }
+        return new McpTarget(McpSafProfile.Kind.PROMPT, text(ref.get(FIELD_NAME)));
+    }
+
+    private static String paramsText(JsonNode root, String field) {
+        JsonNode params = params(root);
+        return (params == null) ? null : text(params.get(field));
+    }
+
+    private static JsonNode params(JsonNode root) {
         JsonNode params = root.get(FIELD_PARAMS);
-        if ((params == null) || !params.isObject()) {
+        return ((params != null) && params.isObject()) ? params : null;
+    }
+
+    private static String text(JsonNode node) {
+        if ((node == null) || !node.isTextual() || StringUtils.isBlank(node.asText())) {
             return null;
         }
-        JsonNode cursor = params.get(FIELD_CURSOR);
-        if ((cursor == null) || !cursor.isTextual() || StringUtils.isBlank(cursor.asText())) {
-            return null;
-        }
-        return cursor.asText();
+        return node.asText();
     }
 
     /**

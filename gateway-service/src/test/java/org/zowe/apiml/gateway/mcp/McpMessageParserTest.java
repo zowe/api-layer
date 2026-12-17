@@ -171,6 +171,158 @@ class McpMessageParserTest {
     }
 
     @Nested
+    class AuthorizationTargets {
+
+        private McpMessage messageOf(String body) {
+            McpMessageParser.Result result = parser.parse(body);
+            assertTrue(result.isValid(), "the test body must be a valid MCP message: " + body);
+            return result.message();
+        }
+
+        @Test
+        void givenToolsCallRequest_whenParse_thenTheToolIsTheTarget() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"weather\"}}").target();
+
+            assertEquals(McpSafProfile.Kind.TOOL, target.kind());
+            assertEquals("weather", target.name());
+        }
+
+        @Test
+        void givenToolsCallWithoutName_whenParse_thenTheToolTargetHasNoName() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
+                + "\"params\":{}}").target();
+
+            assertEquals(McpSafProfile.Kind.TOOL, target.kind());
+            assertNull(target.name());
+        }
+
+        @Test
+        void givenResourcesReadRequest_whenParse_thenTheUriIsTheResourceTarget() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"zos://dataset/USER.JCL(MEMBER)\"}}").target();
+
+            assertEquals(McpSafProfile.Kind.RESOURCE, target.kind());
+            assertEquals("zos://dataset/USER.JCL(MEMBER)", target.name());
+        }
+
+        @Test
+        void givenResourcesSubscribeRequest_whenParse_thenTheUriIsTheResourceTarget() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"resources/subscribe\","
+                + "\"params\":{\"uri\":\"file:///a/b.txt\"}}").target();
+
+            assertEquals(McpSafProfile.Kind.RESOURCE, target.kind());
+            assertEquals("file:///a/b.txt", target.name());
+        }
+
+        @Test
+        void givenResourcesReadWithoutUsableUri_whenParse_thenTheResourceTargetHasNoName() {
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\",\"params\":{}}")
+                .target().name());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"  \"}}").target().name());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":5}}").target().name());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/subscribe\"}")
+                .target().name());
+        }
+
+        @Test
+        void givenPromptsGetRequest_whenParse_thenTheNameIsThePromptTarget() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"prompts/get\","
+                + "\"params\":{\"name\":\"greeting\",\"arguments\":{\"who\":\"Prague\"}}}").target();
+
+            assertEquals(McpSafProfile.Kind.PROMPT, target.kind());
+            assertEquals("greeting", target.name());
+        }
+
+        @Test
+        void givenPromptsGetWithoutUsableName_whenParse_thenThePromptTargetHasNoName() {
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"prompts/get\",\"params\":{}}")
+                .target().name());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"prompts/get\","
+                + "\"params\":{\"name\":\"\"}}").target().name());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"prompts/get\","
+                + "\"params\":{\"name\":false}}").target().name());
+        }
+
+        @Test
+        void givenCompletionOfAPromptReference_whenParse_thenTheReferenceNameIsThePromptTarget() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\","
+                + "\"params\":{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},"
+                + "\"argument\":{\"name\":\"who\",\"value\":\"x\"}}}").target();
+
+            assertEquals(McpSafProfile.Kind.PROMPT, target.kind());
+            assertEquals("greeting", target.name());
+        }
+
+        @Test
+        void givenCompletionOfAPromptReferenceWithoutName_whenParse_thenThePromptTargetHasNoName() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\","
+                + "\"params\":{\"ref\":{\"type\":\"ref/prompt\"}}}").target();
+
+            assertEquals(McpSafProfile.Kind.PROMPT, target.kind());
+            assertNull(target.name());
+        }
+
+        @Test
+        void givenCompletionOfAResourceReference_whenParse_thenThereIsNoTarget() {
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\","
+                + "\"params\":{\"ref\":{\"type\":\"ref/resource\",\"uri\":\"file:///a/b.txt\"}}}").target());
+        }
+
+        @Test
+        void givenMalformedCompletionReference_whenParse_thenThereIsNoTarget() {
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\"}").target());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\","
+                + "\"params\":{}}").target());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\","
+                + "\"params\":{\"ref\":\"ref/prompt\"}}").target());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\","
+                + "\"params\":{\"ref\":{\"type\":\"ref/other\",\"name\":\"greeting\"}}}").target());
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"completion/complete\","
+                + "\"params\":{\"ref\":{\"name\":\"greeting\"}}}").target());
+        }
+
+        @Test
+        void givenNotificationOfAnAuthorizedMethod_whenParse_thenItCarriesItsTarget() {
+            McpTarget target = messageOf("{\"jsonrpc\":\"2.0\",\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"file:///a/b.txt\"}}").target();
+
+            assertEquals(McpSafProfile.Kind.RESOURCE, target.kind());
+            assertEquals("file:///a/b.txt", target.name());
+        }
+
+        @Test
+        void givenUncheckedMethods_whenParse_thenThereIsNoTarget() {
+            String[] methods = {"initialize", "ping", "tools/list", "resources/list",
+                "resources/unsubscribe", "resources/templates/list", "prompts/list", "logging/setLevel",
+                "tasks/get", "tasks/list", "tasks/result", "tasks/cancel"};
+            for (String method : methods) {
+                McpMessage message = messageOf("{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"" + method + "\","
+                    + "\"params\":{\"uri\":\"file:///a/b.txt\",\"name\":\"greeting\"}}");
+                assertNull(message.target(), method);
+            }
+        }
+
+        @Test
+        void givenMessageWithTarget_whenWithDelivery_thenTargetIsKept() {
+            McpMessage message = messageOf("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"resources/read\","
+                + "\"params\":{\"uri\":\"file:///a/b.txt\"}}").withDelivery("session-1", "2025-11-25");
+
+            assertEquals("file:///a/b.txt", message.target().name());
+            assertEquals(McpSafProfile.Kind.RESOURCE, message.target().kind());
+        }
+
+        @Test
+        void givenResponseMessage_whenParse_thenThereIsNoTarget() {
+            assertNull(messageOf("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"uri\":\"file:///a/b.txt\"}}")
+                .target());
+        }
+
+    }
+
+    @Nested
     class ParseErrors {
 
         @Test
