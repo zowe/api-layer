@@ -52,6 +52,9 @@ class McpToolRegistryTest {
         assertNotNull(weather.lastSeen());
         assertEquals(64, weather.inputSchemaHash().length());
         assertTrue(weather.inputSchemaHash().matches("[0-9a-f]{64}"));
+        assertNotNull(weather.inputSchema());
+        assertEquals("object", weather.inputSchema().get("type").asText());
+        assertEquals("string", weather.inputSchema().at("/properties/city/type").asText());
     }
 
     @Test
@@ -62,6 +65,16 @@ class McpToolRegistryTest {
         McpTool tool = registry.getTools("service1").get("ping");
         assertNull(tool.title());
         assertNull(tool.description());
+    }
+
+    @Test
+    void givenToolWithoutInputSchema_whenRecorded_thenSchemaIsNullAndHashIsOfNull() {
+        registry.record("service1", null, result(
+            "{\"tools\":[{\"name\":\"ping\"}]}"));
+
+        McpTool tool = registry.getTools("service1").get("ping");
+        assertNull(tool.inputSchema());
+        assertEquals(64, tool.inputSchemaHash().length());
     }
 
     @Test
@@ -90,12 +103,14 @@ class McpToolRegistryTest {
             "{\"tools\":[{\"name\":\"old-tool\",\"inputSchema\":{\"type\":\"object\"}}]}"));
 
         registry.record("service1", null, result(
-            "{\"tools\":[{\"name\":\"new-tool\",\"inputSchema\":{\"type\":\"object\"}}]}"));
+            "{\"tools\":[{\"name\":\"new-tool\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"number\"}}}}]}"));
 
         Map<String, McpTool> tools = registry.getTools("service1");
         assertEquals(1, tools.size());
         assertTrue(tools.containsKey("new-tool"));
         assertFalse(tools.containsKey("old-tool"));
+        assertEquals("number", tools.get("new-tool").inputSchema().at("/properties/x/type").asText());
+        assertEquals(64, tools.get("new-tool").inputSchemaHash().length());
     }
 
     @Test
@@ -108,6 +123,8 @@ class McpToolRegistryTest {
 
         Map<String, McpTool> tools = registry.getTools("service1");
         assertEquals(tools.get("one").inputSchemaHash(), tools.get("two").inputSchemaHash());
+        assertEquals("string", tools.get("two").inputSchema().at("/properties/a/type").asText());
+        assertEquals("object", tools.get("two").inputSchema().get("type").asText());
     }
 
     @Test
