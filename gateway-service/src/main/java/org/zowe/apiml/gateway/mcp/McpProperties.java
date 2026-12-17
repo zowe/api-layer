@@ -85,6 +85,14 @@ public class McpProperties {
         return normalizeBaseUrl() + PROTECTED_RESOURCE_METADATA_PATH + normalizePath(requestPath);
     }
 
+    /**
+     * @return external URL of the Gateway without a trailing slash, the base of every loopback
+     *     call of the aggregated MCP endpoint
+     */
+    public String getBaseUrl() {
+        return normalizeBaseUrl();
+    }
+
     private String normalizeBaseUrl() {
         String baseUrl = StringUtils.defaultString(externalUrl).trim();
         while (baseUrl.endsWith("/")) {
