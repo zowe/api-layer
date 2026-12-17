@@ -109,7 +109,8 @@ class SchemeControllerTest {
                     .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
                 .andExpect(status().is(SC_OK))
                 .andExpect(jsonPath("$.cookieName", is(ZosmfService.TokenType.JWT.getCookieName())))
-                .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test
@@ -120,6 +121,18 @@ class SchemeControllerTest {
                     .requestAttr(AUTH_SOURCE_ATTR, authSource))
                 .andExpect(status().is(SC_OK))
                 .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
+        }
+
+        @Test
+        void whenRequestZoweJwtTokenWithMappedUser_thenUserIdIsReturned() throws Exception {
+            when(authSourceService.getJWT(authSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, authSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test
@@ -229,7 +242,8 @@ class SchemeControllerTest {
                     .content(ticketBody.toString())
                     .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
                 .andExpect(status().is(SC_OK))
-                .andExpect(jsonPath("$.token", is(SAFIDT)));
+                .andExpect(jsonPath("$.token", is(SAFIDT)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test
