@@ -384,7 +384,12 @@ jobs:
 
     CITestsModulithHA:
         needs: [ResolveImageRefs, PublishJibContainers]
-        container: ubuntu:latest
+        # The fixed hostname lets ModulithHaRegistrationTest register its virtual service as
+        # testrunner, which is in the allowedDomains list of config/docker/apiml.yml. Without it the
+        # service registers with the container IP and the Discovery service rejects it (ZWEAM604W).
+        container:
+            image: ubuntu:latest
+            options: "--hostname testrunner"
         runs-on: ubuntu-latest
         timeout-minutes: 15
         strategy:
@@ -488,6 +493,7 @@ jobs:
                 if: ${{ 'normal' == matrix.type }}
                 run: >
                     ./gradlew runHATests -Denvironment.config=-docker-modulith-ha -Denvironment.gwCount=3
+                    -Dtest.hostname=testrunner
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
