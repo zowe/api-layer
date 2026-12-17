@@ -9,7 +9,7 @@
  */
 
 import { ofType } from 'redux-observable';
-import { of, throwError, Observable } from 'rxjs';
+import { of, throwError, Observable, Subject } from 'rxjs';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { TestScheduler } from 'rxjs/testing';
 // eslint-disable-next-line import/no-extraneous-dependencies
@@ -192,30 +192,30 @@ test('it when retries then no response', () => {
     ts.flush();
 });
 
-test('it should keep only one poller when the request action is dispatched again', () => {
-    // Regression: the epic used mergeMap, so every FETCH_TILES_REQUEST started another 30s
-    // poller and only FETCH_TILES_STOP tore one down. Navigating dashboard -> detail -> dashboard
-    // left pollers running for the life of the tab, multiplying the load on the gateway.
-    // With switchMap a new request supersedes the previous poller, so one tick stays one fetch.
-    const values = {
-        a: fetchTilesStart(''),
-        c: fetchTilesStop(),
-    };
-
+test('it should leave only one poller running when a later request supersedes an earlier one', () => {
+    // Regression: the epic used mergeMap, so every FETCH_TILES_REQUEST added a poller that only a
+    // FETCH_TILES_STOP could tear down - and no component dispatched one on unmount. Navigating
+    // dashboard -> detail -> dashboard therefore left pollers running side by side for the life of
+    // the tab, multiplying the requests against the gateway.
+    //
+    // Marbles are too coarse for this: the two requests have to be further apart than the 300ms
+    // debounce, or they collapse into one and the operator never comes into it, and the pollers
+    // need time to tick. The actions are scheduled on the virtual clock instead.
     const ts = createTestScheduler(deepEquals);
-    const dependencies = {
-        ajax: jest.fn(() => of(ajaxResponse)),
-        scheduler: ts,
-    };
+    ts.maxFrames = 200000; // the default stops the virtual clock at 750ms, before a poller can tick
+    const dependencies = { ajax: jest.fn(() => of(ajaxResponse)), scheduler: ts };
+    const actions = new Subject();
 
-    // Two requests 1ms apart (inside the 300ms debounce window the epic applies), then stop.
-    const source = new ActionsObservable(ts.createColdObservable('ac|', values));
-    const actual = fetchTilesPollingEpic(source, null, dependencies);
-    actual.subscribe({ next: () => {} });
+    ts.schedule(() => actions.next(fetchTilesStart('')), 0);
+    ts.schedule(() => actions.next(fetchTilesStart('')), 4000);
+    ts.schedule(() => actions.next(fetchTilesStop()), 70000);
+
+    fetchTilesPollingEpic(new ActionsObservable(actions), null, dependencies).subscribe({ next: () => {} });
     ts.flush();
 
-    // mergeMap would have left a second poller alive and kept fetching after the stop action.
-    expect(dependencies.ajax).toHaveBeenCalledTimes(1);
+    // One poller over this window fetches 19 times. With mergeMap the first one keeps ticking
+    // beside the second and the count rises to 35, which is the leak this test is here to catch.
+    expect(dependencies.ajax.mock.calls.length).toBe(19);
 });
 
 test('it should not crash when the catalog is empty and no payload was given', () => {
