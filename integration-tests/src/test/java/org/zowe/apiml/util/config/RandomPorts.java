@@ -19,14 +19,12 @@ import static org.zowe.apiml.util.config.RandomPort.available;
 
 public class RandomPorts {
     public static List<Integer> generateUniquePorts(int size) {
-        // Populate the array with random ports
-
-        Integer[] result = new Integer[size];
-        //     While the
-        while (portsNotSatisfied(result)) {
+        // Generate candidates first so the satisfaction check never sees unset (null) ports
+        Integer[] result;
+        do {
             result = new Integer[size];
             generateCandidates(result);
-        }
+        } while (portsNotSatisfied(result));
 
         return Arrays.asList(result);
     }
