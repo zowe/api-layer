@@ -623,3 +623,20 @@ assert_catalog_settings() {
     capture_mapping_arguments
     assert_mapping_argument apiml.mcp.maxResponseBodySize 10485760
 }
+
+@test "apiml-start: MCP authorization mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_authorization_enabled=true
+    assert_mapping_argument apiml.mcp.authorization.enabled true
+}
+
+@test "apiml-start: MCP authorization mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_authorization_enabled=true
+    assert_mapping_argument apiml.mcp.authorization.enabled true
+}
+
+@test "apiml-start: MCP authorization mapping is disabled by default" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.authorization.enabled false
+}

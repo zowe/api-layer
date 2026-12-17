@@ -129,6 +129,13 @@ messages:
       reason: "The API Gateway only inspects MCP responses that fit into 'apiml.mcp.maxResponseBodySize' so that large responses do not exhaust its memory."
       action: "Increase 'apiml.mcp.maxResponseBodySize' if the tool listing of the service must be recorded by the Gateway."
 
+    - key: org.zowe.apiml.gateway.mcp.authorizationDenied
+      number: ZWEAG731
+      type: INFO
+      text: "MCP %s '%s' of service '%s' denied for user '%s' (agent id: '%s')."
+      reason: "The SAF provider did not allow the user READ access to the MCP target, or the z/OS user id or target of the request could not be established."
+      action: "Grant the user READ access to the SAF profile '<resourceNamePrefix>MCP.<SERVICEID>.<TARGET>' (by default 'APIML.MCP.<SERVICEID>.<TARGET>'), and verify that the configured SAF provider and the ZAAS user mapping provide the z/OS user id of the request."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

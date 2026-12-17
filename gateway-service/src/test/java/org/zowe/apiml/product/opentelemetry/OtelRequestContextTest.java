@@ -183,6 +183,12 @@ class OtelRequestContextTest {
     }
 
     @Test
+    void givenOtelContext_whenSetMcpAuthorizationDecision_thenStoreIt() {
+        OtelRequestContext.of(exchange).mcpAuthorizationDecision("denied");
+        assertEquals("denied", getValue("zowe.apiml.mcp.authorization.decision"));
+    }
+
+    @Test
     void givenOtelContext_whenSetDistributedUserId_thenStoreAsArray() {
         OtelRequestContext.of(exchange).distributedIds(Arrays.asList("userId1", "userId2"));
         List<String> value = getValue("user.distributed.id", AttributeKey::stringArrayKey);
