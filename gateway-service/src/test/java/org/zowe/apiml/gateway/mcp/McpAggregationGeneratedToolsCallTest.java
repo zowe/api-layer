@@ -576,6 +576,25 @@ class McpAggregationGeneratedToolsCallTest {
     }
 
     @Test
+    void givenDocumentFetchFailure_whenToolsCall_thenReturnInternalErrorAndNeverCallTheService() {
+        rest.respond(DOCUMENT, 500, "application/json", "{}");
+        publishService();
+        McpAggregationController controller = controller();
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> result = post(controller, sessionId,
+            call("25", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+
+        assertEquals(HttpStatus.OK, result.getStatus());
+        JsonNode response = json(result);
+        assertNull(response.get(McpJsonRpc.FIELD_RESULT));
+        assertEquals(McpJsonRpc.INTERNAL_ERROR_CODE, response.get(McpJsonRpc.FIELD_ERROR).path("code").asInt());
+        assertEquals(25, response.get(McpJsonRpc.FIELD_ID).asInt());
+        assertNoRestCalls();
+        assertEquals(1, warnCount());
+    }
+
+    @Test
     void givenCallWithArguments_whenToolsCall_thenTheArgumentsNeverAppearInTheLogs() {
         publishService();
         rest.respond("/persons/api/v1/persons/marker-argument-secret", 200, "application/json", "{\"ok\":true}");
