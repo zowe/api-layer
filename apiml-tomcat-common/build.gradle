@@ -1,13 +1,24 @@
 dependencies {
 
     api project(':common-service-core')
-    api libs.spring.boot.starter.web
+    api libs.spring.boot.starter.webmvc
     api libs.zowe.zos.utils
     implementation libs.netty.reactor.http
     implementation libs.apache.commons.lang3
+    implementation libs.spring.boot.jackson2
+
+    compileOnly libs.spring.boot.reactor.netty
 
     testImplementation libs.spring.boot.starter.test
 
     compileOnly libs.lombok
     annotationProcessor libs.lombok
+}
+
+tasks.named('processTestResources') {
+    dependsOn rootProject.tasks.named('generateCertificates')
+    from(rootProject.file('keystore/service')) {
+        include 'service.keystore.p12', 'service.truststore.p12'
+        into 'https-redirect'
+    }
 }

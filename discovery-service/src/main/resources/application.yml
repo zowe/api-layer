@@ -36,7 +36,7 @@ spring:
             hostname: ${apiml.service.hostname}
         gateway:
             mvc.enabled: false
-            enabled: false
+            server.webflux.enabled: false
     output:
         ansi:
             enabled: detect
@@ -142,6 +142,11 @@ logging:
 
 ---
 spring.config.activate.on-profile: debug
+
+apiml:
+    logging:
+        toFile:
+            enabled: true
 
 management:
     endpoints:

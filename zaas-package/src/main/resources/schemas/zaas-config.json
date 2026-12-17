@@ -201,6 +201,10 @@
                             "type": "object",
                             "description": "OIDC configuration.",
                             "properties": {
+                                "aud": {
+                                    "type": "string",
+                                    "description": "Required audience for accepted OIDC."
+                                },
                                 "enabled": {
                                     "type": "boolean",
                                     "description": "Enable authentication with OIDC token.",
@@ -269,6 +273,10 @@
                             "type": "integer",
                             "description": "Timeout for initialization of JWT in minutes.",
                             "default": 5
+                        },
+                        "jwtVerificationKeyAliases": {
+                            "type": "string",
+                            "description": "Comma-separated list of aliases (labels) of certificates in the keystore or key ring, which are used to verify JWT tokens in addition to the signing key. If not set, the certificates of all entries with a private key are used."
                         },
                         "personalAccessToken": {
                             "type": "object",
