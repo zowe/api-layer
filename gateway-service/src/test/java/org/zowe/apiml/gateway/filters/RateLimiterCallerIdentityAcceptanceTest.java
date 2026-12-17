@@ -45,7 +45,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
-import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 
@@ -114,34 +113,35 @@ class RateLimiterCallerIdentityAcceptanceTest {
      * What a request presents to the gateway.
      *
      * @param validatedUserId     user ID the deployment resolver validates the credentials to, {@code null} when it resolves none
+     * @param cookie              value of the authentication cookie, if any
      * @param authorizationHeader value of the {@code Authorization} header, if any
      * @param authentication      authentication a Spring Security filter put on the exchange, if any
      */
-    private record Caller(String validatedUserId, String authorizationHeader, Authentication authentication) {
+    private record Caller(String validatedUserId, String cookie, String authorizationHeader, Authentication authentication) {
     }
 
     private Caller cookieAuthentication(String userId, String token) {
-        return new Caller(userId, null, null);
+        return new Caller(userId, token, null, null);
     }
 
     private Caller basicAuthentication(String userId) {
         String credentials = Base64.getEncoder().encodeToString((userId + ":secret").getBytes(StandardCharsets.UTF_8));
-        return new Caller(null, "Basic " + credentials, null);
+        return new Caller(null, null, "Basic " + credentials, null);
     }
 
     private Caller patAuthentication(String userId, String token) {
-        return new Caller(userId, "Bearer " + token, null);
+        return new Caller(userId, null, "Bearer " + token, null);
     }
 
     private Caller certificateAuthentication(String mappedUserId) {
-        return new Caller(mappedUserId, null, certificate("CN=" + mappedUserId + ", OU=Security, O=Zowe, C=US"));
+        return new Caller(mappedUserId, null, null, certificate("CN=" + mappedUserId + ", OU=Security, O=Zowe, C=US"));
     }
 
     /**
      * A certificate the TLS handshake trusted but the deployment did not map to any user.
      */
     private Caller unmappedCertificateAuthentication(String commonName) {
-        return new Caller(null, null, certificate("CN=" + commonName + ", OU=Unmapped, O=Zowe, C=US"));
+        return new Caller(null, null, null, certificate("CN=" + commonName + ", OU=Unmapped, O=Zowe, C=US"));
     }
 
     private static Authentication certificate(String subject) {
@@ -209,7 +209,7 @@ class RateLimiterCallerIdentityAcceptanceTest {
     }
 
     private Result request(String serviceId, String clientIp, Caller caller) {
-        return request(serviceId, "/" + serviceId + "/api/v1/greeting", clientIp, caller, null);
+        return request(serviceId, "/" + serviceId + "/api/v1/greeting", clientIp, caller, (caller == null) ? null : caller.cookie());
     }
 
     private Result request(String clientIp) {
@@ -470,20 +470,15 @@ class RateLimiterCallerIdentityAcceptanceTest {
 
     private static final class ManualTimeMeter implements TimeMeter {
 
-        private long nanos;
-
         @Override
         public long currentTimeNanos() {
-            return nanos;
+            // time never moves, so no bucket refills while a test runs
+            return 0L;
         }
 
         @Override
         public boolean isWallClockBased() {
             return false;
-        }
-
-        private void advance(Duration duration) {
-            nanos += duration.toNanos();
         }
 
     }

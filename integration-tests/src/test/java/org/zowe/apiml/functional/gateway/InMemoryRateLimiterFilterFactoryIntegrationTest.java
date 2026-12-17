@@ -74,7 +74,10 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             throw new RuntimeException(e);
         }
         SslContext finalSslContext = sslContext;
-        HttpClient httpClient = HttpClient.create().secure(t -> t.sslContext(finalSslContext));
+        // A new connection for every request, so a dropped pooled connection cannot fail the next
+        // request with "Connection prematurely closed BEFORE response" (seen in CI). The test cannot
+        // be retried because a retry runs against the already consumed buckets.
+        HttpClient httpClient = HttpClient.newConnection().secure(t -> t.sslContext(finalSslContext));
 
         client =
             WebTestClient.bindToServer().clientConnector(new ReactorClientHttpConnector(httpClient))

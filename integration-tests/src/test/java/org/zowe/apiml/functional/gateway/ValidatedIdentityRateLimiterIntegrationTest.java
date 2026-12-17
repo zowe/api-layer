@@ -23,10 +23,12 @@ import org.zowe.apiml.util.config.SslContext;
 import org.zowe.apiml.util.http.HttpRequestUtils;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.Set;
 import java.util.function.Function;
 
 import static io.restassured.RestAssured.given;
+import static org.awaitility.Awaitility.await;
 import static org.apache.http.HttpStatus.SC_NO_CONTENT;
 import static org.apache.http.HttpStatus.SC_OK;
 import static org.apache.http.HttpStatus.SC_TOO_MANY_REQUESTS;
@@ -134,15 +136,18 @@ class ValidatedIdentityRateLimiterIntegrationTest {
     }
 
     @Test
-    void givenValidCookie_whenAllowanceIsExhausted_thenRenewedTokenAndOtherCredentialsOfTheUserAreRejectedAndOtherUserIsNot() throws InterruptedException {
+    void givenValidCookie_whenAllowanceIsExhausted_thenRenewedTokenAndOtherCredentialsOfTheUserAreRejectedAndOtherUserIsNot() {
         String token = gatewayToken(COOKIE_USER, SecurityUtils.PASSWORD);
 
         exhaust(i -> cookie(token));
         assertRejected(cookie(token), "cookie after the allowance is exhausted");
 
-        // a new login of the same user issues a new token (different issue time) but the same identity
-        Thread.sleep(1100);
-        String renewedToken = gatewayToken(COOKIE_USER, SecurityUtils.PASSWORD);
+        // a new login of the same user issues a new token (the issue time has a second granularity) but the same identity
+        String renewedToken = await("a new token issued by the second login of the same user")
+            .pollDelay(Duration.ofMillis(500))
+            .pollInterval(Duration.ofMillis(500))
+            .atMost(Duration.ofSeconds(10))
+            .until(() -> gatewayToken(COOKIE_USER, SecurityUtils.PASSWORD), renewed -> !renewed.equals(token));
         assertNotEquals(token, renewedToken, "The second login has to issue a new token");
         assertRejected(cookie(renewedToken), "renewed token");
         assertRejected(bearer(renewedToken), "renewed token as the Bearer header");

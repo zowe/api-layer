@@ -279,6 +279,20 @@ class KeyResolverTest {
     }
 
     @Test
+    void givenTrustedProxyPatternChanges_whenIsTrustedProxy_thenTheCurrentPatternApplies() {
+        ReflectionTestUtils.setField(keyResolver, "trustedProxies", "10\\.0\\.0\\..*");
+        assertTrue(keyResolver.isTrustedProxy("10.0.0.5"));
+        assertFalse(keyResolver.isTrustedProxy("192.168.0.5"));
+
+        ReflectionTestUtils.setField(keyResolver, "trustedProxies", "192\\.168\\..*");
+        assertFalse(keyResolver.isTrustedProxy("10.0.0.5"));
+        assertTrue(keyResolver.isTrustedProxy("192.168.0.5"));
+
+        ReflectionTestUtils.setField(keyResolver, "trustedProxies", "");
+        assertFalse(keyResolver.isTrustedProxy("192.168.0.5"));
+    }
+
+    @Test
     void givenUntrustedPeer_whenResolve_thenForgedForwardedAddressIsIgnored() {
         ReflectionTestUtils.setField(keyResolver, "trustedProxies", "10\\.0\\.0\\..*");
         ServerWebExchange exchange = MockServerWebExchange.from(

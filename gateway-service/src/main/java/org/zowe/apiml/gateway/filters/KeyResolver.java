@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Resolves the caller the rate limiter accounts a request to.
@@ -105,6 +106,12 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
      */
     @Value("${apiml.security.forwardHeader.trustedProxies:}")
     String trustedProxies = "";
+
+    /**
+     * Compiled {@link #trustedProxies}, compiled once instead of on every request and again only
+     * when the pattern changes.
+     */
+    private volatile Pattern trustedProxiesPattern;
 
     private final CallerIdentityResolver callerIdentityResolver;
     private final AdditionalRegistrationGatewayRegistry additionalGateways;
@@ -295,8 +302,22 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
      * @return {@code true} when the address is a trusted proxy
      */
     boolean isTrustedProxy(String host) {
-        return (StringUtils.isNotBlank(trustedProxies) && host.matches(trustedProxies))
+        Pattern pattern = trustedProxiesPattern();
+        return ((pattern != null) && pattern.matcher(host).matches())
             || ((additionalGateways != null) && additionalGateways.getAdditionalGatewayIpAddressesReference().get().contains(host));
+    }
+
+    private Pattern trustedProxiesPattern() {
+        String regex = trustedProxies;
+        if (StringUtils.isBlank(regex)) {
+            return null;
+        }
+        Pattern pattern = trustedProxiesPattern;
+        if ((pattern == null) || !pattern.pattern().equals(regex)) {
+            pattern = Pattern.compile(regex);
+            trustedProxiesPattern = pattern;
+        }
+        return pattern;
     }
 
     /**

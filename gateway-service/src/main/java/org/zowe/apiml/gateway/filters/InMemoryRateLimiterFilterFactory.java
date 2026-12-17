@@ -15,6 +15,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.Getter;
 import lombok.Setter;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
+import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.cloud.gateway.filter.ratelimit.RateLimiter;
 import org.springframework.http.HttpStatus;
@@ -66,30 +67,40 @@ public class InMemoryRateLimiterFilterFactory extends AbstractGatewayFilterFacto
         if (hasServiceId(config)) {
             rateLimiter.configure(config.getServiceId(), config.getCapacity(), config.getTokens(), config.getRefillDuration());
         }
-        return (exchange, chain) -> {
-            String requestPath = getRequestPath(exchange);
-            if (requestPath == null) {
-                return chain.filter(exchange);
-            }
+        return (exchange, chain) -> filter(exchange, chain, config);
+    }
 
-            String serviceId = hasServiceId(config) ? config.getServiceId() : requestPath;
-            if (!hasServiceId(config)) {
-                // routes defined without the serviceId argument keep limiting the service identified by the gateway URL
-                rateLimiter.configure(serviceId, config.getCapacity(), config.getTokens(), config.getRefillDuration());
-            }
+    private Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain, Config config) {
+        String requestPath = getRequestPath(exchange);
+        if (requestPath == null) {
+            return chain.filter(exchange);
+        }
 
-            return keyResolver.resolve(exchange, serviceId)
-                .defaultIfEmpty(KeyResolver.UNKNOWN_CLIENT_KEY)
-                .map(resolvedKey -> ((resolvedKey == null) || resolvedKey.isBlank()) ? KeyResolver.UNKNOWN_CLIENT_KEY : resolvedKey)
-                .flatMap(key -> {
-                    Mono<RateLimiter.Response> decision = KeyResolver.isUnauthenticatedKey(key)
-                        ? rateLimiter.isAllowedAnonymous(serviceId, key)
-                        : rateLimiter.isAllowed(serviceId, key);
-                    return decision.flatMap(response ->
-                        response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, key)
-                    );
-                });
-        };
+        String serviceId = serviceIdOf(config, requestPath);
+        return keyResolver.resolve(exchange, serviceId)
+            .filter(resolvedKey -> !resolvedKey.isBlank())
+            .defaultIfEmpty(KeyResolver.UNKNOWN_CLIENT_KEY)
+            .flatMap(key -> isAllowed(serviceId, key)
+                .flatMap(response -> response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, key))
+            );
+    }
+
+    /**
+     * @return ID of the limited service. Routes defined without the serviceId argument keep
+     *         limiting the service identified by the gateway URL, configured on every request.
+     */
+    private String serviceIdOf(Config config, String requestPath) {
+        if (hasServiceId(config)) {
+            return config.getServiceId();
+        }
+        rateLimiter.configure(requestPath, config.getCapacity(), config.getTokens(), config.getRefillDuration());
+        return requestPath;
+    }
+
+    private Mono<RateLimiter.Response> isAllowed(String serviceId, String key) {
+        return KeyResolver.isUnauthenticatedKey(key)
+            ? rateLimiter.isAllowedAnonymous(serviceId, key)
+            : rateLimiter.isAllowed(serviceId, key);
     }
 
     private Mono<Void> reject(ServerWebExchange exchange, String serviceId, String callerId) {
