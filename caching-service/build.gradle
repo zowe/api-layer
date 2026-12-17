@@ -44,6 +44,9 @@ dependencies {
 }
 
 test {
+    // Clustered tests start a single node, so limit discovery to one second.
+    systemProperty 'jgroups.join_timeout', '1000'
+
     // ApimlSslKeyExchangeTest asserts on the text of OS/JVM network errors
     // ("Connection refused", "Address already in use"). Those strings come from the OS
     // strerror() via the process LC_MESSAGES locale, not from the JVM locale, so on a machine

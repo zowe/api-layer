@@ -331,7 +331,6 @@ logging:
         javax.net.ssl: ERROR
         org.apache: WARN #org.apache.catalina, org.apache.coyote, org.apache.tomcat
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
-        org.ehcache: WARN
         org.springframework: WARN
         org.springframework.beans: WARN
         org.springframework.boot.autoconfigure.web: WARN

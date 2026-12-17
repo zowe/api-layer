@@ -105,6 +105,11 @@ dependencies {
     testAnnotationProcessor libs.lombok
 }
 
+test {
+    // The clustered acceptance test starts a single node.
+    systemProperty 'jgroups.join_timeout', '1000'
+}
+
 bootJar {
     archiveFileName = "apiml.jar"
     manifest {

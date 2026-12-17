@@ -39,10 +39,6 @@ dependencies {
     implementation libs.spring.webmvc
     implementation libs.spring.webflux
 
-    implementation(libs.eh.cache) {
-        exclude group: "jakarta.xml.bind", module: "jakarta.xml.bind-api"
-    }
-
     implementation libs.bundles.jaxb
 
     implementation libs.guava

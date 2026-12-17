@@ -58,7 +58,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.product.constants.CoreService;
-import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.security.SecurityUtils;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.security.common.error.ServiceNotAccessibleException;
@@ -70,7 +69,10 @@ import org.zowe.apiml.security.common.util.JWTTestUtils;
 import org.zowe.apiml.security.common.util.JwtUtils;
 import org.zowe.apiml.util.CacheUtils;
 import org.zowe.apiml.util.EurekaUtils;
-import org.zowe.apiml.zaas.config.CacheConfig;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 
@@ -758,8 +760,24 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
     @Nested
     @ExtendWith(SpringExtension.class)
-    @ContextConfiguration(classes = { CacheConfig.class, AuthenticationService.class, AuthConfigurationProperties.class })
+    @ContextConfiguration(classes = { GivenCacheJWTTest.TestCacheConfig.class, AuthenticationService.class, AuthConfigurationProperties.class })
     class GivenCacheJWTTest {
+
+        @Configuration
+        @EnableCaching
+        static class TestCacheConfig {
+
+            @Bean
+            CacheManager cacheManager() {
+                return new ConcurrentMapCacheManager();
+            }
+
+            @Bean
+            CacheUtils cacheUtils() {
+                return new CacheUtils();
+            }
+
+        }
 
         @MockitoBean
         private JwtSecurity jwtSecurity;
@@ -770,17 +788,8 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         @MockitoBean
         private EurekaClient eurekaClient;
 
-        @MockitoBean
-        private GatewayClient gatewayClient;
-
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;
-
-        @MockitoBean
-        private org.zowe.apiml.cache.Storage storage;
-
-        @MockitoBean
-        private org.zowe.apiml.security.HttpsConfig httpsConfig;
 
         @Autowired
         private AuthenticationService authService;
