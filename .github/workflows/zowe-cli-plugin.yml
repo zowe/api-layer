@@ -52,7 +52,7 @@ jobs:
                       rm -f .npmrc
                     fi
 
-            - uses: zowe-actions/octorelease@66d058b34b5148fba14601b9f425d035ebc9c59f # v1
+            - uses: zowe-actions/octorelease@33fa20b8a4b021486a5dcfd7d95b6bdac790ef8e # v1
               with:
                 working-dir: zowe-cli-id-federation-plugin
               env:
