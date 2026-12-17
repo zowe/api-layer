@@ -18,6 +18,7 @@ import {
 } from '../../actions/catalog-tile-actions';
 import {clearService, selectService} from '../../actions/selected-service-actions';
 import { filterText, clear } from '../../actions/filter-actions';
+import { searchCatalog } from '../../actions/search-actions';
 import { createLoadingSelector, getFilteredServices } from '../../selectors/selectors';
 import { clearError, refreshedStaticApi } from '../../actions/refresh-static-apis-actions';
 import { selectEnabler, wizardToggleDisplay } from '../../actions/wizard-actions';
@@ -27,7 +28,10 @@ const loadingSelector = createLoadingSelector(['FETCH']);
 
 const mapStateToProps = (state) => ({
     searchCriteria: state.filtersReducer.text,
-    tiles: getFilteredServices(state.tilesReducer.tiles, state.filtersReducer.text),
+    // Read defensively: a store built without this slice - a test, or a session restored from a release that
+    // did not have it - must still render a dashboard.
+    tiles: getFilteredServices(state.tilesReducer.tiles, state.filtersReducer.text, state.searchReducer?.results),
+    searchResults: state.searchReducer?.results ?? [],
     fetchTilesError: state.tilesReducer.error,
     services: state.tilesReducer.services,
     isLoading: loadingSelector(state),
@@ -38,6 +42,7 @@ const mapStateToProps = (state) => ({
 });
 
 const mapDispatchToProps = {
+    searchCatalog,
     clearService,
     fetchTilesStart,
     fetchTilesSuccess,

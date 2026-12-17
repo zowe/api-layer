@@ -15,13 +15,14 @@ import { serviceMatches } from '../utils/service-search';
 export const createLoadingSelector = (actions) => (state) =>
     _(actions).some((action) => _.get(state.loadingReducer, action));
 
-function filterService(searchCriteria, service) {
+function filterService(searchCriteria, service, answeredByTheCatalog) {
     if (!searchCriteria || searchCriteria.length === 0) {
         return true;
     }
-    // Not the title alone: a service is looked for by the id it is registered under, by what its description
-    // says, and above all by the endpoints it offers, which is what someone hunting for an API knows.
-    return serviceMatches(searchCriteria, service);
+    // Not the title alone: a service is looked for by the id it is registered under and by what its description
+    // says. The endpoints are in the API documents, which the browser does not hold, so a service found by one of
+    // those is named by the Catalog and taken here on its word.
+    return serviceMatches(searchCriteria, service) || answeredByTheCatalog.has(service.serviceId);
 }
 
 function compareResult(searchCriteria, tile, filteredServices) {
@@ -41,17 +42,21 @@ function compareResult(searchCriteria, tile, filteredServices) {
  * @param searchCriteria
  * @returns services the filtered services that matches the criteria
  */
-export const getFilteredServices = (tiles, searchCriteria) => {
+export const getFilteredServices = (tiles, searchCriteria, searchResults) => {
     if (!tiles || tiles.length === 0) {
         return [];
     }
+
+    const answeredByTheCatalog = new Set((searchResults ?? []).map((result) => result.serviceId));
 
     const filteredTiles = JSON.parse(JSON.stringify(tiles));
 
     return filteredTiles
         .filter((tile) => tile?.title)
         .filter((tile) => {
-            const filteredServices = tile.services.filter((service) => filterService(searchCriteria, service));
+            const filteredServices = tile.services.filter((service) =>
+                filterService(searchCriteria, service, answeredByTheCatalog)
+            );
 
             if (filteredServices.length === 0) {
                 return false;

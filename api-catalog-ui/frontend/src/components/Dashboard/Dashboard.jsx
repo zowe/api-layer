@@ -28,6 +28,8 @@ import {useNavigate} from "react-router";
 function Dashboard({
                        tiles,
                        searchCriteria,
+                       searchCatalog,
+                       searchResults,
                        isLoading,
                        fetchTilesError,
                        fetchTilesStop,
@@ -150,6 +152,11 @@ function Dashboard({
                                                 <Tile
                                                     service={service}
                                                     searchCriteria={searchCriteria}
+                                                    matchingOperations={
+                                                        searchResults?.find(
+                                                            (result) => result.serviceId === service.serviceId
+                                                        )?.operations
+                                                    }
                                                     key={service.serviceId}
                                                     tile={tile}
                                                     selectService={selectService}

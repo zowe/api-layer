@@ -13,7 +13,7 @@ import ReportProblemIcon from '@material-ui/icons/ReportProblem';
 import HelpOutlineIcon from '@material-ui/icons/HelpOutline';
 import {useNavigate} from "react-router";
 
-function Tile({service, fetchNewService, searchCriteria}) {
+function Tile({service, fetchNewService, searchCriteria, matchingOperations}) {
     const navigate = useNavigate();
     const getTileStatus = (service) => {
         const unknownIcon = <>
@@ -71,6 +71,27 @@ function Tile({service, fetchNewService, searchCriteria}) {
                                 </Typography>
                             )}
                         </div>
+                        {/* Why this service is here. A search for a path or for what an operation does is
+                            answered by the Catalog, out of API documents the browser does not hold, so without
+                            this the tile of a service whose title has nothing to do with what was typed looks
+                            like a mistake. */}
+                        {matchingOperations?.length > 0 && (
+                            <div className="tile-matches" data-testid="tile-matches">
+                                {matchingOperations.map((operation) => (
+                                    <Typography
+                                        key={`${operation.method}#${operation.path}`}
+                                        variant="body2"
+                                        className="tile-match"
+                                    >
+                                        <span className="tile-match-method">{operation.method.toUpperCase()}</span>
+                                        <span className="tile-match-path">{operation.path}</span>
+                                        {operation.summary && (
+                                            <span className="tile-match-summary">{operation.summary}</span>
+                                        )}
+                                    </Typography>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 </CardContent>
             </CardActionArea>
