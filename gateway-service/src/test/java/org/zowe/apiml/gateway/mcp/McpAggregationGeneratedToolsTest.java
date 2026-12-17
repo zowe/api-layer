@@ -135,7 +135,8 @@ class McpAggregationGeneratedToolsTest {
         return new McpAggregationController(
             aggregationProperties, registry, new McpMessageProperties(1048576, ""),
             objectMapper, versionService, mcpProperties,
-            new McpAggregationBackends(discoveryClient), backendClient, tools);
+            new McpAggregationBackends(discoveryClient), backendClient, tools,
+            mock(McpOpenApiToolExecutor.class));
     }
 
     private void publishOpenApiService(String serviceId, String swaggerUrl, boolean optedIn) {

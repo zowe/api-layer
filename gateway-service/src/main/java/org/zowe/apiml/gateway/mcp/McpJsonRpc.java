@@ -10,6 +10,11 @@
 
 package org.zowe.apiml.gateway.mcp;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.NullNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpResponse;
@@ -123,6 +128,57 @@ public final class McpJsonRpc {
         String id = (rawId == null) ? "null" : rawId;
         return "{\"jsonrpc\":\"" + VERSION + "\",\"error\":{\"code\":" + code
             + ",\"message\":\"" + escape(message) + "\"},\"id\":" + id + "}";
+    }
+
+    /**
+     * Writes a JSON-RPC result response. The document never echoes anything from the request
+     * but the id, which must already be a JSON value produced by {@link McpMessageParser}
+     * (a string, a number or {@code null}).
+     *
+     * @param exchange     current exchange
+     * @param status       HTTP status of the response
+     * @param objectMapper mapper used to serialize the response
+     * @param rawId        JSON value of the request id, {@code null} to answer with {@code null}
+     * @param result       result of the request
+     * @return completion of the response
+     */
+    public static Mono<Void> writeResult(
+        ServerWebExchange exchange,
+        HttpStatus status,
+        ObjectMapper objectMapper,
+        String rawId,
+        ObjectNode result
+    ) {
+        ObjectNode document = objectMapper.createObjectNode();
+        document.put(FIELD_JSONRPC, VERSION);
+        document.set(FIELD_ID, idNode(objectMapper, rawId));
+        document.set(FIELD_RESULT, result);
+        byte[] body;
+        try {
+            body = objectMapper.writeValueAsBytes(document);
+        } catch (JsonProcessingException e) {
+            return writeEmpty(exchange, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(status);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+        return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
+    }
+
+    /**
+     * @param objectMapper mapper used to read the id
+     * @param rawId        JSON value of the request id, may be {@code null}
+     * @return the id as a JSON node, {@code null} when the request has no id
+     */
+    public static JsonNode idNode(ObjectMapper objectMapper, String rawId) {
+        if (rawId == null) {
+            return NullNode.getInstance();
+        }
+        try {
+            return objectMapper.readTree(rawId);
+        } catch (JsonProcessingException e) {
+            return NullNode.getInstance();
+        }
     }
 
     /**

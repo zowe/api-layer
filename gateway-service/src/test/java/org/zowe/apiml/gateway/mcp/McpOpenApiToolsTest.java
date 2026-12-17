@@ -29,6 +29,7 @@ import org.springframework.cloud.netflix.eureka.EurekaServiceInstance;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
+import org.zowe.apiml.gateway.mcp.McpOpenApiTools.ResolvedTool;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import reactor.core.publisher.Flux;
@@ -44,7 +45,9 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -101,6 +104,10 @@ class McpOpenApiToolsTest {
     }
 
     private McpOpenApiTools tools(boolean authorizationEnabled) {
+        return tools(authorizationEnabled, 1048576);
+    }
+
+    private McpOpenApiTools tools(boolean authorizationEnabled, int maxResponseBodySize) {
         return new McpOpenApiTools(
             discoveryClient,
             WebClient.builder().build(),
@@ -109,7 +116,7 @@ class McpOpenApiToolsTest {
             authorizer,
             new McpAuthorizationProperties(authorizationEnabled),
             new McpAggregationProperties(true, Duration.ofMinutes(30), 1000, "__", Duration.ofSeconds(5)),
-            new McpResponseProperties(1048576),
+            new McpResponseProperties(maxResponseBodySize),
             clock);
     }
 
@@ -335,6 +342,63 @@ class McpOpenApiToolsTest {
         List<JsonNode> tools = tools(false).list(USER).block();
 
         assertEquals(List.of("persons__getPersons", "persons__getPerson", "persons__get__persons__id__tags"), names(tools));
+    }
+
+    private static final String SMALL_DOCUMENT = "{\"openapi\":\"3.0.0\",\"info\":{\"title\":\"small\","
+        + "\"version\":\"1\"},\"paths\":{\"/items\":{\"get\":{\"operationId\":\"list\","
+        + "\"responses\":{\"200\":{\"description\":\"ok\"}}}}}}";
+
+    @Test
+    void givenDocumentOverTheResponseBodyLimit_whenList_thenItIsOmittedWithOneWarnAndOthersAreListed() {
+        server.respond("/big.json", 200, "application/json", fixture("openapi30.json"));
+        server.respond("/small.json", 200, "application/json", SMALL_DOCUMENT);
+        publish("big", server.url("/big.json"));
+        publish("small", server.url("/small.json"));
+
+        List<JsonNode> tools = tools(false, 600).list(USER).block();
+
+        assertEquals(List.of("small__list"), names(tools));
+        assertEquals(1, warnCount());
+    }
+
+    @Test
+    void givenOptedInService_whenFind_thenTheToolAndItsInstanceAreReturned() {
+        server.respond("/openapi.json", 200, "application/json", fixture("openapi30.json"));
+        publish("persons", server.url("/openapi.json"));
+
+        ResolvedTool found = tools(false).find("persons", "getPerson").block();
+
+        assertNotNull(found);
+        assertEquals("persons", found.tool().serviceId());
+        assertEquals("getPerson", found.tool().name());
+        assertEquals("GET", found.tool().operation().method());
+        assertEquals("/persons/{id}", found.tool().operation().path());
+        assertEquals("persons", found.instance().getServiceId().toLowerCase());
+    }
+
+    @Test
+    void givenUnknownToolOrServiceThatDidNotOptIn_whenFind_thenEmptyWithoutError() {
+        server.respond("/openapi.json", 200, "application/json", fixture("openapi30.json"));
+        publish("persons", server.url("/openapi.json"));
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".0." + EurekaMetadataDefinition.API_INFO_API_ID, API_ID);
+        metadata.put(EurekaMetadataDefinition.API_INFO + ".0."
+            + EurekaMetadataDefinition.API_INFO_SWAGGER_URL, server.url("/openapi.json"));
+        publish("ordinary", new DefaultServiceInstance("ordinary-1", "ordinary", "localhost", 8080, false, metadata));
+
+        assertTrue(tools(false).find("persons", "noSuchTool").blockOptional().isEmpty());
+        assertTrue(tools(false).find("unknown", "getPerson").blockOptional().isEmpty());
+        assertTrue(tools(false).find("ordinary", "getPerson").blockOptional().isEmpty());
+        assertEquals(List.of("/openapi.json"), server.requests());
+    }
+
+    @Test
+    void givenFetchFailure_whenFind_thenTheErrorIsPropagated() {
+        server.respond("/openapi.json", 500, "application/json", "{}");
+        publish("persons", server.url("/openapi.json"));
+
+        assertThrows(McpOpenApiTools.OpenApiFetchException.class,
+            () -> tools(false).find("persons", "getPerson").block());
     }
 
 }

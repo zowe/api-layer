@@ -14,7 +14,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,8 +25,6 @@ import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
-import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
@@ -83,8 +80,11 @@ import java.util.Set;
  *     <li>{@code tools/call} splits the tool name on the first separator, answers JSON-RPC
  *     error {@code -32602} for an unknown service or a malformed name and relays the answer of
  *     the backend (JSON or Server-Sent Events, streamed) with the status of the backend, so a
- *     {@code 403} and a {@code -32003} error are relayed as they are. A backend failure that
- *     produced no response is answered with JSON-RPC error {@code -32603}.</li>
+ *     {@code 403} and a {@code -32003} error are relayed as they are. A tool generated from
+ *     the OpenAPI document of a service that is not an MCP server is executed by
+ *     {@link McpOpenApiToolExecutor} (decision F9 of #5108); an unknown service or tool is
+ *     answered with {@code -32602}. A backend failure that produced no response is answered
+ *     with JSON-RPC error {@code -32603}.</li>
  *     <li>Backend calls go through the Gateway's own route (loopback to the external URL plus
  *     {@code apiml.mcp.path}) carrying the credential of the client, so the authentication
  *     scheme, allow-list, per-tool SAF authorization, list filtering, OTel attributes and audit
@@ -172,6 +172,7 @@ public class McpAggregationController {
     private static final String FIELD_SERVER_INFO = "serverInfo";
     private static final String FIELD_NAME = "name";
     private static final String FIELD_PARAMS = "params";
+    private static final String FIELD_ARGUMENTS = "arguments";
     private static final String FIELD_VERSION = "version";
     private static final String ALLOWED_METHODS_GET = "POST, DELETE";
 
@@ -185,6 +186,7 @@ public class McpAggregationController {
     private final McpAggregationBackends backends;
     private final McpAggregationBackendClient backendClient;
     private final McpOpenApiTools openApiTools;
+    private final McpOpenApiToolExecutor openApiToolExecutor;
 
     public McpAggregationController(
         McpAggregationProperties properties,
@@ -195,7 +197,8 @@ public class McpAggregationController {
         McpProperties mcpProperties,
         McpAggregationBackends backends,
         McpAggregationBackendClient backendClient,
-        McpOpenApiTools openApiTools
+        McpOpenApiTools openApiTools,
+        McpOpenApiToolExecutor openApiToolExecutor
     ) {
         this.properties = properties;
         this.sessions = sessions;
@@ -207,6 +210,7 @@ public class McpAggregationController {
         this.backends = backends;
         this.backendClient = backendClient;
         this.openApiTools = openApiTools;
+        this.openApiToolExecutor = openApiToolExecutor;
     }
 
     @PostMapping
@@ -372,7 +376,7 @@ public class McpAggregationController {
             return toolsList(exchange, session, message, principal);
         }
         if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
-            return toolsCall(exchange, session, message, bytes);
+            return toolsCall(exchange, session, message, bytes, principal);
         }
         return methodNotFound(exchange, message);
     }
@@ -429,7 +433,7 @@ public class McpAggregationController {
     }
 
     private Mono<Void> toolsCall(
-        ServerWebExchange exchange, McpAggregationSession session, McpMessage message, byte[] bytes
+        ServerWebExchange exchange, McpAggregationSession session, McpMessage message, byte[] bytes, String principal
     ) {
         String aggregatedName = message.toolName();
         if (StringUtils.isBlank(aggregatedName)) {
@@ -461,8 +465,7 @@ public class McpAggregationController {
             .flatMap(list -> {
                 McpAggregationBackend backend = findBackend(list, serviceId);
                 if (backend == null) {
-                    log.debug("Aggregated tools/call for an unknown MCP service: {}", serviceId);
-                    return invalidParams(exchange, message.rawId());
+                    return generatedToolCall(exchange, message, serviceId, toolName, root, principal);
                 }
                 byte[] rewritten = renameTool(root, toolName);
                 if (rewritten == null) {
@@ -476,6 +479,46 @@ public class McpAggregationController {
                         backendClient.callTool(exchange, backend, backendSessionId, credentials, rewritten));
             })
             .onErrorResume(error -> backendCallFailed(exchange, message, serviceId, error));
+    }
+
+    /**
+     * Executes a {@code tools/call} of a tool generated from the OpenAPI document of a REST
+     * service (decision F9 of #5108). A service that also runs an MCP server is always served by
+     * the backend MCP server, the generated tools are tried for the other services.
+     */
+    private Mono<Void> generatedToolCall(
+        ServerWebExchange exchange,
+        McpMessage message,
+        String serviceId,
+        String toolName,
+        ObjectNode request,
+        String principal
+    ) {
+        JsonNode params = request.get(FIELD_PARAMS);
+        if (!(params instanceof ObjectNode paramsObject)) {
+            return invalidParams(exchange, message.rawId());
+        }
+        JsonNode arguments = paramsObject.get(FIELD_ARGUMENTS);
+        return openApiTools.find(serviceId, toolName)
+            .map(Optional::of)
+            .defaultIfEmpty(Optional.empty())
+            .flatMap(found -> {
+                if (found.isEmpty()) {
+                    log.debug("Aggregated tools/call for an unknown MCP service or generated tool: {}", serviceId);
+                    return invalidParams(exchange, message.rawId());
+                }
+                OtelRequestContext.of(exchange).mcpTargetService(serviceId);
+                return openApiToolExecutor.call(exchange, message, found.get(), arguments, principal);
+            })
+            .onErrorResume(error -> {
+                log.warn("Cannot resolve a generated MCP tool of service '{}': {}", serviceId,
+                    error.getClass().getSimpleName());
+                if (exchange.getResponse().isCommitted()) {
+                    return Mono.error(error);
+                }
+                return McpJsonRpc.writeError(exchange, HttpStatus.OK,
+                    McpJsonRpc.INTERNAL_ERROR_CODE, McpJsonRpc.INTERNAL_ERROR_MESSAGE, message.rawId());
+            });
     }
 
     private Mono<Void> backendCallFailed(
@@ -580,32 +623,7 @@ public class McpAggregationController {
     }
 
     private Mono<Void> writeResult(ServerWebExchange exchange, HttpStatus status, String rawId, ObjectNode result) {
-        ObjectNode document = objectMapper.createObjectNode();
-        document.put(McpJsonRpc.FIELD_JSONRPC, McpJsonRpc.VERSION);
-        document.set(McpJsonRpc.FIELD_ID, idNode(rawId));
-        document.set(McpJsonRpc.FIELD_RESULT, result);
-        byte[] body;
-        try {
-            body = objectMapper.writeValueAsBytes(document);
-        } catch (JsonProcessingException e) {
-            log.debug("Cannot serialize an aggregated MCP response");
-            return McpJsonRpc.writeEmpty(exchange, HttpStatus.INTERNAL_SERVER_ERROR);
-        }
-        ServerHttpResponse response = exchange.getResponse();
-        response.setStatusCode(status);
-        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
-        return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
-    }
-
-    private JsonNode idNode(String rawId) {
-        if (rawId == null) {
-            return NullNode.getInstance();
-        }
-        try {
-            return objectMapper.readTree(rawId);
-        } catch (JsonProcessingException e) {
-            return NullNode.getInstance();
-        }
+        return McpJsonRpc.writeResult(exchange, status, objectMapper, rawId, result);
     }
 
     private String apiMlVersion() {

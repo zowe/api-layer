@@ -116,19 +116,25 @@ class McpAggregationFanOutTest {
     }
 
     private McpAggregationController controller(Duration backendTimeout) {
+        return controller(backendTimeout, new McpResponseProperties(1048576));
+    }
+
+    private McpAggregationController controller(Duration backendTimeout, McpResponseProperties responseProperties) {
         aggregationProperties = new McpAggregationProperties(
             true, Duration.ofMinutes(30), 1000, "__", backendTimeout);
         registry = new McpAggregationSessionRegistry(aggregationProperties, new MutableClock(Instant.now()));
         mcpProperties = new McpProperties("", loopback.url());
         backendClient = new McpAggregationBackendClient(
             WebClient.builder().build(), mcpProperties, aggregationProperties,
-            new McpResponseProperties(1048576), objectMapper);
+            responseProperties, objectMapper);
         McpOpenApiTools openApiTools = mock(McpOpenApiTools.class);
         when(openApiTools.list(anyString())).thenReturn(Mono.just(List.of()));
+        when(openApiTools.find(anyString(), anyString())).thenReturn(Mono.empty());
         return new McpAggregationController(
             aggregationProperties, registry, new McpMessageProperties(1048576, ""),
             objectMapper, versionService, mcpProperties,
-            new McpAggregationBackends(discoveryClient), backendClient, openApiTools);
+            new McpAggregationBackends(discoveryClient), backendClient, openApiTools,
+            mock(McpOpenApiToolExecutor.class));
     }
 
     private FakeMcpBackend.Endpoint backend(McpAggregationController controller, String serviceId, String path) {
@@ -287,6 +293,43 @@ class McpAggregationFanOutTest {
 
         assertEquals(List.of("svcb__fast"), toolNames(response));
         assertTrue(elapsed.toMillis() < 2000, "the slow backend must be timed out, elapsed " + elapsed.toMillis());
+    }
+
+    @Test
+    void givenEndlessCursor_whenToolsList_thenOmitTheBackendAfterMaxPagesAndKeepTheOthers() {
+        McpAggregationController controller = controller(Duration.ofSeconds(3));
+        backend(controller, "svca", "/svca/api/v1/mcp").endlessPages().toolPages(List.of(List.of("loop")));
+        backend(controller, "svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
+        String sessionId = initialize(controller);
+        ListAppender<ILoggingEvent> logs = captureControllerLogs();
+
+        JsonNode response = json(post(controller, sessionId, AUTHORIZATION, TOOLS_LIST));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(McpAggregationController.class);
+        logger.detachAppender(logs);
+        assertEquals(List.of("svcb__ok"), toolNames(response));
+        assertEquals(1, warnCount(logs));
+        long pages = loopback.requests("/svca/api/v1/mcp", "POST").stream()
+            .filter(request -> "tools/list".equals(request.json().path("method").asText()))
+            .count();
+        assertEquals(100, pages, "a backend whose cursor never ends must be given up after 100 pages");
+    }
+
+    @Test
+    void givenBackendToolListOverTheResponseBodyLimit_whenToolsList_thenOmitItKeepTheOthers() {
+        McpAggregationController controller = controller(Duration.ofSeconds(5), new McpResponseProperties(600));
+        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(
+            List.of("a"), List.of("b"), List.of("c"), List.of("d"), List.of("e"), List.of("f")));
+        backend(controller, "svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
+        String sessionId = initialize(controller);
+        ListAppender<ILoggingEvent> logs = captureControllerLogs();
+
+        JsonNode response = json(post(controller, sessionId, AUTHORIZATION, TOOLS_LIST));
+
+        Logger logger = (Logger) LoggerFactory.getLogger(McpAggregationController.class);
+        logger.detachAppender(logs);
+        assertEquals(List.of("svcb__ok"), toolNames(response));
+        assertEquals(1, warnCount(logs));
     }
 
     @Test

@@ -16,6 +16,8 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.GeneratedTool;
 import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.OpenApiDocumentException;
+import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.Operation;
+import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.Parameter;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -317,6 +319,82 @@ class McpOpenApiToolGeneratorTest {
     @Test
     void givenBlankServiceId_whenGenerating_thenNoToolIsGenerated() {
         assertTrue(generator.generate(" ", SEPARATOR, fixture("openapi30.json"), Set.of(GET)).isEmpty());
+    }
+
+    @Test
+    void givenOpenApiDocument_whenGenerated_thenTheOperationCarriesTheMethodPathAndParameters() {
+        List<GeneratedTool> tools = generator.generate(
+            SERVICE_ID, SEPARATOR, fixture("openapi-mapped.json"), Set.of(GET, POST));
+
+        Operation person = operation(tools, "getPersonV1");
+        assertEquals(GET, person.method());
+        assertEquals("/api/v1/persons/{id}", person.path());
+        assertFalse(person.hasBody());
+        assertEquals(List.of(
+            new Parameter("id", Operation.LOCATION_PATH, "string", true),
+            new Parameter("include", Operation.LOCATION_QUERY, "string", false),
+            new Parameter("X-Request-Id", Operation.LOCATION_HEADER, "string", true)
+        ), person.parameters());
+
+        Operation create = operation(tools, "createPerson");
+        assertEquals(POST, create.method());
+        assertEquals("/api/v1/persons", create.path());
+        assertTrue(create.hasBody());
+        assertEquals(List.of(new Parameter("body", Operation.LOCATION_BODY, "object", true)),
+            create.parameters());
+
+        Operation quota = operation(tools, "getQuota");
+        assertEquals(List.of(new Parameter("day", Operation.LOCATION_PATH, "integer", true)),
+            quota.parameters());
+    }
+
+    @Test
+    void givenDocumentWithBasePathInServers_whenGenerated_thenTheBasePathIsPartOfTheOperationPath() {
+        ObjectNode document = objectMapper.createObjectNode();
+        document.put("openapi", "3.0.3");
+        document.putArray("servers").addObject().put("url", "https://host.example.com:1000/base/v1/");
+        addOperation(document.putObject("paths"), "/items", "get", "listItems");
+
+        List<GeneratedTool> tools = generator.generate(SERVICE_ID, SEPARATOR, document.toString(), Set.of(GET));
+
+        assertEquals("/base/v1/items", operation(tools, "listItems").path());
+    }
+
+    @Test
+    void givenSwagger2DocumentWithBasePath_whenGenerated_thenTheBasePathIsPartOfTheOperationPath() {
+        ObjectNode document = objectMapper.createObjectNode();
+        document.put("swagger", "2.0");
+        document.putObject("info").put("title", "items").put("version", "1.0");
+        document.put("basePath", "/api/v2");
+        addOperation(document.putObject("paths"), "/items", "get", "listItems");
+
+        List<GeneratedTool> tools = generator.generate(SERVICE_ID, SEPARATOR, document.toString(), Set.of(GET));
+
+        assertEquals("/api/v2/items", operation(tools, "listItems").path());
+    }
+
+    @Test
+    void givenParameterWithoutDeclaredType_whenGenerated_thenTheParameterHasNoType() {
+        ObjectNode document = objectMapper.createObjectNode();
+        document.put("openapi", "3.0.3");
+        ObjectNode path = document.putObject("paths").putObject("/items/{id}");
+        path.putArray("parameters").addObject()
+            .put("name", "id").put("in", "path").put("required", true)
+            .putObject("schema").put("description", "no type");
+        path.putObject("get").put("operationId", "getItem");
+
+        List<GeneratedTool> tools = generator.generate(SERVICE_ID, SEPARATOR, document.toString(), Set.of(GET));
+
+        assertEquals(List.of(new Parameter("id", Operation.LOCATION_PATH, null, true)),
+            operation(tools, "getItem").parameters());
+    }
+
+    private static Operation operation(List<GeneratedTool> tools, String name) {
+        return tools.stream()
+            .filter(tool -> name.equals(tool.name()))
+            .map(GeneratedTool::operation)
+            .findFirst()
+            .orElseThrow();
     }
 
     private static void addOperation(ObjectNode paths, String path, String method, String operationId) {

@@ -236,6 +236,42 @@ public class McpOpenApiTools {
         return cached.tools();
     }
 
+    /**
+     * Resolves a tool generated from the OpenAPI document of an opted-in service for a
+     * {@code tools/call} (decision F9 of #5108).
+     *
+     * @param serviceId ID of the service in lower case, as it appears in the aggregated tool name
+     * @param toolName  generated name of the tool before prefixing (the part the SAF profile uses)
+     * @return the service instance and the tool; empty when the service is unknown, is not UP,
+     *     did not opt in or has no such tool; an error when the document cannot be fetched or
+     *     parsed
+     */
+    public Mono<ResolvedTool> find(String serviceId, String toolName) {
+        if (StringUtils.isBlank(serviceId) || StringUtils.isBlank(toolName)) {
+            return Mono.empty();
+        }
+        return discoveryClient.getServices()
+            .map(String::trim)
+            .filter(StringUtils::isNotBlank)
+            .distinct()
+            .filter(id -> id.toLowerCase(Locale.ROOT).equals(serviceId))
+            .flatMap(this::discoverService)
+            .next()
+            .flatMap(instance -> generatedTools(instance)
+                .flatMap(tools -> found(instance, tools, toolName)));
+    }
+
+    private static Mono<ResolvedTool> found(
+        ServiceInstance instance, List<GeneratedTool> tools, String toolName
+    ) {
+        for (GeneratedTool tool : tools) {
+            if (toolName.equals(tool.name())) {
+                return Mono.just(new ResolvedTool(instance, tool));
+            }
+        }
+        return Mono.empty();
+    }
+
     private List<JsonNode> published(List<GeneratedTool> tools, String principal) {
         List<JsonNode> published = new ArrayList<>(tools.size());
         boolean authorize = authorizationProperties.isEnabled();
@@ -326,6 +362,16 @@ public class McpOpenApiTools {
      * Tools generated from the OpenAPI document of one service and the time the cache expires.
      */
     private record CachedTools(List<GeneratedTool> tools, Instant expiresAt) {
+    }
+
+    /**
+     * A generated tool together with the service instance whose document it was generated from;
+     * the instance carries the routes the gateway path of the operation is derived from.
+     *
+     * @param instance service instance the tool belongs to
+     * @param tool     the generated tool and its HTTP operation
+     */
+    public record ResolvedTool(ServiceInstance instance, GeneratedTool tool) {
     }
 
     /**
