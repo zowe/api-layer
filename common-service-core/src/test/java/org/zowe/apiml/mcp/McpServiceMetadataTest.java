@@ -137,4 +137,46 @@ class McpServiceMetadataTest {
         assertNull(McpServiceMetadata.getMcpPath(null, Map.of(McpServiceMetadata.MCP_PATH, "/service/api/v1/mcp")));
     }
 
+    @Test
+    void givenMetadataWithOpenApiEnabledTrue_whenChecking_thenReturnTrue() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(McpServiceMetadata.MCP_OPENAPI_ENABLED, "TrUe");
+
+        assertTrue(McpServiceMetadata.isOpenApiEnabled(instanceWithMetadata(metadata)));
+    }
+
+    @Test
+    void givenMetadataWithoutOpenApiEnabled_whenChecking_thenReturnFalse() {
+        assertFalse(McpServiceMetadata.isOpenApiEnabled((ServiceInstance) null));
+        assertFalse(McpServiceMetadata.isOpenApiEnabled(instanceWithMetadata(null)));
+        assertFalse(McpServiceMetadata.isOpenApiEnabled(Map.of(McpServiceMetadata.MCP_ENABLED, "true")));
+        assertFalse(McpServiceMetadata.isOpenApiEnabled(Map.of(McpServiceMetadata.MCP_OPENAPI_ENABLED, "false")));
+    }
+
+    @Test
+    void givenOpenApiApiId_whenResolving_thenTrimmedValueIsReturned() {
+        assertEquals("zowe.apiml.persons",
+            McpServiceMetadata.getOpenApiApiId(Map.of(McpServiceMetadata.MCP_OPENAPI_API_ID, "  zowe.apiml.persons ")));
+        assertNull(McpServiceMetadata.getOpenApiApiId(Map.of(McpServiceMetadata.MCP_OPENAPI_API_ID, "  ")));
+        assertNull(McpServiceMetadata.getOpenApiApiId(Map.of()));
+        assertNull(McpServiceMetadata.getOpenApiApiId(null));
+    }
+
+    @Test
+    void givenOpenApiMethods_whenResolving_thenDefaultIsGet() {
+        assertEquals(java.util.Set.of("GET"), McpServiceMetadata.getOpenApiMethods(null));
+        assertEquals(java.util.Set.of("GET"), McpServiceMetadata.getOpenApiMethods(Map.of()));
+        assertEquals(java.util.Set.of("GET"),
+            McpServiceMetadata.getOpenApiMethods(Map.of(McpServiceMetadata.MCP_OPENAPI_METHODS, " ")));
+        assertEquals(java.util.Set.of("GET"),
+            McpServiceMetadata.getOpenApiMethods(Map.of(McpServiceMetadata.MCP_OPENAPI_METHODS, "FOO,BAR")));
+    }
+
+    @Test
+    void givenOpenApiMethodsList_whenResolving_thenKnownMethodsAreUpperCasedInOrder() {
+        assertEquals(java.util.List.of("GET", "POST", "PATCH"),
+            java.util.List.copyOf(McpServiceMetadata.getOpenApiMethods(
+                Map.of(McpServiceMetadata.MCP_OPENAPI_METHODS, " get , PoSt,unknown,PATCH "))));
+    }
+
 }
