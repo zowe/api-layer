@@ -72,7 +72,6 @@ public class SchemeController {
                                                            @RequestAttribute(AUTH_SOURCE_PARSED_ATTR) AuthSource.Parsed authSourceParsed) throws ServiceNotFoundException {
 
         ZaasTokenResponse zaasTokenResponse = zosmfService.exchangeAuthenticationForZosmfToken(authSource.getRawSource().toString(), authSourceParsed);
-        zaasTokenResponse.setUserId(authSourceParsed.getUserId());
         zaasTokenResponse.setAgentId(OidcAgentIdentity.from(authSource).orElse(null));
 
         return ResponseEntity

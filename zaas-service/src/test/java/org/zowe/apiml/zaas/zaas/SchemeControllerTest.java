@@ -109,8 +109,7 @@ class SchemeControllerTest {
                     .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
                 .andExpect(status().is(SC_OK))
                 .andExpect(jsonPath("$.cookieName", is(ZosmfService.TokenType.JWT.getCookieName())))
-                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
-                .andExpect(jsonPath("$.userId", is(USER)));
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
         }
 
         @Test
