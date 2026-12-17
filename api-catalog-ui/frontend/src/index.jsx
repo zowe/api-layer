@@ -23,6 +23,7 @@ import { createBlacklistFilter } from 'redux-persist-transform-filter';
 import reduxCatch from 'redux-catch';
 import storageSession from 'redux-persist/lib/storage/session';
 import { persistReducer, persistStore } from 'redux-persist';
+import persistWithoutApiDocuments from './helpers/persist-without-api-docs';
 import { thunk } from 'redux-thunk';
 import { rootReducer } from './reducers/index';
 import { rootEpic } from './epics';
@@ -50,7 +51,7 @@ const persistConfig = {
     key: 'root',
     storage: storageSession,
     blacklist: ['filtersReducer', 'loadingReducer'],
-    transforms: [authenticationReducerBlacklistFilter],
+    transforms: [authenticationReducerBlacklistFilter, persistWithoutApiDocuments],
 };
 
 const epicMiddleware = createEpicMiddleware({

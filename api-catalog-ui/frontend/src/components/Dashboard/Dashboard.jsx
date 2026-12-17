@@ -162,6 +162,16 @@ function Dashboard({
                                         No services found matching search criteria
                                     </Typography>
                                 )}
+                                {/* An installation with nothing registered answered with an empty catalog and
+                                    nothing was rendered at all: a blank page says neither that it is still
+                                    loading, nor that the Catalog could not be reached, nor that the answer was
+                                    simply empty. */}
+                                {!hasTiles && !hasSearchCriteria && !isLoading && (
+                                    <Typography id="no_services" variant="subtitle2" className="no-content">
+                                        No services are registered with the API Mediation Layer. Services appear
+                                        here once they are registered.
+                                    </Typography>
+                                )}
                                 {hasTiles && (
                                     <div id="dashboardFooter">
                                         <Footer />
