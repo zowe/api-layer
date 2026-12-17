@@ -13,8 +13,11 @@ package org.zowe.apiml.mcp;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.cloud.client.ServiceInstance;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Resolves MCP-specific metadata of service instances.
@@ -32,6 +35,35 @@ public final class McpServiceMetadata {
      * (case-insensitive), otherwise it is ignored.
      */
     public static final String MCP_PATH = "apiml.mcp.path";
+
+    /**
+     * Onboarding custom metadata key opting a REST service in to MCP tools generated from its
+     * OpenAPI document.
+     */
+    public static final String MCP_OPENAPI_ENABLED = "apiml.mcp.openapi.enabled";
+
+    /**
+     * Onboarding custom metadata key selecting the {@code apiml.apiInfo.<n>} entry whose
+     * {@code swaggerUrl} provides the OpenAPI document of the generated tools. When missing the
+     * first entry with a {@code swaggerUrl} is used.
+     */
+    public static final String MCP_OPENAPI_API_ID = "apiml.mcp.openapi.apiId";
+
+    /**
+     * Onboarding custom metadata key with the comma separated list of HTTP methods whose
+     * operations are turned into MCP tools, for example {@code GET,POST}. Defaults to
+     * {@value #DEFAULT_OPENAPI_METHOD}.
+     */
+    public static final String MCP_OPENAPI_METHODS = "apiml.mcp.openapi.methods";
+
+    /**
+     * Default HTTP method of the operations turned into MCP tools.
+     */
+    public static final String DEFAULT_OPENAPI_METHOD = "GET";
+
+    private static final Set<String> OPENAPI_METHODS = Set.of(
+        "GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE"
+    );
 
     private McpServiceMetadata() {
         throw new IllegalStateException("Utility class");
@@ -88,6 +120,70 @@ public final class McpServiceMetadata {
         }
         String prefix = "/" + serviceId.toLowerCase(Locale.ROOT) + "/";
         return path.toLowerCase(Locale.ROOT).startsWith(prefix) ? path : null;
+    }
+
+    /**
+     * Checks whether the given service instance opted in to MCP tools generated from its
+     * OpenAPI document.
+     *
+     * @param serviceInstance service instance to inspect, may be {@code null}
+     * @return {@code true} when the instance metadata has {@value #MCP_OPENAPI_ENABLED} set to
+     *     {@code true} (case-insensitive), {@code false} otherwise
+     */
+    public static boolean isOpenApiEnabled(ServiceInstance serviceInstance) {
+        return (serviceInstance != null) && isOpenApiEnabled(serviceInstance.getMetadata());
+    }
+
+    /**
+     * Checks whether the given metadata opted in to MCP tools generated from an OpenAPI
+     * document.
+     *
+     * @param metadata service instance metadata, may be {@code null}
+     * @return {@code true} when the metadata has {@value #MCP_OPENAPI_ENABLED} set to
+     *     {@code true} (case-insensitive), {@code false} otherwise
+     */
+    public static boolean isOpenApiEnabled(Map<String, String> metadata) {
+        return (metadata != null) && Boolean.parseBoolean(metadata.get(MCP_OPENAPI_ENABLED));
+    }
+
+    /**
+     * Resolves the {@code apiId} of the {@code apiml.apiInfo} entry that provides the OpenAPI
+     * document of the service.
+     *
+     * @param metadata service instance metadata, may be {@code null}
+     * @return the configured API ID, {@code null} when missing or blank
+     */
+    public static String getOpenApiApiId(Map<String, String> metadata) {
+        if (metadata == null) {
+            return null;
+        }
+        String apiId = metadata.get(MCP_OPENAPI_API_ID);
+        return StringUtils.isBlank(apiId) ? null : apiId.trim();
+    }
+
+    /**
+     * Resolves the HTTP methods whose operations are turned into MCP tools.
+     *
+     * @param metadata service instance metadata, may be {@code null}
+     * @return upper-cased HTTP methods in declaration order; {@code GET} when the metadata is
+     *     missing, blank or lists no supported method
+     */
+    public static Set<String> getOpenApiMethods(Map<String, String> metadata) {
+        if (metadata == null) {
+            return Set.of(DEFAULT_OPENAPI_METHOD);
+        }
+        String configured = metadata.get(MCP_OPENAPI_METHODS);
+        if (StringUtils.isBlank(configured)) {
+            return Set.of(DEFAULT_OPENAPI_METHOD);
+        }
+        Set<String> methods = new LinkedHashSet<>();
+        for (String token : configured.split(",")) {
+            String method = token.trim().toUpperCase(Locale.ROOT);
+            if (OPENAPI_METHODS.contains(method)) {
+                methods.add(method);
+            }
+        }
+        return methods.isEmpty() ? Set.of(DEFAULT_OPENAPI_METHOD) : Collections.unmodifiableSet(methods);
     }
 
 }
