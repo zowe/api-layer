@@ -81,3 +81,51 @@ svg.MuiSvgIcon-root.clear-text-search {
         margin-left: auto;
     }
 }
+
+/* What answers to what is being typed, under the search bar. A service is usually looked for by one of its
+   endpoints, and an endpoint cannot be a tile: it is a line of a document. */
+.search-suggestions {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    background-color: var(--apiml-surface);
+    border: 1px solid var(--apiml-border);
+    border-radius: 4px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.search-suggestion {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--apiml-border);
+    cursor: pointer;
+}
+
+.search-suggestion:hover,
+.search-suggestion:focus-visible {
+    background-color: var(--apiml-surface-sunken);
+}
+
+.search-suggestion-operation {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.search-suggestion-method {
+    font-weight: 600;
+    color: var(--apiml-accent-dark);
+}
+
+.search-suggestion-summary {
+    color: var(--apiml-text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

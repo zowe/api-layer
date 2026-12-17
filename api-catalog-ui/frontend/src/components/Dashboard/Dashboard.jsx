@@ -12,6 +12,7 @@ import { Alert } from '@mui/material';
 import React, {useEffect} from 'react';
 import Footer from '../Footer/Footer';
 import SearchCriteria from '../Search/SearchCriteria';
+import SearchSuggestions from '../Search/SearchSuggestions';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import Tile from '../Tile/Tile';
 import Spinner from '../Spinner/Spinner';
@@ -138,6 +139,11 @@ function Dashboard({
                                             doSearch={filterText}
                                         />
                                     </Shield>
+                                    <SearchSuggestions
+                                        searchCriteria={searchCriteria}
+                                        services={allServices}
+                                        searchResults={searchResults}
+                                    />
                                 </div>
                             </div>
 
