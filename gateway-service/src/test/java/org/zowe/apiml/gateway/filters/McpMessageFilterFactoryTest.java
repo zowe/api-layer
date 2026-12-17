@@ -33,9 +33,11 @@ import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -81,12 +83,21 @@ class McpMessageFilterFactoryTest {
             String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"weather\",\"arguments\":{\"city\":\"Zürich ☀\"}}}";
             byte[] expectedBytes = body.getBytes(StandardCharsets.UTF_8);
+            AtomicInteger originalBodySubscriptions = new AtomicInteger();
+            // Netty request bodies are consumed once by the filter: a second subscription of the
+            // original publisher must fail, so the forwarded exchange has to carry the cached body.
+            Flux<DataBuffer> consumedOnceBody = Flux.defer(() -> {
+                if (originalBodySubscriptions.incrementAndGet() > 1) {
+                    return Flux.error(new IllegalStateException("the original request body was subscribed again"));
+                }
+                return Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(expectedBytes));
+            });
             MockServerWebExchange exchange = MockServerWebExchange.from(
                 MockServerHttpRequest.post(PATH)
                     .contentType(MediaType.APPLICATION_JSON)
                     .header(McpMessage.SESSION_ID_HEADER, "session-1")
                     .header(McpMessage.PROTOCOL_VERSION_HEADER, "2025-11-25")
-                    .body(body)
+                    .body(consumedOnceBody)
             );
             ArgumentCaptor<ServerWebExchange> captor = ArgumentCaptor.forClass(ServerWebExchange.class);
             GatewayFilterChain chain = chainCapturing(captor);
@@ -95,6 +106,10 @@ class McpMessageFilterFactoryTest {
 
             verify(chain, times(1)).filter(any());
             ServerWebExchange forwarded = captor.getValue();
+            assertNotSame(exchange.getRequest(), forwarded.getRequest(),
+                "the forwarded request must be decorated with the cached body");
+            assertEquals(1, originalBodySubscriptions.get(),
+                "the original request body must be subscribed exactly once");
             assertArrayEquals(expectedBytes, readBody(forwarded));
             assertEquals(MediaType.APPLICATION_JSON,
                 MediaType.parseMediaType(forwarded.getRequest().getHeaders().getFirst(HttpHeaders.CONTENT_TYPE)));
