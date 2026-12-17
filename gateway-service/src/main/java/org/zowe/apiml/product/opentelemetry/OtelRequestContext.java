@@ -76,6 +76,10 @@ public final class OtelRequestContext {
      * {@code not_evaluated}.
      */
     public static final String OTEL_ATTRIBUTE_MCP_AUTHORIZATION_DECISION = "zowe.apiml.mcp.authorization.decision";
+    /**
+     * Service ID of the MCP-enabled service the aggregated MCP request is forwarded to.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_TARGET_SERVICE = "zowe.apiml.mcp.target.service";
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -195,6 +199,15 @@ public final class OtelRequestContext {
 
     public OtelRequestContext mcpAuthorizationDecision(String decision) {
         return put(OTEL_ATTRIBUTE_MCP_AUTHORIZATION_DECISION, decision);
+    }
+
+    /**
+     * Records the MCP-enabled service a request of the aggregated MCP endpoint targets.
+     *
+     * @param serviceId ID of the target service, recorded in lower case like the MCP tool names
+     */
+    public OtelRequestContext mcpTargetService(String serviceId) {
+        return put(OTEL_ATTRIBUTE_MCP_TARGET_SERVICE, StringUtils.lowerCase(serviceId));
     }
 
     @VisibleForTesting
