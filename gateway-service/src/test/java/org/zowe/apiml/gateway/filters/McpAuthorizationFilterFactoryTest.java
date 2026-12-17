@@ -29,6 +29,7 @@ import org.springframework.security.core.Authentication;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
+import org.zowe.apiml.gateway.mcp.McpAuthorizationDenials;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
@@ -142,17 +143,23 @@ class McpAuthorizationFilterFactoryTest {
     private List<ILoggingEvent> runAndCaptureInfoLogs(MockServerWebExchange exchange) {
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
         ch.qos.logback.classic.Logger logger = context.getLogger(McpAuthorizationFilterFactory.class);
+        ch.qos.logback.classic.Logger denialLogger = context.getLogger(McpAuthorizationDenials.class);
         Level previousLevel = logger.getLevel();
+        Level previousDenialLevel = denialLogger.getLevel();
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.setContext(context);
         appender.start();
         logger.setLevel(Level.INFO);
+        denialLogger.setLevel(Level.INFO);
         logger.addAppender(appender);
+        denialLogger.addAppender(appender);
         try {
             filter(true, SERVICE_ID).filter(exchange, mockChain()).block();
         } finally {
             logger.detachAppender(appender);
+            denialLogger.detachAppender(appender);
             logger.setLevel(previousLevel);
+            denialLogger.setLevel(previousDenialLevel);
         }
         return appender.list.stream().filter(event -> event.getLevel() == Level.INFO).toList();
     }
