@@ -288,6 +288,136 @@ describe('>>> Swagger component tests', () => {
         expect(swaggerDiv).toBeDefined();
     });
 
+    describe('when the selected version fails to load', () => {
+        const serviceWithVersions = {
+            serviceId: 'testservice',
+            title: 'Spring Boot Enabler Service',
+            status: 'UP',
+            basePath: '/enabler/api/v1',
+            apiDoc: JSON.stringify({ openapi: '3.0.0', servers: [{ url: 'https://bad.com/enabler/api/v1' }] }),
+            apis: [{ default: { apiId: 'enabler' } }],
+            defaultApiVersion: 0,
+        };
+
+        const failedResponse = (body) => ({ ok: false, status: 404, text: body });
+
+        /**
+         * Swagger UI reports the outcome of fetching the API document through the loading status of the
+         * specification, and runs the response interceptor for Try it out calls as well. A failure of the document
+         * is therefore the two together: a body that came back with an error, and a specification that failed.
+         */
+        const specOf = (wrapper, load) => wrapper.instance().customPlugins(load)().statePlugins.spec;
+
+        // What one fetch of a document holds: the interceptor it was given, and the number it was made under.
+        const fetchOf = (wrapper) => ({ props: wrapper.state('swaggerProps'), load: wrapper.instance().currentLoad });
+
+        const answerWith = (wrapper, fetch, body) => {
+            fetch.props.responseInterceptor(failedResponse(body));
+            specOf(wrapper, fetch.load).wrapActions.updateLoadingStatus(() => {})('failed');
+            wrapper.update();
+        };
+
+        const failToLoad = (wrapper, body) => answerWith(wrapper, fetchOf(wrapper), body);
+
+        it('should show the explanation the Catalog returned instead of the Swagger UI error', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+
+            failToLoad(
+                wrapper,
+                JSON.stringify({
+                    messages: [
+                        {
+                            messageNumber: 'ZWEAC110W',
+                            messageContent: 'Its documentation URL is not accepted',
+                            messageReason: 'The address is not one the API Catalog may fetch from',
+                            messageAction: 'Correct the swaggerUrl',
+                            messageInstanceId: 'b4a1',
+                        },
+                    ],
+                })
+            );
+
+            const panel = wrapper.find('ApiDocErrorPanel');
+            expect(panel.exists()).toEqual(true);
+            expect(panel.prop('apiDocError').messageNumber).toEqual('ZWEAC110W');
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(false);
+        });
+
+        it('should still report a failure when the body carries no explanation', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+
+            failToLoad(wrapper, '<html>Gateway timeout</html>');
+
+            const panel = wrapper.find('ApiDocErrorPanel');
+            expect(panel.exists()).toEqual(true);
+            expect(panel.prop('apiDocError')).toBeFalsy();
+        });
+
+        it('should not let the version left behind take the one on screen off it', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+            const leftBehind = fetchOf(wrapper);
+
+            wrapper.setProps({ selectedVersion: '1' });
+            answerWith(wrapper, leftBehind, '{"messages":[{"messageContent":"too late"}]}');
+
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
+        });
+
+        it('should not let the first fetch of a version answer for the second one', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+            const firstFetch = fetchOf(wrapper);
+
+            // Away and back again: the same version, asked for a second time, is a fetch of its own.
+            wrapper.setProps({ selectedVersion: '1' });
+            wrapper.setProps({ selectedVersion: '0' });
+            answerWith(wrapper, firstFetch, '{"messages":[{"messageContent":"too late"}]}');
+
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
+        });
+
+        it('should still explain the failure of a version polled over while it was being fetched', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+            const inFlight = fetchOf(wrapper);
+
+            // The Catalog polls the default document of every service on screen every thirty seconds, which
+            // lands here while the selected version is still being fetched. It is still the fetch the user is
+            // waiting for, so its answer is still the one to explain.
+            wrapper.setProps({ service: { ...serviceWithVersions, apiDoc: JSON.stringify({ openapi: '3.0.1' }) } });
+
+            answerWith(
+                wrapper,
+                inFlight,
+                JSON.stringify({ messages: [{ messageNumber: 'ZWEAC108W', messageContent: 'not reachable' }] })
+            );
+
+            const panel = wrapper.find('ApiDocErrorPanel');
+            expect(panel.exists()).toEqual(true);
+            expect(panel.prop('apiDocError').messageNumber).toEqual('ZWEAC108W');
+        });
+
+        it('should keep the documentation on screen when a Try it out call is answered with an error', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+
+            // The same interceptor runs for Try it out, where a 400 is the answer the user asked for. Only the
+            // document failing to load may take the documentation off the screen.
+            wrapper.state('swaggerProps').responseInterceptor(failedResponse('{"error":"bad request"}'));
+            wrapper.update();
+
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
+        });
+
+        it('should not let a failed default document hide a version that loads', () => {
+            const brokenDefault = { ...serviceWithVersions, apiDoc: null, apiDocErrorMessage: 'default is broken' };
+            const wrapper = shallow(<SwaggerUIApiml service={brokenDefault} selectedVersion="0" />);
+
+            expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+            expect(wrapper.find('#swaggerContainer').exists()).toEqual(true);
+        });
+    });
+
     it('should not create element if api portal disabled and element does not exist', () => {
         const service = {
             serviceId: 'testservice',
