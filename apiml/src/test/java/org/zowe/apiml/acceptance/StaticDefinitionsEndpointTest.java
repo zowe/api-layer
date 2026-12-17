@@ -15,12 +15,12 @@ import io.restassured.config.RestAssuredConfig;
 import io.restassured.config.SSLConfig;
 import org.apache.http.conn.ssl.SSLSocketFactory;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.test.context.TestPropertySource;
 
 import static io.restassured.RestAssured.given;
 import static org.apache.http.HttpStatus.SC_FORBIDDEN;
-import static org.apache.http.HttpStatus.SC_NOT_FOUND;
 import static org.apache.http.HttpStatus.SC_OK;
 import static org.hamcrest.Matchers.anEmptyMap;
 import static org.hamcrest.Matchers.containsString;
@@ -32,14 +32,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 
 /**
- * HTTP-level counterpart of {@code StaticApiRestControllerTest} of the removed standalone discovery service.
- * <p>
- * The modulith loads the static API definitions from the discovery configuration directory and exposes them via
- * {@code /discovery/api/v1/staticApi} on the internal discovery connector only. The endpoint is protected the same
- * way as the other internal discovery endpoints: it requires a trusted client certificate and is not hidden behind
- * the external gateway connector. The test loads a real definition file ({@code static-definitions/g5-static-service.yml})
- * and checks the list and the reload response, so it fails if the YAML processing, the wiring of the controller or
- * the connector restriction regresses.
+ * Verifies static definitions and client certificate requirements on both connectors.
  */
 @AcceptanceTest
 @TestPropertySource(properties = {
@@ -49,7 +42,11 @@ class StaticDefinitionsEndpointTest extends AcceptanceTestWithBasePath {
 
     private static final String STATIC_API_PATH = "/discovery/api/v1/staticApi";
 
-    private static final String DISCOVERY_BASE_PATH = "https://localhost:" + DISCOVERY_PORT;
+    private enum Connector { DISCOVERY, GATEWAY }
+
+    private String staticApiUrl(Connector connector) {
+        return (connector == Connector.DISCOVERY ? "https://localhost:" + DISCOVERY_PORT : basePath) + STATIC_API_PATH;
+    }
 
     private static final String APP_NAME = "G5STATICCLIENT";
 
@@ -66,12 +63,13 @@ class StaticDefinitionsEndpointTest extends AcceptanceTestWithBasePath {
         ));
     }
 
-    @Test
-    void whenListStaticDefinitionsWithClientCertificate_thenReturnRegisteredInstances() {
+    @ParameterizedTest
+    @EnumSource(Connector.class)
+    void whenListStaticDefinitionsWithClientCertificate_thenReturnRegisteredInstances(Connector connector) {
         given()
             .config(clientCertificate())
         .when()
-            .get(DISCOVERY_BASE_PATH + STATIC_API_PATH)
+            .get(staticApiUrl(connector))
         .then()
             .statusCode(SC_OK)
             .contentType(containsString("application/json"))
@@ -87,12 +85,13 @@ class StaticDefinitionsEndpointTest extends AcceptanceTestWithBasePath {
             .body("[0].metadata['apiml.catalog.tile.id']", equalTo("g5tile"));
     }
 
-    @Test
-    void whenReloadStaticDefinitionsWithClientCertificate_thenReturnRegistrationResult() {
+    @ParameterizedTest
+    @EnumSource(Connector.class)
+    void whenReloadStaticDefinitionsWithClientCertificate_thenReturnRegistrationResult(Connector connector) {
         given()
             .config(clientCertificate())
         .when()
-            .post(DISCOVERY_BASE_PATH + STATIC_API_PATH)
+            .post(staticApiUrl(connector))
         .then()
             .statusCode(SC_OK)
             .contentType(containsString("application/json"))
@@ -104,49 +103,27 @@ class StaticDefinitionsEndpointTest extends AcceptanceTestWithBasePath {
             .body("registeredServices", hasItem(INSTANCE_ID));
     }
 
-    @Test
-    void whenListStaticDefinitionsWithoutClientCertificate_thenForbidden() {
+    @ParameterizedTest
+    @EnumSource(Connector.class)
+    void whenListStaticDefinitionsWithoutClientCertificate_thenForbidden(Connector connector) {
         given()
         .when()
-            .get(DISCOVERY_BASE_PATH + STATIC_API_PATH)
+            .get(staticApiUrl(connector))
         .then()
             .statusCode(SC_FORBIDDEN)
             .header("WWW-Authenticate", nullValue())
             .body(emptyString());
     }
 
-    @Test
-    void whenReloadStaticDefinitionsWithoutClientCertificate_thenForbidden() {
+    @ParameterizedTest
+    @EnumSource(Connector.class)
+    void whenReloadStaticDefinitionsWithoutClientCertificate_thenForbidden(Connector connector) {
         given()
         .when()
-            .post(DISCOVERY_BASE_PATH + STATIC_API_PATH)
+            .post(staticApiUrl(connector))
         .then()
             .statusCode(SC_FORBIDDEN)
             .header("WWW-Authenticate", nullValue())
             .body(emptyString());
     }
-
-    @Test
-    void whenListStaticDefinitionsOnGatewayConnector_thenNotFound() {
-        given()
-        .when()
-            .get(basePath + STATIC_API_PATH)
-        .then()
-            .statusCode(SC_NOT_FOUND)
-            .contentType(containsString("application/json"))
-            .body("messages[0].messageKey", equalTo("org.zowe.apiml.common.notFound"));
-    }
-
-    @Test
-    void whenReloadStaticDefinitionsOnGatewayConnector_thenNotFound() {
-        given()
-            .config(clientCertificate())
-        .when()
-            .post(basePath + STATIC_API_PATH)
-        .then()
-            .statusCode(SC_NOT_FOUND)
-            .contentType(containsString("application/json"))
-            .body("messages[0].messageKey", equalTo("org.zowe.apiml.common.notFound"));
-    }
-
 }

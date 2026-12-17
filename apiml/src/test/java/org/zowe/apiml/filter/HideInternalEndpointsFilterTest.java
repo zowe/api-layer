@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -70,11 +72,12 @@ public class HideInternalEndpointsFilterTest {
     @Nested
     class WhenUsingExternalPort {
 
-        @Test
-        void whenFilterWithEurekaPath_thenBlock() throws IOException, ServletException {
+        @ParameterizedTest
+        @ValueSource(strings = {"/eureka", "/eureka/", "/eureka/apps"})
+        void whenFilterWithEurekaPath_thenBlock(String path) throws IOException, ServletException {
             var request = new MockHttpServletRequest();
             request.setServerPort(10010);
-            request.setRequestURI("/eureka");
+            request.setRequestURI(path);
 
             var response = new MockHttpServletResponse();
 
@@ -86,27 +89,12 @@ public class HideInternalEndpointsFilterTest {
             verify(chain, never()).doFilter(request, response);
         }
 
-        @Test
-        void whenFilterWithDiscoveryPath_thenBlock() throws IOException, ServletException {
+        @ParameterizedTest
+        @ValueSource(strings = {"/discovery", "/discovery/api/v1/staticApi", "/discovery/test", "/eureka-client", "/gateway"})
+        void whenFilterWithOtherPath_thenContinue(String path) throws IOException, ServletException {
             var request = new MockHttpServletRequest();
             request.setServerPort(10010);
-            request.setRequestURI("/discovery/api/v1/staticApi");
-
-            var response = new MockHttpServletResponse();
-
-            filter.doFilter(request, response, chain);
-
-            assertEquals(APPLICATION_JSON, response.getHeader(CONTENT_TYPE));
-            assertTrue(response.getContentAsString() != null && response.getContentAsString().contains(""));
-            assertEquals(404, response.getStatus());
-            verify(chain, never()).doFilter(request, response);
-        }
-
-        @Test
-        void wenFilterWithOtherPath_thenContinue() throws IOException, ServletException {
-            var request = new MockHttpServletRequest();
-            request.setServerPort(10010);
-            request.setRequestURI("/gateway");
+            request.setRequestURI(path);
 
             var response = mock(HttpServletResponse.class);
 

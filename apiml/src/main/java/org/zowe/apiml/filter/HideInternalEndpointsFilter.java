@@ -16,7 +16,6 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.message.core.MessageService;
 
@@ -26,8 +25,7 @@ import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
 import static org.apache.http.HttpHeaders.CONTENT_TYPE;
 
 /**
- * In modulith, all requests are handled by the same filters, on a separate connector.
- * This filter makes sure the internal endpoints (/eureka and /discovery) are not accessible from the external GW port.
+ * Hides Eureka endpoints on the external gateway port.
  */
 @Component
 public class HideInternalEndpointsFilter extends PreFluxFilter {
@@ -53,9 +51,7 @@ public class HideInternalEndpointsFilter extends PreFluxFilter {
     }
 
     private boolean isInternalEndpoint(String requestURI) {
-        return StringUtils.equalsAny(requestURI, "/eureka", "/discovery") ||
-            StringUtils.startsWith(requestURI, "/eureka/") ||
-            StringUtils.startsWith(requestURI, "/discovery/");
+        return "/eureka".equals(requestURI) || requestURI.startsWith("/eureka/");
     }
 
 }

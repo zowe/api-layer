@@ -176,23 +176,17 @@ public class WebSecurityConfig {
     }
 
     /**
-     * This chain is only applicable for the Discovery Service connector in the API ML modulith
-     * Secures the /discovery/** API endpoints
-     *
-     * @param http
-     * @param authConfigurationProperties
-     * @param authExceptionHandlerReactive
-     * @return
+     * Protect the static definitions controller on both connectors. Other discovery paths
+     * on the gateway can belong to a registered service named discovery.
      */
     @Bean
     @Order(1)
     SecurityWebFilterChain discoveryServiceBasicAuthOrTokenOrCertFilterChain(ServerHttpSecurity http,
                                                                              AuthConfigurationProperties authConfigurationProperties, AuthExceptionHandlerReactive authExceptionHandlerReactive) {
         http
-            .securityMatcher(new AndServerWebExchangeMatcher(
-                discoveryPortMatcher,
-                notInUnauthenticatedPaths,
-                pathMatchers("/discovery/**")
+            .securityMatcher(new OrServerWebExchangeMatcher(
+                pathMatchers(StaticDefinitionsRefreshRestController.STATIC_API_PATH),
+                new AndServerWebExchangeMatcher(discoveryPortMatcher, pathMatchers("/discovery/**"))
             ))
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
             .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)

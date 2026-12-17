@@ -30,10 +30,12 @@ import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/discovery/api/v1/staticApi")
+@RequestMapping(StaticDefinitionsRefreshRestController.STATIC_API_PATH)
 @DependsOn("modulithConfig")
 @Slf4j
 public class StaticDefinitionsRefreshRestController {
+
+    static final String STATIC_API_PATH = "/discovery/api/v1/staticApi";
 
     private final StaticServicesRegistrationService registrationService;
 
