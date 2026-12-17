@@ -11,10 +11,14 @@
 /**
  * What a service can be found by.
  *
- * The search used to read the title alone, so a service could not be found by the id it is registered under, by
- * what its description says, or by any of the endpoints it offers - which is what someone looking for an API
- * actually knows. The API document of every service is already in the store, fetched for the dashboard, so all of
- * it can be searched without asking the Catalog for anything.
+ * The search used to read the title alone, so a service could not be found by the id it is registered under or by
+ * what its description says - and those are what the catalog answer carries for every service.
+ *
+ * The endpoints are searched too, where the document is in hand. On the dashboard it is not: the Catalog fills in
+ * the API document of a service only in the answers for one container and for one service, not in the list the
+ * dashboard polls, so a search for a path or for what an operation does can only be answered where the document
+ * has already been fetched. Searching the endpoints of every service belongs on the side that holds them, next to
+ * the cache that would keep them, rather than in a browser that would have to fetch them all to type a word.
  */
 
 /**
