@@ -3,6 +3,9 @@ safAccess:
     APIML.DEBUG:
       CONTROL:
         - USER
+    APIML.SERVICES:
+      READ:
+        - USER2
     APIML.MCP.MCPSERVICE.WEATHER:
       READ:
         - USER1

@@ -71,6 +71,7 @@ import static org.springframework.http.HttpMethod.*;
 import static org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers.pathMatchers;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
+import static org.zowe.apiml.gateway.mcp.McpToolsController.MCP_SERVICES_URL;
 
 @Configuration
 @EnableWebFluxSecurity
@@ -723,7 +724,9 @@ public class WebSecurityConfig {
                 SERVICES_SHORT_URL,
                 SERVICES_SHORT_URL + "/**",
                 SERVICES_FULL_URL,
-                SERVICES_FULL_URL + "/**"
+                SERVICES_FULL_URL + "/**",
+                MCP_SERVICES_URL,
+                MCP_SERVICES_URL + "/**"
             ))
             .authorizeExchange(authorizeExchangeSpec ->
                 authorizeExchangeSpec

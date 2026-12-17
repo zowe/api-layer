@@ -150,6 +150,13 @@ messages:
       reason: "The 'apiml.mcp.path' metadata must name the service's own Gateway URL path, starting with '/<serviceId>/' (case-insensitive)."
       action: "Configure 'apiml.mcp.path' with a path under '/<serviceId>/', for example '/mcpserver/api/v1/mcp', or remove the metadata."
 
+    - key: org.zowe.apiml.gateway.mcp.serviceNotFound
+      number: ZWEAG734
+      type: ERROR
+      text: "MCP-enabled service '%s' was not found."
+      reason: "The API Gateway returns the tools only of registered services with 'apiml.mcp.enabled' set to true."
+      action: "Verify that the service ID is correct and that the service is registered as MCP-enabled ('apiml.mcp.enabled=true')."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

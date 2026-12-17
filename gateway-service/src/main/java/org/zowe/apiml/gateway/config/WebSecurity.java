@@ -105,6 +105,7 @@ import static org.springframework.security.web.server.util.matcher.ServerWebExch
 import static org.zowe.apiml.constants.ApimlConstants.DEFAULT_ALLOWED_DOMAINS;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
+import static org.zowe.apiml.gateway.mcp.McpToolsController.MCP_SERVICES_URL;
 import static org.zowe.apiml.security.SecurityUtils.COOKIE_AUTH_NAME;
 
 
@@ -468,6 +469,8 @@ public class WebSecurity {
                 SERVICES_SHORT_URL + "/**",
                 SERVICES_FULL_URL,
                 SERVICES_FULL_URL + "/**",
+                MCP_SERVICES_URL,
+                MCP_SERVICES_URL + "/**",
                 APPLICATION,
                 APPLICATION_VERSION_GW,
                 APPLICATION_VERSION_GW_ROUTE
