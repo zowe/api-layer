@@ -1,0 +1,12 @@
+safAccess:
+  ZOWE:
+    APIML.DEBUG:
+      CONTROL:
+        - USER
+    APIML.MCP.MCPSERVICE.WEATHER:
+      READ:
+        - USER1
+    APIML.MCP.MCPSERVICE.REPORTS:
+      READ:
+        - USER1
+        - USER2
