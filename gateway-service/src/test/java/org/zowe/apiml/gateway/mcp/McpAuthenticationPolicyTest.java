@@ -20,8 +20,10 @@ import org.slf4j.LoggerFactory;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.yaml.YamlMessageService;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -74,6 +76,48 @@ class McpAuthenticationPolicyTest {
         void givenBypassOrMissingScheme_whenCheck_thenClientCredentialsWouldBeForwarded() {
             assertTrue(McpAuthenticationPolicy.forwardsClientCredentials(AuthenticationScheme.BYPASS));
             assertTrue(McpAuthenticationPolicy.forwardsClientCredentials(null));
+        }
+
+    }
+
+    @Nested
+    class InvalidPathWarning {
+
+        private final McpAuthenticationPolicy invalidPathPolicy =
+            new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), new McpFeatureProperties(true));
+
+        @Test
+        void givenInvalidPath_whenWarnedRepeatedly_thenWarnOncePerServiceWithMessageKey() {
+            Map<String, String> metadata = Map.of(McpServiceMetadata.MCP_PATH, "/other/mcp");
+
+            List<ILoggingEvent> warnings = warnings(() -> {
+                invalidPathPolicy.warnOnInvalidMcpPath(SERVICE_ID, metadata);
+                invalidPathPolicy.warnOnInvalidMcpPath(SERVICE_ID, metadata);
+            });
+
+            assertEquals(1, warnings.size(), warnings.toString());
+            String message = warnings.get(0).getFormattedMessage();
+            assertTrue(message.contains("ZWEAG733W"), message);
+            assertTrue(message.contains("'/" + "other/mcp'"), message);
+            assertTrue(message.contains("'" + SERVICE_ID + "'"), message);
+        }
+
+        @Test
+        void givenValidPath_whenChecked_thenDoNotWarn() {
+            List<ILoggingEvent> warnings = warnings(() ->
+                invalidPathPolicy.warnOnInvalidMcpPath(SERVICE_ID, Map.of(McpServiceMetadata.MCP_PATH, "/mcp-service/api/v1/mcp")));
+
+            assertTrue(warnings.isEmpty(), warnings.toString());
+        }
+
+        @Test
+        void givenMissingOrBlankPath_whenChecked_thenDoNotWarn() {
+            List<ILoggingEvent> warnings = warnings(() -> {
+                invalidPathPolicy.warnOnInvalidMcpPath(SERVICE_ID, Map.of(McpServiceMetadata.MCP_ENABLED, "true"));
+                invalidPathPolicy.warnOnInvalidMcpPath(SERVICE_ID, Map.of(McpServiceMetadata.MCP_PATH, " "));
+            });
+
+            assertTrue(warnings.isEmpty(), warnings.toString());
         }
 
     }
