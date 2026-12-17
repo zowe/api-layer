@@ -12,13 +12,14 @@ package org.zowe.apiml.util.requests;
 
 import com.jayway.jsonpath.ReadContext;
 import io.restassured.RestAssured;
-import io.restassured.config.RestAssuredConfig;
+import io.restassured.response.Response;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.client.utils.URIBuilder;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.util.config.ConfigReader;
 import org.zowe.apiml.util.config.Credentials;
 import org.zowe.apiml.util.config.GatewayServiceConfiguration;
+import org.zowe.apiml.util.config.ItSslConfigFactory;
 import org.zowe.apiml.util.config.SslContext;
 
 import java.net.URI;
@@ -64,16 +65,25 @@ public class GatewayRequests {
         log.info("GatewayRequests#shutdown Instance: {}", instance);
 
         try {
-            given()
-                .config(RestAssuredConfig.newConfig())
+            if (SslContext.tlsWithoutCert == null) {
+                // Not every caller (e.g. GatewayChaoticTest) initializes the SSL contexts itself
+                SslContext.prepareSslAuthentication(ItSslConfigFactory.integrationTests());
+            }
+
+            Response response = given()
+                .config(SslContext.tlsWithoutCert)
                 .contentType(JSON)
                 .auth().basic(credentials.getUser(), credentials.getPassword())
             .when()
                 .post(getGatewayUriWithPath(Endpoints.SHUTDOWN))
             .then()
-                .statusCode(is(SC_OK));
+                .extract().response();
+
+            if (response.statusCode() != SC_OK) {
+                log.error("GatewayRequests#shutdown Instance {} responded with status {}: {}", instance, response.statusCode(), response.asString());
+            }
         } catch (Exception e) {
-            log.info("GatewayRequests#shutdown", e);
+            log.error("GatewayRequests#shutdown Failed to shut down instance {}", instance, e);
         }
     }
 

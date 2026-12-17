@@ -384,7 +384,12 @@ jobs:
 
     CITestsModulithHA:
         needs: [ResolveImageRefs, PublishJibContainers]
-        container: ubuntu:latest
+        # The fixed hostname lets ModulithHaRegistrationTest register its virtual service as
+        # testrunner, which is in the allowedDomains list of config/docker/apiml.yml. Without it the
+        # service registers with the container IP and the Discovery service rejects it (ZWEAM604W).
+        container:
+            image: ubuntu:24.04
+            options: "--hostname testrunner"
         runs-on: ubuntu-latest
         timeout-minutes: 15
         strategy:
@@ -488,6 +493,7 @@ jobs:
                 if: ${{ 'normal' == matrix.type }}
                 run: >
                     ./gradlew runHATests -Denvironment.config=-docker-modulith-ha -Denvironment.gwCount=3
+                    -Dtest.hostname=testrunner
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
@@ -726,6 +732,103 @@ jobs:
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/test-results/runGatewayProxyTest/binary/**
+                        integration-tests/build/reports/**
+                        results/**
+
+            -   uses: ./.github/actions/teardown
+
+    # Verifies the federation routing between two API ML modulith nodes that share one Discovery
+    # service. Each node registers itself with its own apimlId, so the gateway of one node exposes
+    # the other node as a target domain for the X-Forward-To header and the /<domain> path prefix.
+    CITestsModulithHaFederation:
+        needs: [ResolveImageRefs, PublishJibContainers]
+        runs-on: ubuntu-latest
+        container: ubuntu:latest
+        timeout-minutes: 15
+
+        services:
+            apiml:
+                image: ${{ needs.ResolveImageRefs.outputs.registry }}/apiml:${{ github.run_id }}-${{ github.run_number }}
+                env:
+                    APIML_SERVICE_HOSTNAME: apiml
+                    APIML_SERVICE_APIMLID: apiml1
+                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka,https://apiml-2:10011/eureka
+                    APIML_DISCOVERY_ALLPEERSURLS: https://apiml:10011/eureka,https://apiml-2:10011/eureka
+                    APIML_SECURITY_X509_ENABLED: true
+                    APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: true
+                    APIML_SECURITY_X509_CERTIFICATESURL: https://apiml-2:10010/gateway/certificates
+                    APIML_SERVICE_FORWARDCLIENTCERTENABLED: true
+                    APIML_SECURITY_ENABLESTRICTURLVALIDATION: false
+                    APIML_HEALTH_PROTECTED: false
+                    logbackService: ZWEAGW1
+            apiml-2:
+                image: ${{ needs.ResolveImageRefs.outputs.registry }}/apiml:${{ github.run_id }}-${{ github.run_number }}
+                env:
+                    APIML_SERVICE_HOSTNAME: apiml-2
+                    APIML_SERVICE_APIMLID: apiml2
+                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka,https://apiml-2:10011/eureka
+                    APIML_DISCOVERY_ALLPEERSURLS: https://apiml:10011/eureka,https://apiml-2:10011/eureka
+                    APIML_SECURITY_X509_ENABLED: true
+                    APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: true
+                    APIML_SECURITY_X509_CERTIFICATESURL: https://apiml:10010/gateway/certificates
+                    APIML_SERVICE_FORWARDCLIENTCERTENABLED: true
+                    APIML_SECURITY_ENABLESTRICTURLVALIDATION: false
+                    APIML_HEALTH_PROTECTED: false
+                    logbackService: ZWEAGW2
+            discoverable-client:
+                image: ${{ needs.ResolveImageRefs.outputs.registry }}/discoverable-client:${{ github.run_id }}-${{ github.run_number }}
+                env:
+                    APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka,https://apiml-2:10011/eureka
+            mock-services:
+                image: ${{ needs.ResolveImageRefs.outputs.registry }}/mock-services:${{ github.run_id }}-${{ github.run_number }}
+
+        steps:
+            -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+                with:
+                    ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+            -   uses: ./.github/actions/setup
+            -   uses: ./.github/actions/restore-certificates
+
+            -   name: Run Startup Check
+                if: always()
+                timeout-minutes: 7
+                run: >
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha
+                    -Dgateway.host=apiml,apiml-2 -Ddiscovery.host=apiml -Ddiscovery.additionalHost=apiml-2
+                    -Dapicatalog.host=apiml,apiml-2
+                    -Dgateway.instances=2 -Ddiscovery.instances=2 -Dapicatalog.instances=2 -Dcaching.instances=2
+                    -Ddiscoverableclient.instances=1 -DcentralGateway.instances=0
+                    -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
+                env:
+                    ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+                    ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Run Modulith Federation Tests
+                run: >
+                    ./gradlew :integration-tests:runModulithFederationTests --info
+                    -Denvironment.config=-docker-modulith-ha
+                    -Dgateway.host=apiml,apiml-2 -Ddiscovery.host=apiml -Ddiscovery.additionalHost=apiml-2
+                    -Dapicatalog.host=apiml,apiml-2
+                    -Ddiscoverableclient.instances=1
+                    -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
+                env:
+                    ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+                    ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   uses: ./.github/actions/dump-jacoco
+                if: always()
+                with:
+                    services: apiml
+
+            -   name: Store results
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+                if: always()
+                with:
+                    name: CITestsModulithHaFederation-${{ env.JOB_ID }}
+                    path: |
+                        integration-tests/build/test-results/runStartUpCheck/binary/**
+                        integration-tests/build/test-results/runModulithFederationTests/binary/**
                         integration-tests/build/reports/**
                         results/**
 
@@ -1412,6 +1515,7 @@ jobs:
                 run: >
                     ./gradlew :integration-tests:runIdPrefixReplacerTests -Denvironment.config=-docker-modulith
                     -Ddiscoverableclient.instances=1
+                    --tests "org.zowe.apiml.integration.discovery.ServicePrefixReplacerIntegrationTest"
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
 
             -   uses: ./.github/actions/dump-jacoco
@@ -1478,6 +1582,7 @@ jobs:
                     ./gradlew :integration-tests:runZaasTest -Denvironment.config=-docker-modulith
                     -Ddiscoverableclient.instances=1
                     --tests "org.zowe.apiml.integration.authentication.oauth2.OidcOauth2Test"
+                    --tests "org.zowe.apiml.integration.authentication.oauth2.ModulithOidcEndToEndTest"
                     --tests "org.zowe.apiml.integration.authentication.services.ZaasClientIntegrationTest"
                     --tests "org.zowe.apiml.integration.authentication.schemes.GatewayAuthTest"
                     -Doidc.client.id=${{ secrets.OIDC_CLIENT_ID }} -Doidc.client.secret=${{ secrets.OIDC_CLIENT_SECRET }}

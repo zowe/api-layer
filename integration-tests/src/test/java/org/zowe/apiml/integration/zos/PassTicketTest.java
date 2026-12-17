@@ -53,7 +53,6 @@ class PassTicketTest implements TestWithStartedInstances {
     private static final String USERNAME = ENVIRONMENT_CONFIGURATION.getCredentials().getUser();
     private static final String APPLICATION_NAME = DISCOVERABLE_CLIENT_CONFIGURATION.getApplId();
 
-    private static final String ZAAS_PASSTICKET_PATH = "/zaas/api/v1/auth/ticket";
     private static final String GATEWAY_PASSTICKET_PATH = "/gateway/api/v1/auth/ticket";
 
     private static final String COOKIE = "apimlAuthenticationToken";

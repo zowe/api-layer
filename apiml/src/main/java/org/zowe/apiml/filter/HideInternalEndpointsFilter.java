@@ -27,14 +27,14 @@ import static org.apache.http.HttpHeaders.CONTENT_TYPE;
 
 /**
  * In modulith, all requests are handled by the same filters, on a separate connector.
- * This filter makes sure /eureka endpoints are not accesible from the external GW port.
+ * This filter makes sure the internal endpoints (/eureka and /discovery) are not accessible from the external GW port.
  */
 @Component
-public class HideEurekaFilter extends PreFluxFilter {
+public class HideInternalEndpointsFilter extends PreFluxFilter {
 
     private final String error404Message;
 
-    public HideEurekaFilter(MessageService messageService) throws JsonProcessingException {
+    public HideInternalEndpointsFilter(MessageService messageService) throws JsonProcessingException {
         super(Type.EXTERNAL_ONLY);
         error404Message = new ObjectMapper().writeValueAsString(
             messageService.createMessage("org.zowe.apiml.common.notFound").mapToView()
@@ -43,16 +43,19 @@ public class HideEurekaFilter extends PreFluxFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
-        if (
-            StringUtils.equals(request.getRequestURI(), "/eureka") ||
-            StringUtils.startsWith(request.getRequestURI(), "/eureka/")
-        ) {
+        if (isInternalEndpoint(request.getRequestURI())) {
             response.addHeader(CONTENT_TYPE, APPLICATION_JSON);
             response.getOutputStream().print(error404Message);
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         } else {
             chain.doFilter(request, response);
         }
+    }
+
+    private boolean isInternalEndpoint(String requestURI) {
+        return StringUtils.equalsAny(requestURI, "/eureka", "/discovery") ||
+            StringUtils.startsWith(requestURI, "/eureka/") ||
+            StringUtils.startsWith(requestURI, "/discovery/");
     }
 
 }
