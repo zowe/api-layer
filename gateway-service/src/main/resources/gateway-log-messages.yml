@@ -117,7 +117,7 @@ messages:
 
     - key: org.zowe.apiml.gateway.mcp.methodNotAllowed
       number: ZWEAG729
-      type: WARNING
+      type: DEBUG
       text: "MCP request rejected: the method '%s' is not allowed by 'apiml.mcp.allowedMethods'."
       reason: "The API Gateway only forwards MCP methods permitted by the allow-list configured on the Gateway."
       action: "Use an allowed MCP method, or ask the administrator to add the method to 'apiml.mcp.allowedMethods'."
