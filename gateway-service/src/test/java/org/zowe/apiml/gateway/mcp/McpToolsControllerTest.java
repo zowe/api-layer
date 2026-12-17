@@ -272,6 +272,18 @@ class McpToolsControllerTest {
     }
 
     @Test
+    void givenSwitchOnAndCallerWithoutUserNorCertificate_whenGetTools_thenOmitAllToolsWithoutSafCalls() {
+        givenMcpService(Map.of());
+        recordWeatherAndAdmin();
+        Authentication caller = new UsernamePasswordAuthenticationToken(null, null, List.of());
+
+        JsonNode json = getJson(controller(true), caller, TOOLS_URL, 200);
+
+        assertEquals(0, json.get("tools").size(), json.toString());
+        verifyNoInteractions(saf);
+    }
+
+    @Test
     void givenSwitchOnAndEmptyRegistry_whenGetTools_thenReturnEmptyToolsWithoutSafCalls() {
         givenMcpService(Map.of());
 
