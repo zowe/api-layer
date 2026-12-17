@@ -123,10 +123,12 @@ class McpAggregationFanOutTest {
         backendClient = new McpAggregationBackendClient(
             WebClient.builder().build(), mcpProperties, aggregationProperties,
             new McpResponseProperties(1048576), objectMapper);
+        McpOpenApiTools openApiTools = mock(McpOpenApiTools.class);
+        when(openApiTools.list(anyString())).thenReturn(Mono.just(List.of()));
         return new McpAggregationController(
             aggregationProperties, registry, new McpMessageProperties(1048576, ""),
             objectMapper, versionService, mcpProperties,
-            new McpAggregationBackends(discoveryClient), backendClient);
+            new McpAggregationBackends(discoveryClient), backendClient, openApiTools);
     }
 
     private FakeMcpBackend.Endpoint backend(McpAggregationController controller, String serviceId, String path) {
