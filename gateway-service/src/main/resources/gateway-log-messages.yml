@@ -143,6 +143,13 @@ messages:
       reason: "With 'apiml.mcp.authorization.enabled' on, the API Gateway must decode every MCP list response to remove targets the caller is not allowed to access. A response without the JSON-RPC 2.0 result of the request, or larger than 'apiml.mcp.maxResponseBodySize', must never be relayed unfiltered."
       action: "Verify that the MCP server of the service answers the request with a JSON-RPC 2.0 result whose id matches the request and that fits into 'apiml.mcp.maxResponseBodySize', or turn 'apiml.mcp.authorization.enabled' off."
 
+    - key: org.zowe.apiml.gateway.mcp.invalidPath
+      number: ZWEAG733
+      type: WARNING
+      text: "The MCP endpoint path '%s' of MCP-enabled service '%s' is ignored because it does not start with '/%s/'."
+      reason: "The 'apiml.mcp.path' metadata must name the service's own Gateway URL path, starting with '/<serviceId>/' (case-insensitive)."
+      action: "Configure 'apiml.mcp.path' with a path under '/<serviceId>/', for example '/mcpserver/api/v1/mcp', or remove the metadata."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

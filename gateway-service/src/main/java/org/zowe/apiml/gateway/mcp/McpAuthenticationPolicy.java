@@ -15,8 +15,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.core.MessageService;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,9 +52,16 @@ public class McpAuthenticationPolicy {
      */
     public static final String AUDIENCE_NOT_CONFIGURED_KEY = "org.zowe.apiml.gateway.mcp.audienceNotConfigured";
 
+    /**
+     * Message key of the warning logged when an MCP-enabled service announces a path of its MCP
+     * endpoint that does not belong to the service ({@code apiml.mcp.path}).
+     */
+    public static final String INVALID_PATH_KEY = "org.zowe.apiml.gateway.mcp.invalidPath";
+
     private final MessageService messageService;
     private final boolean audienceConfigured;
     private final Set<String> warnedServices = ConcurrentHashMap.newKeySet();
+    private final Set<String> warnedInvalidPaths = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean audienceWarned = new AtomicBoolean();
 
     public McpAuthenticationPolicy(
@@ -95,6 +104,26 @@ public class McpAuthenticationPolicy {
         }
         if (!audienceConfigured && audienceWarned.compareAndSet(false, true)) {
             log.warn(messageService.createMessage(AUDIENCE_NOT_CONFIGURED_KEY, serviceId).mapToLogMessage());
+        }
+    }
+
+    /**
+     * Logs a warning once per MCP-enabled service whose {@code apiml.mcp.path} metadata is
+     * present but does not start with {@code /<serviceId>/}; the path is then ignored.
+     *
+     * @param serviceId ID of the MCP-enabled service
+     * @param metadata  metadata of the service instance, may be {@code null}
+     */
+    public void warnOnInvalidMcpPath(String serviceId, Map<String, String> metadata) {
+        if ((metadata == null) || StringUtils.isBlank(serviceId)) {
+            return;
+        }
+        String path = metadata.get(McpServiceMetadata.MCP_PATH);
+        if (StringUtils.isBlank(path)) {
+            return;
+        }
+        if ((McpServiceMetadata.getMcpPath(serviceId, metadata) == null) && warnedInvalidPaths.add(serviceId)) {
+            log.warn(messageService.createMessage(INVALID_PATH_KEY, path, serviceId, serviceId).mapToLogMessage());
         }
     }
 

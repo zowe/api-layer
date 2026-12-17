@@ -574,6 +574,59 @@ class RouteLocatorTest {
             assertTrue(message.contains("'service1'"), message);
         }
 
+        @Test
+        void givenMcpEnabledServiceWithInvalidPath_whenGetRouteDefinitions_thenWarnOnceWithMessageKey() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            instance.getMetadata().put(McpServiceMetadata.MCP_PATH, "/other/api/v1/mcp");
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+
+            List<ILoggingEvent> warnings = routeBuildWarnings(() -> {
+                routeLocator.getRouteDefinitions().toStream().toList();
+                routeLocator.getRouteDefinitions().toStream().toList();
+            });
+
+            List<ILoggingEvent> pathWarnings = warnings.stream()
+                .filter(event -> event.getFormattedMessage().contains("ZWEAG733W"))
+                .toList();
+            assertEquals(1, pathWarnings.size(), warnings.toString());
+            String message = pathWarnings.get(0).getFormattedMessage();
+            assertTrue(message.contains("'service1'"), message);
+            assertTrue(message.contains("/other/api/v1/mcp"), message);
+        }
+
+        @Test
+        void givenMcpEnabledServiceWithValidPath_whenGetRouteDefinitions_thenDoNotWarnAboutPath() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            instance.getMetadata().put(McpServiceMetadata.MCP_PATH, "/service1/api/v1/mcp");
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+
+            List<ILoggingEvent> warnings = routeBuildWarnings(() ->
+                routeLocator.getRouteDefinitions().toStream().toList());
+
+            assertTrue(warnings.stream().noneMatch(event -> event.getFormattedMessage().contains("ZWEAG733W")),
+                warnings.toString());
+        }
+
+        private List<ILoggingEvent> routeBuildWarnings(Runnable action) {
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            ch.qos.logback.classic.Logger logger = context.getLogger(McpAuthenticationPolicy.class);
+            Level previousLevel = logger.getLevel();
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.setContext(context);
+            appender.start();
+            logger.setLevel(Level.WARN);
+            logger.addAppender(appender);
+            try {
+                action.run();
+            } finally {
+                logger.detachAppender(appender);
+                logger.setLevel(previousLevel);
+            }
+            return appender.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .toList();
+        }
+
         private ServiceInstance createRateLimitedInstance(
             String serviceId,
             String instanceId,

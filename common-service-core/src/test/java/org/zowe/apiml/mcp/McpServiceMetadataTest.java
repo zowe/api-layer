@@ -17,7 +17,9 @@ import org.springframework.cloud.client.ServiceInstance;
 import java.util.HashMap;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class McpServiceMetadataTest {
@@ -74,6 +76,65 @@ class McpServiceMetadataTest {
     @Test
     void givenNullInstance_whenChecking_thenReturnFalse() {
         assertFalse(McpServiceMetadata.isMcpEnabled((ServiceInstance) null));
+    }
+
+    @Test
+    void givenPathWithOwnServicePrefix_whenGettingMcpPath_thenReturnPath() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(McpServiceMetadata.MCP_PATH, "/service/api/v1/mcp");
+
+        assertEquals("/service/api/v1/mcp", McpServiceMetadata.getMcpPath(instanceWithMetadata(metadata)));
+        assertEquals("/service/api/v1/mcp", McpServiceMetadata.getMcpPath("service", metadata));
+    }
+
+    @Test
+    void givenPathWithOwnServicePrefixInDifferentCase_whenGettingMcpPath_thenReturnPath() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(McpServiceMetadata.MCP_PATH, "/SERVICE/api/v1/mcp");
+
+        assertEquals("/SERVICE/api/v1/mcp", McpServiceMetadata.getMcpPath("Service", metadata));
+    }
+
+    @Test
+    void givenPathWithOtherServicePrefix_whenGettingMcpPath_thenReturnNull() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(McpServiceMetadata.MCP_PATH, "/other/api/v1/mcp");
+        metadata.put("apiml.mcp.path.other", "/service/api/v1/mcp");
+
+        assertNull(McpServiceMetadata.getMcpPath("service", metadata));
+    }
+
+    @Test
+    void givenPathPrefixWithoutSeparator_whenGettingMcpPath_thenReturnNull() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(McpServiceMetadata.MCP_PATH, "/service2/api/v1/mcp");
+        assertNull(McpServiceMetadata.getMcpPath("service", metadata));
+
+        metadata.put(McpServiceMetadata.MCP_PATH, "/service");
+        assertNull(McpServiceMetadata.getMcpPath("service", metadata));
+    }
+
+    @Test
+    void givenMissingPath_whenGettingMcpPath_thenReturnNull() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(McpServiceMetadata.MCP_ENABLED, "true");
+
+        assertNull(McpServiceMetadata.getMcpPath("service", metadata));
+    }
+
+    @Test
+    void givenBlankPath_whenGettingMcpPath_thenReturnNull() {
+        Map<String, String> metadata = new HashMap<>();
+        metadata.put(McpServiceMetadata.MCP_PATH, "   ");
+
+        assertNull(McpServiceMetadata.getMcpPath("service", metadata));
+    }
+
+    @Test
+    void givenNullInstanceOrMetadata_whenGettingMcpPath_thenReturnNull() {
+        assertNull(McpServiceMetadata.getMcpPath((ServiceInstance) null));
+        assertNull(McpServiceMetadata.getMcpPath("service", null));
+        assertNull(McpServiceMetadata.getMcpPath(null, Map.of(McpServiceMetadata.MCP_PATH, "/service/api/v1/mcp")));
     }
 
 }

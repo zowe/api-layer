@@ -376,6 +376,7 @@ public class RouteLocator implements RouteDefinitionLocator {
             if (McpServiceMetadata.isMcpEnabled(serviceInstance)) {
                 Authentication auth = metadataParser.parseAuthentication(serviceInstance.getMetadata());
                 mcpAuthenticationPolicy.warnOnRouteBuild(serviceInstance.getServiceId(), schemeOf(auth));
+                mcpAuthenticationPolicy.warnOnInvalidMcpPath(serviceInstance.getServiceId(), serviceInstance.getMetadata());
             }
         }
     }
