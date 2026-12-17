@@ -31,6 +31,7 @@ import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 import org.zowe.apiml.product.service.ServiceStartupEventHandler;
 import org.zowe.apiml.zaas.ZaasServiceAvailableEvent;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -60,6 +61,9 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
     @Value("${apiml.catalog.serviceId:}")
     private String apiCatalogServiceId;
 
+    @Value("${apiml.discovery.allPeersUrls:#{null}}")
+    private String allPeersUrls;
+
     private AtomicBoolean discoveryAvailable = new AtomicBoolean(false);
     private AtomicBoolean zaasAvailable = new AtomicBoolean(false);
     private AtomicBoolean catalogAvailable = new AtomicBoolean(false);
@@ -74,8 +78,9 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
 
     @Override
     public void afterPropertiesSet() throws Exception {
-        expectedInstanceCount = Optional.ofNullable(System.getenv("ZWE_DISCOVERY_SERVICES_LIST"))
+        expectedInstanceCount = Optional.ofNullable(allPeersUrls)
             .map(discoveryServicesList -> discoveryServicesList.split(","))
+            .filter(Objects::nonNull)
             .map(i -> i.length)
             .orElse(1);
 

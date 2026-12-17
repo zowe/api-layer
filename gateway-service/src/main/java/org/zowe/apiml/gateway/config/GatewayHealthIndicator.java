@@ -10,15 +10,14 @@
 
 package org.zowe.apiml.gateway.config;
 
-import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.health.contributor.AbstractHealthIndicator;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -26,6 +25,7 @@ import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -40,23 +40,26 @@ import static org.springframework.boot.health.contributor.Status.UP;
  */
 @Component
 @ConditionalOnMissingBean(name = "modulithConfig")
-@Slf4j
 public class GatewayHealthIndicator extends AbstractHealthIndicator implements InitializingBean {
 
     private static final String ZWE_DISCOVERY_SERVICES_LIST = "ZWE_DISCOVERY_SERVICES_LIST";
 
     protected final DiscoveryClient discoveryClient;
     private final String apiCatalogServiceId;
+
+    @Value("${apiml.discovery.allPeersUrls:#{null}}")
+    private String allPeersUrls;
+
     @InjectApimlLogger
     private final ApimlLogger apimlLog = ApimlLogger.empty();
 
-    private AtomicBoolean startedInformationPublished = new AtomicBoolean(false);
-    private AtomicBoolean startedHaInformationPublished = new AtomicBoolean(false);
-    private AtomicBoolean applicationReady = new AtomicBoolean(false);
+    private final AtomicBoolean startedInformationPublished = new AtomicBoolean(false);
+    private final AtomicBoolean startedHaInformationPublished = new AtomicBoolean(false);
+    private final AtomicBoolean applicationReady = new AtomicBoolean(false);
 
-    private AtomicInteger gatewayCount = new AtomicInteger(0);
-    private AtomicInteger zaasCount = new AtomicInteger(0);
-    private AtomicInteger discoveryCount = new AtomicInteger(0);
+    private final AtomicInteger gatewayCount = new AtomicInteger(0);
+    private final AtomicInteger zaasCount = new AtomicInteger(0);
+    private final AtomicInteger discoveryCount = new AtomicInteger(0);
 
     private int expectedInstanceCount;
 
@@ -68,8 +71,9 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
 
     @Override
     public void afterPropertiesSet() throws Exception {
-        this.expectedInstanceCount = Optional.ofNullable(System.getenv(ZWE_DISCOVERY_SERVICES_LIST))
+        this.expectedInstanceCount = Optional.ofNullable(allPeersUrls)
             .map(discoveryServicesList -> discoveryServicesList.split(","))
+            .filter(Objects::nonNull)
             .map(i -> i.length)
             .orElse(1);
     }

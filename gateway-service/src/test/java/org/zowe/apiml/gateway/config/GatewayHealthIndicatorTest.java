@@ -105,10 +105,10 @@ class GatewayHealthIndicatorTest {
             when(discoveryClient.getInstances(CoreService.DISCOVERY.getServiceId())).thenReturn(
                 Collections.singletonList(getDefaultServiceInstance(CoreService.DISCOVERY.getServiceId(), "host", 10011)));
 
-            var healthIndicator = new GatewayHealthIndicator(discoveryClient, customCatalogServiceId);
+            var health = new GatewayHealthIndicator(discoveryClient, customCatalogServiceId);
 
             Health.Builder builder = new Health.Builder();
-            healthIndicator.doHealthCheck(builder);
+            health.doHealthCheck(builder);
 
             String code = (String) builder.build().getDetails().get(CoreService.API_CATALOG.getServiceId());
             assertThat(code, is("UP"));
