@@ -2692,7 +2692,7 @@ jobs:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container:
-            image: ubuntu:latest
+            image: ubuntu:24.04
             options: "--hostname testrunner"
         timeout-minutes: 15
 

@@ -37,6 +37,7 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 /**
@@ -111,7 +112,7 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
      * Compiled {@link #trustedProxies}, compiled once instead of on every request and again only
      * when the pattern changes.
      */
-    private volatile Pattern trustedProxiesPattern;
+    private final AtomicReference<Pattern> trustedProxiesPattern = new AtomicReference<>();
 
     private final CallerIdentityResolver callerIdentityResolver;
     private final AdditionalRegistrationGatewayRegistry additionalGateways;
@@ -312,10 +313,10 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
         if (StringUtils.isBlank(regex)) {
             return null;
         }
-        Pattern pattern = trustedProxiesPattern;
+        Pattern pattern = trustedProxiesPattern.get();
         if ((pattern == null) || !pattern.pattern().equals(regex)) {
             pattern = Pattern.compile(regex);
-            trustedProxiesPattern = pattern;
+            trustedProxiesPattern.set(pattern);
         }
         return pattern;
     }
