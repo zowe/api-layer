@@ -11,11 +11,46 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { shallow } from 'enzyme';
 import { describe, expect, it, jest } from '@jest/globals';
+import { render, screen, waitFor } from '@testing-library/react';
 import SwaggerUIApiml from "./SwaggerUIApiml";
 
 describe('>>> Swagger component tests', () => {
     afterEach(() => {
         document.body.innerHTML = '';
+    });
+
+    it('expands and scrolls to the selected HTTP method at a shared path', async () => {
+        const path = '/tokens/{id}';
+        const service = {
+            serviceId: 'gateway',
+            apis: { default: { apiId: 'gateway' } },
+            apiDoc: JSON.stringify({
+                openapi: '3.0.0',
+                info: { title: 'Gateway', version: '1' },
+                paths: {
+                    [path]: {
+                        get: { description: 'Read details for the token', responses: { 200: { description: 'OK' } } },
+                        delete: { description: 'Evict the expired token', responses: { 204: { description: 'Removed' } } },
+                    },
+                },
+            }),
+        };
+        const scrollIntoView = jest.fn();
+        const originalScroll = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { container } = render(
+                <SwaggerUIApiml service={service} operationMethod="delete" operationPath={path} />
+            );
+            await screen.findByText('Evict the expired token');
+            const selected = container.querySelector('.opblock-delete');
+            expect(selected.querySelector('.opblock-summary-control').getAttribute('aria-expanded')).toBe('true');
+            expect(container.querySelector('.opblock-get .opblock-summary-control').getAttribute('aria-expanded')).toBe('false');
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+            expect(scrollIntoView.mock.contexts[0]).toBe(selected);
+        } finally {
+            Element.prototype.scrollIntoView = originalScroll;
+        }
     });
 
     it('should not render swagger if apiDoc is null', () => {

@@ -50,13 +50,12 @@ describe('>>> Search suggestions tests', () => {
         screen.getByText('Uploads a certificate');
     });
 
-    it('should open the service on what was searched for', async () => {
+    it('should open the exact HTTP method and path selected', async () => {
         render(<SearchSuggestions searchCriteria="certificate" services={[]} searchResults={answeredForAnEndpoint} />);
 
         await userEvent.click(screen.getByTestId('search-suggestion'));
 
-        // Swagger UI opens filtered on it, so the endpoint that was looked for is the one on screen.
-        expect(mockNavigate).toHaveBeenCalledWith('/service/security?q=certificate');
+        expect(mockNavigate).toHaveBeenCalledWith('/service/security?q=certificate&method=post&path=%2Fapi%2Fv1%2Fcertificates');
     });
 
     it('should offer a service that answered for itself, with no operation under it', () => {
@@ -72,22 +71,32 @@ describe('>>> Search suggestions tests', () => {
         expect(screen.queryByText('POST')).toBeNull();
     });
 
-    it('should not let one document fill the list', () => {
+    it('groups results by service, ranks visible matches first and reveals the rest on demand', async () => {
         const manyOperations = [
             {
                 serviceId: 'security',
                 title: 'Security Service',
-                operations: Array.from({ length: 20 }, (unused, index) => ({
-                    path: `/api/v1/thing${index}`,
-                    method: 'get',
-                    summary: `Thing ${index}`,
-                })),
+                operations: [
+                    { path: '/indirect', method: 'get', summary: 'List entries' },
+                    { path: '/indirect/other', method: 'get', summary: 'List other entries' },
+                    { path: '/lookup', method: 'get', summary: 'Find things' },
+                    { path: '/thing', method: 'get', summary: 'Find an entry' },
+                ],
             },
         ];
 
-        render(<SearchSuggestions searchCriteria="thing" services={[]} searchResults={manyOperations} />);
+        render(<SearchSuggestions searchCriteria="thing" services={services} searchResults={manyOperations} />);
 
-        expect(screen.getAllByTestId('search-suggestion')).toHaveLength(8);
+        expect(screen.getAllByText('Security Service')).toHaveLength(1);
+        const shown = screen.getAllByTestId('search-suggestion');
+        expect(shown).toHaveLength(3);
+        expect(shown[0]).toHaveTextContent('/thing');
+        expect(shown[1]).toHaveTextContent('/lookup');
+        expect(screen.queryByText('/indirect/other')).toBeNull();
+
+        await userEvent.click(screen.getByRole('button', { name: 'Show 1 more endpoint' }));
+        await userEvent.click(screen.getByRole('button', { name: /GET \/indirect\/other/ }));
+        expect(mockNavigate).toHaveBeenLastCalledWith('/service/security?q=thing&method=get&path=%2Findirect%2Fother');
     });
 
     it('should show nothing when nothing answered', () => {
@@ -121,7 +130,7 @@ describe('>>> Search suggestions tests', () => {
             />
         );
 
-        expect(screen.getAllByTestId('search-suggestion')).toHaveLength(1);
+        expect(screen.getAllByRole('button', { name: 'Security Service' })).toHaveLength(1);
     });
 
 });

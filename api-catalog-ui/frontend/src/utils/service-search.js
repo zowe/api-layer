@@ -97,6 +97,21 @@ export function serviceMatches(criteria, service) {
     return words.every((word) => text.includes(word));
 }
 
+export function searchTextMatches(criteria, text) {
+    const query = (criteria ?? '').trim().toLowerCase();
+    const candidate = (text ?? '').toLowerCase();
+    return query.length > 0 && query.split(/\s+/).every((word) => candidate.includes(word));
+}
+
+export function operationMatchScore(criteria, operation) {
+    if (searchTextMatches(criteria, operation.path)) return 2;
+    return searchTextMatches(criteria, operation.summary) ? 1 : 0;
+}
+
+export function rankOperations(criteria, operations = []) {
+    return [...operations].sort((a, b) => operationMatchScore(criteria, b) - operationMatchScore(criteria, a));
+}
+
 /** Forgets what has been indexed. For tests, and for a catalog that was reloaded from scratch. */
 export function forgetIndexedServices() {
     indexed.clear();

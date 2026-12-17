@@ -26,20 +26,24 @@ import { userActions } from '../../actions/user-actions';
 
 const loadingSelector = createLoadingSelector(['FETCH']);
 
-const mapStateToProps = (state) => ({
-    searchCriteria: state.filtersReducer.text,
-    // Read defensively: a store built without this slice - a test, or a session restored from a release that
-    // did not have it - must still render a dashboard.
-    tiles: getFilteredServices(state.tilesReducer.tiles, state.filtersReducer.text, state.searchReducer?.results),
-    searchResults: state.searchReducer?.results ?? [],
-    fetchTilesError: state.tilesReducer.error,
-    services: state.tilesReducer.services,
-    isLoading: loadingSelector(state),
-    refreshedStaticApisError: state.refreshStaticApisReducer.error,
-    refreshTimestamp: state.refreshStaticApisReducer.refreshTimestamp,
-    authentication: state.authenticationReducer,
+const mapStateToProps = (state) => {
+    const searchCriteria = state.filtersReducer.text;
+    const searchQuery = (searchCriteria ?? '').trim();
+    const searchResults =
+        searchQuery && state.searchReducer?.query === searchQuery ? state.searchReducer.results : [];
 
-});
+    return {
+        searchCriteria,
+        tiles: getFilteredServices(state.tilesReducer.tiles, searchCriteria, searchResults),
+        searchResults,
+        fetchTilesError: state.tilesReducer.error,
+        services: state.tilesReducer.services,
+        isLoading: loadingSelector(state),
+        refreshedStaticApisError: state.refreshStaticApisReducer.error,
+        refreshTimestamp: state.refreshStaticApisReducer.refreshTimestamp,
+        authentication: state.authenticationReducer,
+    };
+};
 
 const mapDispatchToProps = {
     searchCatalog,

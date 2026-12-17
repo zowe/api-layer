@@ -49,6 +49,13 @@ function Dashboard({
                        fetchNewService
                    }) {
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (authentication.user) {
+            searchCatalog?.(searchCriteria ?? '');
+        }
+    }, [authentication.user, searchCatalog, searchCriteria]);
+
     useEffect(() => {
         if (!authentication.user) {
             navigate('/login');
@@ -136,6 +143,7 @@ function Dashboard({
                                         <SearchCriteria
                                             id="search-input"
                                             placeholder="Search..."
+                                            criteria={searchCriteria ?? ''}
                                             doSearch={filterText}
                                         />
                                     </Shield>
@@ -143,6 +151,7 @@ function Dashboard({
                                         searchCriteria={searchCriteria}
                                         services={allServices}
                                         searchResults={searchResults}
+                                        onClear={() => filterText('')}
                                     />
                                 </div>
                             </div>

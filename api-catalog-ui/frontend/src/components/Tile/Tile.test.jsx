@@ -125,6 +125,7 @@ describe('>>> Tile component tests', () => {
                 service={sampleTile.services[0]}
                 searchCriteria="certificate"
                 matchingOperations={[
+                    { path: '/metadata', method: 'get', summary: 'Lists metadata' },
                     { path: '/api/v1/certificates', method: 'post', summary: 'Uploads a certificate' },
                 ]}
             />
@@ -134,6 +135,8 @@ describe('>>> Tile component tests', () => {
         screen.getByText('POST');
         screen.getByText('/api/v1/certificates');
         screen.getByText('Uploads a certificate');
+        screen.getByText('+1 more endpoint');
+        expect(screen.queryByText('/metadata')).toBeNull();
     });
 
     it('should show nothing of the sort when the service answered for itself', () => {

@@ -96,6 +96,27 @@ describe('>>> Dashboard component tests', () => {
         expect(dashboard.find('#no_services').exists()).toEqual(false);
     });
 
+    it('should ask the Catalog about the endpoints whenever the criteria changes', () => {
+        const searchCatalog = jest.fn();
+        const props = {
+            tiles: [],
+            searchCatalog,
+            fetchTilesStart: jest.fn(),
+            clearService: jest.fn(),
+            fetchTilesStop: jest.fn(),
+            clear: jest.fn(),
+            authentication: auth,
+        };
+        const { rerender } = render(<Dashboard {...props} searchCriteria="" />);
+
+        const description = 'Will evict all the invalidated tokens which are not relevant anymore';
+        rerender(<Dashboard {...props} searchCriteria={description} />);
+        expect(searchCatalog).toHaveBeenLastCalledWith(description);
+
+        rerender(<Dashboard {...props} searchCriteria="" />);
+        expect(searchCatalog).toHaveBeenLastCalledWith('');
+    });
+
     it('should display no results if search fails', () => {
         const dashboard = shallow(
             <Dashboard

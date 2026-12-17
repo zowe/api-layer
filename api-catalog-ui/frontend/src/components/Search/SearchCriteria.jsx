@@ -38,8 +38,7 @@ export default class SearchCriteria extends Component {
     }
 
     render() {
-        const { criteria } = this.state;
-        const { placeholder } = this.props;
+        const { criteria = this.state.criteria, placeholder } = this.props;
         const iconSearch = <SearchIcon id="search-icon" />;
         const iconClear = (
             <ClearIcon data-testid="clear-button" className="clear-text-search" onClick={this.clearSearch} />

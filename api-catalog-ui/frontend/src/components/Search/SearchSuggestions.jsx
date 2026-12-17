@@ -8,96 +8,125 @@
  * Copyright Contributors to the Zowe Project.
  */
 import { Typography } from '@material-ui/core';
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import PropTypes from 'prop-types';
+import { operationMatchScore, rankOperations, searchTextMatches } from '../../utils/service-search';
 
-/**
- * What answers to what is being typed, under the search bar.
- * <p>
- * The dashboard behind filters itself as before, but a service is usually looked for by one of its endpoints, and
- * an endpoint cannot be a tile: it is a line of a document. These are the answers themselves - a service, or an
- * operation of its API - so that the one being looked for can be opened from here instead of being hunted for
- * among the tiles.
- * <p>
- * The services the browser can match for itself are offered first and without waiting for anything, so the list is
- * there while the Catalog is still being asked, and is there at all where the Catalog cannot answer - an older
- * installation, or one that is not reachable. The endpoints are the part only the Catalog knows.
- */
-function SearchSuggestions({ searchCriteria, services, searchResults, limit }) {
-    const navigate = useNavigate();
+const endpointPreviewLimit = 3;
 
-    const typed = (searchCriteria ?? '').trim();
-    if (typed.length === 0) {
-        return null;
-    }
-
-    const open = (serviceId) => navigate(`/service/${serviceId}?q=${encodeURIComponent(typed)}`);
-
-    const byServiceId = new Map((services ?? []).map((service) => [service.serviceId, service]));
-    const titleOf = (serviceId, fallback) => byServiceId.get(serviceId)?.title ?? fallback ?? serviceId;
-
-    // What the browser knows by itself: here at once, and here even where the Catalog cannot be asked. These are
-    // the services the dashboard is showing, which have already been matched - against what they registered and
-    // against the tile that groups them - so they are not matched a second time here.
-    const foundHere = (services ?? []).map((service) => ({
-        key: service.serviceId,
-        serviceId: service.serviceId,
-        title: service.title,
-    }));
-    const alreadyOffered = new Set(foundHere.map((suggestion) => suggestion.serviceId));
-
-    // What only the Catalog knows: the operations of the documents it holds. A service it answers for without
-    // naming an operation is one the browser has already offered.
-    const foundByTheCatalog = (searchResults ?? []).flatMap((result) =>
-        (result.operations ?? []).map((operation) => ({
-            key: `${result.serviceId}#${operation.method}#${operation.path}`,
-            serviceId: result.serviceId,
-            title: titleOf(result.serviceId, result.title),
-            operation,
-        }))
-    );
-    const servicesTheCatalogFound = (searchResults ?? [])
-        .filter((result) => !(result.operations?.length > 0) && !alreadyOffered.has(result.serviceId))
-        .map((result) => ({
-            key: result.serviceId,
-            serviceId: result.serviceId,
-            title: titleOf(result.serviceId, result.title),
-        }));
-
-    const suggestions = [...foundHere, ...servicesTheCatalogFound, ...foundByTheCatalog].slice(0, limit);
-
-    if (suggestions.length === 0) {
-        return null;
-    }
+function ServiceSuggestions({ service, open }) {
+    const [expanded, setExpanded] = useState(false);
+    const { operations, title } = service;
+    const visibleOperations = expanded ? operations : operations.slice(0, endpointPreviewLimit);
+    const remaining = operations.length - endpointPreviewLimit;
 
     return (
-        <ul className="search-suggestions" id="search-suggestions" data-testid="search-suggestions">
-            {suggestions.map((suggestion) => (
-                <li key={suggestion.key}>
-                    <button
-                        type="button"
-                        className="search-suggestion"
-                        onClick={() => open(suggestion.serviceId)}
-                        data-testid="search-suggestion"
-                    >
-                        <Typography variant="body2" className="search-suggestion-service">
-                            {suggestion.title}
-                        </Typography>
-                        {suggestion.operation && (
-                            <Typography variant="body2" className="search-suggestion-operation">
-                                <span className="search-suggestion-method">
-                                    {suggestion.operation.method.toUpperCase()}
-                                </span>
-                                <span className="search-suggestion-path">{suggestion.operation.path}</span>
-                                {suggestion.operation.summary && (
-                                    <span className="search-suggestion-summary">{suggestion.operation.summary}</span>
-                                )}
-                            </Typography>
-                        )}
+        <li className="search-suggestion-group">
+            <button type="button" className="search-suggestion search-suggestion-service" onClick={() => open(service)}>
+                {title}
+            </button>
+            {operations.length > 0 && (
+                <ul className="search-suggestion-endpoints">
+                    {visibleOperations.map((operation) => (
+                        <li key={JSON.stringify([operation.method, operation.path])}>
+                            <button
+                                type="button"
+                                className="search-suggestion"
+                                onClick={() => open(service, operation)}
+                                data-testid="search-suggestion"
+                            >
+                                <Typography variant="body2" className="search-suggestion-operation">
+                                    <span className="search-suggestion-method">{operation.method.toUpperCase()}</span>
+                                    <span className="search-suggestion-path">{operation.path}</span>
+                                    {operation.summary && (
+                                        <span className="search-suggestion-summary">{operation.summary}</span>
+                                    )}
+                                </Typography>
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {remaining > 0 && (
+                <button
+                    type="button"
+                    className="search-results-more"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded(!expanded)}
+                >
+                    {expanded ? 'Show fewer endpoints' : `Show ${remaining} more endpoint${remaining === 1 ? '' : 's'}`}
+                </button>
+            )}
+        </li>
+    );
+}
+
+function SearchSuggestions({ searchCriteria, services, searchResults, limit, onClear }) {
+    const navigate = useNavigate();
+    const [expandedQuery, setExpandedQuery] = useState('');
+    const typed = (searchCriteria ?? '').trim();
+    if (!typed) return null;
+
+    const open = ({ serviceId }, operation) => {
+        const query = `q=${encodeURIComponent(typed)}`;
+        const endpoint = operation
+            ? `&method=${encodeURIComponent(operation.method)}&path=${encodeURIComponent(operation.path)}`
+            : '';
+        navigate(`/service/${serviceId}?${query}${endpoint}`);
+    };
+
+    const servicesById = new Map(services.map((service) => [service.serviceId, { ...service, operations: [] }]));
+    searchResults.forEach(({ serviceId, title, operations }) => {
+        servicesById.set(serviceId, {
+            serviceId,
+            title: servicesById.get(serviceId)?.title ?? title ?? serviceId,
+            operations: rankOperations(typed, operations ?? []),
+        });
+    });
+
+    const score = ({ serviceId, title, operations }) => {
+        if (searchTextMatches(typed, `${serviceId} ${title}`)) return 3;
+        return operations.length ? operationMatchScore(typed, operations[0]) : 0;
+    };
+    const groups = [...servicesById.values()].sort((a, b) => score(b) - score(a));
+    if (groups.length === 0) return null;
+
+    const allServicesVisible = expandedQuery === typed;
+    const visibleGroups = allServicesVisible ? groups : groups.slice(0, limit);
+
+    return (
+        <section
+            className="search-suggestions"
+            id="search-suggestions"
+            data-testid="search-suggestions"
+            aria-label="Search results"
+        >
+            {onClear && (
+                <header className="search-suggestions-header">
+                    <span>Search results</span>
+                    <button type="button" className="search-results-clear" onClick={onClear}>
+                        Clear search
                     </button>
-                </li>
-            ))}
-        </ul>
+                </header>
+            )}
+            <ul className="search-suggestions-list">
+                {visibleGroups.map((service) => (
+                    <ServiceSuggestions
+                        key={JSON.stringify([typed, service.serviceId])}
+                        service={service}
+                        open={open}
+                    />
+                ))}
+                {!allServicesVisible && groups.length > limit && (
+                    <li>
+                        <button type="button" className="search-results-more" onClick={() => setExpandedQuery(typed)}>
+                            Show more services
+                        </button>
+                    </li>
+                )}
+            </ul>
+        </section>
     );
 }
 
@@ -109,11 +138,12 @@ SearchSuggestions.propTypes = {
             serviceId: PropTypes.string,
             title: PropTypes.string,
             operations: PropTypes.arrayOf(
-                PropTypes.shape({ path: PropTypes.string, method: PropTypes.string, summary: PropTypes.string })
+                PropTypes.shape({ path: PropTypes.string, method: PropTypes.string, summary: PropTypes.string }),
             ),
-        })
+        }),
     ),
     limit: PropTypes.number,
+    onClear: PropTypes.func,
 };
 
 SearchSuggestions.defaultProps = {

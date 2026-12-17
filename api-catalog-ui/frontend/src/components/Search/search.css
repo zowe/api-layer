@@ -99,19 +99,81 @@ svg.MuiSvgIcon-root.clear-text-search {
     border: 1px solid var(--apiml-border);
     border-radius: 4px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-    max-height: 320px;
+}
+
+.search-suggestions-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--apiml-border);
+    color: var(--apiml-text-muted);
+    font-weight: 600;
+}
+
+.search-results-clear {
+    background: transparent;
+    border: 0;
+    padding: 4px;
+    color: var(--apiml-accent-dark);
+    font: inherit;
+    cursor: pointer;
+}
+
+.search-results-clear:hover {
+    text-decoration: underline;
+}
+
+.search-suggestions-list {
+    list-style: none;
+    margin: 0;
+    padding: 4px;
+    max-height: min(320px, 55vh);
     overflow-y: auto;
 }
 
 .search-suggestion {
     display: block;
     width: 100%;
-    padding: 8px 12px;
+    padding: 6px 10px;
     text-align: left;
     background: none;
     border: 0;
-    border-bottom: 1px solid var(--apiml-border);
+    border-radius: 4px;
     cursor: pointer;
+}
+
+.search-suggestion-group + .search-suggestion-group {
+    border-top: 1px solid var(--apiml-border);
+}
+
+.search-suggestion-service {
+    color: var(--apiml-text-muted);
+    font: inherit;
+    font-weight: 600;
+}
+
+.search-suggestion-endpoints {
+    list-style: none;
+    padding: 0 0 4px 8px;
+    margin: 0;
+}
+
+.search-results-more {
+    margin: 0 8px 6px;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--apiml-accent-dark);
+    font: inherit;
+    cursor: pointer;
+}
+
+.search-results-more:hover,
+.search-results-more:focus-visible {
+    background-color: var(--apiml-surface-sunken);
 }
 
 .search-suggestion:hover,
@@ -130,6 +192,11 @@ svg.MuiSvgIcon-root.clear-text-search {
 .search-suggestion-method {
     font-weight: 600;
     color: var(--apiml-accent-dark);
+}
+
+.search-suggestion-path {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .search-suggestion-summary {

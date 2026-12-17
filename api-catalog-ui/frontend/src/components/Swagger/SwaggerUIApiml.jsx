@@ -104,12 +104,14 @@ export default class SwaggerUIApiml extends Component {
 
     componentDidUpdate(prevProps) {
         setFilterBarStyle();
-        const { service, selectedVersion } = this.props;
+        const { service, selectedVersion, operationMethod, operationPath } = this.props;
         if (
             service.serviceId !== prevProps.service.serviceId ||
             service.tileId !== prevProps.service.tileId ||
             service.apiDoc !== prevProps.service.apiDoc ||
-            selectedVersion !== prevProps.selectedVersion
+            selectedVersion !== prevProps.selectedVersion ||
+            operationMethod !== prevProps.operationMethod ||
+            operationPath !== prevProps.operationPath
         ) {
             this.setSwaggerState();
         }
@@ -124,7 +126,7 @@ export default class SwaggerUIApiml extends Component {
      * to report. The name of the version will not do: leaving a version and coming back to it is a second fetch
      * of the same name, and the answer to the first would pass for the answer to the second.
      */
-    customPlugins = (load) => () => ({
+    customPlugins = (load, operationMethod, operationPath) => () => ({
         statePlugins: {
             spec: {
                 wrapSelectors: {
@@ -160,25 +162,72 @@ export default class SwaggerUIApiml extends Component {
         wrapComponents: {
             // prettier-ignore
             // eslint-disable-next-line no-shadow, react/no-unstable-nested-components
-            operations: (Original, { React }) => props => { // NOSONAR
+            operations: (Original, { React, specSelectors, layoutActions, fn }) => function Operations(props) {
                 const { service, selectedVersion, tiles } = this.props;
+                const operationsRoot = React.useRef(null);
+                const match = operationMethod && operationPath && specSelectors.taggedOperations().entrySeq()
+                    .map(([tag, group]) => [tag, group.get('operations').find(
+                        (op) => op.get('path') === operationPath && op.get('method') === operationMethod
+                    )])
+                    .find(([, operation]) => operation);
+                const [tag, operation] = match || [];
+                const definition = operation?.get('operation');
+                const id = operation && (
+                    definition?.get('__originalOperationId') || definition?.get('operationId') ||
+                    fn.opId(definition, operationPath, operationMethod) || operation.get('id')
+                );
+
+                React.useEffect(() => {
+                    if (tag === undefined || !id) return;
+                    const key = ['operations', tag, id];
+                    const root = operationsRoot.current;
+                    let frame;
+                    const scrollWhenOpen = () => {
+                        const openOperations = root.querySelectorAll('.opblock-summary-control[aria-expanded="true"]');
+                        const summary = Array.from(openOperations).find((element) =>
+                            element.querySelector('[data-path]')?.getAttribute('data-path') === operationPath &&
+                            element.querySelector('.opblock-summary-method')?.textContent.toLowerCase() === operationMethod
+                        );
+                        const block = summary?.closest('.opblock');
+                        if (!block) return;
+                        observer.disconnect();
+                        frame = requestAnimationFrame(() => block.scrollIntoView({ block: 'start' }));
+                    };
+                    const observer = new MutationObserver(scrollWhenOpen);
+                    observer.observe(root, {
+                        childList: true,
+                        subtree: true,
+                        attributes: true,
+                        attributeFilter: ['aria-expanded'],
+                    });
+                    layoutActions.show(['operations-tag', tag], true);
+                    layoutActions.show(key, true);
+                    // Swagger can mount the operation only after its virtual list reaches the requested row.
+                    layoutActions.scrollToVirtualizedOperation(key);
+                    scrollWhenOpen();
+                    return () => {
+                        observer.disconnect();
+                        if (frame !== undefined) cancelAnimationFrame(frame);
+                    };
+                }, [tag, id, layoutActions, operationMethod, operationPath]);
 
                 return (
-                    <div>
+                    <div ref={operationsRoot}>
                         <InstanceInfo {...props} service={service} selectedVersion={selectedVersion} tiles={tiles} />
                         <Original {...props} />
                     </div>
                 )
-            },
+            }.bind(this),
         },
     });
 
     setSwaggerState = () => {
-        const { service, selectedVersion, filterText } = this.props;
+        const { service, selectedVersion, filterText, operationMethod, operationPath } = this.props;
+        const endpointSelected = Boolean(operationMethod && operationPath);
         // A new number only where another document is now being asked for. This runs again whenever the default
         // document is polled, every thirty seconds, and a version being fetched at that moment is still the one
         // the user is waiting for: numbering it afresh would leave its answer belonging to nobody.
-        const target = `${service?.serviceId}/${selectedVersion ?? ''}`;
+        const target = JSON.stringify([service?.serviceId, selectedVersion, operationMethod, operationPath]);
         if (target !== this.currentTarget) {
             this.currentTarget = target;
             this.currentLoad += 1;
@@ -224,10 +273,9 @@ export default class SwaggerUIApiml extends Component {
                         presets: [SwaggerUi.presets.apis],
                         requestInterceptor: updateCsrfHeader,
                         requestSnippetsEnabled: true,
-                        plugins: [this.customPlugins(load), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
-                        // A service found by one of its endpoints opens on that endpoint: Swagger UI takes the
-                        // text the search was made with as the filter it starts from.
-                        filter: filterText || true,
+                        plugins: [this.customPlugins(load, operationMethod, operationPath), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
+                        filter: endpointSelected ? true : filterText || true,
+                        ...(endpointSelected && { docExpansion: 'none' }),
                     },
                 });
             }
@@ -248,8 +296,9 @@ export default class SwaggerUIApiml extends Component {
                         requestInterceptor: updateCsrfHeader,
                         presets: [SwaggerUi.presets.apis],
                         requestSnippetsEnabled: true,
-                        plugins: [this.customPlugins(load), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
-                        filter: filterText || true,
+                        plugins: [this.customPlugins(load, operationMethod, operationPath), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
+                        filter: endpointSelected ? true : filterText || true,
+                        ...(endpointSelected && { docExpansion: 'none' }),
                         responseInterceptor: (res) => {
                             if (!res.ok) {
                                 // Swagger UI would show its own "failed to load API definition" here, with the raw

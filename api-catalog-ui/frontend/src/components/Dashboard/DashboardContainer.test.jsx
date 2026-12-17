@@ -7,11 +7,17 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
+import { applyMiddleware, createStore } from 'redux';
+import { createEpicMiddleware } from 'redux-observable';
+import { of } from 'rxjs';
 import DashboardContainer from './DashboardContainer';
+import { searchEpic } from '../../epics/search';
+import { rootReducer } from '../../reducers';
+import { fetchTilesSuccess } from '../../actions/catalog-tile-actions';
 import {HashRouter} from "react-router";
 
 const mockStore = configureStore();
@@ -34,6 +40,52 @@ jest.mock(
             return <WizardContainer />;
         }
 );
+
+it('filters the dashboard using an endpoint description returned by the Catalog', async () => {
+    const description = 'Will evict all the invalidated tokens which are not relevant anymore';
+    const path = '/auth/access-token/evict';
+    const service = { serviceId: 'gateway', title: 'API Gateway', description: 'Routes requests' };
+    const otherService = { serviceId: 'discovery', title: 'Discovery Service' };
+    const ajax = jest.fn(() =>
+        of({
+            response: [
+                {
+                    serviceId: service.serviceId,
+                    operations: [{ path, method: 'delete', summary: 'Remove invalidated tokens and rules' }],
+                },
+            ],
+        })
+    );
+    const epic = createEpicMiddleware({ dependencies: { ajax } });
+    const store = createStore(rootReducer, { authenticationReducer: { user: 'test-user' } }, applyMiddleware(epic));
+    epic.run(searchEpic);
+
+    render(
+        <HashRouter>
+            <Provider store={store}>
+                <DashboardContainer />
+            </Provider>
+        </HashRouter>
+    );
+
+    act(() => {
+        store.dispatch(fetchTilesSuccess([{ title: 'API Mediation Layer', services: [service, otherService] }]));
+    });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: description } });
+
+    const tile = await screen.findByTestId('tile');
+    expect(ajax).toHaveBeenCalledWith(
+        expect.objectContaining({ url: expect.stringContaining(`/search?query=${encodeURIComponent(description)}`) })
+    );
+    expect(within(tile).getByText(service.title)).toBeInTheDocument();
+    expect(within(tile).getByText(path)).toBeInTheDocument();
+    expect(within(screen.getByTestId('search-suggestions')).getByText(path)).toBeInTheDocument();
+    expect(screen.queryByText(otherService.title)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByRole('textbox').value).toBe('');
+    expect(screen.queryByText(path)).toBeNull();
+});
 
 describe('Dashboard Container', () => {
     let store;

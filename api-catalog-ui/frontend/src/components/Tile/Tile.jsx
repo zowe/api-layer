@@ -12,9 +12,12 @@ import Brightness1RoundedIcon from '@material-ui/icons/Brightness1Rounded';
 import ReportProblemIcon from '@material-ui/icons/ReportProblem';
 import HelpOutlineIcon from '@material-ui/icons/HelpOutline';
 import {useNavigate} from "react-router";
+import { rankOperations } from '../../utils/service-search';
 
 function Tile({service, fetchNewService, searchCriteria, matchingOperations}) {
     const navigate = useNavigate();
+    const [bestMatch] = rankOperations(searchCriteria, matchingOperations ?? []);
+    const moreMatches = bestMatch ? matchingOperations.length - 1 : 0;
     const getTileStatus = (service) => {
         const unknownIcon = <>
             <HelpOutlineIcon id="unknown" style={{color: 'rgb(51, 56, 64)', fontSize: '12px'}}/>
@@ -54,16 +57,39 @@ function Tile({service, fetchNewService, searchCriteria, matchingOperations}) {
     };
 
     return (
-        <Card key={service.serviceId} className="grid-tile pop grid-item" onClick={handleClick} data-testid="tile">
+        <Card
+            key={service.serviceId}
+            className={`grid-tile pop grid-item${bestMatch ? ' grid-tile-with-matches' : ''}`}
+            onClick={handleClick}
+            data-testid="tile"
+        >
             <CardActionArea style={{fontSize: '0.875em', color: 'rgb(88, 96, 110)'}} className="card-action">
                 <CardContent style={{fontSize: '0.875em', color: 'rgb(88, 96, 110)'}} className="tile">
                     <div className="tile-ctn">
                         <div className="tile-title">
-                            <Typography id="tileLabel" className="grid-tile-status">
-                                {getTileStatus(service)}
-                            </Typography>
                             <Typography id="tiles-service-title" variant="subtitle1">
                                 {service.title}
+                            </Typography>
+                        </div>
+                        {bestMatch && (
+                            <div className="tile-matches" data-testid="tile-matches">
+                                <Typography variant="body2" className="tile-match">
+                                    <span className="tile-match-method">{bestMatch.method.toUpperCase()}</span>
+                                    <span className="tile-match-path" title={bestMatch.path}>{bestMatch.path}</span>
+                                    {moreMatches > 0 && (
+                                        <span className="tile-match-count">
+                                            +{moreMatches} more {moreMatches === 1 ? 'endpoint' : 'endpoints'}
+                                        </span>
+                                    )}
+                                    {bestMatch.summary && (
+                                        <span className="tile-match-summary">{bestMatch.summary}</span>
+                                    )}
+                                </Typography>
+                            </div>
+                        )}
+                        <div className="tile-status-row">
+                            <Typography id="tileLabel" className="grid-tile-status">
+                                {getTileStatus(service)}
                             </Typography>
                             {service.sso && (
                                 <Typography variant="h6" id="grid-tile-sso">
@@ -71,27 +97,6 @@ function Tile({service, fetchNewService, searchCriteria, matchingOperations}) {
                                 </Typography>
                             )}
                         </div>
-                        {/* Why this service is here. A search for a path or for what an operation does is
-                            answered by the Catalog, out of API documents the browser does not hold, so without
-                            this the tile of a service whose title has nothing to do with what was typed looks
-                            like a mistake. */}
-                        {matchingOperations?.length > 0 && (
-                            <div className="tile-matches" data-testid="tile-matches">
-                                {matchingOperations.map((operation) => (
-                                    <Typography
-                                        key={`${operation.method}#${operation.path}`}
-                                        variant="body2"
-                                        className="tile-match"
-                                    >
-                                        <span className="tile-match-method">{operation.method.toUpperCase()}</span>
-                                        <span className="tile-match-path">{operation.path}</span>
-                                        {operation.summary && (
-                                            <span className="tile-match-summary">{operation.summary}</span>
-                                        )}
-                                    </Typography>
-                                ))}
-                            </div>
-                        )}
                     </div>
                 </CardContent>
             </CardActionArea>
