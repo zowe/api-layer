@@ -30,12 +30,15 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.http.server.reactive.MockServerHttpResponse;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
+import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpResponseProperties;
 import org.zowe.apiml.gateway.mcp.McpTool;
 import org.zowe.apiml.gateway.mcp.McpToolRegistry;
 import org.zowe.apiml.message.yaml.YamlMessageService;
+import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -53,6 +56,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
 
 class McpToolRegistryFilterFactoryTest {
 
@@ -79,7 +83,9 @@ class McpToolRegistryFilterFactoryTest {
             registry,
             new McpResponseProperties(maxResponseBodySize),
             objectMapper,
-            new YamlMessageService("/gateway-log-messages.yml")
+            new YamlMessageService("/gateway-log-messages.yml"),
+            new McpAuthorizationProperties(false),
+            new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML.")
         ).apply(config);
     }
 
@@ -280,8 +286,11 @@ class McpToolRegistryFilterFactoryTest {
                     chainExchange.getResponse().bufferFactory().wrap(body.getBytes(StandardCharsets.UTF_8))));
             }).block();
 
-            assertSame(exchange, forwarded.get());
-            assertSame(((MockServerWebExchange) exchange).getResponse(), forwarded.get().getResponse());
+            // the response decorator is always installed before the Gateway writes the response,
+            // so that the response can be inspected; the request is relayed unchanged and the
+            // response of a request without a parsed tools/list message passes through untouched
+            assertSame(exchange.getRequest(), forwarded.get().getRequest());
+            assertNotNull(((MockServerWebExchange) exchange).getResponse());
             assertEquals(body, responseBody(exchange));
             assertTrue(registry.getTools("service1").isEmpty());
         }
@@ -293,7 +302,9 @@ class McpToolRegistryFilterFactoryTest {
             AtomicReference<ServerWebExchange> forwarded = new AtomicReference<>();
 
             new McpToolRegistryFilterFactory(registry, new McpResponseProperties(64), objectMapper,
-                new YamlMessageService("/gateway-log-messages.yml")).apply(config)
+                new YamlMessageService("/gateway-log-messages.yml"),
+                new McpAuthorizationProperties(false),
+                new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML.")).apply(config)
                 .filter(exchange, chainExchange -> {
                     forwarded.set(chainExchange);
                     return chainExchange.getResponse().setComplete();

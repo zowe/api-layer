@@ -43,8 +43,16 @@ import java.util.Set;
 @Component
 public class McpToolRegistry {
 
-    private static final String FIELD_TOOLS = "tools";
-    private static final String FIELD_NAME = "name";
+    /**
+     * Field of a {@code tools/list} result carrying the array of tools.
+     */
+    public static final String FIELD_TOOLS = "tools";
+
+    /**
+     * Field of a tool entry carrying its name.
+     */
+    public static final String FIELD_NAME = "name";
+
     private static final String FIELD_TITLE = "title";
     private static final String FIELD_DESCRIPTION = "description";
     private static final String FIELD_INPUT_SCHEMA = "inputSchema";

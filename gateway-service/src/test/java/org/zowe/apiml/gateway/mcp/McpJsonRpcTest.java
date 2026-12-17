@@ -56,4 +56,19 @@ class McpJsonRpcTest {
         assertTrue(body.get(McpJsonRpc.FIELD_ID).isNull());
     }
 
+    @Test
+    void givenInternalError_whenErrorDocumentBuilt_thenDocumentIsAJsonRpcErrorWithTheRequestId() throws Exception {
+        JsonNode body = objectMapper.readTree(McpJsonRpc.errorDocument(
+            McpJsonRpc.INTERNAL_ERROR_CODE, McpJsonRpc.INTERNAL_ERROR_MESSAGE, "\"request-1\""));
+
+        assertEquals("2.0", body.get(McpJsonRpc.FIELD_JSONRPC).asText());
+        assertEquals(-32603, body.get(McpJsonRpc.FIELD_ERROR).get("code").asInt());
+        assertEquals("Internal error", body.get(McpJsonRpc.FIELD_ERROR).get("message").asText());
+        assertEquals("request-1", body.get(McpJsonRpc.FIELD_ID).asText());
+
+        JsonNode withoutId = objectMapper.readTree(McpJsonRpc.errorDocument(
+            McpJsonRpc.INTERNAL_ERROR_CODE, McpJsonRpc.INTERNAL_ERROR_MESSAGE, null));
+        assertTrue(withoutId.get(McpJsonRpc.FIELD_ID).isNull());
+    }
+
 }

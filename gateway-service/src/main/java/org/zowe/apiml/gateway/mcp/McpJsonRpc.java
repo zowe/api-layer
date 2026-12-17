@@ -63,6 +63,13 @@ public final class McpJsonRpc {
      */
     public static final int ACCESS_DENIED_CODE = -32003;
 
+    /**
+     * Code and message of the JSON-RPC Internal error, used when the Gateway fails closed on a
+     * response it must not relay unfiltered.
+     */
+    public static final int INTERNAL_ERROR_CODE = -32603;
+    public static final String INTERNAL_ERROR_MESSAGE = "Internal error";
+
     private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();
 
     private McpJsonRpc() {
@@ -88,14 +95,27 @@ public final class McpJsonRpc {
         String message,
         String rawId
     ) {
-        String id = (rawId == null) ? "null" : rawId;
-        byte[] body = ("{\"jsonrpc\":\"" + VERSION + "\",\"error\":{\"code\":" + code
-            + ",\"message\":\"" + escape(message) + "\"},\"id\":" + id + "}")
-            .getBytes(StandardCharsets.UTF_8);
+        byte[] body = errorDocument(code, message, rawId).getBytes(StandardCharsets.UTF_8);
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         return response.writeWith(Mono.just(response.bufferFactory().wrap(body)));
+    }
+
+    /**
+     * Builds the JSON-RPC 2.0 error document. The document never echoes anything from the
+     * request but the id, which must already be a JSON value produced by
+     * {@link McpMessageParser} (a string, a number or {@code null}).
+     *
+     * @param code    JSON-RPC error code
+     * @param message JSON-RPC error message, escaped as a JSON string
+     * @param rawId   JSON value of the request id, {@code null} to answer with {@code null}
+     * @return the error document as JSON text
+     */
+    public static String errorDocument(int code, String message, String rawId) {
+        String id = (rawId == null) ? "null" : rawId;
+        return "{\"jsonrpc\":\"" + VERSION + "\",\"error\":{\"code\":" + code
+            + ",\"message\":\"" + escape(message) + "\"},\"id\":" + id + "}";
     }
 
     /**
