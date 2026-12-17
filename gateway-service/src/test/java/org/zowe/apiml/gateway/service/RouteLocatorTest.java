@@ -427,6 +427,7 @@ class RouteLocatorTest {
                 assertFalse(names.contains("McpAgentIdentityFilterFactory"), names.toString());
                 assertFalse(names.contains("McpMessageFilterFactory"), names.toString());
                 assertFalse(names.contains("McpMethodAllowListFilterFactory"), names.toString());
+                assertFalse(names.contains("McpToolRegistryFilterFactory"), names.toString());
                 assertFalse(names.contains("McpAuthorizationFilterFactory"), names.toString());
             });
         }
