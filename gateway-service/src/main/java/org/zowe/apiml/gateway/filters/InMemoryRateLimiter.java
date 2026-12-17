@@ -37,10 +37,26 @@ import java.util.concurrent.ConcurrentHashMap;
  * the metadata omits falls back to the gateway default. Buckets are indexed by the service ID and
  * the resolved caller key, so a caller exhausting the allowance of one service does not affect the
  * allowance of the same caller on any other service.
+ * <p>
+ * A request without a resolved identity is counted in a per-client-IP bucket of the service (using
+ * the service settings) and in one aggregate bucket of the service shared by all unauthenticated
+ * requests routed to that service (using {@code apiml.gateway.rateLimiterAnonymousCapacity},
+ * {@code apiml.gateway.rateLimiterAnonymousTokens} and
+ * {@code apiml.gateway.rateLimiterAnonymousRefillDuration}). The aggregate allowance is sized
+ * larger than a single client's allowance by default, so one client cannot consume the whole
+ * budget and the per-IP allowance still bounds it. The aggregate bucket is kept per service, so
+ * unauthenticated traffic to one service cannot exhaust the allowance of another service.
+ * <p>
+ * Caller buckets (per user ID and per client IP) are never evicted, see
+ * <a href="https://github.com/zowe/api-layer/issues/5113">#5113</a>.
  */
 @Slf4j
 @Component
 public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Config> {
+
+    static final int DEFAULT_ANONYMOUS_CAPACITY = 100;
+    static final int DEFAULT_ANONYMOUS_TOKENS = 100;
+    static final int DEFAULT_ANONYMOUS_REFILL_DURATION = 1;
 
     @Value("${apiml.gateway.rateLimiterCapacity:20}")
     int capacity;
@@ -50,6 +66,15 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
 
     @Value("${apiml.gateway.rateLimiterRefillDuration:1}")
     int refillDuration;
+
+    @Value("${apiml.gateway.rateLimiterAnonymousCapacity:" + DEFAULT_ANONYMOUS_CAPACITY + "}")
+    int anonymousCapacity = DEFAULT_ANONYMOUS_CAPACITY;
+
+    @Value("${apiml.gateway.rateLimiterAnonymousTokens:" + DEFAULT_ANONYMOUS_TOKENS + "}")
+    int anonymousTokens = DEFAULT_ANONYMOUS_TOKENS;
+
+    @Value("${apiml.gateway.rateLimiterAnonymousRefillDuration:" + DEFAULT_ANONYMOUS_REFILL_DURATION + "}")
+    int anonymousRefillDuration = DEFAULT_ANONYMOUS_REFILL_DURATION;
 
     /**
      * Source of time used by the buckets. Tests replace it to exercise refilling without waiting.
@@ -78,6 +103,62 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
     }
 
     /**
+     * Applies the policy for a request without a resolved identity: the request is counted in a
+     * bucket of its client IP, scoped to the service and using the effective service settings, and
+     * in the aggregate bucket of the service shared by all unauthenticated requests routed to it.
+     * The request is allowed only when both buckets have a token left; the per-IP bucket is consumed
+     * first, so a request rejected by the per-IP allowance does not drain the aggregate allowance
+     * and a client that keeps flooding keeps consuming its own bucket. A request rejected by the
+     * aggregate allowance gets its per-IP token back.
+     *
+     * @param serviceId ID of the service the request is routed to
+     * @param callerId  key resolved for the client IP of the unauthenticated request
+     * @return whether the request is allowed by both unauthenticated buckets
+     */
+    public Mono<Response> isAllowedAnonymous(String serviceId, String callerId) {
+        ServiceRateLimit serviceRateLimit = serviceRateLimits.computeIfAbsent(serviceId, this::constructServiceRateLimit);
+        CallerBucket clientBucket = serviceRateLimit.buckets.computeIfAbsent(
+            callerId,
+            key -> newCallerBucket(serviceId, key, serviceRateLimit.configuration)
+        );
+
+        boolean clientAllowed = clientBucket.consume();
+        logBucketState(serviceId, callerId, clientBucket, clientAllowed);
+        if (!clientAllowed) {
+            return Mono.just(new Response(false, clientBucket.responseHeaders()));
+        }
+
+        CallerBucket aggregateBucket = serviceRateLimit.anonymousAggregate;
+        boolean aggregateAllowed = aggregateBucket.consume();
+        logAggregateBucketState(serviceId, aggregateBucket, aggregateAllowed);
+        if (!aggregateAllowed) {
+            // the request is not admitted, so it must not cost the client its own allowance: otherwise
+            // traffic that keeps the aggregate exhausted also drains the per-IP buckets of the other
+            // clients, which stay rejected after the aggregate refills
+            clientBucket.refund();
+        }
+
+        return Mono.just(new Response(
+            aggregateAllowed,
+            aggregateAllowed ? clientBucket.responseHeaders() : aggregateBucket.responseHeaders()
+        ));
+    }
+
+    /**
+     * A non-positive value of a setting is not a valid bucket configuration, so the default of
+     * the setting is used instead - the same rule the service settings follow.
+     *
+     * @return configuration of the aggregate unauthenticated bucket
+     */
+    public RateLimitConfiguration anonymousConfiguration() {
+        return new RateLimitConfiguration(
+            resolveValue(anonymousCapacity, DEFAULT_ANONYMOUS_CAPACITY),
+            resolveValue(anonymousTokens, DEFAULT_ANONYMOUS_TOKENS),
+            resolveValue(anonymousRefillDuration, DEFAULT_ANONYMOUS_REFILL_DURATION)
+        );
+    }
+
+    /**
      * Resolves the effective configuration of a service and stores it for that service only.
      * <p>
      * A {@code null} or non-positive value means the service does not override the setting and the
@@ -103,7 +184,7 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
             } else {
                 log.debug("Rate limiter of service '{}' is constructed with configuration {}", id, configuration);
             }
-            return new ServiceRateLimit(configuration);
+            return newServiceRateLimit(id, configuration);
         });
     }
 
@@ -124,8 +205,8 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
     }
 
     /**
-     * Caller keys are authentication tokens. Only a short, non-reversible fingerprint is logged, so
-     * the logs stay usable for troubleshooting without exposing the credentials.
+     * Caller keys carry the validated user ID or the client address. Only a short, non-reversible
+     * fingerprint is logged, so the logs stay usable for troubleshooting without exposing either.
      *
      * @param callerId resolved caller key
      * @return first eight hexadecimal characters of the SHA-256 of the key
@@ -158,7 +239,18 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
     private ServiceRateLimit constructServiceRateLimit(String serviceId) {
         RateLimitConfiguration configuration = defaultConfiguration();
         log.debug("Rate limiter of service '{}' is constructed with the gateway defaults {}", serviceId, configuration);
-        return new ServiceRateLimit(configuration);
+        return newServiceRateLimit(serviceId, configuration);
+    }
+
+    private ServiceRateLimit newServiceRateLimit(String serviceId, RateLimitConfiguration configuration) {
+        RateLimitConfiguration anonymous = anonymousConfiguration();
+        Bucket bucket = Bucket.builder()
+            .addLimit(anonymous.bandwidth())
+            .withCustomTimePrecision(timeMeter)
+            .build();
+        log.debug("Rate limiter of service '{}' created the unauthenticated aggregate bucket with configuration {}",
+            serviceId, anonymous);
+        return new ServiceRateLimit(configuration, new CallerBucket(bucket));
     }
 
     private CallerBucket newCallerBucket(String serviceId, String callerId, RateLimitConfiguration configuration) {
@@ -180,6 +272,16 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
             callerBucket.exhausted = false;
             log.debug("Rate limiter of service '{}' renewed the bucket of caller '{}', {} request(s) available",
                 serviceId, callerFingerprint(callerId), callerBucket.remaining());
+        }
+    }
+
+    private void logAggregateBucketState(String serviceId, CallerBucket callerBucket, boolean allowed) {
+        if (!allowed && !callerBucket.exhausted) {
+            callerBucket.exhausted = true;
+            log.debug("Rate limiter of service '{}' exhausted the unauthenticated aggregate bucket, the next unauthenticated request is rejected", serviceId);
+        } else if (allowed && callerBucket.exhausted) {
+            callerBucket.exhausted = false;
+            log.debug("Rate limiter of service '{}' renewed the unauthenticated aggregate bucket, {} request(s) available", serviceId, callerBucket.remaining());
         }
     }
 
@@ -207,10 +309,19 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
     private static final class ServiceRateLimit {
 
         private final RateLimitConfiguration configuration;
+        private final CallerBucket anonymousAggregate;
+        /**
+         * Buckets of the callers of the service, by caller key (validated user ID or client IP). The
+         * buckets are never evicted: the map grows with the number of distinct callers that reach
+         * the service and is released only when the configuration of the service changes or the
+         * Gateway restarts. Eviction of idle buckets is tracked in
+         * <a href="https://github.com/zowe/api-layer/issues/5113">#5113</a>.
+         */
         private final Map<String, CallerBucket> buckets = new ConcurrentHashMap<>();
 
-        private ServiceRateLimit(RateLimitConfiguration configuration) {
+        private ServiceRateLimit(RateLimitConfiguration configuration, CallerBucket anonymousAggregate) {
             this.configuration = configuration;
+            this.anonymousAggregate = anonymousAggregate;
         }
 
     }
@@ -226,6 +337,10 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
 
         private boolean consume() {
             return bucket.tryConsume(1);
+        }
+
+        private void refund() {
+            bucket.addTokens(1);
         }
 
         private long remaining() {

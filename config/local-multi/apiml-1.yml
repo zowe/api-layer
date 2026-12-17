@@ -37,7 +37,6 @@ apiml:
         protected: false
     gateway:
         servicesToLimitRequestRate: discoverableclient
-        cookieNameForRateLimiter: apimlAuthenticationToken
     discovery:
         allPeersUrls: https://localhost:10011/eureka,https://localhost:10021/eureka
     security:

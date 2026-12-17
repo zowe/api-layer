@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.zowe.apiml.util.SecurityUtils;
 import org.zowe.apiml.util.categories.RateLimitTest;
 import org.zowe.apiml.util.config.ConfigReader;
 import org.zowe.apiml.util.http.HttpRequestUtils;
@@ -29,13 +30,30 @@ import javax.net.ssl.SSLException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Duration;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * End-to-end check of the unauthenticated rate-limit policy against a running deployment.
+ * <p>
+ * This test sends cookie values that are not valid credentials, so no deployment mode can
+ * validate them. The request has no resolved identity: it is counted in the per-client-IP bucket
+ * and in the aggregate unauthenticated bucket, and neither the cookie it carries nor a forged
+ * {@code X-Forwarded-For} header (the test runner is not a trusted proxy) selects a bucket of its
+ * own. A request with valid credentials is not counted in these buckets: once the allowance of the
+ * client IP is exhausted, it is still admitted.
+ * <p>
+ * The accounting of requests with valid credentials (cookie, Bearer token, personal access token,
+ * client certificate) to the user ID is covered against a running modulith by
+ * {@link ValidatedIdentityRateLimiterIntegrationTest}. The acceptance matrix of the rate limiter
+ * with the validated authentication placed on the reactive security context, which the standalone
+ * Gateway relies on, runs in {@code RateLimiterCallerIdentityAcceptanceTest} of the gateway-service
+ * module. Basic authentication on a routed service is counted as unauthenticated in every
+ * deployment mode.
+ */
 @RateLimitTest
 public class InMemoryRateLimiterFilterFactoryIntegrationTest {
 
@@ -56,7 +74,10 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             throw new RuntimeException(e);
         }
         SslContext finalSslContext = sslContext;
-        HttpClient httpClient = HttpClient.create().secure(t -> t.sslContext(finalSslContext));
+        // A new connection for every request, so a dropped pooled connection cannot fail the next
+        // request with "Connection prematurely closed BEFORE response" (seen in CI). The test cannot
+        // be retried because a retry runs against the already consumed buckets.
+        HttpClient httpClient = HttpClient.newConnection().secure(t -> t.sslContext(finalSslContext));
 
         client =
             WebTestClient.bindToServer().clientConnector(new ReactorClientHttpConnector(httpClient))
@@ -66,19 +87,13 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
     }
 
     @Test
-    void testRateLimitingWhenAllowedWithCookie() {
-        client.get()
-            .cookie("apimlAuthenticationToken", "someCookie")
-            .exchange()
-            .expectStatus().isOk();
-    }
-
-    @Test
-    void testRateLimitingWhenExceeded() {
-        IntStream.range(0, bucketCapacity).parallel().forEach(i -> client.get()
-            .cookie("apimlAuthenticationToken", "validTokenValue")
-            .exchange().expectStatus().isOk());
-
+    void testRateLimitingByClientIpWithoutValidatedIdentity() {
+        for (int request = 0; request < bucketCapacity; request++) {
+            client.get()
+                .cookie("apimlAuthenticationToken", "cookie-" + request)
+                .exchange()
+                .expectStatus().isOk();
+        }
 
         client.get()
             .cookie("apimlAuthenticationToken", "validTokenValue")
@@ -89,35 +104,25 @@ public class InMemoryRateLimiterFilterFactoryIntegrationTest {
             .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
             .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
             .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "validTokenValue"));
-    }
 
-    @Test
-    void testRateLimiterAllowsAccessToAnotherUser() {
-        // the first user requires access
-        IntStream.range(0, bucketCapacity).parallel().forEach(i -> client.get()
-            .cookie("apimlAuthenticationToken", "theFirstUser")
-            .exchange().expectStatus().isOk());
-        //access should be denied
-        client.get()
-            .cookie("apimlAuthenticationToken", "theFirstUser")
-            .exchange()
-            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
-            .expectBody()
-            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
-            .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
-            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
-            .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "theFirstUser"));
-
-        // the second user requires access
+        // changing the cookie does not give the same unauthenticated client a fresh allowance
         client.get()
             .cookie("apimlAuthenticationToken", "theSecondUser")
             .exchange()
-            .expectStatus().isOk();
-    }
+            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
+            .expectBody()
+            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I");
 
-    @Test
-    void testRateLimitingWithEmptyCookie() {
+        // a forged X-Forwarded-For of an untrusted peer does not give a fresh per-IP allowance either
         client.get()
+            .cookie("apimlAuthenticationToken", "cookie-forged")
+            .header("X-Forwarded-For", "203.0.113.77")
+            .exchange()
+            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+
+        // a request with valid credentials is not counted in the exhausted per-IP bucket
+        client.get()
+            .cookie("apimlAuthenticationToken", SecurityUtils.gatewayToken("USER2", SecurityUtils.PASSWORD))
             .exchange()
             .expectStatus().isOk();
     }
