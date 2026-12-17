@@ -161,6 +161,37 @@ class CallerIdentityResolverApiTest {
     }
 
     @Test
+    void givenPersonalAccessTokenWithService_whenResolve_thenItsServiceIsKept() {
+        PATAuthSource patAuthSource = mock(PATAuthSource.class);
+        when(patAuthSource.getDefaultServiceId()).thenReturn("anotherservice");
+        AuthSource.Parsed parsed = mock(AuthSource.Parsed.class);
+        when(parsed.getUserId()).thenReturn("patuser");
+        when(authSourceService.getAuthSourceFromRequest(any(HttpServletRequest.class))).thenReturn(Optional.of(patAuthSource));
+        when(authSourceService.isValid(patAuthSource)).thenReturn(true);
+        when(authSourceService.parse(patAuthSource)).thenReturn(parsed);
+
+        StepVerifier.create(resolver.resolve(exchange(MockServerHttpRequest.get("/discoverableclient/api")
+                .header("PRIVATE-TOKEN", "pat-token").build()), SERVICE_ID))
+            .expectNext("patuser")
+            .verifyComplete();
+
+        verify(patAuthSource, never()).setDefaultServiceId(any());
+    }
+
+    @Test
+    void givenValidationFails_whenResolve_thenIdentityIsEmpty() {
+        AuthSource authSource = mock(AuthSource.class);
+        when(authSourceService.getAuthSourceFromRequest(any(HttpServletRequest.class))).thenReturn(Optional.of(authSource));
+        when(authSourceService.isValid(authSource)).thenThrow(new IllegalStateException("z/OSMF is not available"));
+
+        StepVerifier.create(resolver.resolve(exchange(MockServerHttpRequest.get("/discoverableclient/api")
+                .cookie(new HttpCookie("apimlAuthenticationToken", "some-jwt")).build()), SERVICE_ID))
+            .verifyComplete();
+
+        verify(authSourceService, never()).parse(any());
+    }
+
+    @Test
     void givenValidationBlocks_whenResolve_thenItRunsOffTheEventLoop() {
         AtomicReference<String> threadName = new AtomicReference<>();
         when(authSourceService.getAuthSourceFromRequest(any(HttpServletRequest.class))).thenAnswer(invocation -> {

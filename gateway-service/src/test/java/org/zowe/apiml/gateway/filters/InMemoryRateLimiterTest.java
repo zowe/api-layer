@@ -257,6 +257,8 @@ class InMemoryRateLimiterTest {
 
         @Test
         void givenTwoUnauthenticatedClients_whenOneOfThemIsRejectedByItsOwnAllowance_thenTheOtherKeepsItsAllowance() {
+            rateLimiter.anonymousCapacity = 2;
+            rateLimiter.anonymousTokens = 2;
             rateLimiter.configure(SERVICE, 1, 1, 1);
 
             assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
@@ -265,14 +267,44 @@ class InMemoryRateLimiterTest {
         }
 
         @Test
+        void givenExhaustedAggregate_whenAClientIsRejected_thenItsOwnAllowanceIsNotConsumed() {
+            rateLimiter.anonymousCapacity = 1;
+            rateLimiter.anonymousTokens = 1;
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+
+            for (int request = 1; request <= 3; request++) {
+                assertFalse(isAllowedAnonymous(SERVICE, CLIENT_B), "The aggregate allowance is exhausted");
+            }
+
+            // the per-IP bucket of the rejected client is untouched
+            assertAllowance(SERVICE, CLIENT_B, 2);
+        }
+
+        @Test
+        void givenNonPositiveAnonymousSettings_whenUnauthenticatedRequestArrives_thenTheDefaultsAreUsed() {
+            rateLimiter.anonymousCapacity = 0;
+            rateLimiter.anonymousTokens = -1;
+            rateLimiter.anonymousRefillDuration = 0;
+
+            assertEquals(new RateLimitConfiguration(100, 100, 1), rateLimiter.anonymousConfiguration());
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowed(SERVICE, "user:USER"));
+        }
+
+        @Test
         void givenUnauthenticatedRequests_whenReconfiguredWithTheSameSettings_thenTheirBucketsArePreserved() {
+            rateLimiter.anonymousCapacity = 3;
+            rateLimiter.anonymousTokens = 3;
             rateLimiter.configure(SERVICE, 2, 2, 1);
             assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
 
             rateLimiter.configure(SERVICE, 2, 2, 1);
 
             assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
-            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A), "The per-IP bucket is preserved");
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_B));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_B), "The aggregate bucket is preserved");
         }
 
         @Test

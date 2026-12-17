@@ -23,10 +23,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.http.HttpCookie;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
@@ -36,15 +36,17 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.message.yaml.YamlMessageService;
-import org.zowe.apiml.security.common.token.TokenAuthentication;
 import org.zowe.apiml.security.common.token.X509AuthenticationToken;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
 import reactor.core.publisher.Mono;
 
 import javax.security.auth.x500.X500Principal;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -60,8 +62,13 @@ import static org.mockito.Mockito.when;
  * wires them.
  * <p>
  * Every service is configured with the limit of five requests per refill interval the story asks
- * for; the authenticated cases authenticate the exchange through the reactive security context,
- * the same way the Spring Security filters of the gateway do.
+ * for. The credentials a request carries are resolved to an identity the way the modulith does
+ * it: the {@link CallerIdentityResolver} of the deployment validates them (in the modulith
+ * {@code CallerIdentityResolverApi} with the ZAAS authentication sources, covered by its own test)
+ * and returns the user ID. Here the resolver returns the user ID the request was prepared with,
+ * for the credential types it supports - JWT cookie, personal access token and a client
+ * certificate mapped to a user. HTTP Basic is not supported by the resolver and no Basic principal
+ * exists on a routed request, so a Basic request is limited as a request without an identity.
  */
 class RateLimiterCallerIdentityAcceptanceTest {
 
@@ -75,8 +82,12 @@ class RateLimiterCallerIdentityAcceptanceTest {
     private static final String USER = "USER";
     private static final String ANOTHER_USER = "IBMUSER";
 
+    private static final String VALIDATED_USER_ATTRIBUTE = "test.validatedUserId";
+
     private final ManualTimeMeter timeMeter = new ManualTimeMeter();
-    private final KeyResolver keyResolver = new KeyResolver((exchange, serviceId) -> Mono.empty());
+    private final KeyResolver keyResolver = new KeyResolver(
+        (exchange, serviceId) -> Mono.justOrEmpty(exchange.<String>getAttribute(VALIDATED_USER_ATTRIBUTE))
+    );
     private final ObjectMapper objectMapper = new ObjectMapper();
     private InMemoryRateLimiter rateLimiter;
     private InMemoryRateLimiterFilterFactory filterFactory;
@@ -99,21 +110,48 @@ class RateLimiterCallerIdentityAcceptanceTest {
 
     // --- supported credential types -----------------------------------------
 
-    private Authentication cookieAuthentication(String userId, String token) {
-        return TokenAuthentication.createAuthenticated(userId, token, TokenAuthentication.Type.JWT);
+    /**
+     * What a request presents to the gateway.
+     *
+     * @param validatedUserId     user ID the deployment resolver validates the credentials to, {@code null} when it resolves none
+     * @param authorizationHeader value of the {@code Authorization} header, if any
+     * @param authentication      authentication a Spring Security filter put on the exchange, if any
+     */
+    private record Caller(String validatedUserId, String authorizationHeader, Authentication authentication) {
     }
 
-    private Authentication basicAuthentication(String userId) {
-        return UsernamePasswordAuthenticationToken.authenticated(userId, "secret", List.of());
+    private Caller cookieAuthentication(String userId, String token) {
+        return new Caller(userId, null, null);
     }
 
-    private Authentication patAuthentication(String userId, String token) {
-        return TokenAuthentication.createAuthenticated(userId, token, TokenAuthentication.Type.JWT);
+    private Caller basicAuthentication(String userId) {
+        String credentials = Base64.getEncoder().encodeToString((userId + ":secret").getBytes(StandardCharsets.UTF_8));
+        return new Caller(null, "Basic " + credentials, null);
     }
 
-    private Authentication certificateAuthentication(String commonName) {
+    private Caller patAuthentication(String userId, String token) {
+        return new Caller(userId, "Bearer " + token, null);
+    }
+
+    private Caller certificateAuthentication(String mappedUserId) {
+        return new Caller(mappedUserId, null, certificate("CN=" + mappedUserId + ", OU=Security, O=Zowe, C=US"));
+    }
+
+    /**
+     * A certificate the TLS handshake trusted but the deployment did not map to any user.
+     */
+    private Caller unmappedCertificateAuthentication(String commonName) {
+        return new Caller(null, null, certificate("CN=" + commonName + ", OU=Unmapped, O=Zowe, C=US"));
+    }
+
+    private static Authentication certificate(String subject) {
         X509Certificate certificate = mock(X509Certificate.class);
-        when(certificate.getSubjectX500Principal()).thenReturn(new X500Principal("CN=" + commonName + ", OU=Security, O=Zowe, C=US"));
+        when(certificate.getSubjectX500Principal()).thenReturn(new X500Principal(subject));
+        try {
+            when(certificate.getEncoded()).thenReturn(subject.getBytes(StandardCharsets.UTF_8));
+        } catch (CertificateEncodingException e) {
+            throw new IllegalStateException(e);
+        }
         X509AuthenticationToken authentication = new X509AuthenticationToken(
             AuthorityUtils.createAuthorityList("TRUSTED_CERTIFICATE"),
             new X509Certificate[]{certificate}
@@ -127,7 +165,7 @@ class RateLimiterCallerIdentityAcceptanceTest {
     private record Result(HttpStatus status, String body) {
     }
 
-    private Result request(String serviceId, String path, String clientIp, Authentication authentication, String cookieValue) {
+    private Result request(String serviceId, String path, String clientIp, Caller caller, String cookieValue) {
         MockServerHttpRequest.BaseBuilder<?> request = MockServerHttpRequest.get(path)
             .remoteAddress(new InetSocketAddress(clientIp, 45678));
         if (cookieValue != null) {
@@ -135,7 +173,14 @@ class RateLimiterCallerIdentityAcceptanceTest {
             cookies.put(COOKIE_NAME, List.of(new HttpCookie(COOKIE_NAME, cookieValue)));
             request.cookies(cookies);
         }
+        if ((caller != null) && (caller.authorizationHeader() != null)) {
+            request.header(HttpHeaders.AUTHORIZATION, caller.authorizationHeader());
+        }
         MockServerWebExchange exchange = MockServerWebExchange.from(request.build());
+        if ((caller != null) && (caller.validatedUserId() != null)) {
+            exchange.getAttributes().put(VALIDATED_USER_ATTRIBUTE, caller.validatedUserId());
+        }
+        Authentication authentication = (caller == null) ? null : caller.authentication();
 
         GatewayFilterChain chain = mock(GatewayFilterChain.class);
         when(chain.filter(any(ServerWebExchange.class))).thenReturn(Mono.empty());
@@ -163,25 +208,25 @@ class RateLimiterCallerIdentityAcceptanceTest {
         return new Result(status, body);
     }
 
-    private Result request(String serviceId, String clientIp, Authentication authentication) {
-        return request(serviceId, "/" + serviceId + "/api/v1/greeting", clientIp, authentication, null);
+    private Result request(String serviceId, String clientIp, Caller caller) {
+        return request(serviceId, "/" + serviceId + "/api/v1/greeting", clientIp, caller, null);
     }
 
     private Result request(String clientIp) {
         return request(SERVICE, clientIp, null);
     }
 
-    private void assertAllowedOnce(Authentication authentication) {
-        assertEquals(HttpStatus.OK, request(SERVICE, CLIENT_A, authentication).status(),
+    private void assertAllowedOnce(Caller caller) {
+        assertEquals(HttpStatus.OK, request(SERVICE, CLIENT_A, caller).status(),
             "The identity should still have its allowance");
     }
 
-    private void assertLimitOfFiveThenRejected(Authentication authentication) {
+    private void assertLimitOfFiveThenRejected(Caller caller) {
         for (int request = 1; request <= CAPACITY; request++) {
-            assertEquals(HttpStatus.OK, request(SERVICE, CLIENT_A, authentication).status(),
+            assertEquals(HttpStatus.OK, request(SERVICE, CLIENT_A, caller).status(),
                 "Request " + request + " of the identity should be allowed");
         }
-        Result rejected = request(SERVICE, CLIENT_A, authentication);
+        Result rejected = request(SERVICE, CLIENT_A, caller);
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, rejected.status());
         assertRejectionBody(rejected.body());
     }
@@ -204,8 +249,17 @@ class RateLimiterCallerIdentityAcceptanceTest {
     }
 
     @Test
-    void givenFiveRequestLimit_whenBasicAuthenticationIsUsed_thenFiveAreAdmittedAndTheSixthIsRejected() {
-        assertLimitOfFiveThenRejected(basicAuthentication(USER));
+    void givenBasicAuthenticationOnARoutedService_whenNoIdentityIsResolved_thenItIsLimitedByTheClientIp() {
+        for (int request = 1; request <= CAPACITY; request++) {
+            assertEquals(HttpStatus.OK, request(SERVICE, CLIENT_A, basicAuthentication(USER)).status(),
+                "Request " + request + " should be allowed by the allowance of the client IP");
+        }
+        Result rejected = request(SERVICE, CLIENT_A, basicAuthentication(ANOTHER_USER));
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, rejected.status(), "Basic credentials do not select a bucket, the client IP does");
+        assertRejectionBody(rejected.body());
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, request(CLIENT_A).status(), "Basic and anonymous requests of one IP share its allowance");
+        assertAllowedOnce(cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER)));
     }
 
     @Test
@@ -219,15 +273,22 @@ class RateLimiterCallerIdentityAcceptanceTest {
         assertLimitOfFiveThenRejected(certificateAuthentication(USER));
     }
 
+    @Test
+    void givenUnmappedClientCertificate_whenItsCommonNameIsAUser_thenItCannotConsumeTheAllowanceOfThatUser() {
+        assertLimitOfFiveThenRejected(unmappedCertificateAuthentication(USER));
+
+        assertLimitOfFiveThenRejected(cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER)));
+    }
+
     // --- AC 3: methods share the allowance of one identity ----------------------
 
     @Test
-    void givenOneIdentity_whenWarehouseOfMethodsIsUsed_thenTheAllowanceIsShared() {
+    void givenOneIdentity_whenAMixtureOfMethodsIsUsed_thenTheAllowanceIsShared() {
         assertAllowedOnce(cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER)));
-        assertAllowedOnce(basicAuthentication(USER));
         assertAllowedOnce(patAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER)));
+        assertAllowedOnce(certificateAuthentication(USER));
         assertAllowedOnce(cookieAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
-        assertAllowedOnce(basicAuthentication("USER"));
+        assertAllowedOnce(patAuthentication("USER ", JWTTestUtils.createDummyAPIMLToken("USER")));
 
         Result rejected = request(SERVICE, CLIENT_A, certificateAuthentication(USER));
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, rejected.status(), "All methods of the identity share one allowance");
@@ -238,12 +299,12 @@ class RateLimiterCallerIdentityAcceptanceTest {
 
     @Test
     void givenAnExhaustedIdentity_whenANewTokenIsIssued_thenTheAllowanceIsNotReset() {
-        Authentication oldToken = cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER));
+        Caller oldToken = cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER));
         for (int request = 1; request <= CAPACITY; request++) {
             assertEquals(HttpStatus.OK, request(SERVICE, CLIENT_A, oldToken).status());
         }
 
-        Authentication renewedToken = cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER));
+        Caller renewedToken = cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER));
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, request(SERVICE, CLIENT_A, renewedToken).status());
     }
 
@@ -273,7 +334,7 @@ class RateLimiterCallerIdentityAcceptanceTest {
     void givenEquivalentRepresentationsOfOneIdentity_whenTheyRequest_thenTheyShareTheAllowance() {
         assertLimitOfFiveThenRejected(cookieAuthentication("user ", JWTTestUtils.createDummyAPIMLToken("user")));
 
-        Result rejected = request(SERVICE, CLIENT_A, basicAuthentication("USER"));
+        Result rejected = request(SERVICE, CLIENT_A, patAuthentication("USER", JWTTestUtils.createDummyAPIMLToken("USER")));
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, rejected.status());
     }
 
@@ -281,7 +342,7 @@ class RateLimiterCallerIdentityAcceptanceTest {
 
     @Test
     void givenTwoServices_whenAnIdentityExhaustsOne_thenTheOtherServiceKeepsItsAllowance() {
-        Authentication authentication = cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER));
+        Caller authentication = cookieAuthentication(USER, JWTTestUtils.createDummyAPIMLToken(USER));
         assertLimitOfFiveThenRejected(authentication);
 
         for (int request = 1; request <= CAPACITY; request++) {
@@ -360,12 +421,12 @@ class RateLimiterCallerIdentityAcceptanceTest {
 
     @Test
     void givenAnAuthenticatedRequest_whenItsIdentityIsExhausted_thenItIsJudgedByItsIdentityAndNotItsIp() {
-        Authentication otherIdentity = cookieAuthentication(ANOTHER_USER, JWTTestUtils.createDummyAPIMLToken(ANOTHER_USER));
+        Caller otherIdentity = cookieAuthentication(ANOTHER_USER, JWTTestUtils.createDummyAPIMLToken(ANOTHER_USER));
         assertLimitOfFiveThenRejected(otherIdentity);
 
         // traffic without an identity from the same IP has not consumed the identity's allowance
         for (int request = 1; request <= CAPACITY; request++) {
-            assertEquals(HttpStatus.OK, request(CLIENT_B).status());
+            assertEquals(HttpStatus.OK, request(CLIENT_A).status());
         }
     }
 

@@ -41,6 +41,8 @@ import reactor.test.StepVerifier;
 
 import javax.security.auth.x500.X500Principal;
 import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.util.List;
 import java.util.Set;
@@ -87,15 +89,28 @@ class KeyResolverTest {
     }
 
     private static X509Certificate certificate(String subject) {
+        return certificate(subject, subject.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static X509Certificate certificate(String subject, byte[] encoded) {
         X509Certificate certificate = mock(X509Certificate.class);
         when(certificate.getSubjectX500Principal()).thenReturn(new X500Principal(subject));
+        try {
+            when(certificate.getEncoded()).thenReturn(encoded);
+        } catch (CertificateEncodingException e) {
+            throw new IllegalStateException(e);
+        }
         return certificate;
     }
 
     private static X509AuthenticationToken x509Authentication(String subject) {
+        return x509Authentication(certificate(subject));
+    }
+
+    private static X509AuthenticationToken x509Authentication(X509Certificate certificate) {
         X509AuthenticationToken authentication = new X509AuthenticationToken(
             AuthorityUtils.createAuthorityList("TRUSTED_CERTIFICATE"),
-            new X509Certificate[]{certificate(subject)}
+            new X509Certificate[]{certificate}
         );
         authentication.setAuthenticated(true);
         return authentication;
@@ -128,21 +143,49 @@ class KeyResolverTest {
     }
 
     @Test
-    void givenClientCertificateOfSameIdentity_whenResolve_thenKeyMatchesTokenAuthenticationOfSameIdentity() {
+    void givenClientCertificateWithCommonNameOfAUser_whenResolve_thenItDoesNotShareTheAllowanceOfThatUser() {
         String tokenKey = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("USER", JWTTestUtils.createDummyAPIMLToken("USER")));
         String certificateKey = resolve(exchange("/service/api", CLIENT_IP), x509Authentication("CN=user, OU=Security, O=Zowe, C=US"));
 
-        assertEquals(tokenKey, certificateKey, "A client certificate resolving to one identity must share the allowance");
+        assertEquals("user:USER", tokenKey);
+        assertTrue(certificateKey.startsWith(KeyResolver.CERTIFICATE_PREFIX), certificateKey);
+        assertNotEquals(tokenKey, certificateKey,
+            "A certificate accepted by the TLS handshake is not mapped to a user, its common name must not select the bucket of that user");
     }
 
     @Test
-    void givenX509Principal_whenResolve_thenKeyIsItsUsername() {
-        X509Util.X509Principal principal = new X509Util.X509Principal(certificate("CN=user, OU=Security"), "user");
+    void givenTwoCertificatesWithTheSameCommonName_whenResolve_thenEachHasItsOwnKey() {
+        String first = resolve(exchange("/service/api", CLIENT_IP),
+            x509Authentication(certificate("CN=user, OU=Security", new byte[]{1, 2, 3})));
+        String second = resolve(exchange("/service/api", CLIENT_IP),
+            x509Authentication(certificate("CN=user, OU=Security", new byte[]{4, 5, 6})));
+        String firstAgain = resolve(exchange("/service/api", CLIENT_IP),
+            x509Authentication(certificate("CN=user, OU=Security", new byte[]{1, 2, 3})));
+
+        assertNotEquals(first, second);
+        assertEquals(first, firstAgain, "One certificate always resolves to the same key");
+    }
+
+    @Test
+    void givenCertificateThatCannotBeEncoded_whenResolve_thenKeyIsClientIp() throws CertificateEncodingException {
+        X509Certificate certificate = certificate("CN=user, OU=Security");
+        when(certificate.getEncoded()).thenThrow(new CertificateEncodingException("broken"));
+
+        String key = resolve(exchange("/service/api", CLIENT_IP), x509Authentication(certificate));
+
+        assertEquals("ip:" + CLIENT_IP, key);
+    }
+
+    @Test
+    void givenX509Principal_whenResolve_thenKeyIsTheCertificateFingerprint() {
+        X509Certificate certificate = certificate("CN=user, OU=Security");
+        X509Util.X509Principal principal = new X509Util.X509Principal(certificate, "user");
 
         String key = resolve(exchange("/service/api", CLIENT_IP),
             UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
 
-        assertEquals("user:USER", key);
+        assertEquals(KeyResolver.certificateKey(certificate), key);
+        assertNotEquals("user:USER", key);
     }
 
     @Test
@@ -198,7 +241,7 @@ class KeyResolverTest {
     void givenVerifiedAuthentication_whenResolve_thenOnlyTheValidatedIdentityIsUsed() {
         String validated = resolve(exchange("/service/api", CLIENT_IP), tokenAuthentication("user", JWTTestUtils.createDummyAPIMLToken("user")));
 
-        assertTrue(validated.equals("user:USER"));
+        assertEquals("user:USER", validated);
         assertFalse(validated.contains("eyJ"), "The token itself must never become the key: " + validated);
     }
 

@@ -227,6 +227,12 @@ jobs:
                     APIML_SECURITY_X509_ENABLED: true
                     SERVER_MAX_HTTP_REQUEST_HEADER_SIZE: 16348
                     SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_WEBSOCKET_MAXFRAMEPAYLOADLENGTH: 3145728
+                    # the rate limiter stays in the request path of the general suite, sized so it never throttles
+                    APIML_GATEWAY_SERVICESTOLIMITREQUESTRATE: discoverableclient
+                    APIML_GATEWAY_RATELIMITERCAPACITY: 1000000
+                    APIML_GATEWAY_RATELIMITERTOKENS: 1000000
+                    APIML_GATEWAY_RATELIMITERANONYMOUSCAPACITY: 1000000
+                    APIML_GATEWAY_RATELIMITERANONYMOUSTOKENS: 1000000
                     APIML_GATEWAY_SERVICESTODISABLERETRY: discoverableclient
                     APIML_SERVICE_CORSENABLED: true
                     APIML_SERVICE_CORSDEFAULTALLOWEDORIGINS: https://localhost:10010,https://localhost2:10010
@@ -572,6 +578,12 @@ jobs:
                     ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS: https://discovery-service-2:10011/eureka
                     SERVER_MAX_HTTP_REQUEST_HEADER_SIZE: 16348
                     SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_WEBSOCKET_MAXFRAMEPAYLOADLENGTH: 3145728
+                    # the rate limiter stays in the request path of the general suite, sized so it never throttles
+                    APIML_GATEWAY_SERVICESTOLIMITREQUESTRATE: discoverableclient
+                    APIML_GATEWAY_RATELIMITERCAPACITY: 1000000
+                    APIML_GATEWAY_RATELIMITERTOKENS: 1000000
+                    APIML_GATEWAY_RATELIMITERANONYMOUSCAPACITY: 1000000
+                    APIML_GATEWAY_RATELIMITERANONYMOUSTOKENS: 1000000
                     APIML_GATEWAY_SERVICESTODISABLERETRY: discoverableclient
                     EUREKA_CLIENT_INSTANCEINFOREPLICATIONINTERVALSECONDS: 1
                     EUREKA_CLIENT_REGISTRYFETCHINTERVALSECONDS: 1
@@ -2737,7 +2749,7 @@ jobs:
                     services: apiml
 
             -   name: Store results
-                uses: actions/upload-artifact@ea165f8d65e75b540449e92b4886f43607fa02 # v4
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
                     name: CITestsRateLimit-${{ env.JOB_ID }}

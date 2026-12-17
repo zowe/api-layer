@@ -54,6 +54,10 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Config> {
 
+    static final int DEFAULT_ANONYMOUS_CAPACITY = 100;
+    static final int DEFAULT_ANONYMOUS_TOKENS = 100;
+    static final int DEFAULT_ANONYMOUS_REFILL_DURATION = 1;
+
     @Value("${apiml.gateway.rateLimiterCapacity:20}")
     int capacity;
 
@@ -63,14 +67,14 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
     @Value("${apiml.gateway.rateLimiterRefillDuration:1}")
     int refillDuration;
 
-    @Value("${apiml.gateway.rateLimiterAnonymousCapacity:100}")
-    int anonymousCapacity = 100;
+    @Value("${apiml.gateway.rateLimiterAnonymousCapacity:" + DEFAULT_ANONYMOUS_CAPACITY + "}")
+    int anonymousCapacity = DEFAULT_ANONYMOUS_CAPACITY;
 
-    @Value("${apiml.gateway.rateLimiterAnonymousTokens:100}")
-    int anonymousTokens = 100;
+    @Value("${apiml.gateway.rateLimiterAnonymousTokens:" + DEFAULT_ANONYMOUS_TOKENS + "}")
+    int anonymousTokens = DEFAULT_ANONYMOUS_TOKENS;
 
-    @Value("${apiml.gateway.rateLimiterAnonymousRefillDuration:1}")
-    int anonymousRefillDuration = 1;
+    @Value("${apiml.gateway.rateLimiterAnonymousRefillDuration:" + DEFAULT_ANONYMOUS_REFILL_DURATION + "}")
+    int anonymousRefillDuration = DEFAULT_ANONYMOUS_REFILL_DURATION;
 
     /**
      * Source of time used by the buckets. Tests replace it to exercise refilling without waiting.
@@ -104,7 +108,8 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
      * in the aggregate bucket of the service shared by all unauthenticated requests routed to it.
      * The request is allowed only when both buckets have a token left; the per-IP bucket is consumed
      * first, so a request rejected by the per-IP allowance does not drain the aggregate allowance
-     * and a client that keeps flooding keeps consuming its own bucket.
+     * and a client that keeps flooding keeps consuming its own bucket. A request rejected by the
+     * aggregate allowance gets its per-IP token back.
      *
      * @param serviceId ID of the service the request is routed to
      * @param callerId  key resolved for the client IP of the unauthenticated request
@@ -126,6 +131,12 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
         CallerBucket aggregateBucket = serviceRateLimit.anonymousAggregate;
         boolean aggregateAllowed = aggregateBucket.consume();
         logAggregateBucketState(serviceId, aggregateBucket, aggregateAllowed);
+        if (!aggregateAllowed) {
+            // the request is not admitted, so it must not cost the client its own allowance: otherwise
+            // traffic that keeps the aggregate exhausted also drains the per-IP buckets of the other
+            // clients, which stay rejected after the aggregate refills
+            clientBucket.refund();
+        }
 
         return Mono.just(new Response(
             aggregateAllowed,
@@ -134,10 +145,17 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
     }
 
     /**
+     * A non-positive value of a setting is not a valid bucket configuration, so the default of
+     * the setting is used instead - the same rule the service settings follow.
+     *
      * @return configuration of the aggregate unauthenticated bucket
      */
     public RateLimitConfiguration anonymousConfiguration() {
-        return new RateLimitConfiguration(anonymousCapacity, anonymousTokens, anonymousRefillDuration);
+        return new RateLimitConfiguration(
+            resolveValue(anonymousCapacity, DEFAULT_ANONYMOUS_CAPACITY),
+            resolveValue(anonymousTokens, DEFAULT_ANONYMOUS_TOKENS),
+            resolveValue(anonymousRefillDuration, DEFAULT_ANONYMOUS_REFILL_DURATION)
+        );
     }
 
     /**
@@ -187,8 +205,8 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
     }
 
     /**
-     * Caller keys are authentication tokens. Only a short, non-reversible fingerprint is logged, so
-     * the logs stay usable for troubleshooting without exposing the credentials.
+     * Caller keys carry the validated user ID or the client address. Only a short, non-reversible
+     * fingerprint is logged, so the logs stay usable for troubleshooting without exposing either.
      *
      * @param callerId resolved caller key
      * @return first eight hexadecimal characters of the SHA-256 of the key
@@ -319,6 +337,10 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
 
         private boolean consume() {
             return bucket.tryConsume(1);
+        }
+
+        private void refund() {
+            bucket.addTokens(1);
         }
 
         private long remaining() {

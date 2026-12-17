@@ -27,12 +27,14 @@ import org.zowe.apiml.security.common.token.X509AuthenticationToken;
 import org.zowe.apiml.security.common.util.X509Util;
 import reactor.core.publisher.Mono;
 
-import javax.naming.InvalidNameException;
-import javax.naming.ldap.LdapName;
 import java.net.InetSocketAddress;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.Principal;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 
@@ -49,10 +51,15 @@ import java.util.Locale;
  * changing the credentials it presents.
  * <p>
  * When the credentials resolve no validated identity, a verified authentication on the reactive
- * security context is the fallback - the principal written by {@code BasicAuthFilter},
- * {@code TokenAuthFilter}, the X.509 filter or any other Spring Security authentication that ran on
- * the exchange. A deployment without an identity resolver (the standalone Gateway) resolves no
- * identity from cookie or personal access token credentials of a routed request.
+ * security context is the fallback. On a routed request this is in practice only the client
+ * certificate accepted by the X.509 filter of the default chain - {@code BasicAuthFilter} and
+ * {@code TokenAuthFilter} run on the Gateway endpoints, not on routed paths. The X.509 filter
+ * accepts any certificate the TLS handshake trusted, without mapping it to a user, so a
+ * certificate is keyed by its own fingerprint ({@code cert:} namespace) and never by its subject
+ * common name: a trusted certificate with a chosen common name must not be able to consume the
+ * allowance of the user of that name. A certificate mapped to a user by the deployment resolver
+ * is keyed by that user. A deployment without an identity resolver (the standalone Gateway)
+ * resolves no identity from cookie, personal access token or Basic credentials of a routed request.
  * <p>
  * A request without a validated identity is keyed by the client IP address, which the rate limiter
  * counts into the per-IP and the aggregate unauthenticated bucket. The client IP is the direct peer
@@ -82,6 +89,7 @@ import java.util.Locale;
 public class KeyResolver implements org.springframework.cloud.gateway.filter.ratelimit.KeyResolver {
 
     static final String AUTHENTICATED_PREFIX = "user:";
+    static final String CERTIFICATE_PREFIX = "cert:";
     static final String UNAUTHENTICATED_PREFIX = "ip:";
     static final String UNKNOWN_CLIENT = "unknown";
     static final String FORWARDED_FOR_HEADER = "X-Forwarded-For";
@@ -140,9 +148,7 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
         return ReactiveSecurityContextHolder.getContext()
             .map(SecurityContext::getAuthentication)
             .filter(KeyResolver::isVerifiedIdentity)
-            .mapNotNull(KeyResolver::identityOf)
-            .map(KeyResolver::normalizeIdentity)
-            .map(KeyResolver::authenticatedKey);
+            .mapNotNull(KeyResolver::keyOf);
     }
 
     private Mono<String> resolveFromCredentials(ServerWebExchange exchange, String serviceId) {
@@ -170,21 +176,34 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
     }
 
     /**
-     * Extracts the validated identity of an authentication. The principal of a token/basic
-     * authentication is the user ID returned by the authentication service; an X.509 authentication
-     * carries the client certificate and the identity is its subject common name.
+     * Resolves the key of a verified authentication of the exchange. A client certificate
+     * authentication is keyed by the fingerprint of the certificate; any other authentication by
+     * its normalized user ID.
+     *
+     * @param authentication verified authentication of the exchange
+     * @return the key or {@code null} when the authentication does not carry an identity
+     */
+    static String keyOf(Authentication authentication) {
+        if (authentication instanceof X509AuthenticationToken) {
+            return (authentication.getCredentials() instanceof X509Certificate[] certificates) && (certificates.length > 0)
+                ? certificateKey(certificates[0]) : null;
+        }
+        if (authentication.getPrincipal() instanceof X509Util.X509Principal x509Principal) {
+            return certificateKey(x509Principal.getX509Certificate());
+        }
+        String identity = normalizeIdentity(identityOf(authentication));
+        return (identity == null) ? null : authenticatedKey(identity);
+    }
+
+    /**
+     * Extracts the user ID of a token or basic authentication - the principal is the user ID
+     * returned by the authentication service.
      *
      * @param authentication verified authentication of the exchange
      * @return the identity or {@code null} when the authentication does not carry one
      */
     static String identityOf(Authentication authentication) {
-        if (authentication instanceof X509AuthenticationToken) {
-            return certificateIdentity(authentication);
-        }
         Object principal = authentication.getPrincipal();
-        if (principal instanceof X509Util.X509Principal x509Principal) {
-            return x509Principal.getUsername();
-        }
         if (principal instanceof UserDetails userDetails) {
             return userDetails.getUsername();
         }
@@ -192,6 +211,26 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
             return namedPrincipal.getName();
         }
         return authentication.getName();
+    }
+
+    /**
+     * @param certificate client certificate accepted by the TLS handshake
+     * @return key of the certificate (SHA-256 of its encoded form) or {@code null} when it cannot be encoded
+     */
+    static String certificateKey(X509Certificate certificate) {
+        if (certificate == null) {
+            return null;
+        }
+        try {
+            byte[] encoded = certificate.getEncoded();
+            if ((encoded == null) || (encoded.length == 0)) {
+                return null;
+            }
+            return CERTIFICATE_PREFIX + HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(encoded));
+        } catch (CertificateEncodingException | NoSuchAlgorithmException e) {
+            log.debug("Cannot compute the fingerprint of the client certificate: {}", e.getMessage());
+            return null;
+        }
     }
 
     /**
@@ -279,17 +318,6 @@ public class KeyResolver implements org.springframework.cloud.gateway.filter.rat
             address = address.substring(0, address.indexOf(':'));
         }
         return InetAddresses.isInetAddress(address) ? InetAddresses.forString(address).getHostAddress() : null;
-    }
-
-    private static String certificateIdentity(Authentication authentication) {
-        if (!(authentication.getCredentials() instanceof X509Certificate[] certificates) || (certificates.length == 0)) {
-            return null;
-        }
-        try {
-            return X509FilterFactory.getCommonName(new LdapName(certificates[0].getSubjectX500Principal().getName()));
-        } catch (InvalidNameException e) {
-            return null;
-        }
     }
 
 }
