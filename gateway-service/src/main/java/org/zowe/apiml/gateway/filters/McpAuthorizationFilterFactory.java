@@ -26,9 +26,8 @@ import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpMessage;
-import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
-import org.zowe.apiml.gateway.mcp.McpSafProfile;
+import org.zowe.apiml.gateway.mcp.McpTarget;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
 import reactor.core.publisher.Mono;
@@ -36,15 +35,25 @@ import reactor.core.scheduler.Schedulers;
 
 /**
  * Route filter of MCP-enabled services: when {@code apiml.mcp.authorization.enabled} is on,
- * authorizes a {@code tools/call} request against SAF after the authentication scheme
+ * authorizes the target of an MCP request against SAF after the authentication scheme
  * established the caller's z/OS user id and before the request is forwarded.
  * <p>
- * The caller needs READ access to the profile {@code <resourceNamePrefix>MCP.<SERVICEID>.<TOOL>}
- * in the configured resource class. A denied call is answered with HTTP 403 and the JSON-RPC
- * error {@value McpJsonRpc#ACCESS_DENIED_CODE} carrying the request id; it is never forwarded.
- * The decision is recorded in the OTel attribute
+ * Authorized targets (see {@link McpTarget}): the tool of a {@code tools/call}, the resource
+ * ({@code params.uri}) of a {@code resources/read} and a {@code resources/subscribe}, the prompt
+ * ({@code params.name}) of a {@code prompts/get} and the prompt reference
+ * ({@code params.ref.name}, {@code params.ref.type} = {@code ref/prompt}) of a
+ * {@code completion/complete}. A request of an authorized method without a usable uri or name is
+ * denied. Other methods (for example {@code resources/unsubscribe},
+ * {@code resources/templates/list} and a {@code completion/complete} of a resource reference)
+ * are never authorized by this filter.
+ * <p>
+ * The caller needs READ access to the profile of the target in the configured resource class:
+ * {@code <resourceNamePrefix>MCP.<SERVICEID>.<TOOL>}, {@code ...RESOURCE.<URI>} or
+ * {@code ...PROMPT.<NAME>}. A denied request is answered with HTTP 403 and the JSON-RPC error
+ * {@value McpJsonRpc#ACCESS_DENIED_CODE} carrying the request id; it is never forwarded. The
+ * decision is recorded in the OTel attribute
  * {@value OtelRequestContext#OTEL_ATTRIBUTE_MCP_AUTHORIZATION_DECISION}; every failure is a
- * denial (fail closed). Other MCP methods are never authorized by this filter.
+ * denial (fail closed).
  */
 @Service
 @Slf4j
@@ -96,9 +105,10 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
             if (message == null) {
                 return chain.filter(exchange);
             }
+            McpTarget target = message.target();
             if (!properties.isEnabled()
                 || (exchange.getResponse().getHeaders().getFirst(ApimlConstants.AUTH_FAIL_HEADER) != null)
-                || !McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
+                || (target == null)) {
                 // a failed authentication is answered by McpAuthFailureFilterFactory, not here
                 recordDecision(exchange, DECISION_NOT_EVALUATED);
                 return chain.filter(exchange);
@@ -107,16 +117,16 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
             String userId = McpRequestUserId.recorded(exchange);
             String agentId = McpAgentIdentity.recorded(exchange);
             return Mono.fromCallable(() ->
-                    authorizer.isAllowed(serviceId, McpSafProfile.Kind.TOOL, message.toolName(), userId))
+                    authorizer.isAllowed(serviceId, target.kind(), target.name(), userId))
                 .subscribeOn(Schedulers.boundedElastic())
                 .onErrorResume(e -> {
-                    log.debug("MCP authorization of tool '{}' failed closed: {}",
-                        message.toolName(), e.getClass().getName());
+                    log.debug("MCP authorization of {} '{}' failed closed: {}",
+                        target.kind().label(), target.name(), e.getClass().getName());
                     return Mono.just(false);
                 })
                 .flatMap(allowed -> allowed
                     ? allow(exchange, chain)
-                    : deny(exchange, message, serviceId, userId, agentId));
+                    : deny(exchange, message, target, serviceId, userId, agentId));
         };
     }
 
@@ -128,19 +138,20 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
     private Mono<Void> deny(
         ServerWebExchange exchange,
         McpMessage message,
+        McpTarget target,
         String serviceId,
         String userId,
         String agentId
     ) {
         recordDecision(exchange, DECISION_DENIED);
-        String toolName = StringUtils.defaultString(message.toolName());
+        String targetName = StringUtils.defaultString(target.name());
         log.info(messageService.createMessage(AUTHORIZATION_DENIED_KEY,
-            McpSafProfile.Kind.TOOL.label(), auditText(toolName), auditText(serviceId),
+            target.kind().label(), auditText(targetName), auditText(serviceId),
             auditText(userId), auditText(agentId)).mapToLogMessage());
         if (message.isNotification()) {
             return McpJsonRpc.writeEmpty(exchange, HttpStatus.FORBIDDEN);
         }
-        String denial = "Access to " + McpSafProfile.Kind.TOOL.label() + " '" + toolName + "' is denied";
+        String denial = "Access to " + target.kind().label() + " '" + targetName + "' is denied";
         return McpJsonRpc.writeError(exchange, HttpStatus.FORBIDDEN,
             McpJsonRpc.ACCESS_DENIED_CODE, denial, message.rawId());
     }

@@ -139,4 +139,97 @@ class McpOtelAttributesTest {
             "a request the MCP filter does not parse must not set MCP OTel attributes");
     }
 
+    @Test
+    void givenResourcesReadRequest_whenParsed_thenResourceUriIsRecorded() {
+        MockServerWebExchange exchange = post("{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"resources/read\","
+            + "\"params\":{\"uri\":\"file:///a/b.txt\"}}");
+
+        run(exchange);
+
+        JsonNode attributes = attributes(exchange);
+        assertEquals("resources/read", attributes.get("mcp.method.name").asText());
+        assertEquals("11", attributes.get("jsonrpc.request.id").asText());
+        assertEquals("file:///a/b.txt", attributes.get("mcp.resource.uri").asText());
+        assertFalse(attributes.has("gen_ai.prompt.name"), attributes.toString());
+        assertFalse(attributes.has("gen_ai.tool.name"), attributes.toString());
+    }
+
+    @Test
+    void givenResourcesSubscribeRequest_whenParsed_thenResourceUriIsRecorded() {
+        MockServerWebExchange exchange = post("{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"resources/subscribe\","
+            + "\"params\":{\"uri\":\"zos://dataset/USER.JCL(MEMBER)\"}}");
+
+        run(exchange);
+
+        JsonNode attributes = attributes(exchange);
+        assertEquals("resources/subscribe", attributes.get("mcp.method.name").asText());
+        assertEquals("zos://dataset/USER.JCL(MEMBER)", attributes.get("mcp.resource.uri").asText());
+        assertFalse(attributes.has("gen_ai.prompt.name"), attributes.toString());
+    }
+
+    @Test
+    void givenResourcesReadWithoutUri_whenParsed_thenResourceUriAttributeIsAbsent() {
+        MockServerWebExchange exchange = post("{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"resources/read\","
+            + "\"params\":{}}");
+
+        run(exchange);
+
+        JsonNode attributes = attributes(exchange);
+        assertEquals("resources/read", attributes.get("mcp.method.name").asText());
+        assertFalse(attributes.has("mcp.resource.uri"), attributes.toString());
+    }
+
+    @Test
+    void givenPromptsGetRequest_whenParsed_thenPromptNameIsRecorded() {
+        MockServerWebExchange exchange = post("{\"jsonrpc\":\"2.0\",\"id\":14,\"method\":\"prompts/get\","
+            + "\"params\":{\"name\":\"greeting\",\"arguments\":{\"who\":\"Prague\"}}}");
+
+        run(exchange);
+
+        JsonNode attributes = attributes(exchange);
+        assertEquals("prompts/get", attributes.get("mcp.method.name").asText());
+        assertEquals("14", attributes.get("jsonrpc.request.id").asText());
+        assertEquals("greeting", attributes.get("gen_ai.prompt.name").asText());
+        assertFalse(attributes.has("mcp.resource.uri"), attributes.toString());
+        assertFalse(attributes.toString().contains("Prague"),
+            "prompt arguments must never be recorded in OTel attributes");
+    }
+
+    @Test
+    void givenPromptsGetWithoutName_whenParsed_thenPromptNameAttributeIsAbsent() {
+        MockServerWebExchange exchange = post("{\"jsonrpc\":\"2.0\",\"id\":15,\"method\":\"prompts/get\","
+            + "\"params\":{}}");
+
+        run(exchange);
+
+        assertFalse(attributes(exchange).has("gen_ai.prompt.name"));
+    }
+
+    @Test
+    void givenCompletionWithPromptRef_whenParsed_thenNoResourceOrPromptAttributeIsRecorded() {
+        MockServerWebExchange exchange = post("{\"jsonrpc\":\"2.0\",\"id\":16,\"method\":\"completion/complete\","
+            + "\"params\":{\"ref\":{\"type\":\"ref/prompt\",\"name\":\"greeting\"},"
+            + "\"argument\":{\"name\":\"who\",\"value\":\"x\"}}}");
+
+        run(exchange);
+
+        JsonNode attributes = attributes(exchange);
+        assertEquals("completion/complete", attributes.get("mcp.method.name").asText());
+        assertFalse(attributes.has("gen_ai.prompt.name"), attributes.toString());
+        assertFalse(attributes.has("mcp.resource.uri"), attributes.toString());
+    }
+
+    @Test
+    void givenToolsCallRequest_whenParsed_thenNoResourceOrPromptAttributeIsRecorded() {
+        MockServerWebExchange exchange = post("{\"jsonrpc\":\"2.0\",\"id\":17,\"method\":\"tools/call\","
+            + "\"params\":{\"name\":\"weather\"}}");
+
+        run(exchange);
+
+        JsonNode attributes = attributes(exchange);
+        assertEquals("weather", attributes.get("gen_ai.tool.name").asText());
+        assertFalse(attributes.has("mcp.resource.uri"), attributes.toString());
+        assertFalse(attributes.has("gen_ai.prompt.name"), attributes.toString());
+    }
+
 }

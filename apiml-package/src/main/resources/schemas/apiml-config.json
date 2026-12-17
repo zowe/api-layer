@@ -221,7 +221,7 @@
                             "properties": {
                                 "enabled": {
                                     "type": "boolean",
-                                    "description": "When true, the Gateway authorizes every 'tools/call' against SAF before forwarding it: the caller needs READ access to the profile '<resourceNamePrefix>MCP.<SERVICEID>.<TOOL>' (default 'APIML.MCP.<SERVICEID>.<TOOL>') in the configured resourceClass. A denied call is answered with HTTP 403 and JSON-RPC error -32003 and is not forwarded. Requests whose z/OS user id cannot be established, and SAF errors, are denied.",
+                                    "description": "When true, the Gateway authorizes every 'tools/call', 'resources/read', 'resources/subscribe', 'prompts/get' and 'completion/complete' of a prompt reference against SAF before forwarding it: the caller needs READ access to the profile '<resourceNamePrefix>MCP.<SERVICEID>.<TOOL>' (default 'APIML.MCP.<SERVICEID>.<TOOL>'), '<resourceNamePrefix>MCP.<SERVICEID>.RESOURCE.<URI>' or '<resourceNamePrefix>MCP.<SERVICEID>.PROMPT.<NAME>' in the configured resourceClass. The 'tools/list', 'resources/list' and 'prompts/list' responses are filtered so that only targets the caller may access reach the client. A denied request is answered with HTTP 403 and JSON-RPC error -32003 and is not forwarded. Requests whose z/OS user id cannot be established, and SAF errors, are denied.",
                                     "default": false
                                 }
                             }

@@ -19,8 +19,10 @@ import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
 /**
  * Records the MCP attributes of a parsed request on the request span via
  * {@link OtelRequestContext}: {@code mcp.method.name}, {@code mcp.session.id},
- * {@code mcp.protocol.version}, {@code jsonrpc.request.id} and, for {@code tools/call} only,
- * {@code gen_ai.tool.name}. Never records tool arguments or results.
+ * {@code mcp.protocol.version}, {@code jsonrpc.request.id}, for {@code tools/call} only
+ * {@code gen_ai.tool.name}, for {@code resources/read} and {@code resources/subscribe} only
+ * {@code mcp.resource.uri} and for {@code prompts/get} only {@code gen_ai.prompt.name}. Never
+ * records tool arguments, prompt arguments or results.
  */
 public final class McpOtelAttributes {
 
@@ -54,6 +56,26 @@ public final class McpOtelAttributes {
         if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())
             && StringUtils.isNotBlank(message.toolName())) {
             context.genAiToolName(message.toolName());
+        }
+        recordTarget(context, message);
+    }
+
+    /**
+     * Records the target of the methods the OTel MCP semantic conventions name: the resource URI
+     * of {@code resources/read} and {@code resources/subscribe}, the prompt name of
+     * {@code prompts/get}.
+     */
+    private static void recordTarget(OtelRequestContext context, McpMessage message) {
+        McpTarget target = message.target();
+        if ((target == null) || StringUtils.isBlank(target.name())) {
+            return;
+        }
+        String method = message.method();
+        if (McpMessageParser.METHOD_RESOURCES_READ.equals(method)
+            || McpMessageParser.METHOD_RESOURCES_SUBSCRIBE.equals(method)) {
+            context.mcpResourceUri(target.name());
+        } else if (McpMessageParser.METHOD_PROMPTS_GET.equals(method)) {
+            context.genAiPromptName(target.name());
         }
     }
 

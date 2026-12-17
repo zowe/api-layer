@@ -125,16 +125,16 @@ messages:
     - key: org.zowe.apiml.gateway.mcp.responseNotInspected
       number: ZWEAG730
       type: WARNING
-      text: "MCP response of service '%s' exceeds the maximum response body size of %s bytes. The response is relayed unchanged without inspecting its tools."
+      text: "MCP response of service '%s' exceeds the maximum response body size of %s bytes. The response is relayed unchanged without inspecting its list."
       reason: "The API Gateway only inspects MCP responses that fit into 'apiml.mcp.maxResponseBodySize' so that large responses do not exhaust its memory."
-      action: "Increase 'apiml.mcp.maxResponseBodySize' if the tool listing of the service must be recorded by the Gateway."
+      action: "Increase 'apiml.mcp.maxResponseBodySize' if the list of the service must be inspected (the tool listing is recorded and, with 'apiml.mcp.authorization.enabled' on, the tools, resources and prompts of the caller are filtered)."
 
     - key: org.zowe.apiml.gateway.mcp.authorizationDenied
       number: ZWEAG731
       type: INFO
       text: "MCP %s '%s' of service '%s' denied for user '%s' (agent id: '%s')."
       reason: "The SAF provider did not allow the user READ access to the MCP target, or the z/OS user id or target of the request could not be established."
-      action: "Grant the user READ access to the SAF profile '<resourceNamePrefix>MCP.<SERVICEID>.<TARGET>' (by default 'APIML.MCP.<SERVICEID>.<TARGET>'), and verify that the configured SAF provider and the ZAAS user mapping provide the z/OS user id of the request."
+      action: "Grant the user READ access to the SAF profile of the target: '<resourceNamePrefix>MCP.<SERVICEID>.<TOOL>' for a tool, '<resourceNamePrefix>MCP.<SERVICEID>.RESOURCE.<URI>' for a resource and '<resourceNamePrefix>MCP.<SERVICEID>.PROMPT.<NAME>' for a prompt (by default prefixed with 'APIML.'), and verify that the configured SAF provider and the ZAAS user mapping provide the z/OS user id of the request."
 
     - key: org.zowe.apiml.gateway.mcp.responseNotDecoded
       number: ZWEAG732

@@ -26,6 +26,11 @@ import java.util.Objects;
  * @param protocolVersion value of the {@value #PROTOCOL_VERSION_HEADER} request header, {@code null} when absent
  * @param cursor          value of {@code params.cursor} of a {@code tools/list} request, {@code null}
  *                        when absent or when the message is not a {@code tools/list} request
+ * @param target          target the request is authorized against (see {@link McpTarget}),
+ *                        {@code null} when the method is not authorized (for example
+ *                        {@code resources/unsubscribe} or {@code completion/complete} for a
+ *                        resource reference). A {@code tools/call} message always carries its
+ *                        tool as the target.
  */
 public record McpMessage(
     Kind kind,
@@ -34,11 +39,28 @@ public record McpMessage(
     String toolName,
     String sessionId,
     String protocolVersion,
-    String cursor
+    String cursor,
+    McpTarget target
 ) {
 
     /**
-     * Creates a message without a pagination cursor.
+     * Creates a message without an explicit authorization target; a {@code tools/call} message
+     * gets its tool name as the target.
+     */
+    public McpMessage(
+        Kind kind,
+        String method,
+        String rawId,
+        String toolName,
+        String sessionId,
+        String protocolVersion,
+        String cursor
+    ) {
+        this(kind, method, rawId, toolName, sessionId, protocolVersion, cursor, null);
+    }
+
+    /**
+     * Creates a message without a pagination cursor and without an explicit authorization target.
      */
     public McpMessage(
         Kind kind,
@@ -68,6 +90,9 @@ public record McpMessage(
 
     public McpMessage {
         Objects.requireNonNull(kind, "kind");
+        if ((target == null) && McpMessageParser.METHOD_TOOLS_CALL.equals(method)) {
+            target = new McpTarget(McpSafProfile.Kind.TOOL, toolName);
+        }
     }
 
     /**
@@ -97,7 +122,7 @@ public record McpMessage(
      * @return copy of this message delivered with the given transport headers
      */
     public McpMessage withDelivery(String sessionId, String protocolVersion) {
-        return new McpMessage(kind, method, rawId, toolName, sessionId, protocolVersion, cursor);
+        return new McpMessage(kind, method, rawId, toolName, sessionId, protocolVersion, cursor, target);
     }
 
     /**
