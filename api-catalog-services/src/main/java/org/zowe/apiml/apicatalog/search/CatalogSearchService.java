@@ -138,7 +138,10 @@ public class CatalogSearchService {
         return String.join(" ",
             Optional.ofNullable(service.getServiceId()).orElse(""),
             Optional.ofNullable(service.getTitle()).orElse(""),
-            Optional.ofNullable(service.getDescription()).orElse(""));
+            Optional.ofNullable(service.getDescription()).orElse(""),
+            // What the tile that groups the service says: 'services which demonstrate how to make an API service
+            // discoverable' is said there and by none of the services under it.
+            Optional.ofNullable(service.getTileDescription()).orElse(""));
     }
 
     private String textOf(JsonNode operation, String field) {

@@ -25,14 +25,17 @@ function filterService(searchCriteria, service, answeredByTheCatalog) {
     return serviceMatches(searchCriteria, service) || answeredByTheCatalog.has(service.serviceId);
 }
 
-function compareResult(searchCriteria, tile, filteredServices) {
-    if (!searchCriteria || searchCriteria.length === 0) {
-        return true;
-    }
-    if (!tile.title) {
-        return false;
-    }
-    return tile.title.toLowerCase().includes(searchCriteria.toLowerCase()) || filteredServices.length > 0;
+/**
+ * Whether the tile itself answers: what it is called and what it says it groups.
+ * <p>
+ * 'Services which demonstrate how to make an API service discoverable' is said by a tile and by none of the
+ * services under it, so looking for those words found nothing. A tile that answers brings its services with it,
+ * which is what the user asked to see.
+ */
+function tileMatches(searchCriteria, tile) {
+    const words = searchCriteria.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const text = `${tile.title ?? ''} ${tile.description ?? ''}`.toLowerCase();
+    return words.every((word) => text.includes(word));
 }
 
 // eslint-disable-next-line
@@ -54,16 +57,20 @@ export const getFilteredServices = (tiles, searchCriteria, searchResults) => {
     return filteredTiles
         .filter((tile) => tile?.title)
         .filter((tile) => {
-            const filteredServices = tile.services.filter((service) =>
-                filterService(searchCriteria, service, answeredByTheCatalog)
-            );
+            const searched = searchCriteria && searchCriteria.length > 0;
+            const filteredServices =
+                searched && tileMatches(searchCriteria, tile)
+                    ? tile.services
+                    : tile.services.filter((service) =>
+                          filterService(searchCriteria, service, answeredByTheCatalog)
+                      );
 
             if (filteredServices.length === 0) {
                 return false;
             }
 
             tile.services = filteredServices.sort((service1, service2) => service1.title.localeCompare(service2.title));
-            return compareResult(searchCriteria, tile, filteredServices);
+            return true;
         });
 };
 

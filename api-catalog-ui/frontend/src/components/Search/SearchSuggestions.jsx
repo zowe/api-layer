@@ -10,7 +10,6 @@
 import { Typography } from '@material-ui/core';
 import { useNavigate } from 'react-router';
 import PropTypes from 'prop-types';
-import { serviceMatches } from '../../utils/service-search';
 
 /**
  * What answers to what is being typed, under the search bar.
@@ -37,10 +36,14 @@ function SearchSuggestions({ searchCriteria, services, searchResults, limit }) {
     const byServiceId = new Map((services ?? []).map((service) => [service.serviceId, service]));
     const titleOf = (serviceId, fallback) => byServiceId.get(serviceId)?.title ?? fallback ?? serviceId;
 
-    // What the browser knows by itself: here at once, and here even where the Catalog cannot be asked.
-    const foundHere = (services ?? [])
-        .filter((service) => serviceMatches(typed, service))
-        .map((service) => ({ key: service.serviceId, serviceId: service.serviceId, title: service.title }));
+    // What the browser knows by itself: here at once, and here even where the Catalog cannot be asked. These are
+    // the services the dashboard is showing, which have already been matched - against what they registered and
+    // against the tile that groups them - so they are not matched a second time here.
+    const foundHere = (services ?? []).map((service) => ({
+        key: service.serviceId,
+        serviceId: service.serviceId,
+        title: service.title,
+    }));
     const alreadyOffered = new Set(foundHere.map((suggestion) => suggestion.serviceId));
 
     // What only the Catalog knows: the operations of the documents it holds. A service it answers for without

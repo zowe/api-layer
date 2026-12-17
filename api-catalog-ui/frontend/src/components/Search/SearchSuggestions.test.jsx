@@ -20,6 +20,8 @@ jest.mock('react-router', () => ({
 }));
 
 describe('>>> Search suggestions tests', () => {
+    // What the dashboard is showing: already matched, against what each service registered and against the tile
+    // that groups them. The suggestions offer those, and the endpoints that only the Catalog can find.
     const services = [{ serviceId: 'security', title: 'Security Service' }];
     const answeredForAnEndpoint = [
         {
@@ -38,13 +40,8 @@ describe('>>> Search suggestions tests', () => {
     });
 
     it('should offer the operation that answered, under the service it belongs to', () => {
-        render(
-            <SearchSuggestions
-                searchCriteria="certificate"
-                services={services}
-                searchResults={answeredForAnEndpoint}
-            />
-        );
+        // The dashboard shows nothing for this: the words are in the document, which it does not hold.
+        render(<SearchSuggestions searchCriteria="certificate" services={[]} searchResults={answeredForAnEndpoint} />);
 
         screen.getByTestId('search-suggestions');
         screen.getByText('Security Service');
@@ -54,13 +51,7 @@ describe('>>> Search suggestions tests', () => {
     });
 
     it('should open the service on what was searched for', async () => {
-        render(
-            <SearchSuggestions
-                searchCriteria="certificate"
-                services={services}
-                searchResults={answeredForAnEndpoint}
-            />
-        );
+        render(<SearchSuggestions searchCriteria="certificate" services={[]} searchResults={answeredForAnEndpoint} />);
 
         await userEvent.click(screen.getByTestId('search-suggestion'));
 
@@ -72,7 +63,7 @@ describe('>>> Search suggestions tests', () => {
         render(
             <SearchSuggestions
                 searchCriteria="security"
-                services={services}
+                services={[]}
                 searchResults={[{ serviceId: 'security', title: 'Security Service', operations: [] }]}
             />
         );
@@ -94,13 +85,13 @@ describe('>>> Search suggestions tests', () => {
             },
         ];
 
-        render(<SearchSuggestions searchCriteria="thing" services={services} searchResults={manyOperations} />);
+        render(<SearchSuggestions searchCriteria="thing" services={[]} searchResults={manyOperations} />);
 
         expect(screen.getAllByTestId('search-suggestion')).toHaveLength(8);
     });
 
     it('should show nothing when nothing answered', () => {
-        render(<SearchSuggestions searchCriteria="nothing like this" services={services} searchResults={[]} />);
+        render(<SearchSuggestions searchCriteria="nothing like this" services={[]} searchResults={[]} />);
 
         expect(screen.queryByTestId('search-suggestions')).toBeNull();
     });
