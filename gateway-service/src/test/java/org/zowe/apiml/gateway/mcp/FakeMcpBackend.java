@@ -164,6 +164,7 @@ final class FakeMcpBackend implements AutoCloseable {
         private final String path;
         private String sessionId = "backend-session-1";
         private List<List<String>> toolPages = List.of(List.of());
+        private boolean endlessCursor;
         private int failureStatus;
         private long delayMillis;
         private CallHandler onCall;
@@ -180,6 +181,14 @@ final class FakeMcpBackend implements AutoCloseable {
 
         Endpoint toolPages(List<List<String>> toolPages) {
             this.toolPages = toolPages;
+            return this;
+        }
+
+        /**
+         * Makes every {@code tools/list} page announce another page, so that the list never ends.
+         */
+        Endpoint endlessPages() {
+            this.endlessCursor = true;
             return this;
         }
 
@@ -269,6 +278,9 @@ final class FakeMcpBackend implements AutoCloseable {
                 tool.putObject("inputSchema").put("type", "object");
             }
             if (index + 1 < toolPages.size()) {
+                result.put("nextCursor", "page-" + (index + 1));
+            }
+            if (endlessCursor) {
                 result.put("nextCursor", "page-" + (index + 1));
             }
             send(exchange, 200, "application/json", response.toString());

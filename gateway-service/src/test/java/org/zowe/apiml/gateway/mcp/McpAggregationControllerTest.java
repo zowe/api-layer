@@ -102,9 +102,10 @@ class McpAggregationControllerTest {
         when(backends.discover()).thenReturn(Mono.just(List.of()));
         McpOpenApiTools openApiTools = mock(McpOpenApiTools.class);
         when(openApiTools.list(anyString())).thenReturn(Mono.just(List.of()));
+        when(openApiTools.find(anyString(), anyString())).thenReturn(Mono.empty());
         return new McpAggregationController(
             properties, registry, messageProperties, objectMapper, versionService, new McpProperties("", EXTERNAL_URL),
-            backends, mock(McpAggregationBackendClient.class), openApiTools);
+            backends, mock(McpAggregationBackendClient.class), openApiTools, mock(McpOpenApiToolExecutor.class));
     }
 
     private WebTestClient client(McpAggregationController controller, String principal) {

@@ -26,6 +26,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -105,6 +106,9 @@ public class McpOpenApiToolGenerator {
     private static final String PARAM_IN_HEADER = "header";
     private static final String PARAM_IN_BODY = "body";
     private static final String MEDIA_TYPE_JSON = "application/json";
+    private static final String FIELD_BASE_PATH = "basePath";
+    private static final String FIELD_SERVERS = "servers";
+    private static final String FIELD_URL = "url";
     private static final String METHOD_GET = "get";
     private static final String OBJECT_TYPE = "object";
     private static final String STRING_TYPE = "string";
@@ -160,6 +164,7 @@ public class McpOpenApiToolGenerator {
         if ((paths == null) || !paths.isObject()) {
             return List.of();
         }
+        String basePath = basePath(parsed);
         List<GeneratedTool> tools = new ArrayList<>();
         Set<String> usedNames = new HashSet<>();
         Iterator<Map.Entry<String, JsonNode>> pathEntries = paths.fields();
@@ -171,7 +176,8 @@ public class McpOpenApiToolGenerator {
                 continue;
             }
             for (String method : HTTP_METHODS) {
-                if (!allowedMethods.contains(method.toUpperCase(Locale.ROOT))) {
+                String httpMethod = method.toUpperCase(Locale.ROOT);
+                if (!allowedMethods.contains(httpMethod)) {
                     continue;
                 }
                 JsonNode operation = pathItem.get(method);
@@ -179,12 +185,81 @@ public class McpOpenApiToolGenerator {
                     continue;
                 }
                 String name = uniqueName(toolName(operation, method, path), usedNames);
-                ObjectNode tool = tool(namePrefix, name, method.toUpperCase(Locale.ROOT), operation,
-                    pathItem.get(FIELD_PARAMETERS), parsed);
-                tools.add(new GeneratedTool(normalizedServiceId, name, tool));
+                List<Parameter> parameters = new ArrayList<>();
+                ObjectNode schema = inputSchema(operation, pathItem.get(FIELD_PARAMETERS), parsed, parameters);
+                ObjectNode tool = tool(namePrefix, name, httpMethod, operation, schema);
+                Operation op = new Operation(httpMethod, joinPath(basePath, path), List.copyOf(parameters),
+                    hasBody(parameters));
+                tools.add(new GeneratedTool(normalizedServiceId, name, tool, op));
             }
         }
         return tools;
+    }
+
+    /**
+     * Resolves the base path of the document: the {@code basePath} of a Swagger 2.0 document or
+     * the path of the first {@code servers} entry of an OpenAPI 3.x document.
+     *
+     * @param parsed parsed document
+     * @return the base path starting with {@code /} without a trailing {@code /}, empty when the
+     *     document declares none
+     */
+    private static String basePath(ParsedDocument parsed) {
+        if (parsed.swagger2()) {
+            return normalizeBasePath(text(parsed.root(), FIELD_BASE_PATH));
+        }
+        JsonNode servers = parsed.root().get(FIELD_SERVERS);
+        if ((servers != null) && servers.isArray() && !servers.isEmpty()) {
+            return normalizeBasePath(urlPath(text(servers.get(0), FIELD_URL)));
+        }
+        return "";
+    }
+
+    private static String urlPath(String url) {
+        if (StringUtils.isBlank(url)) {
+            return "";
+        }
+        try {
+            return StringUtils.defaultString(URI.create(url.trim()).getPath());
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+    }
+
+    private static String normalizeBasePath(String basePath) {
+        if (StringUtils.isBlank(basePath)) {
+            return "";
+        }
+        String normalized = basePath.trim();
+        while (normalized.contains("//")) {
+            normalized = normalized.replace("//", "/");
+        }
+        if (!normalized.startsWith("/")) {
+            normalized = "/" + normalized;
+        }
+        while (normalized.endsWith("/")) {
+            normalized = normalized.substring(0, normalized.length() - 1);
+        }
+        return normalized;
+    }
+
+    private static String joinPath(String basePath, String path) {
+        if (StringUtils.isBlank(basePath)) {
+            return StringUtils.defaultString(path);
+        }
+        if (StringUtils.isBlank(path)) {
+            return basePath;
+        }
+        return path.startsWith("/") ? (basePath + path) : (basePath + "/" + path);
+    }
+
+    private static boolean hasBody(List<Parameter> parameters) {
+        for (Parameter parameter : parameters) {
+            if (Operation.LOCATION_BODY.equals(parameter.location())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Set<String> allowedMethods(Set<String> methods) {
@@ -297,8 +372,7 @@ public class McpOpenApiToolGenerator {
         String name,
         String method,
         JsonNode operation,
-        JsonNode pathParameters,
-        ParsedDocument parsed
+        ObjectNode inputSchema
     ) {
         ObjectNode tool = objectMapper.createObjectNode();
         tool.put(FIELD_NAME, namePrefix + name);
@@ -306,7 +380,7 @@ public class McpOpenApiToolGenerator {
         if (StringUtils.isNotBlank(description)) {
             tool.put(FIELD_DESCRIPTION, description);
         }
-        tool.set(FIELD_INPUT_SCHEMA, inputSchema(operation, pathParameters, parsed));
+        tool.set(FIELD_INPUT_SCHEMA, inputSchema);
         if (METHOD_GET.equalsIgnoreCase(method)) {
             tool.putObject(FIELD_ANNOTATIONS).put(FIELD_READ_ONLY_HINT, true);
         }
@@ -332,7 +406,12 @@ public class McpOpenApiToolGenerator {
         return description.toString();
     }
 
-    private ObjectNode inputSchema(JsonNode operation, JsonNode pathParameters, ParsedDocument parsed) {
+    private ObjectNode inputSchema(
+        JsonNode operation,
+        JsonNode pathParameters,
+        ParsedDocument parsed,
+        List<Parameter> collected
+    ) {
         ObjectNode schema = objectMapper.createObjectNode();
         schema.put(FIELD_TYPE, OBJECT_TYPE);
         ObjectNode properties = objectMapper.createObjectNode();
@@ -345,23 +424,29 @@ public class McpOpenApiToolGenerator {
                 if (!parsed.swagger2() || !jsonConsumed(operation, parsed.root())) {
                     continue;
                 }
-                properties.set(FIELD_BODY, schemaObject(resolve(parsed.root(), parameter.get(FIELD_SCHEMA), 0)));
-                if (isTrue(parameter.get(FIELD_REQUIRED))) {
+                ObjectNode bodySchema = schemaObject(resolve(parsed.root(), parameter.get(FIELD_SCHEMA), 0));
+                properties.set(FIELD_BODY, bodySchema);
+                boolean required = isTrue(parameter.get(FIELD_REQUIRED));
+                if (required) {
                     requiredNames.add(FIELD_BODY);
                 }
+                collected.add(new Parameter(FIELD_BODY, Operation.LOCATION_BODY, typeOf(bodySchema), required));
                 continue;
             }
             if (!isExposedParameter(in, name)) {
                 continue;
             }
-            properties.set(name, parameterSchema(parameter, parsed));
-            if (PARAM_IN_PATH.equalsIgnoreCase(in) || isTrue(parameter.get(FIELD_REQUIRED))) {
+            ObjectNode propertySchema = parameterSchema(parameter, parsed);
+            properties.set(name, propertySchema);
+            boolean required = PARAM_IN_PATH.equalsIgnoreCase(in) || isTrue(parameter.get(FIELD_REQUIRED));
+            if (required) {
                 requiredNames.add(name);
             }
+            collected.add(new Parameter(name, in.toLowerCase(Locale.ROOT), typeOf(propertySchema), required));
         }
 
         if (!parsed.swagger2()) {
-            addJsonRequestBody(properties, operation, parsed, requiredNames);
+            addJsonRequestBody(properties, operation, parsed, requiredNames, collected);
         }
 
         schema.set(FIELD_PROPERTIES, properties);
@@ -376,7 +461,8 @@ public class McpOpenApiToolGenerator {
         ObjectNode properties,
         JsonNode operation,
         ParsedDocument parsed,
-        Set<String> requiredNames
+        Set<String> requiredNames,
+        List<Parameter> collected
     ) {
         JsonNode requestBody = resolve(parsed.root(), operation.get(FIELD_REQUEST_BODY), 0);
         if ((requestBody == null) || !requestBody.isObject()) {
@@ -386,10 +472,18 @@ public class McpOpenApiToolGenerator {
         if (mediaType == null) {
             return;
         }
-        properties.set(FIELD_BODY, schemaObject(resolve(parsed.root(), mediaType.get(FIELD_SCHEMA), 0)));
-        if (isTrue(requestBody.get(FIELD_REQUIRED))) {
+        ObjectNode bodySchema = schemaObject(resolve(parsed.root(), mediaType.get(FIELD_SCHEMA), 0));
+        properties.set(FIELD_BODY, bodySchema);
+        boolean required = isTrue(requestBody.get(FIELD_REQUIRED));
+        if (required) {
             requiredNames.add(FIELD_BODY);
         }
+        collected.add(new Parameter(FIELD_BODY, Operation.LOCATION_BODY, typeOf(bodySchema), required));
+    }
+
+    private static String typeOf(JsonNode schema) {
+        JsonNode type = (schema == null) ? null : schema.get(FIELD_TYPE);
+        return ((type != null) && type.isTextual()) ? type.asText() : null;
     }
 
     private static boolean isExposedParameter(String in, String name) {
@@ -572,8 +666,45 @@ public class McpOpenApiToolGenerator {
      * @param name      generated name of the tool before prefixing, the name the SAF profile uses
      * @param tool      JSON of the tool as it appears in the aggregated {@code tools/list}, with
      *                  the name {@code <serviceId><separator><name>}
+     * @param operation HTTP operation the tool executes (decision F9 of #5108)
      */
-    public record GeneratedTool(String serviceId, String name, ObjectNode tool) {
+    public record GeneratedTool(String serviceId, String name, ObjectNode tool, Operation operation) {
+    }
+
+    /**
+     * HTTP operation behind a generated tool: the description a {@code tools/call} of the tool is
+     * executed with (decision F9 of #5108).
+     *
+     * @param method     HTTP method of the operation in upper case
+     * @param path       path template of the operation as the service expects it (the base path of
+     *                   the document included) with the {@code {name}} placeholders of the path
+     *                   parameters
+     * @param parameters the arguments of the tool as they appear in its {@code inputSchema}
+     * @param hasBody    {@code true} when the operation accepts an {@code application/json} body
+     */
+    public record Operation(String method, String path, List<Parameter> parameters, boolean hasBody) {
+
+        /** Location of a path parameter in the {@code inputSchema} of a generated tool. */
+        public static final String LOCATION_PATH = "path";
+        /** Location of a query parameter in the {@code inputSchema} of a generated tool. */
+        public static final String LOCATION_QUERY = "query";
+        /** Location of a header parameter in the {@code inputSchema} of a generated tool. */
+        public static final String LOCATION_HEADER = "header";
+        /** Location of the JSON request body in the {@code inputSchema} of a generated tool. */
+        public static final String LOCATION_BODY = "body";
+    }
+
+    /**
+     * One argument of a generated tool.
+     *
+     * @param name     name of the argument in the {@code inputSchema}
+     * @param location one of the {@code LOCATION_*} constants of {@link Operation}
+     * @param type     JSON schema type declared by the document ({@code string}, {@code integer},
+     *                 {@code number}, {@code boolean}, ...), {@code null} when the document
+     *                 declares none
+     * @param required {@code true} when the argument must be present in a {@code tools/call}
+     */
+    public record Parameter(String name, String location, String type, boolean required) {
     }
 
     /**
