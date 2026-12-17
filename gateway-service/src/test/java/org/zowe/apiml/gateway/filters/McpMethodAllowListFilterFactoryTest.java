@@ -100,6 +100,18 @@ class McpMethodAllowListFilterFactoryTest {
         }
 
         @Test
+        void givenAllowedNotification_whenFilterRuns_thenForwarded() {
+            MockServerWebExchange exchange = postExchange(
+                new McpMessage(McpMessage.Kind.NOTIFICATION, "notifications/initialized", null, null, null, null));
+            GatewayFilterChain chain = mockChain();
+
+            filter("").filter(exchange, chain).block();
+
+            verify(chain).filter(exchange);
+            assertNull(exchange.getResponse().getStatusCode());
+        }
+
+        @Test
         void givenResponse_whenFilterRuns_thenAlwaysPasses() {
             MockServerWebExchange exchange = postExchange(
                 new McpMessage(McpMessage.Kind.RESPONSE, null, "5", null, null, null));
