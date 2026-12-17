@@ -13,7 +13,7 @@ import ReportProblemIcon from '@material-ui/icons/ReportProblem';
 import HelpOutlineIcon from '@material-ui/icons/HelpOutline';
 import {useNavigate} from "react-router";
 
-function Tile({service, fetchNewService}) {
+function Tile({service, fetchNewService, searchCriteria}) {
     const navigate = useNavigate();
     const getTileStatus = (service) => {
         const unknownIcon = <>
@@ -42,7 +42,12 @@ function Tile({service, fetchNewService}) {
     };
 
     const handleClick = () => {
-        const tileRoute = `/service/${service.serviceId}`;
+        // What was searched for travels with the link: a service is often found by one of its endpoints, and
+        // opening it at the top of a document of two hundred operations loses what the search had just found.
+        const searchedFor = searchCriteria?.trim();
+        const tileRoute = searchedFor
+            ? `/service/${service.serviceId}?q=${encodeURIComponent(searchedFor)}`
+            : `/service/${service.serviceId}`;
         fetchNewService(service.serviceId);
         navigate(tileRoute);
         localStorage.setItem('serviceId', service.serviceId);

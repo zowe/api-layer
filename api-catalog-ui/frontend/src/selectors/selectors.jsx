@@ -9,6 +9,7 @@
  */
 
 import _ from 'lodash';
+import { serviceMatches } from '../utils/service-search';
 
 // check the current action against any states which are requests
 export const createLoadingSelector = (actions) => (state) =>
@@ -18,10 +19,9 @@ function filterService(searchCriteria, service) {
     if (!searchCriteria || searchCriteria.length === 0) {
         return true;
     }
-    if (!service.title) {
-        return false;
-    }
-    return service.title.toLowerCase().includes(searchCriteria.toLowerCase());
+    // Not the title alone: a service is looked for by the id it is registered under, by what its description
+    // says, and above all by the endpoints it offers, which is what someone hunting for an API knows.
+    return serviceMatches(searchCriteria, service);
 }
 
 function compareResult(searchCriteria, tile, filteredServices) {

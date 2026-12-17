@@ -290,7 +290,7 @@ function ServiceTab({service}) {
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
                     {graphqlUrl === null && selectedVersion !== 'diff' && (
-                        <SwaggerContainer selectedVersion={selectedVersion} />
+                        <SwaggerContainer selectedVersion={selectedVersion} filterText={searchParams.get('q') ?? ''} />
                     )}
                     {graphqlUrl === null && selectedVersion === 'diff' && isDialogOpen && containsVersion() && (
                         <ServiceVersionDiffContainer

@@ -174,7 +174,7 @@ export default class SwaggerUIApiml extends Component {
     });
 
     setSwaggerState = () => {
-        const { service, selectedVersion } = this.props;
+        const { service, selectedVersion, filterText } = this.props;
         // A new number only where another document is now being asked for. This runs again whenever the default
         // document is polled, every thirty seconds, and a version being fetched at that moment is still the one
         // the user is waiting for: numbering it afresh would leave its answer belonging to nobody.
@@ -225,7 +225,9 @@ export default class SwaggerUIApiml extends Component {
                         requestInterceptor: updateCsrfHeader,
                         requestSnippetsEnabled: true,
                         plugins: [this.customPlugins(load), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
-                        filter: true,
+                        // A service found by one of its endpoints opens on that endpoint: Swagger UI takes the
+                        // text the search was made with as the filter it starts from.
+                        filter: filterText || true,
                     },
                 });
             }
@@ -247,6 +249,7 @@ export default class SwaggerUIApiml extends Component {
                         presets: [SwaggerUi.presets.apis],
                         requestSnippetsEnabled: true,
                         plugins: [this.customPlugins(load), AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
+                        filter: filterText || true,
                         responseInterceptor: (res) => {
                             if (!res.ok) {
                                 // Swagger UI would show its own "failed to load API definition" here, with the raw

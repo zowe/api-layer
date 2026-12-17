@@ -149,6 +149,7 @@ function Dashboard({
                                             .map((tile) => (
                                                 <Tile
                                                     service={service}
+                                                    searchCriteria={searchCriteria}
                                                     key={service.serviceId}
                                                     tile={tile}
                                                     selectService={selectService}

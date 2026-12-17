@@ -91,4 +91,27 @@ describe('>>> Tile component tests', () => {
         render(<Tile tile={sampleTile} service={sampleTile.services[0]}/>);
         screen.getByText('(SSO)');
     });
+
+    it('should carry what was searched for into the service page', () => {
+        // A service is often found by one of its endpoints; opening it at the top of a long document loses
+        // what the search had just found, so the text travels with the link.
+        mockNavigate.mockClear();
+        render(
+            <Tile fetchNewService={jest.fn()} service={sampleTile.services[0]} searchCriteria="certificates" />
+        );
+
+        fireEvent.click(screen.getByTestId('tile'));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/service/apicatalog?q=certificates');
+    });
+
+    it('should link to the service alone when nothing was searched for', () => {
+        mockNavigate.mockClear();
+        render(<Tile fetchNewService={jest.fn()} service={sampleTile.services[0]} searchCriteria="" />);
+
+        fireEvent.click(screen.getByTestId('tile'));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/service/apicatalog');
+    });
+
 });

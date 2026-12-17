@@ -306,6 +306,34 @@ describe('>>> Swagger component tests', () => {
         expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(true);
     });
 
+    it('should start Swagger UI filtered on what the service was found by', () => {
+        // The service was found by one of its endpoints: Swagger UI opens on that endpoint rather than at the
+        // top of a document that can hold hundreds of operations.
+        const withDocument = {
+            serviceId: 'testservice',
+            title: 'Service',
+            apiDoc: JSON.stringify({ openapi: '3.0.0', paths: {} }),
+            apis: [],
+        };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withDocument} filterText="certificates" />);
+
+        expect(wrapper.state('swaggerProps').filter).toEqual('certificates');
+    });
+
+    it('should leave the filter box empty when the service was opened directly', () => {
+        const withDocument = {
+            serviceId: 'testservice',
+            title: 'Service',
+            apiDoc: JSON.stringify({ openapi: '3.0.0', paths: {} }),
+            apis: [],
+        };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withDocument} filterText="" />);
+
+        expect(wrapper.state('swaggerProps').filter).toEqual(true);
+    });
+
     describe('when the selected version fails to load', () => {
         const serviceWithVersions = {
             serviceId: 'testservice',
