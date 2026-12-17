@@ -309,6 +309,30 @@ class GatewayHealthIndicatorTest {
                 verify(apimlLogger, times(1)).log("org.zowe.apiml.common.mediationLayerStartedHA");
             }
 
+            @Test
+            void whenZaasIsNotAvailableYet_thenHaLogIsPublishedAfterZaasBecomesAvailable() throws Exception {
+                healthIndicator.onApplicationEvent(new EurekaRegistryAvailableEvent(mock(EurekaServerConfig.class)));
+                healthIndicator.onApplicationEvent(new ApiCatalogServiceAvailableEvent(new Object()));
+
+                healthIndicator.doHealthCheck(new Health.Builder());
+
+                verify(apimlLogger, never()).log("org.zowe.apiml.common.mediationLayerStartedHA");
+
+                healthIndicator.onApplicationEvent(new ZaasServiceAvailableEvent("dummy"));
+
+                verify(apimlLogger, times(1)).log("org.zowe.apiml.common.mediationLayerStartedHA");
+            }
+
+            @Test
+            void whenDiscoveryIsNotAvailable_thenHaLogIsNotPublished() throws Exception {
+                healthIndicator.onApplicationEvent(new ZaasServiceAvailableEvent("dummy"));
+                healthIndicator.onApplicationEvent(new ApiCatalogServiceAvailableEvent(new Object()));
+
+                healthIndicator.doHealthCheck(new Health.Builder());
+
+                verify(apimlLogger, never()).log("org.zowe.apiml.common.mediationLayerStartedHA");
+            }
+
         }
 
     }

@@ -42,13 +42,15 @@ import static org.springframework.boot.health.contributor.Status.UP;
 @ConditionalOnMissingBean(name = "modulithConfig")
 public class GatewayHealthIndicator extends AbstractHealthIndicator implements InitializingBean {
 
-    private static final String ZWE_DISCOVERY_SERVICES_LIST = "ZWE_DISCOVERY_SERVICES_LIST";
-
     protected final DiscoveryClient discoveryClient;
     private final String apiCatalogServiceId;
 
-    @Value("${apiml.discovery.allPeersUrls:#{null}}")
-    private String allPeersUrls;
+    /**
+     * The Gateway does not know apiml.discovery.allPeersUrls (it is a Discovery Service / modulith property). The list
+     * of Discovery Service peers is available to it only as the Eureka client's default zone.
+     */
+    @Value("${eureka.client.serviceUrl.defaultZone:#{null}}")
+    private String discoveryServiceUrls;
 
     @InjectApimlLogger
     private final ApimlLogger apimlLog = ApimlLogger.empty();
@@ -71,7 +73,7 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
 
     @Override
     public void afterPropertiesSet() throws Exception {
-        this.expectedInstanceCount = Optional.ofNullable(allPeersUrls)
+        this.expectedInstanceCount = Optional.ofNullable(discoveryServiceUrls)
             .map(discoveryServicesList -> discoveryServicesList.split(","))
             .filter(Objects::nonNull)
             .map(i -> i.length)
@@ -100,11 +102,12 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
             builder.withDetail(CoreService.API_CATALOG.getServiceId(), toStatus(apiCatalogUp).getCode());
         }
 
-        // check number of instances (non-modulith)
-        if (discoveryUp && apiCatalogUp && zaasUp && applicationReady.get()) {
+        var fullyUp = discoveryUp && apiCatalogUp && zaasUp && applicationReady.get();
+        if (fullyUp) {
             onFullyUp();
         }
-        if (isFullyHaUp()) {
+        // check number of instances (non-modulith), the HA is complete only if this instance is fully up too
+        if (fullyUp && isFullyHaUp()) {
             onFullyHaUp();
         }
     }

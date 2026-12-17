@@ -119,8 +119,12 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
         zaasCount.set(gatewayCount.get());
     }
 
+    private boolean isReady() {
+        return discoveryAvailable.get() && catalogAvailable.get() && zaasAvailable.get();
+    }
+
     private boolean isFullyUp() {
-        return !startedInformationPublished.get() && discoveryAvailable.get() && catalogAvailable.get() && zaasAvailable.get();
+        return !startedInformationPublished.get() && isReady();
     }
 
     private void onFullyUp() {
@@ -130,7 +134,8 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator implements I
     }
 
     private boolean isFullyHaUp() {
-        if (expectedInstanceCount > 1) {
+        // the HA is complete only if this instance is fully up too
+        if (expectedInstanceCount > 1 && isReady()) {
             refreshInstanceCounts();
             return expectedInstanceCount == gatewayCount.get();
         }

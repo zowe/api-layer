@@ -222,6 +222,49 @@ class GatewayHealthIndicatorTest {
             verify(apimlLogger, times(1)).log("org.zowe.apiml.common.mediationLayerStartedHA");
         }
 
+        @Test
+        void whenApplicationIsNotReady_thenHaLogIsNotPublished() {
+            healthIndicator.doHealthCheck(new Health.Builder());
+
+            verify(apimlLogger, never()).log("org.zowe.apiml.common.mediationLayerStartedHA");
+        }
+
+        @Test
+        void whenCatalogIsNotAvailable_thenHaLogIsNotPublished() {
+            when(discoveryClient.getInstances(CoreService.API_CATALOG.getServiceId())).thenReturn(Collections.emptyList());
+            healthIndicator.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+            healthIndicator.doHealthCheck(new Health.Builder());
+
+            verify(apimlLogger, never()).log("org.zowe.apiml.common.mediationLayerStartedHA");
+        }
+
+    }
+
+    @Nested
+    class GivenDiscoveryServiceUrls {
+
+        private int getExpectedInstanceCount(String discoveryServiceUrls) throws Exception {
+            ReflectionTestUtils.setField(healthIndicator, "discoveryServiceUrls", discoveryServiceUrls);
+            healthIndicator.afterPropertiesSet();
+            return (int) ReflectionTestUtils.getField(healthIndicator, "expectedInstanceCount");
+        }
+
+        @Test
+        void whenMultipleDiscoveryServicesAreConfigured_thenExpectTheSameCountOfInstances() throws Exception {
+            assertEquals(2, getExpectedInstanceCount("https://host1:10011/eureka/,https://host2:10011/eureka/"));
+        }
+
+        @Test
+        void whenOneDiscoveryServiceIsConfigured_thenExpectOneInstance() throws Exception {
+            assertEquals(1, getExpectedInstanceCount("https://host1:10011/eureka/"));
+        }
+
+        @Test
+        void whenNoDiscoveryServiceIsConfigured_thenExpectOneInstance() throws Exception {
+            assertEquals(1, getExpectedInstanceCount(null));
+        }
+
     }
 
 }
