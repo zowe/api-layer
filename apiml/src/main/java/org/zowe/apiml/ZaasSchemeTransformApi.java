@@ -36,6 +36,7 @@ import org.zowe.apiml.zaas.security.service.TokenCreationService;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSourceService;
 import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
+import org.zowe.apiml.zaas.security.service.schema.source.OidcAgentIdentity;
 import org.zowe.apiml.zaas.security.service.schema.source.PATAuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 import reactor.core.publisher.Mono;
@@ -149,6 +150,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .map(OIDCAuthSource::getDistributedId)
                     .orElse(null))
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
+                .agentId(OidcAgentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
 
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
@@ -201,6 +203,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .orElse(null)
                 )
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
+                .agentId(OidcAgentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
@@ -233,6 +236,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                 .map(OIDCAuthSource::getDistributedId)
                 .ifPresent(response::setDistributedIds);
             authSource.map(AuthSource::getType).map(Enum::name).ifPresent(response::setAuthSourceType);
+            response.setAgentId(OidcAgentIdentity.from(authSource.orElse(null)).orElse(null));
 
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
@@ -266,6 +270,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .orElse(null)
                 )
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
+                .agentId(OidcAgentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
