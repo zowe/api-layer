@@ -46,6 +46,7 @@ import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -72,9 +73,13 @@ import java.util.Set;
  *     <li>{@code notifications/initialized} and {@code notifications/cancelled} are accepted
  *     with HTTP 202; {@code ping} answers an empty result.</li>
  *     <li>{@code tools/list} merges all pages of every backend MCP server (UP instances of
- *     MCP-enabled services with a valid {@code apiml.mcp.path}) into one page without
- *     {@code nextCursor}, names each tool {@code <serviceId><separator><tool>} and omits a
- *     failing or timed-out backend with one WARN; the list never fails as a whole.</li>
+ *     MCP-enabled services with a valid {@code apiml.mcp.path}) and the tools generated from
+ *     the OpenAPI documents of the REST services that opted in with
+ *     {@code apiml.mcp.openapi.enabled} (named {@code <serviceId><separator><name>}, filtered
+ *     with the SAF authorization when {@code apiml.mcp.authorization.enabled} is on) into one
+ *     page without {@code nextCursor}, names each backend tool
+ *     {@code <serviceId><separator><tool>} and omits a failing or timed-out backend with one
+ *     WARN; the list never fails as a whole.</li>
  *     <li>{@code tools/call} splits the tool name on the first separator, answers JSON-RPC
  *     error {@code -32602} for an unknown service or a malformed name and relays the answer of
  *     the backend (JSON or Server-Sent Events, streamed) with the status of the backend, so a
@@ -179,6 +184,7 @@ public class McpAggregationController {
     private final McpProperties mcpProperties;
     private final McpAggregationBackends backends;
     private final McpAggregationBackendClient backendClient;
+    private final McpOpenApiTools openApiTools;
 
     public McpAggregationController(
         McpAggregationProperties properties,
@@ -188,7 +194,8 @@ public class McpAggregationController {
         VersionService versionService,
         McpProperties mcpProperties,
         McpAggregationBackends backends,
-        McpAggregationBackendClient backendClient
+        McpAggregationBackendClient backendClient,
+        McpOpenApiTools openApiTools
     ) {
         this.properties = properties;
         this.sessions = sessions;
@@ -199,6 +206,7 @@ public class McpAggregationController {
         this.mcpProperties = mcpProperties;
         this.backends = backends;
         this.backendClient = backendClient;
+        this.openApiTools = openApiTools;
     }
 
     @PostMapping
@@ -323,7 +331,7 @@ public class McpAggregationController {
         if (message.isNotification()) {
             return notification(exchange, message);
         }
-        return request(exchange, session, message, bytes);
+        return request(exchange, session, message, bytes, principal);
     }
 
     private Mono<Void> initialize(ServerWebExchange exchange, String principal, McpMessage message) {
@@ -352,7 +360,7 @@ public class McpAggregationController {
     }
 
     private Mono<Void> request(
-        ServerWebExchange exchange, McpAggregationSession session, McpMessage message, byte[] bytes
+        ServerWebExchange exchange, McpAggregationSession session, McpMessage message, byte[] bytes, String principal
     ) {
         if (isNotificationMethod(message.method())) {
             return invalidRequest(exchange, message.rawId());
@@ -361,7 +369,7 @@ public class McpAggregationController {
             return writeResult(exchange, HttpStatus.OK, message.rawId(), objectMapper.createObjectNode());
         }
         if (McpMessageParser.METHOD_TOOLS_LIST.equals(message.method())) {
-            return toolsList(exchange, session, message);
+            return toolsList(exchange, session, message, principal);
         }
         if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
             return toolsCall(exchange, session, message, bytes);
@@ -369,9 +377,11 @@ public class McpAggregationController {
         return methodNotFound(exchange, message);
     }
 
-    private Mono<Void> toolsList(ServerWebExchange exchange, McpAggregationSession session, McpMessage message) {
+    private Mono<Void> toolsList(
+        ServerWebExchange exchange, McpAggregationSession session, McpMessage message, String principal
+    ) {
         HttpHeaders credentials = McpAggregationCredentials.forwardable(exchange.getRequest());
-        return backends.discover()
+        Mono<List<JsonNode>> backendToolList = backends.discover()
             .onErrorResume(error -> {
                 log.warn("Cannot discover the MCP backends of tools/list: {}", error.getClass().getSimpleName());
                 return Mono.just(List.of());
@@ -379,15 +389,30 @@ public class McpAggregationController {
             .flatMapMany(Flux::fromIterable)
             .flatMapSequential(backend -> backendTools(session, backend, credentials))
             .collectList()
+            .map(McpAggregationController::flatten);
+        Mono<List<JsonNode>> generatedToolList = openApiTools.list(principal)
+            .onErrorResume(error -> {
+                log.warn("Cannot list the MCP tools generated from OpenAPI documents: {}",
+                    error.getClass().getSimpleName());
+                return Mono.just(List.of());
+            });
+        return Mono.zip(backendToolList, generatedToolList)
             .flatMap(toolLists -> {
                 ArrayNode tools = objectMapper.createArrayNode();
-                for (List<JsonNode> backendTools : toolLists) {
-                    tools.addAll(backendTools);
-                }
+                toolLists.getT1().forEach(tools::add);
+                toolLists.getT2().forEach(tools::add);
                 ObjectNode result = objectMapper.createObjectNode();
                 result.set(FIELD_TOOLS, tools);
                 return writeResult(exchange, HttpStatus.OK, message.rawId(), result);
             });
+    }
+
+    private static List<JsonNode> flatten(List<List<JsonNode>> toolLists) {
+        List<JsonNode> tools = new ArrayList<>();
+        for (List<JsonNode> toolList : toolLists) {
+            tools.addAll(toolList);
+        }
+        return tools;
     }
 
     private Mono<List<JsonNode>> backendTools(

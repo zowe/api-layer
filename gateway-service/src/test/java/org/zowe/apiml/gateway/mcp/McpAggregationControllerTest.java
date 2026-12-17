@@ -38,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -99,9 +100,11 @@ class McpAggregationControllerTest {
     private McpAggregationController controller(McpMessageProperties messageProperties) {
         McpAggregationBackends backends = mock(McpAggregationBackends.class);
         when(backends.discover()).thenReturn(Mono.just(List.of()));
+        McpOpenApiTools openApiTools = mock(McpOpenApiTools.class);
+        when(openApiTools.list(anyString())).thenReturn(Mono.just(List.of()));
         return new McpAggregationController(
             properties, registry, messageProperties, objectMapper, versionService, new McpProperties("", EXTERNAL_URL),
-            backends, mock(McpAggregationBackendClient.class));
+            backends, mock(McpAggregationBackendClient.class), openApiTools);
     }
 
     private WebTestClient client(McpAggregationController controller, String principal) {
