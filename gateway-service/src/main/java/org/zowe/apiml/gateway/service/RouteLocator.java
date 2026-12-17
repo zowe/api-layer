@@ -277,6 +277,9 @@ public class RouteLocator implements RouteDefinitionLocator {
         if (mode == Mode.REJECT) {
             mcpAuthenticationPolicy.warnRejected(serviceInstance.getServiceId(), schemeOf(auth));
         }
+        if (mode != Mode.DISABLED) {
+            mcpAuthenticationPolicy.warnOnInvalidMcpPath(serviceInstance.getServiceId(), serviceInstance.getMetadata());
+        }
         // iterate over routing definition (ordered from the longest one to match with the most specific)
         return getRoutedService(serviceInstance)
             .map(routedService ->

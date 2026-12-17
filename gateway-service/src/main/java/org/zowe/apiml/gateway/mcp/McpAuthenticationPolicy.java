@@ -11,6 +11,7 @@
 package org.zowe.apiml.gateway.mcp;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.stereotype.Component;
@@ -20,6 +21,7 @@ import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.core.MessageService;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -64,9 +66,16 @@ public class McpAuthenticationPolicy {
      */
     public static final String NO_SCHEME = "none";
 
+    /**
+     * Message key of the warning logged when an MCP-enabled service announces a path of its MCP
+     * endpoint that does not belong to the service ({@code apiml.mcp.path}).
+     */
+    public static final String INVALID_PATH_KEY = "org.zowe.apiml.gateway.mcp.invalidPath";
+
     private final MessageService messageService;
     private final McpFeatureProperties features;
     private final Set<String> warnedServices = ConcurrentHashMap.newKeySet();
+    private final Set<String> warnedInvalidPaths = ConcurrentHashMap.newKeySet();
 
     public McpAuthenticationPolicy(
         MessageService messageService,
@@ -97,6 +106,26 @@ public class McpAuthenticationPolicy {
     public void warnRejected(String serviceId, AuthenticationScheme scheme) {
         if (warnedServices.add(serviceId)) {
             log.warn(messageService.createMessage(UNSUPPORTED_AUTHENTICATION_SCHEME_KEY, serviceId, schemeName(scheme)).mapToLogMessage());
+        }
+    }
+
+    /**
+     * Logs a warning once per MCP-enabled service whose {@code apiml.mcp.path} metadata is
+     * present but does not start with {@code /<serviceId>/}; the path is then ignored.
+     *
+     * @param serviceId ID of the MCP-enabled service
+     * @param metadata  metadata of the service instance, may be {@code null}
+     */
+    public void warnOnInvalidMcpPath(String serviceId, Map<String, String> metadata) {
+        if ((metadata == null) || StringUtils.isBlank(serviceId)) {
+            return;
+        }
+        String path = metadata.get(McpServiceMetadata.MCP_PATH);
+        if (StringUtils.isBlank(path)) {
+            return;
+        }
+        if ((McpServiceMetadata.getMcpPath(serviceId, metadata) == null) && warnedInvalidPaths.add(serviceId)) {
+            log.warn(messageService.createMessage(INVALID_PATH_KEY, path, serviceId, serviceId).mapToLogMessage());
         }
     }
 
