@@ -277,6 +277,60 @@ class RouteLocatorTest {
         }
 
         @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenParseAndAllowListAfterCredentialGuard() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertEquals("McpCredentialFilterFactory", names.get(0), names.toString());
+                assertEquals("McpMessageFilterFactory", names.get(1), names.toString());
+                assertEquals("McpMethodAllowListFilterFactory", names.get(2), names.toString());
+            }
+        }
+
+        @Test
+        void givenMcpEnabledInstance_whenSchemeAddsFilter_thenMcpMessageFiltersPrecedeTheScheme() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            SchemeHandler schemeHandler = mock(SchemeHandler.class);
+            doReturn(AuthenticationScheme.ZOWE_JWT).when(schemeHandler).getAuthenticationScheme();
+            doAnswer(answer -> {
+                RouteDefinition routeDefinition = answer.getArgument(1);
+                FilterDefinition schemeFilter = new FilterDefinition();
+                schemeFilter.setName("SchemeFilter");
+                routeDefinition.getFilters().add(schemeFilter);
+                return null;
+            }).when(schemeHandler).apply(any(), any(), any());
+            RouteLocator locator = spy(new RouteLocator(
+                discoveryClient,
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(PRODUCERS),
+                List.of(schemeHandler),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
+            ));
+            locator.otelDisabled = true;
+            locator.servicesToLimitRequestRateProperty = Collections.emptyList();
+            locator.servicesToDisableRetryProperty = Collections.emptyList();
+            locator.afterPropertiesSet();
+            doReturn(Flux.just(List.of(instance))).when(locator).getServiceInstances();
+
+            List<RouteDefinition> routes = locator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                int scheme = names.indexOf("SchemeFilter");
+                assertTrue(scheme > 0, names.toString());
+                assertTrue(names.indexOf("McpMessageFilterFactory") < scheme, names.toString());
+                assertTrue(names.indexOf("McpMethodAllowListFilterFactory") < scheme, names.toString());
+            }
+        }
+
+        @Test
         void givenNonMcpInstance_whenGetRouteDefinitions_thenDoNotAddMcpFilters() {
             doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
                 .when(routeLocator).getServiceInstances();
@@ -289,6 +343,21 @@ class RouteLocatorTest {
                 assertFalse(names.contains("McpCredentialFilterFactory"), names.toString());
                 assertFalse(names.contains("McpAuthFailureFilterFactory"), names.toString());
                 assertFalse(names.contains("McpAgentIdentityFilterFactory"), names.toString());
+                assertFalse(names.contains("McpMessageFilterFactory"), names.toString());
+                assertFalse(names.contains("McpMethodAllowListFilterFactory"), names.toString());
+            });
+        }
+
+        @Test
+        void givenNonMcpInstance_whenGetRouteDefinitions_thenMcpMethodAllowListFilterIsAbsent() {
+            doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
+                .when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            routes.forEach(route -> {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertFalse(names.contains("McpMethodAllowListFilterFactory"), names.toString());
             });
         }
 

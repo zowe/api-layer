@@ -115,6 +115,13 @@ messages:
       reason: "The API ML does not validate the audience of the access tokens, so a token issued for another resource can be accepted by the MCP-enabled service."
       action: "Configure 'apiml.security.oidc.aud' with the audience of the access tokens issued for the MCP-enabled services."
 
+    - key: org.zowe.apiml.gateway.mcp.methodNotAllowed
+      number: ZWEAG729
+      type: WARNING
+      text: "MCP request rejected: the method '%s' is not allowed by 'apiml.mcp.allowedMethods'."
+      reason: "The API Gateway only forwards MCP methods permitted by the allow-list configured on the Gateway."
+      action: "Use an allowed MCP method, or ask the administrator to add the method to 'apiml.mcp.allowedMethods'."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

@@ -25,6 +25,8 @@ import org.springframework.util.PatternMatchUtils;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
+import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
+import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
@@ -286,6 +288,9 @@ public class RouteLocator implements RouteDefinitionLocator {
                             if (mcpEnabled) {
                                 // must precede the service path rewrite to observe the caller's request path
                                 routeDefinition.getFilters().add(0, mcpFilter("McpCredentialFilterFactory"));
+                                // the message must be parsed and allowed before the scheme acts on the request
+                                routeDefinition.getFilters().add(1, mcpFilter(McpMessageFilterFactory.NAME));
+                                routeDefinition.getFilters().add(2, mcpFilter(McpMethodAllowListFilterFactory.NAME));
                             }
                             setAuth(serviceInstance, routeDefinition, auth);
                             if (mcpEnabled) {
