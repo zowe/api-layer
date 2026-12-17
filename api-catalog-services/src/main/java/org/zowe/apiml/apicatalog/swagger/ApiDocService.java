@@ -21,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
+import org.zowe.apiml.apicatalog.exceptions.ApiDocUrlNotRegisteredException;
 import org.zowe.apiml.apicatalog.exceptions.ApiVersionNotFoundException;
 import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.config.ApiInfo;
@@ -337,17 +338,27 @@ public class ApiDocService {
      * @throws ApiDocNotFoundException if the response is error
      */
     public Mono<String> retrieveApiDoc(@NonNull String serviceId, String apiVersion) {
-        EurekaServiceInstance serviceInstance = (EurekaServiceInstance) getInstanceInfo(serviceId);
-        try {
-            serviceInstance = metadataFilterService.verifyAllowedDomains(serviceInstance);
-        } catch (MetadataValidationException e) {
-            log.debug("Failure validating metadata against allowed domains", e);
-            throw new ApiDocNotFoundException(e.getMessage());
-        }
-
+        var serviceInstance = getInstanceInAllowedDomain(serviceId);
         var apiInfoList = metadataParser.parseApiInfo(serviceInstance.getMetadata());
         var apiInfo = findApi(apiInfoList, apiVersion);
         return retrieveApiDoc(serviceInstance, apiInfo);
+    }
+
+    /**
+     * Looks up the instance of a service and checks that its API doc may be fetched from the domain it registered.
+     *
+     * @param serviceId the unique service id
+     * @return the registered instance
+     * @throws ApiDocUrlNotRegisteredException if the domain of the instance is not allowed
+     */
+    private EurekaServiceInstance getInstanceInAllowedDomain(String serviceId) {
+        EurekaServiceInstance serviceInstance = (EurekaServiceInstance) getInstanceInfo(serviceId);
+        try {
+            return metadataFilterService.verifyAllowedDomains(serviceInstance);
+        } catch (MetadataValidationException e) {
+            log.debug("Failure validating metadata against allowed domains", e);
+            throw new ApiDocUrlNotRegisteredException(e.getMessage(), e);
+        }
     }
 
     /**
@@ -363,14 +374,7 @@ public class ApiDocService {
      * @throws ApiDocNotFoundException if the response is error
      */
     public Mono<String> retrieveDefaultApiDoc(@NonNull String serviceId) {
-        EurekaServiceInstance serviceInstance = (EurekaServiceInstance) getInstanceInfo(serviceId);
-        try {
-            serviceInstance = metadataFilterService.verifyAllowedDomains(serviceInstance);
-        } catch (MetadataValidationException e) {
-            log.debug("Failure validating metadata against allowed domains", e);
-            throw new ApiDocNotFoundException(e.getMessage());
-        }
-
+        var serviceInstance = getInstanceInAllowedDomain(serviceId);
         var apiInfoList = metadataParser.parseApiInfo(serviceInstance.getMetadata());
         var apiInfo = getDefaultApiInfo(apiInfoList);
         return retrieveApiDoc(serviceInstance, apiInfo);
