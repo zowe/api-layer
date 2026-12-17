@@ -27,6 +27,7 @@ import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.product.routing.RoutedService;
 import org.zowe.apiml.util.StringUtils;
 import reactor.core.publisher.Flux;
@@ -273,7 +274,15 @@ public class RouteLocator implements RouteDefinitionLocator {
                         RouteDefinition routeDefinition = rdp.get(serviceInstance, routedService);
                         routeDefinition.setOrder(orderHolder.getAndIncrement());
                         routeDefinition.getFilters().addAll(getPostRoutingFilters(serviceInstance, routedService, rateLimiterSettings));
+                        boolean mcpEnabled = McpServiceMetadata.isMcpEnabled(serviceInstance);
+                        if (mcpEnabled) {
+                            // must precede the service path rewrite to observe the caller's request path
+                            routeDefinition.getFilters().add(0, mcpFilter("McpCredentialFilterFactory"));
+                        }
                         setAuth(serviceInstance, routeDefinition, auth);
+                        if (mcpEnabled) {
+                            routeDefinition.getFilters().add(mcpFilter("McpAuthFailureFilterFactory"));
+                        }
 
                         return routeDefinition;
                     }).toList()
@@ -308,6 +317,12 @@ public class RouteLocator implements RouteDefinitionLocator {
                 );
             })
             .flatMapIterable(list -> list);
+    }
+
+    private static FilterDefinition mcpFilter(String name) {
+        FilterDefinition filterDefinition = new FilterDefinition();
+        filterDefinition.setName(name);
+        return filterDefinition;
     }
 
     private boolean filterIgnored(String serviceId) {

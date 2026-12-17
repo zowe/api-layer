@@ -23,6 +23,7 @@ import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.product.routing.RoutedService;
 import reactor.core.publisher.Flux;
 
@@ -239,6 +240,42 @@ class RouteLocatorTest {
             assertEquals(12, forwardArguments.size());
             forwardArguments.forEach(arguments -> assertEquals(expected, arguments));
             assertEquals(forwardArguments, reversedArguments, "The instance order must not change the resolved settings");
+        }
+
+        @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenAddMcpFiltersAroundAuthScheme() {
+            ServiceInstance instance = createServiceInstance("service1", "/");
+            instance.getMetadata().put(McpServiceMetadata.MCP_ENABLED, "true");
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertTrue(names.contains("McpCredentialFilterFactory"), names.toString());
+                assertEquals(0, names.indexOf("McpCredentialFilterFactory"),
+                    "The credential guard must run before route filters rewriting the request path: " + names);
+                assertTrue(names.contains("McpAuthFailureFilterFactory"), names.toString());
+                assertTrue(names.indexOf("McpCredentialFilterFactory") < names.indexOf("McpAuthFailureFilterFactory"));
+                assertEquals(names.size() - 1, names.indexOf("McpAuthFailureFilterFactory"),
+                    "The failure filter must be the last route filter: " + names);
+            }
+        }
+
+        @Test
+        void givenNonMcpInstance_whenGetRouteDefinitions_thenDoNotAddMcpFilters() {
+            doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
+                .when(routeLocator).getServiceInstances();
+
+            List<RouteDefinition> routes = routeLocator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            routes.forEach(route -> {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertFalse(names.contains("McpCredentialFilterFactory"), names.toString());
+                assertFalse(names.contains("McpAuthFailureFilterFactory"), names.toString());
+            });
         }
 
         private ServiceInstance createRateLimitedInstance(

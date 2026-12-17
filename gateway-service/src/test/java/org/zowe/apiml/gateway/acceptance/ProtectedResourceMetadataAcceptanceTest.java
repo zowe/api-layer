@@ -17,6 +17,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.gateway.MockService;
 import org.zowe.apiml.gateway.acceptance.common.AcceptanceTestWithMockServices;
 import org.zowe.apiml.gateway.acceptance.common.MicroservicesAcceptanceTest;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 
 import java.util.Map;
 
@@ -46,7 +47,7 @@ class ProtectedResourceMetadataAcceptanceTest extends AcceptanceTestWithMockServ
     private void registerMcpService() {
         mockService(SERVICE_ID).scope(MockService.Scope.TEST)
             .additionalMetadata(Map.of(
-                "apiml.mcp.enabled", "true",
+                McpServiceMetadata.MCP_ENABLED, "true",
                 "apiml.service.title", "MCP Tools"
             ))
             .addEndpoint("/mcpservice/tools").responseCode(200).and().start();
