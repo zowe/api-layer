@@ -31,6 +31,7 @@ import org.zowe.apiml.gateway.filters.McpLimitsFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
 import org.zowe.apiml.gateway.filters.McpPinningFilterFactory;
+import org.zowe.apiml.gateway.filters.McpPolicyFilterFactory;
 import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
@@ -320,6 +321,10 @@ public class RouteLocator implements RouteDefinitionLocator {
                                 // reveals the pin status and never consumes a token or a slot
                                 filters.add(mcpFilter(
                                     McpPinningFilterFactory.NAME, serviceInstance.getServiceId()));
+                                // the policy is evaluated after SAF and pinning and before the
+                                // limits: a call either of them denied never consumes a token
+                                filters.add(mcpFilter(
+                                    McpPolicyFilterFactory.NAME, serviceInstance.getServiceId()));
                                 // after the SAF decision: a denied call never consumes a token or a slot
                                 filters.add(mcpFilter(
                                     McpLimitsFilterFactory.NAME, serviceInstance.getServiceId()));
