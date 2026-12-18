@@ -38,6 +38,7 @@ import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import org.zowe.apiml.message.yaml.YamlMessageService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -51,6 +52,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -73,6 +75,7 @@ class McpAggregationGeneratedToolsTest {
     private final ReactiveDiscoveryClient discoveryClient = mock(ReactiveDiscoveryClient.class);
     private final SafResourceAccessVerifying safResourceAccessVerifying = mock(SafResourceAccessVerifying.class);
     private final Map<String, List<ServiceInstance>> services = new HashMap<>();
+    private final List<java.nio.file.Path> filesToDelete = new ArrayList<>();
 
     private FakeOpenApiServer server;
     private McpAggregationProperties aggregationProperties;
@@ -89,12 +92,8 @@ class McpAggregationGeneratedToolsTest {
             .thenAnswer(invocation -> Flux.fromIterable(services.getOrDefault(invocation.getArgument(0), List.of())));
         server = new FakeOpenApiServer();
         aggregationProperties = new McpAggregationProperties(true, Duration.ofMinutes(30), 1000, "__", Duration.ofSeconds(5));
-        openApiTools = new McpOpenApiTools(
-            discoveryClient, WebClient.builder().build(), new McpOpenApiProperties(Duration.ofMinutes(10)),
-            new McpOpenApiToolGenerator(objectMapper),
-            new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
-            new McpAuthorizationProperties(false), aggregationProperties, new McpResponseProperties(1048576),
-            new MutableClock(Instant.parse("2026-01-01T00:00:00Z")));
+        openApiTools = openApiTools(McpPolicyTestSupport.disabled(
+            new YamlMessageService("/gateway-log-messages.yml")));
         logs = new ListAppender<>();
         logs.start();
         loggedClasses().forEach(type -> ((Logger) LoggerFactory.getLogger(type)).addAppender(logs));
@@ -104,10 +103,45 @@ class McpAggregationGeneratedToolsTest {
     void tearDown() {
         loggedClasses().forEach(type -> ((Logger) LoggerFactory.getLogger(type)).detachAppender(logs));
         server.close();
+        for (java.nio.file.Path file : filesToDelete) {
+            try {
+                java.nio.file.Files.deleteIfExists(file);
+            } catch (IOException e) {
+                // the temporary policy files are removed on a best effort basis
+            }
+        }
     }
 
     private static List<Class<?>> loggedClasses() {
         return List.of(McpAggregationController.class, McpOpenApiTools.class);
+    }
+
+    private McpOpenApiTools openApiTools(McpPolicyEnforcement policy) {
+        return new McpOpenApiTools(
+            discoveryClient, WebClient.builder().build(), new McpOpenApiProperties(Duration.ofMinutes(10)),
+            new McpOpenApiToolGenerator(objectMapper),
+            new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
+            new McpAuthorizationProperties(false), aggregationProperties, new McpResponseProperties(1048576),
+            policy, new MutableClock(Instant.parse("2026-01-01T00:00:00Z")));
+    }
+
+    /**
+     * @param content YAML of the policy file
+     * @return enforcement of the policy engine switched on with the given policy
+     */
+    private McpPolicyEnforcement policy(String content) {
+        String file;
+        try {
+            java.nio.file.Path path = java.nio.file.Files.createTempFile("mcp-policy", ".yml");
+            java.nio.file.Files.writeString(path, content);
+            filesToDelete.add(path);
+            file = path.toString();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        YamlMessageService messageService = new YamlMessageService("/gateway-log-messages.yml");
+        return new McpPolicyEnforcement(new McpPolicyEngine(new McpPolicyProperties(true, file), messageService),
+            messageService, new McpAuditLog(McpAuditProperties.defaults()));
     }
 
     private static String fixture(String name) {
@@ -246,7 +280,7 @@ class McpAggregationGeneratedToolsTest {
     @Test
     void givenOpenApiToolsError_whenToolsList_thenTheListStillSucceedsWithEmptyTools() {
         McpOpenApiTools failing = mock(McpOpenApiTools.class);
-        when(failing.list(anyString())).thenReturn(Mono.error(new IllegalStateException("discovery down")));
+        when(failing.list(anyString(), any())).thenReturn(Mono.error(new IllegalStateException("discovery down")));
         McpAggregationController controller = controller(failing);
         String sessionId = initialize(controller);
 
@@ -254,6 +288,54 @@ class McpAggregationGeneratedToolsTest {
 
         assertEquals(List.of(), toolNames(response));
         assertEquals(1, warnCount());
+    }
+
+    @Test
+    void givenUnconditionalDenyRule_whenToolsList_thenTheDeniedGeneratedToolIsOmitted() {
+        server.respond("/openapi.json", 200, "application/json", fixture("openapi30.json"));
+        publishOpenApiService("persons", server.url("/openapi.json"), true);
+        McpPolicyEnforcement policy = policy("""
+            version: 1
+            defaultEffect: allow
+            rules:
+              - id: deny-get-person
+                effect: deny
+                match:
+                  service: persons
+                  tool: getPerson
+            """);
+        McpAggregationController controller = controller(openApiTools(policy));
+        String sessionId = initialize(controller);
+
+        JsonNode response = json(post(controller, sessionId, TOOLS_LIST));
+
+        assertEquals(List.of("persons__getPersons", "persons__get__persons__id__tags"), toolNames(response));
+    }
+
+    @Test
+    void givenConditionalDenyRule_whenToolsList_thenTheGeneratedToolStaysListed() {
+        server.respond("/openapi.json", 200, "application/json", fixture("openapi30.json"));
+        publishOpenApiService("persons", server.url("/openapi.json"), true);
+        McpPolicyEnforcement policy = policy("""
+            version: 1
+            defaultEffect: allow
+            rules:
+              - id: deny-get-person-one
+                effect: deny
+                match:
+                  service: persons
+                  tool: getPerson
+                when:
+                  - pointer: /id
+                    equals: "1"
+            """);
+        McpAggregationController controller = controller(openApiTools(policy));
+        String sessionId = initialize(controller);
+
+        JsonNode response = json(post(controller, sessionId, TOOLS_LIST));
+
+        assertEquals(List.of("persons__getPersons", "persons__getPerson", "persons__get__persons__id__tags"),
+            toolNames(response));
     }
 
 }

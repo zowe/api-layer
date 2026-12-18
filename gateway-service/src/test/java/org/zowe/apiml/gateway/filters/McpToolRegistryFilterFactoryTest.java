@@ -31,6 +31,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpResponse;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
+import org.zowe.apiml.gateway.mcp.McpPolicyTestSupport;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
@@ -89,7 +90,8 @@ class McpToolRegistryFilterFactoryTest {
             new McpAuthorizationProperties(false),
             new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML."),
             new McpToolPinning(McpPinningProperties.defaults(), registry, objectMapper,
-                new YamlMessageService("/gateway-log-messages.yml"))
+                new YamlMessageService("/gateway-log-messages.yml")),
+            McpPolicyTestSupport.disabled(new YamlMessageService("/gateway-log-messages.yml"))
         ).apply(config);
     }
 
@@ -310,7 +312,8 @@ class McpToolRegistryFilterFactoryTest {
                 new McpAuthorizationProperties(false),
                 new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML."),
                 new McpToolPinning(McpPinningProperties.defaults(), registry, objectMapper,
-                    new YamlMessageService("/gateway-log-messages.yml"))).apply(config)
+                    new YamlMessageService("/gateway-log-messages.yml")),
+                McpPolicyTestSupport.disabled(new YamlMessageService("/gateway-log-messages.yml"))).apply(config)
                 .filter(exchange, chainExchange -> {
                     forwarded.set(chainExchange);
                     return chainExchange.getResponse().setComplete();

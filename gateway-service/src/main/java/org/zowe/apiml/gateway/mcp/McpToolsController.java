@@ -37,6 +37,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.MessageService;
@@ -56,7 +57,9 @@ import java.util.Map;
  * are answered with 404 and an {@link ApiMessageView}. When
  * {@code apiml.mcp.authorization.enabled} is on, the tools are filtered with the same
  * {@link McpAuthorizer} and SAF profile as MCP requests; a certificate caller without a user id
- * receives the unfiltered list and every SAF failure omits the tool (fail closed).
+ * receives the unfiltered list and every SAF failure omits the tool (fail closed). When
+ * {@code apiml.mcp.policy.enabled} is on, a tool the embedded policy engine hides from a tool
+ * list (decision G6 of #5108) is omitted as well, for every caller.
  */
 @Slf4j
 @RestController
@@ -87,6 +90,7 @@ public class McpToolsController {
     private final McpAuthorizer authorizer;
     private final McpAuthorizationProperties authorizationProperties;
     private final McpToolPinning pinning;
+    private final McpPolicyEnforcement policy;
     private final MessageService messageService;
 
     private static final String TRUSTED_CERTIFICATE_AUTHORITY = "TRUSTED_CERTIFICATE";
@@ -97,6 +101,7 @@ public class McpToolsController {
         operationId = "getMcpServiceTools",
         description = "Use this endpoint to obtain the tools the Gateway recorded from the successful tools/list responses of an MCP-enabled service. " +
             "When 'apiml.mcp.authorization.enabled' is on, tools the caller is not allowed to access are omitted. " +
+            "When 'apiml.mcp.policy.enabled' is on, tools the embedded policy engine denies without an argument condition are omitted. " +
             "Each tool carries the SHA-256 of its definition ('definitionSha256') and the pin status of that definition ('pinStatus': 'pinned', 'changed', 'unpinned', or 'off' when 'apiml.mcp.pinning.mode' is off). " +
             "This endpoint is protected by the 'APIML.SERVICES' resource in the 'ZOWE' class. At least 'READ' access is required.",
         security = {
@@ -118,32 +123,35 @@ public class McpToolsController {
         ))
     })
     public Mono<ResponseEntity<Object>> getTools(
-        @Parameter(in = ParameterIn.PATH, description = "Service ID of the MCP-enabled service", required = true) @PathVariable String serviceId
+        @Parameter(in = ParameterIn.PATH, description = "Service ID of the MCP-enabled service", required = true) @PathVariable String serviceId,
+        ServerWebExchange exchange
     ) {
+        String agentId = McpAgentIdentity.recorded(exchange);
         return discoveryClient.getInstances(serviceId)
             .filter(McpServiceMetadata::isMcpEnabled)
             .next()
-            .flatMap(instance -> toolsResponse(instance, serviceId))
+            .flatMap(instance -> toolsResponse(instance, serviceId, agentId))
             .switchIfEmpty(Mono.defer(() -> Mono.just(notFound(serviceId))));
     }
 
-    private Mono<ResponseEntity<Object>> toolsResponse(ServiceInstance instance, String serviceId) {
+    private Mono<ResponseEntity<Object>> toolsResponse(ServiceInstance instance, String serviceId, String agentId) {
         String mcpPath = McpServiceMetadata.getMcpPath(instance);
         return ReactiveSecurityContextHolder.getContext()
             .map(SecurityContext::getAuthentication)
             .map(Caller::of)
             .defaultIfEmpty(Caller.ANONYMOUS)
-            .flatMap(caller -> Mono.fromCallable(() -> buildResponse(serviceId, mcpPath, caller))
+            .flatMap(caller -> Mono.fromCallable(() -> buildResponse(serviceId, mcpPath, caller, agentId))
                 .subscribeOn(Schedulers.boundedElastic()));
     }
 
-    private ResponseEntity<Object> buildResponse(String serviceId, String mcpPath, Caller caller) {
+    private ResponseEntity<Object> buildResponse(String serviceId, String mcpPath, Caller caller, String agentId) {
         Map<String, McpTool> tools = toolRegistry.getTools(serviceId);
         boolean filter = authorizationProperties.isEnabled();
         boolean unfiltered = !filter || caller.certificateCaller();
         List<McpToolResponse> views = new ArrayList<>(tools.size());
         for (McpTool tool : tools.values()) {
-            if (unfiltered || isAllowed(serviceId, tool.name(), caller.userId())) {
+            if ((unfiltered || isAllowed(serviceId, tool.name(), caller.userId()))
+                && !isHiddenByPolicy(serviceId, tool.name(), caller.userId(), agentId)) {
                 views.add(McpToolResponse.of(tool, objectMapper, pinning.statusLabel(serviceId, tool)));
             }
         }
@@ -162,6 +170,10 @@ public class McpToolsController {
                 toolName, serviceId, e.getClass().getName());
             return false;
         }
+    }
+
+    private boolean isHiddenByPolicy(String serviceId, String toolName, String userId, String agentId) {
+        return policy.isEnabled() && policy.isHidden(serviceId, toolName, userId, agentId);
     }
 
     private ResponseEntity<Object> notFound(String serviceId) {

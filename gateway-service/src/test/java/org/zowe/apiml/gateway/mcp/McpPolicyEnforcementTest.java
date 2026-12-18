@@ -37,6 +37,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /**
  * The shared enforcement of the embedded policy engine (decision G6 of #5108): the decision
@@ -397,6 +400,28 @@ class McpPolicyEnforcementTest {
 
         assertEquals(1, lines(Level.INFO).size(), logs.list.toString());
         assertTrue(auditLines().isEmpty(), auditLines().toString());
+    }
+
+    @Test
+    void givenEvaluationFails_whenDecided_thenTheCallIsDeniedByDefaultPolicyAndTheToolIsHidden() {
+        McpPolicyEngine engine = mock(McpPolicyEngine.class);
+        when(engine.isEnabled()).thenReturn(true);
+        when(engine.evaluate(any(), any(), any(), any(), any(), any()))
+            .thenThrow(new IllegalStateException("unexpected evaluation failure"));
+        McpPolicyEnforcement policy = new McpPolicyEnforcement(engine, messageService, audit(false));
+        MockServerWebExchange exchange = exchange();
+
+        McpPolicyDecision decision = policy.decideCall(exchange, SERVICE_ID, McpMessageParser.METHOD_TOOLS_CALL,
+            "weather", USER_ID, AGENT_ID, json("{}"));
+
+        assertTrue(decision.isDeny());
+        assertEquals("denied by default policy", McpPolicyEnforcement.denialMessage(decision));
+        assertEquals("default", attribute(exchange, OtelRequestContext.OTEL_ATTRIBUTE_MCP_POLICY_RULE));
+        assertEquals(McpAuthorizationDenials.DECISION_DENIED,
+            attribute(exchange, OtelRequestContext.OTEL_ATTRIBUTE_MCP_POLICY_DECISION));
+        assertTrue(policy.isHidden(SERVICE_ID, "weather", USER_ID, AGENT_ID),
+            "a tool whose visibility cannot be decided must be omitted (fail closed)");
+        assertTrue(logs.list.isEmpty(), "the failure is logged at debug level only: " + logs.list.toString());
     }
 
     @Test

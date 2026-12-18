@@ -180,7 +180,8 @@ class McpAggregationGeneratedToolsCallTest {
         McpOpenApiTools openApiTools = new McpOpenApiTools(discoveryClient, WebClient.builder().build(),
             new McpOpenApiProperties(Duration.ofMinutes(10)), new McpOpenApiToolGenerator(objectMapper),
             new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
-            new McpAuthorizationProperties(authorizationEnabled), aggregationProperties, responseProperties, clock);
+            new McpAuthorizationProperties(authorizationEnabled), aggregationProperties, responseProperties, policy,
+            clock);
         McpOpenApiToolExecutor executor = executor(authorizationEnabled, responseProperties, limitsProperties, policy);
         McpAggregationSessionRegistry registry = new McpAggregationSessionRegistry(aggregationProperties, clock);
         McpAggregationBackendClient backendClient = new McpAggregationBackendClient(WebClient.builder().build(),
