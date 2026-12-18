@@ -246,6 +246,38 @@
                                 }
                             }
                         },
+                        "audit": {
+                            "type": "object",
+                            "description": "Audit logging of the arguments of the MCP tool calls (tools/call).",
+                            "properties": {
+                                "arguments": {
+                                    "type": "object",
+                                    "description": "Audit line written for every MCP tools/call that reached a Gateway decision (allowed, or denied by SAF, pinning, policy or the workload limits) on the logger 'org.zowe.apiml.gateway.mcp.audit'. Tool results and response bodies are never logged.",
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "description": "When true, the Gateway writes one INFO audit line with the redacted arguments of every MCP tools/call that reached a decision. When false, no audit line is written.",
+                                            "default": false
+                                        },
+                                        "redactKeys": {
+                                            "type": "string",
+                                            "description": "Comma separated list of argument keys whose values are replaced with '***' at any depth. Matching is case-insensitive and ignores '-' and '_', so 'api_key', 'Api-Key' and 'apiKey' are all matched by 'apikey'.",
+                                            "default": "password,passwd,pwd,secret,token,apikey,authorization,cookie,credential,credentials,passphrase,pin,privatekey,clientsecret"
+                                        },
+                                        "maxValueLength": {
+                                            "type": "integer",
+                                            "description": "Longest string value of an argument kept in the audit line; a longer value is truncated and followed by a '...(+N chars)' marker.",
+                                            "default": 256
+                                        },
+                                        "maxLength": {
+                                            "type": "integer",
+                                            "description": "Cap of the redacted arguments JSON kept in the audit line; a longer JSON is truncated and followed by a '...(+N chars)' marker.",
+                                            "default": 4096
+                                        }
+                                    }
+                                }
+                            }
+                        },
                         "openapi": {
                             "type": "object",
                             "description": "Configuration of MCP tools generated from the OpenAPI documents of REST services that opt in with the 'apiml.mcp.openapi.enabled' metadata.",

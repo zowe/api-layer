@@ -762,6 +762,51 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.mcp.pinning.trustOnFirstUse true
 }
 
+@test "apiml-start: MCP argument audit mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_audit_arguments_enabled=true \
+        ZWE_components_gateway_apiml_mcp_audit_arguments_redactKeys=secret,password \
+        ZWE_components_gateway_apiml_mcp_audit_arguments_maxValueLength=128 \
+        ZWE_components_gateway_apiml_mcp_audit_arguments_maxLength=2048
+    assert_mapping_argument apiml.mcp.audit.arguments.enabled true
+    assert_mapping_argument apiml.mcp.audit.arguments.redactKeys secret,password
+    assert_mapping_argument apiml.mcp.audit.arguments.maxValueLength 128
+    assert_mapping_argument apiml.mcp.audit.arguments.maxLength 2048
+}
+
+@test "apiml-start: MCP argument audit mappings fall back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_audit_arguments_enabled=true \
+        ZWE_configs_apiml_mcp_audit_arguments_redactKeys=apikey \
+        ZWE_configs_apiml_mcp_audit_arguments_maxValueLength=64 \
+        ZWE_configs_apiml_mcp_audit_arguments_maxLength=1024
+    assert_mapping_argument apiml.mcp.audit.arguments.enabled true
+    assert_mapping_argument apiml.mcp.audit.arguments.redactKeys apikey
+    assert_mapping_argument apiml.mcp.audit.arguments.maxValueLength 64
+    assert_mapping_argument apiml.mcp.audit.arguments.maxLength 1024
+}
+
+@test "apiml-start: Gateway MCP argument audit mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_audit_arguments_enabled=true \
+        ZWE_components_gateway_apiml_mcp_audit_arguments_redactKeys=clientsecret \
+        ZWE_components_gateway_apiml_mcp_audit_arguments_maxValueLength=32 \
+        ZWE_configs_apiml_mcp_audit_arguments_enabled=false \
+        ZWE_configs_apiml_mcp_audit_arguments_redactKeys=apikey \
+        ZWE_configs_apiml_mcp_audit_arguments_maxValueLength=64
+    assert_mapping_argument apiml.mcp.audit.arguments.enabled true
+    assert_mapping_argument apiml.mcp.audit.arguments.redactKeys clientsecret
+    assert_mapping_argument apiml.mcp.audit.arguments.maxValueLength 32
+}
+
+@test "apiml-start: MCP argument audit mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.audit.arguments.enabled false
+    assert_mapping_argument apiml.mcp.audit.arguments.redactKeys "password,passwd,pwd,secret,token,apikey,authorization,cookie,credential,credentials,passphrase,pin,privatekey,clientsecret"
+    assert_mapping_argument apiml.mcp.audit.arguments.maxValueLength 256
+    assert_mapping_argument apiml.mcp.audit.arguments.maxLength 4096
+}
+
 @test "apiml-start: MCP OpenAPI cache TTL mapping uses Gateway component settings" {
     capture_mapping_arguments \
         ZWE_components_gateway_apiml_mcp_openapi_cacheTtl=5m
