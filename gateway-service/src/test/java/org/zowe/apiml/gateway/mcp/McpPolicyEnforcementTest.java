@@ -51,7 +51,7 @@ class McpPolicyEnforcementTest {
     private static final String SERVICE_ID = "mcpservice";
     private static final String USER_ID = "ALICE";
     private static final String AGENT_ID = "bot1";
-    private static final String RULE_DENIED_KEY = "ZWEAG742";
+    private static final String RULE_DENIED_KEY = "ZWEAG749";
 
     private static final String POLICY = """
         version: 1

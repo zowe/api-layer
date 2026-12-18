@@ -984,7 +984,7 @@ class McpAggregationGeneratedToolsCallTest {
         assertEquals(HttpStatus.OK, result.getStatus());
         assertEquals("{\"id\":42}", json(result).at("/result/structuredContent").toString());
         assertEquals(1, restCalls("/persons/api/v1/persons/42").size());
-        assertTrue(auditLines().stream().noneMatch(line -> line.contains("ZWEAG742")), auditLines().toString());
+        assertTrue(auditLines().stream().noneMatch(line -> line.contains("ZWEAG749")), auditLines().toString());
     }
 
     @Test
@@ -1006,7 +1006,7 @@ class McpAggregationGeneratedToolsCallTest {
         assertEquals(51, response.get(McpJsonRpc.FIELD_ID).asInt());
         assertNoRestCalls();
         List<String> info = auditLines();
-        assertTrue(info.stream().anyMatch(line -> line.contains("ZWEAG742")
+        assertTrue(info.stream().anyMatch(line -> line.contains("ZWEAG749")
             && line.contains("MCP tool 'getPersonV1' of service 'persons'")
             && line.contains("denied by policy rule deny-get-person")), info.toString());
         List<String> toolCalls = toolCallAuditLines();
@@ -1034,7 +1034,7 @@ class McpAggregationGeneratedToolsCallTest {
         JsonNode response = json(result);
         assertEquals(McpJsonRpc.ACCESS_DENIED_CODE, response.at("/error/code").asInt(), response.toString());
         assertEquals("Access to tool 'getPersonV1' is denied", response.at("/error/message").asText());
-        assertTrue(auditLines().stream().noneMatch(line -> line.contains("ZWEAG742")),
+        assertTrue(auditLines().stream().noneMatch(line -> line.contains("ZWEAG749")),
             "the policy must not be evaluated after SAF denied the call: " + auditLines());
         List<String> toolCalls = toolCallAuditLines();
         assertEquals(1, toolCalls.size(), toolCalls.toString());

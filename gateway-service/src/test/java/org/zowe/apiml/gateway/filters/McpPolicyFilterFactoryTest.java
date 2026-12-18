@@ -72,7 +72,7 @@ class McpPolicyFilterFactoryTest {
     private static final String USER_ID = "ALICE";
     private static final String AGENT_ID = "bot1";
     private static final String PATH = "/mcpservice/mcp";
-    private static final String RULE_DENIED_KEY = "ZWEAG742";
+    private static final String RULE_DENIED_KEY = "ZWEAG749";
     private static final String POLICY_RULE_ATTRIBUTE = OtelRequestContext.OTEL_ATTRIBUTE_MCP_POLICY_RULE;
     private static final String POLICY_DECISION_ATTRIBUTE = OtelRequestContext.OTEL_ATTRIBUTE_MCP_POLICY_DECISION;
     private static final String AUTHORIZATION_ATTRIBUTE =
@@ -442,7 +442,7 @@ class McpPolicyFilterFactoryTest {
         assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
         assertEquals("denied by default policy", json(exchange).at("/error/message").asText());
         assertEquals("default", attribute(exchange, POLICY_RULE_ATTRIBUTE));
-        assertTrue(lines(Level.ERROR).stream().anyMatch(line -> line.contains("ZWEAG741")), logs.list.toString());
+        assertTrue(lines(Level.ERROR).stream().anyMatch(line -> line.contains("ZWEAG748")), logs.list.toString());
     }
 
     @Test
