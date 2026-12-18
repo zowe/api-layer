@@ -12,6 +12,7 @@ package org.zowe.apiml.gateway.mcp;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.zowe.apiml.mcp.McpDelegation;
 
 /**
  * Configuration of the MCP delegation token (decision G4 of #5108): whether the Zowe JWT minted
@@ -21,8 +22,11 @@ import org.springframework.stereotype.Component;
  * When the switch is off, the Gateway neither marks its scheme call to ZAAS as an MCP call nor
  * does it treat a loopback call of the aggregated endpoint as one, so every minted token is
  * unchanged.
+ * <p>
+ * ZAAS reads the same property in its own class of the same simple name; an explicit bean name
+ * keeps the two beans apart in the modulith deployment, where both packages are component-scanned.
  */
-@Component
+@Component("gatewayMcpDelegationProperties")
 public class McpDelegationProperties {
 
     /**
@@ -32,7 +36,7 @@ public class McpDelegationProperties {
 
     private final boolean actorClaim;
 
-    public McpDelegationProperties(@Value("${apiml.mcp.delegation.actorClaim:false}") boolean actorClaim) {
+    public McpDelegationProperties(@Value("${" + McpDelegation.PROPERTY_ACTOR_CLAIM + ":false}") boolean actorClaim) {
         this.actorClaim = actorClaim;
     }
 
