@@ -43,6 +43,12 @@ public final class McpAuthorizationDenials {
     public static final String DEFINITION_DENIED_KEY = "org.zowe.apiml.gateway.mcp.definitionDenied";
 
     /**
+     * Message key of the INFO audit line logged for an MCP request denied by the embedded policy
+     * engine (decision G6 of #5108).
+     */
+    public static final String POLICY_DENIED_KEY = "org.zowe.apiml.gateway.mcp.policyDenied";
+
+    /**
      * OTel decision recorded when the target was authorized.
      */
     public static final String DECISION_ALLOWED = "allowed";
@@ -159,6 +165,56 @@ public final class McpAuthorizationDenials {
     ) {
         return McpJsonRpc.writeError(exchange, HttpStatus.FORBIDDEN, McpJsonRpc.ACCESS_DENIED_CODE,
             definitionDenialMessage(status), rawId);
+    }
+
+    /**
+     * Records the denial of an MCP request by the embedded policy engine (decision G6 of #5108):
+     * the OTel decision of the request is set to {@value #DECISION_DENIED} and the INFO audit
+     * line naming the denial is written.
+     *
+     * @param exchange       exchange of the denied request
+     * @param messageService message service of the Gateway
+     * @param targetKind     kind of the denied target ({@code tool}, {@code resource},
+     *                       {@code prompt} or {@code request})
+     * @param targetName     name of the denied target (tool name, resource URI, prompt name or
+     *                       the MCP method of a request without a target)
+     * @param serviceId      ID of the service the request targets
+     * @param userId         mapped z/OS user ID of the request, may be {@code null}
+     * @param denial         message of the denial naming the rule or the default policy
+     */
+    public static void recordPolicyDenial(
+        ServerWebExchange exchange,
+        MessageService messageService,
+        String targetKind,
+        String targetName,
+        String serviceId,
+        String userId,
+        String denial
+    ) {
+        recordDecision(exchange, DECISION_DENIED);
+        log.info(messageService.createMessage(
+            POLICY_DENIED_KEY,
+            auditText(targetKind),
+            auditText(targetName),
+            auditText(serviceId),
+            auditText(userId),
+            auditText(McpAgentIdentity.recorded(exchange)),
+            auditText(denial)
+        ).mapToLogMessage());
+    }
+
+    /**
+     * Builds the JSON-RPC denial of a request the embedded policy engine denied (decision G6 of
+     * #5108): HTTP 403 with the JSON-RPC error {@value McpJsonRpc#ACCESS_DENIED_CODE} carrying
+     * the request id and the message naming the rule or the default policy.
+     *
+     * @param exchange exchange the denial is written to
+     * @param rawId    JSON value of the request id, {@code null} for a notification
+     * @param denial   message of the denial naming the rule or the default policy
+     * @return completion of the denial response
+     */
+    public static Mono<Void> writePolicyDenial(ServerWebExchange exchange, String rawId, String denial) {
+        return McpJsonRpc.writeError(exchange, HttpStatus.FORBIDDEN, McpJsonRpc.ACCESS_DENIED_CODE, denial, rawId);
     }
 
     /**

@@ -89,6 +89,15 @@ public final class OtelRequestContext {
      * {@code unpinned} or {@code never_listed}.
      */
     public static final String OTEL_ATTRIBUTE_MCP_PIN_STATUS = "zowe.apiml.mcp.pin.status";
+    /**
+     * Rule of the embedded policy engine that decided a request: the ID of the rule, or
+     * {@code default} when the default effect of the policy decided.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_POLICY_RULE = "zowe.apiml.mcp.policy.rule";
+    /**
+     * Decision of the embedded policy engine about a request: {@code allowed} or {@code denied}.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_POLICY_DECISION = "zowe.apiml.mcp.policy.decision";
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -235,6 +244,24 @@ public final class OtelRequestContext {
      */
     public OtelRequestContext mcpPinStatus(String status) {
         return put(OTEL_ATTRIBUTE_MCP_PIN_STATUS, status);
+    }
+
+    /**
+     * Records the rule of the embedded policy engine that decided the request.
+     *
+     * @param rule ID of the rule, or {@code default} when the default effect decided
+     */
+    public OtelRequestContext mcpPolicyRule(String rule) {
+        return put(OTEL_ATTRIBUTE_MCP_POLICY_RULE, rule);
+    }
+
+    /**
+     * Records the decision of the embedded policy engine about the request.
+     *
+     * @param decision {@code allowed} or {@code denied}
+     */
+    public OtelRequestContext mcpPolicyDecision(String decision) {
+        return put(OTEL_ATTRIBUTE_MCP_POLICY_DECISION, decision);
     }
 
     @VisibleForTesting

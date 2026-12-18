@@ -206,6 +206,13 @@ messages:
       reason: "When 'apiml.mcp.policy.enabled' is true, the Gateway reads the policy file 'apiml.mcp.policy.file' at startup: a YAML document with 'version: 1', an optional 'defaultEffect' of 'allow' or 'deny' and a list of rules, each with a unique 'id', an 'effect' of 'allow' or 'deny', optional 'match' globs for service, tool, method, user and agent and optional 'when' conditions on a JSON Pointer with one of equals, glob, prefix or absent."
       action: "Fix or remove 'apiml.mcp.policy.file' and restart the Gateway. Until then every MCP request evaluated by the policy engine is denied."
 
+    - key: org.zowe.apiml.gateway.mcp.policyDenied
+      number: ZWEAG742
+      type: INFO
+      text: "MCP %s '%s' of service '%s' denied for user '%s' (agent id: '%s'): %s"
+      reason: "The embedded policy engine ('apiml.mcp.policy.enabled') denied the MCP request: a matching rule of 'apiml.mcp.policy.file' has the effect 'deny', no rule matched a policy whose 'defaultEffect' is 'deny', or the policy file could not be loaded and the engine fails closed."
+      action: "Ask the administrator of the Gateway to review the rule of 'apiml.mcp.policy.file' that denies the request, or to add an 'allow' rule for the user, the agent or the tool. The request is never forwarded to the service."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

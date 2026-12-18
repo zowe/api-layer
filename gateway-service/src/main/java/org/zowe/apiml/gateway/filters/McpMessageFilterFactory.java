@@ -30,6 +30,7 @@ import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpMessageProperties;
 import org.zowe.apiml.gateway.mcp.McpOtelAttributes;
+import org.zowe.apiml.gateway.mcp.McpRequestParams;
 import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -100,6 +101,8 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
         McpOtelAttributes.record(exchange, message);
         if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
             recordArguments(exchange, bytes);
+        } else {
+            recordParams(exchange, bytes);
         }
         log.debug("MCP message parsed: kind={}, method={}", message.kind(), message.method());
         return chain.filter(withBody(exchange, bytes));
@@ -113,6 +116,17 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
         JsonNode arguments = McpToolCallArguments.extract(objectMapper, bytes);
         if (arguments != null) {
             exchange.getAttributes().put(McpToolCallArguments.EXCHANGE_ATTRIBUTE, arguments);
+        }
+    }
+
+    /**
+     * Keeps the {@code params} of a method other than {@code tools/call} on the exchange for the
+     * conditions of the embedded policy engine (see {@link McpRequestParams}).
+     */
+    private void recordParams(ServerWebExchange exchange, byte[] bytes) {
+        JsonNode params = McpRequestParams.extract(objectMapper, bytes);
+        if (params != null) {
+            exchange.getAttributes().put(McpRequestParams.EXCHANGE_ATTRIBUTE, params);
         }
     }
 

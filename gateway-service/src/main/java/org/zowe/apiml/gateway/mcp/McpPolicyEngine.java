@@ -78,6 +78,25 @@ public class McpPolicyEngine {
     }
 
     /**
+     * Looks up a rule of the loaded policy, for the enforcement that has to know whether the
+     * rule that decided a call is conditional on the arguments (decision G6 of #5108).
+     *
+     * @param ruleId ID of the rule
+     * @return the rule, empty when the policy is switched off, fails closed, or has no such rule
+     */
+    public Optional<McpPolicyRule> rule(String ruleId) {
+        if ((ruleId == null) || !(evaluator instanceof McpRuleEvaluator ruleEvaluator)) {
+            return Optional.empty();
+        }
+        for (McpPolicyRule rule : ruleEvaluator.getPolicy().rules()) {
+            if (ruleId.equals(rule.id())) {
+                return Optional.of(rule);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * Evaluates the policy for one MCP request. Never called when the policy is switched off:
      * the caller checks {@link #isEnabled()} first.
      *
