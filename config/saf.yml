@@ -29,3 +29,28 @@ safAccess:
             CONTROL:
                 - user
                 - USER
+        # MCP integration tests (integration-tests/.../integration/mcp, tag McpTest). The CITests
+        # jobs run the Gateway with apiml.mcp.authorization.enabled=true, so the MCP tools of the
+        # mock MCP server mcpmock are authorized against these profiles (APIML.MCP.<SERVICEID>.<TOOL>).
+        # The integration test user may READ echo, whoami and sse_echo; restricted_tool is
+        # intentionally not granted so that its denial (403, JSON-RPC error -32003) and its removal
+        # from tools/list can be verified. APIML.MCP.PINS protects the pins admin endpoint.
+        APIML.MCP.PINS:
+            READ:
+                - user
+                - USER
+            UPDATE:
+                - user
+                - USER
+        APIML.MCP.MCPMOCK.ECHO:
+            READ:
+                - user
+                - USER
+        APIML.MCP.MCPMOCK.WHOAMI:
+            READ:
+                - user
+                - USER
+        APIML.MCP.MCPMOCK.SSE_ECHO:
+            READ:
+                - user
+                - USER

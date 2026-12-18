@@ -12,3 +12,33 @@ safAccess:
         APIML.DEBUG:
             CONTROL:
                 - USER
+        # MCP integration tests run with the dummy SAF provider (config/saf.yml is the definition
+        # the IT containers load); these entries keep the same rules available as the classpath
+        # fallback (the MCP tools of mcpmock, the pins admin endpoint, and the service info access
+        # the MCP tool registry endpoint requires). See config/saf.yml.
+        APIML.SERVICES:
+            READ:
+                - user
+                - USER
+            UPDATE:
+                - user
+                - USER
+        APIML.MCP.PINS:
+            READ:
+                - user
+                - USER
+            UPDATE:
+                - user
+                - USER
+        APIML.MCP.MCPMOCK.ECHO:
+            READ:
+                - user
+                - USER
+        APIML.MCP.MCPMOCK.WHOAMI:
+            READ:
+                - user
+                - USER
+        APIML.MCP.MCPMOCK.SSE_ECHO:
+            READ:
+                - user
+                - USER
