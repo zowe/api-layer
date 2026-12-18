@@ -181,6 +181,13 @@ class JwtAuthSourceServiceTest {
         }
 
         @Test
+        void givenActor_whenGetJWT_thenTheTokenIsPassedThroughUnchanged() {
+            Assertions.assertEquals(token, serviceUnderTest.getJWT(jwtAuthSource));
+            Assertions.assertEquals(token, serviceUnderTest.getJWT(jwtAuthSource, "mcp-agent-client"),
+                "an incoming delegation token is kept and never nested");
+        }
+
+        @Test
         void thenParseCorrectly() {
             var tokenAuthenticationMock = mock(TokenAuthentication.class);
             when(tokenAuthenticationMock.getQueryResponse()).thenReturn(new QueryResponse("domain", "user", new Date(111), new Date(222), "issuer", Collections.emptyList(), Source.ZOSMF));

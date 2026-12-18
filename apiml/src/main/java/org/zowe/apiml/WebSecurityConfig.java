@@ -45,6 +45,9 @@ import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.filter.*;
 import org.zowe.apiml.gateway.filters.security.AuthExceptionHandlerReactive;
 import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
+import org.zowe.apiml.gateway.mcp.McpAggregationController;
+import org.zowe.apiml.gateway.mcp.McpProperties;
+import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
 import org.zowe.apiml.handler.FailedAuthenticationWebHandler;
 import org.zowe.apiml.handler.LocalTokenProvider;
 import org.zowe.apiml.product.constants.CoreService;
@@ -70,6 +73,8 @@ import static org.springframework.http.HttpMethod.*;
 import static org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers.pathMatchers;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
+import static org.zowe.apiml.gateway.mcp.McpPinsController.MCP_PINS_URL;
+import static org.zowe.apiml.gateway.mcp.McpToolsController.MCP_SERVICES_URL;
 
 @Configuration
 @EnableWebFluxSecurity
@@ -337,6 +342,18 @@ public class WebSecurityConfig {
     @Bean
     SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager(SafResourceAccessVerifying safResourceAccessVerifying) {
         return new SafAuthorizationManager<>(safResourceAccessVerifying, "ZOWE", "APIML.DEBUG", "CONTROL");
+    }
+
+    @Bean
+    @Order(3)
+    SecurityWebFilterChain mcpProtectedResourceMetadataFilterChain(ServerHttpSecurity http) {
+        return http
+            .securityMatcher(pathMatchers(McpProperties.PROTECTED_RESOURCE_METADATA_PATH + "/**"))
+            .csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .authorizeExchange(exchange -> exchange.anyExchange().permitAll())
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+            .build();
     }
 
     /**
@@ -666,7 +683,8 @@ public class WebSecurityConfig {
                 "/apicatalog/api/v1/containers",
                 "/apicatalog/api/v1/containers/**",
                 "/apicatalog/api/v1/application/**",
-                "/apicatalog/api/v1/services/**"
+                "/apicatalog/api/v1/services/**",
+                "/apicatalog/api/v1/mcp/**"
             ))
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
@@ -710,13 +728,42 @@ public class WebSecurityConfig {
                 SERVICES_SHORT_URL,
                 SERVICES_SHORT_URL + "/**",
                 SERVICES_FULL_URL,
-                SERVICES_FULL_URL + "/**"
+                SERVICES_FULL_URL + "/**",
+                MCP_SERVICES_URL,
+                MCP_SERVICES_URL + "/**",
+                MCP_PINS_URL,
+                MCP_PINS_URL + "/**"
             ))
             .authorizeExchange(authorizeExchangeSpec ->
                 authorizeExchangeSpec
                     .anyExchange().authenticated()
             )
             .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .addFilterAfter(new TokenAuthFilter(localTokenProvider, authConfigurationProperties, authExceptionHandlerReactive), SecurityWebFiltersOrder.AUTHENTICATION)
+            .addFilterAfter(new BasicLoginFilter(compoundAuthProvider, failedAuthenticationWebHandler), SecurityWebFiltersOrder.AUTHENTICATION)
+            .build();
+    }
+
+    /**
+     * Secures the aggregated MCP endpoint of the Gateway in the modulith. Only registered while
+     * {@code apiml.mcp.aggregation.enabled} is on; an unauthenticated request is answered with
+     * HTTP 401 and the RFC 9728 challenge pointing to the Protected Resource Metadata of the
+     * endpoint.
+     */
+    @Bean
+    @Order(4)
+    @ConditionalOnProperty(name = "apiml.mcp.aggregation.enabled", havingValue = "true")
+    SecurityWebFilterChain mcpAggregationFilterChain(ServerHttpSecurity http,
+                                                      AuthConfigurationProperties authConfigurationProperties,
+                                                      AuthExceptionHandlerReactive authExceptionHandlerReactive,
+                                                      McpProperties mcpProperties) {
+        return x509SecurityConfig(http, false)
+            .securityMatcher(pathMatchers(McpAggregationController.MCP_URL))
+            .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .exceptionHandling(eh -> eh.authenticationEntryPoint(
+                (exchange, exception) -> McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties)
+            ))
             .addFilterAfter(new TokenAuthFilter(localTokenProvider, authConfigurationProperties, authExceptionHandlerReactive), SecurityWebFiltersOrder.AUTHENTICATION)
             .addFilterAfter(new BasicLoginFilter(compoundAuthProvider, failedAuthenticationWebHandler), SecurityWebFiltersOrder.AUTHENTICATION)
             .build();

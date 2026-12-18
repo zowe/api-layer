@@ -29,6 +29,7 @@ import org.zowe.apiml.gateway.filters.ErrorHeaders;
 import org.zowe.apiml.gateway.filters.RequestCredentials;
 import org.zowe.apiml.gateway.filters.ZaasInternalErrorException;
 import org.zowe.apiml.gateway.filters.ZaasSchemeTransform;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.passticket.ApplicationNameNotProvidedException;
 import org.zowe.apiml.passticket.IRRPassTicketGenerationException;
@@ -37,6 +38,7 @@ import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
 import org.zowe.apiml.ticket.TicketResponse;
 import org.zowe.apiml.zaas.ZaasTokenResponse;
 import org.zowe.apiml.zaas.security.service.TokenCreationService;
+import org.zowe.apiml.zaas.security.service.schema.source.AgentIdentity;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSourceService;
 import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
@@ -93,6 +95,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
     private final ZosmfService zosmfService;
     private final TokenCreationService tokenCreationService;
     private final MessageService messageService;
+    private final McpDelegationProperties mcpDelegationProperties;
 
     @Value("${apiml.service.apimlId:apiml}")
     private String currentApimlId;
@@ -161,6 +164,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .map(OIDCAuthSource::getDistributedId)
                     .orElse(null))
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
+                .agentId(AgentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
 
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
@@ -213,6 +217,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .orElse(null)
                 )
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
+                .agentId(AgentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
@@ -245,6 +250,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                 .map(OIDCAuthSource::getDistributedId)
                 .ifPresent(response::setDistributedIds);
             authSource.map(AuthSource::getType).map(Enum::name).ifPresent(response::setAuthSourceType);
+            response.setAgentId(AgentIdentity.from(authSource.orElse(null)).orElse(null));
 
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
@@ -268,7 +274,14 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                 return handleMissingOrInvalidAuth(otelRequestContext);
             }
             var authSourceParsed = authSourceService.parse(authSource.get());
-            var token = authSourceService.getJWT(authSource.get());
+            // the actor claim is added only for an MCP call of an MCP route with the switch on;
+            // the marker is an attribute of this request set by the MCP filter chain, never a header
+            String actorId = (mcpDelegationProperties.isActorClaim() && requestCredentials.isMcpRoute())
+                ? AgentIdentity.from(authSource.get()).orElse(null)
+                : null;
+            var token = (actorId == null)
+                ? authSourceService.getJWT(authSource.get())
+                : authSourceService.getJWT(authSource.get(), actorId);
             var response = ZaasTokenResponse.builder().cookieName(COOKIE_AUTH_NAME)
                 .token(token)
                 .userId(authSourceParsed.getUserId())
@@ -278,6 +291,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .orElse(null)
                 )
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
+                .agentId(AgentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
