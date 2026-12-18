@@ -26,6 +26,7 @@ import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.gateway.filters.McpAuthorizationFilterFactory;
+import org.zowe.apiml.gateway.filters.McpAuditFilterFactory;
 import org.zowe.apiml.gateway.filters.McpLimitsFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
@@ -322,6 +323,10 @@ public class RouteLocator implements RouteDefinitionLocator {
                                 // after the SAF decision: a denied call never consumes a token or a slot
                                 filters.add(mcpFilter(
                                     McpLimitsFilterFactory.NAME, serviceInstance.getServiceId()));
+                                // after every control that decides about the call: an allowed
+                                // tools/call is audited once, a denied one by the denying control
+                                filters.add(mcpFilter(
+                                    McpAuditFilterFactory.NAME, serviceInstance.getServiceId()));
                                 filters.add(mcpFilter("McpAgentIdentityFilterFactory"));
                                 filters.add(mcpFilter("McpAuthFailureFilterFactory"));
                             }

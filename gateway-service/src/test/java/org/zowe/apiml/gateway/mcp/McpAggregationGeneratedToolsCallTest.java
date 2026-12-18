@@ -93,10 +93,12 @@ class McpAggregationGeneratedToolsCallTest {
 
     private FakeRestService rest;
     private McpAggregationProperties aggregationProperties;
+    private McpAuditProperties auditProperties;
     private ListAppender<ILoggingEvent> logs;
 
     @BeforeEach
     void setUp() throws Exception {
+        auditProperties = McpAuditProperties.defaults();
         when(versionService.getVersion())
             .thenReturn(new VersionInfo(null, new VersionInfoDetails("3.5.0", "1", "abc1234")));
         when(discoveryClient.getServices())
@@ -110,12 +112,18 @@ class McpAggregationGeneratedToolsCallTest {
         logs = new ListAppender<>();
         logs.start();
         loggedClasses().forEach(type -> ((Logger) LoggerFactory.getLogger(type)).addAppender(logs));
+        auditLogger().addAppender(logs);
     }
 
     @AfterEach
     void tearDown() {
         loggedClasses().forEach(type -> ((Logger) LoggerFactory.getLogger(type)).detachAppender(logs));
+        auditLogger().detachAppender(logs);
         rest.close();
+    }
+
+    private static Logger auditLogger() {
+        return (Logger) LoggerFactory.getLogger(McpAuditLog.LOGGER_NAME);
     }
 
     private static List<Class<?>> loggedClasses() {
@@ -175,7 +183,8 @@ class McpAggregationGeneratedToolsCallTest {
             responseProperties, aggregationProperties, new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
             new McpAuthorizationProperties(authorizationEnabled),
             new McpWorkloadLimiter(limitsProperties, new YamlMessageService("/gateway-log-messages.yml")),
-            objectMapper, new YamlMessageService("/gateway-log-messages.yml"));
+            objectMapper, new YamlMessageService("/gateway-log-messages.yml"),
+            new McpAuditLog(auditProperties));
     }
 
     private static Map<String, String> serviceMetadata(String swaggerUrl, boolean optedIn, String methods) {
@@ -731,6 +740,124 @@ class McpAggregationGeneratedToolsCallTest {
             .filter(event -> event.getLevel() == Level.INFO)
             .map(ILoggingEvent::getFormattedMessage)
             .toList();
+    }
+
+    private static McpAuditProperties auditEnabled() {
+        return new McpAuditProperties(true, McpAuditProperties.DEFAULT_REDACT_KEYS,
+            McpAuditProperties.DEFAULT_MAX_VALUE_LENGTH, McpAuditProperties.DEFAULT_MAX_LENGTH);
+    }
+
+    private List<String> toolCallAuditLines() {
+        return logs.list.stream()
+            .filter(event -> McpAuditLog.LOGGER_NAME.equals(event.getLoggerName()))
+            .map(ILoggingEvent::getFormattedMessage)
+            .toList();
+    }
+
+    @Test
+    void givenAuditEnabled_whenGeneratedToolIsAllowed_thenOneAuditLineCarriesTheRedactedArgumentsAndNoResult() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json",
+            "{\"id\":42,\"name\":\"marker-result-value\"}");
+        auditProperties = auditEnabled();
+        McpAggregationController controller = controller();
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> result = post(controller, sessionId, call("40", "persons__getPersonV1",
+            "{\"id\":\"42\",\"X-Request-Id\":\"req-7\",\"note\":\"marker-note-value\","
+                + "\"headers\":{\"api_key\":\"marker-key-value\"}}"));
+
+        assertEquals(HttpStatus.OK, result.getStatus());
+        assertEquals("{\"id\":42,\"name\":\"marker-result-value\"}",
+            json(result).at("/result/structuredContent").toString());
+        List<String> lines = toolCallAuditLines();
+        assertEquals(1, lines.size(), lines.toString());
+        String line = lines.get(0);
+        assertTrue(line.contains("ZWEAG740"), line);
+        assertTrue(line.contains("tool 'getPersonV1'"), line);
+        assertTrue(line.contains("service 'persons'"), line);
+        assertTrue(line.contains("user '" + USER + "'"), line);
+        assertTrue(line.contains("decision 'allowed'"), line);
+        assertTrue(line.contains("reason '-'"), line);
+        assertTrue(line.contains("\"note\":\"marker-note-value\""), line);
+        assertTrue(line.contains("\"api_key\":\"***\""), line);
+        assertFalse(line.contains("marker-key-value"), line);
+        assertFalse(line.contains("marker-result-value"), "the result of the tool must never be audited");
+    }
+
+    @Test
+    void givenAuditEnabled_whenGeneratedToolIsDeniedBySaf_thenOneAuditLineNamesTheSafReason() {
+        publishService();
+        when(safResourceAccessVerifying.hasSafResourceAccess(any(), anyString(), anyString(), anyString()))
+            .thenReturn(false);
+        auditProperties = auditEnabled();
+        McpAggregationController controller = controller(true, new McpResponseProperties(1048576));
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> result = post(controller, sessionId, call("41", "persons__getPersonV1",
+            "{\"id\":\"42\",\"X-Request-Id\":\"req-7\",\"password\":\"marker-password-value\"}"));
+
+        assertEquals(HttpStatus.FORBIDDEN, result.getStatus());
+        List<String> lines = toolCallAuditLines();
+        assertEquals(1, lines.size(), lines.toString());
+        String line = lines.get(0);
+        assertTrue(line.contains("decision 'denied'"), line);
+        assertTrue(line.contains("reason 'saf'"), line);
+        assertTrue(line.contains("user '" + USER + "'"), line);
+        assertTrue(line.contains("\"password\":\"***\""), line);
+        assertFalse(line.contains("marker-password-value"), line);
+        assertNoRestCalls();
+    }
+
+    @Test
+    void givenAuditEnabled_whenGeneratedToolIsRejectedByTheRateLimit_thenOneAuditLineNamesTheLimitReason() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42}");
+        auditProperties = auditEnabled();
+        McpAggregationController controller = controller(false, new McpResponseProperties(1048576),
+            new McpLimitsProperties(true, 1, 10));
+        String sessionId = initialize(controller);
+
+        post(controller, sessionId, call("42", "persons__getPersonV1", "{\"id\":\"42\",\"X-Request-Id\":\"req-7\"}"));
+        EntityExchangeResult<byte[]> rejected = post(controller, sessionId,
+            call("43", "persons__getPersonV1", "{\"id\":\"42\",\"X-Request-Id\":\"req-7\",\"token\":\"marker-token\"}"));
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, rejected.getStatus());
+        List<String> lines = toolCallAuditLines();
+        assertEquals(2, lines.size(), lines.toString());
+        assertEquals(1, lines.stream().filter(line -> line.contains("decision 'allowed'")).count(), lines.toString());
+        String denied = lines.stream().filter(line -> line.contains("decision 'denied'"))
+            .findFirst().orElseThrow();
+        assertTrue(denied.contains("reason 'limit:rate'"), denied);
+        assertTrue(denied.contains("\"token\":\"***\""), denied);
+        assertFalse(denied.contains("marker-token"), denied);
+    }
+
+    @Test
+    void givenAuditDisabled_whenGeneratedToolIsAllowedOrDenied_thenNoAuditLineIsWritten() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42}");
+        McpAggregationController allowed = controller();
+        String allowedSession = initialize(allowed);
+
+        EntityExchangeResult<byte[]> result = post(allowed, allowedSession, call("44", "persons__getPersonV1",
+            "{\"id\":\"42\",\"X-Request-Id\":\"req-7\",\"password\":\"marker-password-value\"}"));
+
+        assertEquals(HttpStatus.OK, result.getStatus());
+        assertTrue(toolCallAuditLines().isEmpty(), toolCallAuditLines().toString());
+        assertTrue(logs.list.stream().noneMatch(event -> event.getFormattedMessage().contains("marker-")),
+            "an argument or a result appeared in a log line");
+
+        when(safResourceAccessVerifying.hasSafResourceAccess(any(), anyString(), anyString(), anyString()))
+            .thenReturn(false);
+        McpAggregationController denied = controller(true, new McpResponseProperties(1048576));
+        String deniedSession = initialize(denied);
+        EntityExchangeResult<byte[]> forbidden = post(denied, deniedSession,
+            call("45", "persons__getPersonV1", "{\"id\":\"42\",\"X-Request-Id\":\"req-7\"}"));
+
+        assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatus());
+        assertTrue(toolCallAuditLines().isEmpty(), toolCallAuditLines().toString());
+        assertEquals(1, auditLines().stream().filter(line -> line.contains("ZWEAG731")).count(), auditLines().toString());
     }
 
 }

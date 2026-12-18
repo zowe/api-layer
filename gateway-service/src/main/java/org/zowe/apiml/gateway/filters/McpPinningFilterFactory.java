@@ -20,11 +20,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpAuditLog;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationDenials;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
+import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
 import org.zowe.apiml.gateway.mcp.McpToolPinning;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
@@ -58,11 +61,13 @@ public class McpPinningFilterFactory extends AbstractGatewayFilterFactory<McpPin
 
     private final McpToolPinning pinning;
     private final MessageService messageService;
+    private final McpAuditLog auditLog;
 
-    public McpPinningFilterFactory(McpToolPinning pinning, MessageService messageService) {
+    public McpPinningFilterFactory(McpToolPinning pinning, MessageService messageService, McpAuditLog auditLog) {
         super(Config.class);
         this.pinning = pinning;
         this.messageService = messageService;
+        this.auditLog = auditLog;
     }
 
     @Override
@@ -97,6 +102,8 @@ public class McpPinningFilterFactory extends AbstractGatewayFilterFactory<McpPin
     ) {
         McpAuthorizationDenials.recordDefinitionDenial(exchange, messageService, message.toolName(),
             serviceId, userId, status);
+        auditLog.record(messageService, serviceId, message.toolName(), userId, McpAgentIdentity.recorded(exchange),
+            McpAuditLog.DECISION_DENIED, McpAuditLog.pinningReason(status), McpToolCallArguments.recorded(exchange));
         if (message.isNotification()) {
             // a notification must not receive a JSON-RPC response
             return McpJsonRpc.writeEmpty(exchange, HttpStatus.FORBIDDEN);

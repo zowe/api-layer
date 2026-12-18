@@ -28,6 +28,8 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.security.core.Authentication;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpAuditLog;
+import org.zowe.apiml.gateway.mcp.McpAuditProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationDenials;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
@@ -78,7 +80,8 @@ class McpAuthorizationFilterFactoryTest {
         return new McpAuthorizationFilterFactory(
             new McpAuthorizationProperties(enabled),
             new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
-            messageService
+            messageService,
+            new McpAuditLog(McpAuditProperties.defaults())
         );
     }
 
@@ -466,7 +469,8 @@ class McpAuthorizationFilterFactoryTest {
         McpAuthorizationFilterFactory factory = new McpAuthorizationFilterFactory(
             new McpAuthorizationProperties(true),
             new McpAuthorizer(new SafResourceAccessDummy(), "ZOWE", "APIML."),
-            messageService
+            messageService,
+            new McpAuditLog(McpAuditProperties.defaults())
         );
         McpAuthorizationFilterFactory.Config config = new McpAuthorizationFilterFactory.Config();
         config.setServiceId(SERVICE_ID);
