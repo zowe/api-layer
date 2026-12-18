@@ -38,7 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 /**
  * Credential propagation of the authentication schemes when the request cannot be authenticated.
  * <p>
- * In the modulith the schemes are evaluated in-process ({@code ZaasSchemeTransformApi}), so instead of mocking
+ * In API ML the schemes are evaluated in-process ({@code ZaasSchemeTransformApi}), so instead of mocking
  * a separate ZAAS instance the test drives the real transformation with credentials that are missing or invalid
  * and observes what reaches the southbound service.
  * <p>

@@ -10,7 +10,7 @@ Each image supports both `amd64` and `s390x` CPU architectures.
 ## APIML Image
 
 Image `zowe-docker-release.jfrog.io/ompzowe/apiml:3` runs the API Mediation Layer as a
-single service (modulith). It should be able to run with minimal environment variables:
+single service. It should be able to run with minimal environment variables:
 
 - `ZWE_configs_certificate_keystore_file`: path to keystore.
 - `ZWE_configs_certificate_keystore_alias`: certificate alias stored in keystore.

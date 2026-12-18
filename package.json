@@ -9,7 +9,7 @@
         "jvmArgs": "--add-opens=java.base/java.lang=ALL-UNNAMED --add-opens=java.base/java.lang.invoke=ALL-UNNAMED --add-opens=java.base/java.nio.channels.spi=ALL-UNNAMED --add-opens=java.base/java.util=ALL-UNNAMED --add-opens=java.base/java.util.concurrent=ALL-UNNAMED --add-opens=java.base/javax.net.ssl=ALL-UNNAMED"
     },
     "scripts": {
-        "api-layer-modulith": "concurrently --names \"DC,ZO,AL\" -c yellow,white,blue npm:discoverable-client npm:mock-services npm:apiml-service",
+        "api-layer": "concurrently --names \"DC,ZO,AL\" -c yellow,white,blue npm:discoverable-client npm:mock-services npm:apiml-service",
         "supporting-apis": "concurrently --names \"DC,ZO\" -c yellow,white npm:discoverable-client npm:mock-services",
         "apiml-service": "java $npm_package_config_jvmArgs -jar apiml/build/libs/apiml.jar --spring.config.additional-location=file:./config/local/apiml-service.yml",
         "discoverable-client": "java $npm_package_config_jvmArgs -jar discoverable-client/build/libs/discoverable-client.jar --spring.config.additional-location=file:./config/local/discoverable-client.yml",

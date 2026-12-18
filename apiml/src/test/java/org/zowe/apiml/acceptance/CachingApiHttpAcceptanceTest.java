@@ -34,7 +34,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 
 /**
- * Exercises the caching REST API over HTTP through the single modulith application, backed by the
+ * Exercises the caching REST API over HTTP through API ML, backed by the
  * embedded Infinispan storage. It replaces the deleted InMemoryFunctionalTest: the API surface, the
  * client certificate boundary and the map/query endpoints are asserted end to end.
  */

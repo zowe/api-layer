@@ -51,7 +51,7 @@ class InfinispanCacheConfigurationTest {
     private CacheManager springCacheManager;
 
     @Test
-    void givenModulith_whenContextStarts_thenDefaultSpringCacheManagerIsBackedByInfinispan() {
+    void givenApiml_whenContextStarts_thenDefaultSpringCacheManagerIsBackedByInfinispan() {
         // Spring Cloud also registers a dedicated cache manager for load balancing.
         var embedded = assertInstanceOf(SpringEmbeddedCacheManager.class, springCacheManager);
         assertSame(cacheManager, embedded.getNativeCacheManager());

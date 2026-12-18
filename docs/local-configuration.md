@@ -6,7 +6,7 @@ The default settings for running on local machine are stored in the [/config/loc
 
 `npm` is used to launch API ML. For Java command line, check `package.json` in root folder.
 
-To start API ML (modulith) with default settings for running on your local machine, run the following statement.
+To start API ML with default settings for running on your local machine, run the following statement.
 
 ### Build first!
 
@@ -14,7 +14,7 @@ To start API ML (modulith) with default settings for running on your local machi
 ./gradlew build
 ```
 
-### API ML (modulith)
+### API ML
 
 ```shell
 npm run apiml-service
@@ -33,7 +33,7 @@ Do not use these certificates in other environments. More details can be found a
 
 #### Redirecting HTTP sent to the HTTPS port
 
-For the Gateway or API ML modulith, `apiml.security.httpRedirect.enabled` is `true` by default.
+For API ML, `apiml.security.httpRedirect.enabled` is `true` by default.
 It replaces Tomcat's plaintext-on-TLS error response with a `308 Permanent Redirect`.
 Set `apiml.service.externalUrl` to an absolute HTTPS URL with a hostname, for example
 `https://gateway.example:7554/landing?source=http`. The redirect uses that configured
@@ -44,7 +44,7 @@ Set the property to `false` to turn the redirect off. It applies only when nativ
 It does not enable TLS on a plain HTTP connector or change AT-TLS processing.
 Tomcat still rejects plaintext before application authentication or routing.
 All TLS connectors sharing Tomcat's class loader use the same redirect destination,
-including the modulith's Discovery connector. Configure one canonical destination
+including the Discovery connector. Configure one canonical destination
 for the process; this setting is not a redirect destination per connector.
 
 This uses Tomcat's existing HTTP detection and error-response delivery. It does not
@@ -85,7 +85,7 @@ caching:
 ```
 
 The equivalent JVM option is `-Dcaching.storage.infinispan.standalone=true`.
-For a packaged modulith deployment, configure:
+For a packaged API ML deployment, configure:
 
 ```yaml
 components:
@@ -213,4 +213,4 @@ If your editor of choice happens to be Idea and you want to use its 'Run Dashboa
 
 ### Running multiple instances of API ML locally
 
-Multiple API ML (modulith) instances can run locally by reusing the `config/local/` configuration, for example `config/local/apiml-service.yml` and `config/local/apiml-service-2.yml`. Each instance needs its own hostname, ports and workspace directory, and all instances must share the same discovery peer list (`apiml.discovery.allPeersUrls`) and Infinispan cluster settings (`caching.storage.infinispan.initialHosts`).
+Multiple API ML instances can run locally by reusing the `config/local/` configuration, for example `config/local/apiml-service.yml` and `config/local/apiml-service-2.yml`. Each instance needs its own hostname, ports and workspace directory, and all instances must share the same discovery peer list (`apiml.discovery.allPeersUrls`) and Infinispan cluster settings (`caching.storage.infinispan.initialHosts`).

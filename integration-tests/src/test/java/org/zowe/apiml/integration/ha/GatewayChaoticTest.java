@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 /**
  * Verify behaviour of the Gateway under chaotic testing.
  * <p>
- * The first API ML node is stopped through its gateway shutdown endpoint. In the modulith that also stops
+ * The first API ML node is stopped through its gateway shutdown endpoint. In API ML that also stops
  * the Discovery service of the node, so the test waits until the node stops reporting itself UP before
  * asserting on the survivor. Without that wait a shutdown that silently did nothing (the helper swallows
  * errors from the shutdown call) would make the survivor assertions pass without any failover happening.

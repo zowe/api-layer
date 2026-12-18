@@ -25,7 +25,7 @@ possible to disable parallel processing by setting `org.gradle.parallel` to `fal
 
 ### Running the API Mediation Layer
 
-API ML runs as a single service (modulith) with the main class `org.zowe.apiml.ApimlApplication`.
+API ML runs as a single service with the main class `org.zowe.apiml.ApimlApplication`.
 
 Supporting sample applications are:
 

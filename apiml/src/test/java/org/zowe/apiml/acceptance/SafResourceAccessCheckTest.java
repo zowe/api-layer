@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * SAF resource access check through the modulith gateway ({@code /gateway/auth/check}, the ZAAS
+ * SAF resource access check through the gateway ({@code /gateway/auth/check}, the ZAAS
  * {@code /zaas/auth/check} endpoint of the standalone service).
  * <p>
  * The endpoint is protected by the x509 security chain: without a client certificate the request is rejected by the

@@ -47,7 +47,7 @@ import static org.zowe.apiml.util.SecurityUtils.*;
  * Instance settings
  * - apiml-service.yml
  * - apiml.security.auth.provider = dummy
- * - environment-configuration-docker-modulith.yml
+ * - environment-configuration-docker.yml
  * - credentials.user = user
  * - credentials.password = user
  */

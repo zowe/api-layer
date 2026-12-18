@@ -13,7 +13,7 @@ The API Mediation Layer produces telemetry data that is exported to the Collecto
 
 ```mermaid
 flowchart LR
-    apiml["APIML (modulith)"]
+    apiml["APIML"]
     collector["OpenTelemetry Collector"]
     collector-config{{config.yml}}
     golden["OpenTelemetry Golden Tester"]
@@ -92,4 +92,4 @@ Note that `docker compose` cli arguments override the `command` value in the doc
 
 ## Local run for development
 
-To run the docker containers locally with the same setup as used in the integration tests, just run `docker compose up` (optionally with `-d`), or the scripts in the [sh](sh) directory, and then start the APIML modulith with the OpenTelemetry enabled. The signals received and exported by the collector are saved to the [otel-golden](otel-golden) folder. The Golden Tester exits after timeout reporting the result of validation in the container console/log. The timeout can be set in the [docker-compose.yml](docker-compose.yml) file.
+To run the docker containers locally with the same setup as used in the integration tests, just run `docker compose up` (optionally with `-d`), or the scripts in the [sh](sh) directory, and then start the APIML with the OpenTelemetry enabled. The signals received and exported by the collector are saved to the [otel-golden](otel-golden) folder. The Golden Tester exits after timeout reporting the result of validation in the container console/log. The timeout can be set in the [docker-compose.yml](docker-compose.yml) file.

@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * HTTP Basic PassTicket authentication scheme through the modulith gateway.
+ * HTTP Basic PassTicket authentication scheme through the gateway.
  * <p>
  * PassTicket generation runs in-process (dummy IRRPassTicket implementation outside of z/OS), so the test asserts the
  * Basic credentials the southbound service receives and the error paths: invalid credentials are ignored

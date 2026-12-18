@@ -14,7 +14,7 @@ package org.zowe.apiml.security.common.error;
  * Enum of error types
  * binding error keys and default error messages
  */
-// TODO Find better message for BAD_CREDENTIALS. For now we make the response consistent with the non-modulith
+// TODO Find better message for BAD_CREDENTIALS. For now we make the response consistent with the previous implementation
 public enum ErrorType {
     BAD_CREDENTIALS("org.zowe.apiml.security.login.invalidCredentials", "Invalid Credentials", "Provide a valid username and password."),
     TOKEN_NOT_VALID("org.zowe.apiml.common.unauthorized", "The request has not been applied because it lacks valid authentication credentials.", "The accessed resource requires authentication. The request is missing valid authentication credentials or the token expired."),

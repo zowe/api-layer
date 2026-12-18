@@ -35,8 +35,8 @@ import static org.hamcrest.Matchers.is;
 /**
  * Tests the service ID prefix replacer mechanism.
  * <p>
- * The modulith is started with {@code apiml.discovery.serviceIdPrefixReplacer: "discoverable*,sample"}
- * (see the CITestsServicePrefixReplacerModulith job in .github/workflows/integration-tests.yml), so the
+ * API ML is started with {@code apiml.discovery.serviceIdPrefixReplacer: "discoverable*,sample"}
+ * (see the CITestsServicePrefixReplacer job in .github/workflows/integration-tests.yml), so the
  * discoverable client registers under the replaced service ID {@code sampleclient} and its routes are
  * exposed only under that ID.
  */

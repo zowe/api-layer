@@ -19,7 +19,7 @@ import static org.apache.http.HttpStatus.SC_FORBIDDEN;
 import static org.apache.http.HttpStatus.SC_UNAUTHORIZED;
 
 /**
- * Refresh of an access token (Personal Access Token) through the modulith gateway.
+ * Refresh of an access token (Personal Access Token) through the gateway.
  * <p>
  * The endpoint replaces the ZAAS {@code /zaas/api/v1/auth/refresh} endpoint and requires a client certificate
  * (x509 authentication) of the token owner. Without a client certificate the request is forbidden, and with a

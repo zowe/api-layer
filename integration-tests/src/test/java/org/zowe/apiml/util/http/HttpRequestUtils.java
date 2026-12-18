@@ -157,7 +157,7 @@ public class HttpRequestUtils {
      * @return An optional URI object
      */
     public static Optional<URI> getUriFromZaas(String endpoint, NameValuePair... arguments) {
-        return Optional.ofNullable(ConfigReader.environmentConfiguration().getZaasConfiguration()) // on modulith zaas is not defined
+        return Optional.ofNullable(ConfigReader.environmentConfiguration().getZaasConfiguration()) // local ZAAS is not defined
             .map(zaasConfig -> getUriFromService(zaasConfig, endpoint, arguments));
     }
 

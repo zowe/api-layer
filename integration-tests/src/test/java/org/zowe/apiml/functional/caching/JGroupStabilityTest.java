@@ -55,12 +55,12 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * The purpose of this test is a complex test of the Infinispan implementation in the modulith (apiml).
+ * The purpose of this test is a complex test of the Infinispan implementation in API ML.
  * The aim is to verify Infinispan is configured well because in the past there was a configuration that was not
  * stable. It was possible to establish a cluster and test the application but in case of an interruption it completely
  * stopped working. For example in case of a network or performance issue.
  *
- * The test starts two instances of the modulith (apiml) via start.sh and waits until Infinispan is connected
+ * The test starts two instances of API ML via start.sh and waits until Infinispan is connected
  * to each other. To verify it, the health endpoint is used (it checks only the caching part, other indicators are not
  * relevant for this test). When the cluster is stablished we simulate an issue by pausing one of the processes. After
  * disconnecting the status of service becomes down, so we resume the process (simulating solving an issue) and waiting

@@ -20,10 +20,7 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Modulith counterpart of the DOWN cases of the removed {@code GatewayHealthIndicatorTest} and
- * {@code ProtectedHealthEndpointTest}.
- * <p>
- * With the default z/OSMF authentication provider and no z/OSMF registered in the modulith registry, the
+ * With the default z/OSMF authentication provider and no z/OSMF registered in the registry, the
  * authentication dependent health contributors ({@code zaas} and {@code gateway}) report DOWN while discovery,
  * API Catalog, caching storage and the Eureka registry stay UP. The DOWN status has to propagate into the
  * aggregate status and the {@code 503} answer of {@code /application/health}.

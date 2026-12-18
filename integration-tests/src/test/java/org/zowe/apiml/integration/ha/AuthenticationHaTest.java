@@ -71,7 +71,7 @@ class AuthenticationHaTest {
                 // Verify token is invalid in one or more Gateway and ZAAS instances. Do this twice
                 for (int i = 0; i < 2; i++) {
                     assertIfGatewayLogged(jwt, false, gatewayHosts[0]);
-                    // On Modulith setup ZAAS_CONF can be null
+                    // ZAAS_CONF can be null
                     if (zaasHosts != null) {
                         assertIfZaasLogged(jwt, false, zaasHosts[0]);
                     }

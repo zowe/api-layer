@@ -49,7 +49,7 @@ class ApiCatalogLoginIntegrationTest implements TestWithStartedInstances {
     }
 
     @Nested
-    class Modulith {
+    class LoginRedirect {
 
         //@formatter:off
         @Test

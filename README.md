@@ -56,10 +56,10 @@ The following tools are required to build and develop the API Mediation Layer:
    npm install -g concurrently@^6.0.0
    ```
 
-3. Run all service on your local machine:
+3. Start API ML, the discoverable client and mock services locally:
 
   ```sh
-   npm run api-layer-modulith
+   npm run api-layer
    ```
 
 ### Using docker

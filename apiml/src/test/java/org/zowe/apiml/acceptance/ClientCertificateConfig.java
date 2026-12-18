@@ -25,7 +25,7 @@ import java.util.Map;
  * TLS configuration for tests that authenticate with a client certificate.
  * <p>
  * The client certificates live in {@code keystore/client/client-certs.p12} (aliases {@code apimtst}, {@code user} and
- * {@code unknownuser}, all signed by the client CA that the modulith trusts). {@code SslContext} cannot be reused for
+ * {@code unknownuser}, all signed by the client CA that API ML trusts). {@code SslContext} cannot be reused for
  * them because it is initialized once per JVM with the server keystore.
  */
 final class ClientCertificateConfig {

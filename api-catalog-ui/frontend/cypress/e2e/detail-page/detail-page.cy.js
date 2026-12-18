@@ -118,6 +118,6 @@ describe('>>> Detail page test', () => {
 
         const expectedGatewaysCount = 2;
 
-        cy.get('.grid-tile').should('have.length', expectedGatewaysCount).should('contain', 'API Gateway'); // FIXME in modulith multi tenancy is not working
+        cy.get('.grid-tile').should('have.length', expectedGatewaysCount).should('contain', 'API Gateway'); // FIXME multi-tenancy is not working
     });
 });

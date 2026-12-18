@@ -59,10 +59,10 @@ In this case you are using either Windows machine or want to start services your
    ./gradlew build
    ```
 
-3. Run all service on your local machine:
+3. Start API ML, the discoverable client and mock services locally:
 
   ```sh
-   npm run api-layer-modulith
+   npm run api-layer
    ```
 
 4. Run integration tests

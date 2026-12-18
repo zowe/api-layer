@@ -51,8 +51,8 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.verify;
 
 /**
- * AT-TLS behavior for API Catalog endpoints in the modulith. Replaces the two cases of the deleted catalog
- * AttlsConfigTest: catalog endpoints are served by the single modulith AT-TLS handler, so HTTPS requests fail
+ * AT-TLS behavior for API Catalog endpoints in API ML. Replaces the two cases of the deleted catalog
+ * AttlsConfigTest: catalog endpoints are served by the shared AT-TLS handler, so HTTPS requests fail
  * the handshake and plain HTTP requests are rejected with the AT-TLS reason.
  */
 @TestInstance(Lifecycle.PER_CLASS)

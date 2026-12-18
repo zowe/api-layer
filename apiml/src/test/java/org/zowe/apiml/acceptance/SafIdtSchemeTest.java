@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
 import static org.zowe.apiml.constants.ApimlConstants.SAF_TOKEN_HEADER;
 
 /**
- * Propagation of the SAF Identity Token scheme through the modulith gateway.
+ * Propagation of the SAF Identity Token scheme through the gateway.
  * <p>
  * The SAF ID token itself is produced by the SAF provider ({@code SafIdtProvider}); it is mocked so that the test
  * observes what the gateway does with it: the token is added to the request for the service, the credentials of

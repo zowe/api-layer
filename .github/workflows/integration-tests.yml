@@ -122,14 +122,14 @@ jobs:
                     docker tag pythonsampleapp ${{ needs.ResolveImageRefs.outputs.registry }}/nodejs-sample-app:python${{ env.JOB_ID }}
                     docker push ${{ needs.ResolveImageRefs.outputs.registry }}/nodejs-sample-app:python${{ env.JOB_ID }}
 
-            # The container images the remaining (modulith) jobs declare.
+            # The container images the remaining jobs declare.
             -   name: Build the apiml test images with Gradle
                 run: >
                     ./gradlew clean :apiml:jib :discoverable-client:jib :mock-services:jib -Djib.serialize=true -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }} -Pzowe.docker.password=${{ secrets.GITHUB_TOKEN }} -Pzowe.docker.username=${{ github.actor }} -Pzowe.docker.container=${{ needs.ResolveImageRefs.outputs.registry }}/ -Pzowe.docker.tag=${{ env.JOB_ID }}
 
             -   uses: ./.github/actions/teardown
 
-    CITestsModulithUnknownHostnames:
+    CITestsUnknownHostnames:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -163,7 +163,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -Ddiscoverableclient.instances=1 -DcentralGateway.instances=0
                     -Ddiscoverableclient.host=discoverable-client-unknown -Dzosmf.host=mock-services-unknown
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
@@ -173,8 +173,8 @@ jobs:
 
             -   name: Run CI Tests with Unknown Hostnames
                 run: >
-                    ENV_CONFIG=docker-modulith ./gradlew :integration-tests:runUnknownHostnamesTests --info
-                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-modulith
+                    ENV_CONFIG=docker ./gradlew :integration-tests:runUnknownHostnamesTests --info
+                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker
             -   uses: ./.github/actions/dump-jacoco
                 if: always()
                 with:
@@ -183,7 +183,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsModulithUnknownHostnames-${{ env.JOB_ID }}
+                    name: CITestsUnknownHostnames-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/reports/**
                         results/**
@@ -191,9 +191,9 @@ jobs:
                         integration-tests/build/test-results/runStartUpCheck/binary/**
             -   uses: ./.github/actions/teardown
 
-    CITestsModulith:
+    CITests:
         needs: [ResolveImageRefs, PublishJibContainers]
-        name: CITestsModulith (${{ matrix.cacheMode }})
+        name: CITests (${{ matrix.cacheMode }})
         runs-on: ubuntu-latest
         container:
             image: ubuntu:latest
@@ -205,10 +205,10 @@ jobs:
                 include:
                     - cacheMode: clustered
                       standalone: "false"
-                      artifactName: ContainerCITestsModulith
+                      artifactName: ContainerCITests
                     - cacheMode: standalone
                       standalone: "true"
-                      artifactName: ContainerCITestsModulithStandaloneInfinispan
+                      artifactName: ContainerCITestsStandaloneInfinispan
 
         services:
             apiml:
@@ -254,24 +254,24 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -DcentralGateway.instances=0
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Run Modulith CI Tests
+            -   name: Run CI Tests
                 run: >
-                    ENV_CONFIG=docker-modulith ./gradlew :integration-tests:runContainerModulithTests --info
-                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-modulith
+                    ENV_CONFIG=docker ./gradlew :integration-tests:runContainerModulithTests --info
+                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
                     -Dtest.hostname=testrunner
             -   name: Run standalone Infinispan caching and revocation tests
                 if: matrix.cacheMode == 'standalone'
                 run: >
-                    ENV_CONFIG=docker-modulith ./gradlew :integration-tests:runModulithInfinispanServiceTests --info
-                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-modulith
+                    ENV_CONFIG=docker ./gradlew :integration-tests:runModulithInfinispanServiceTests --info
+                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker
                     -Denvironment.infinispan.standalone=true
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
             -   uses: ./.github/actions/dump-jacoco
@@ -292,7 +292,7 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    CITestsModulithSAFProviderHA:
+    CITestsSAFProviderHA:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -352,7 +352,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha -Ddiscoverableclient.instances=1
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-ha -Ddiscoverableclient.instances=1
                     -Denvironment.gwCount=2 -Dgateway.instances=2 -Ddiscovery.instances=2 -Dcaching.instances=2 -Dapicatalog.instances=2
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                     -Dzosmf.instances=0
@@ -360,10 +360,10 @@ jobs:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Run Modulith CI Tests with SAF Provider in HA
+            -   name: Run CI Tests with SAF Provider in HA
                 run: >
-                    ENV_CONFIG=docker-modulith-ha ./gradlew :integration-tests:runContainerSAFProviderTests --info
-                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-modulith-ha
+                    ENV_CONFIG=docker-ha ./gradlew :integration-tests:runContainerSAFProviderTests --info
+                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-ha
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
             -   uses: ./.github/actions/dump-jacoco
                 if: always()
@@ -373,7 +373,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsModulithSAFProviderHA-${{ env.JOB_ID }}
+                    name: CITestsSAFProviderHA-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/reports/**
                         results/**
@@ -382,9 +382,9 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    CITestsModulithHA:
+    CITestsHA:
         needs: [ResolveImageRefs, PublishJibContainers]
-        # The fixed hostname lets ModulithHaRegistrationTest register its virtual service as
+        # The fixed hostname lets HaRegistrationTest register its virtual service as
         # testrunner, which is in the allowedDomains list of config/docker/apiml.yml. Without it the
         # service registers with the container IP and the Discovery service rejects it (ZWEAM604W).
         container:
@@ -483,47 +483,47 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha -Ddiscoverableclient.instances=2
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-ha -Ddiscoverableclient.instances=2
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Run Normal HA Tests in Modulith
+            -   name: Run Normal HA Tests
                 if: ${{ 'normal' == matrix.type }}
                 run: >
-                    ./gradlew runHATests -Denvironment.config=-docker-modulith-ha -Denvironment.gwCount=3
+                    ./gradlew runHATests -Denvironment.config=-docker-ha -Denvironment.gwCount=3
                     -Dtest.hostname=testrunner
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Run Gateway Service Chaotic HA Tests in Modulith
+            -   name: Run Gateway Service Chaotic HA Tests
                 if: ${{ 'gateway-chaotic' == matrix.type }}
                 run: >
                     ./gradlew :integration-tests:runChaoticHATests --tests org.zowe.apiml.integration.ha.GatewayChaoticTest
-                    -Denvironment.config=-docker-modulith-ha
+                    -Denvironment.config=-docker-ha
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Run Discoverable Client Chaotic HA Tests in Modulith
+            -   name: Run Discoverable Client Chaotic HA Tests
                 if: ${{ 'discoverableclient-chaotic' == matrix.type }}
                 run: >
                     ./gradlew :integration-tests:runChaoticHATests --tests org.zowe.apiml.integration.ha.SouthboundServiceChaoticTest
-                    -Denvironment.config=-docker-modulith-ha
+                    -Denvironment.config=-docker-ha
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Run WebSocket Chaotic HA Tests in Modulith
+            -   name: Run WebSocket Chaotic HA Tests
                 if: ${{ 'websocket-chaotic' == matrix.type }}
                 run: >
                     ./gradlew :integration-tests:runChaoticHATests --tests org.zowe.apiml.integration.ha.WebSocketChaoticTest
-                    -Denvironment.config=-docker-modulith-ha
+                    -Denvironment.config=-docker-ha
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
@@ -533,7 +533,7 @@ jobs:
                 if: ${{ 'caching-chaotic' == matrix.type }}
                 run: >
                     ./gradlew :integration-tests:runChaoticHATests --tests org.zowe.apiml.integration.ha.CachingServiceTests
-                    -Denvironment.config=-docker-modulith-ha -Denvironment.offPlatform=true -DcloudGateway.enabled=false
+                    -Denvironment.config=-docker-ha -Denvironment.offPlatform=true -DcloudGateway.enabled=false
                     -Denvironment.chaotic=true
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
@@ -548,14 +548,14 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsModulithHA-${{ env.JOB_ID }}-${{ matrix.type }}
+                    name: CITestsHA-${{ env.JOB_ID }}-${{ matrix.type }}
                     path: |
                         integration-tests/build/reports/**
                         integration-tests/build/test-results/**
 
             -   uses: ./.github/actions/teardown
 
-    CentralRegistryModulith:
+    CentralRegistry:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -616,7 +616,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith -Ddiscoverableclient.instances=0
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker -Ddiscoverableclient.instances=0
                     -Dgateway.host=central-gateway-service
                     -DcentralHosts=central-gateway-service
 
@@ -624,7 +624,7 @@ jobs:
                 timeout-minutes: 4
                 run: >
                     ./gradlew :integration-tests:runGatewayCentralRegistryTest --info
-                    -Denvironment.config=-docker-modulith
+                    -Denvironment.config=-docker
                     -Ddiscovery.additionalHost=central-gateway-service
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
 
@@ -632,14 +632,14 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: ModulithCentralRegistry-${{ env.JOB_ID }}
+                    name: CentralRegistry-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/reports/**
 
             -   uses: ./.github/actions/teardown
 
-    GatewayProxyModulith:
+    GatewayProxy:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -708,7 +708,7 @@ jobs:
                 if: always()
                 timeout-minutes: 7
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -Ddiscoverableclient.instances=1
                     -Dgateway.host=central-gateway-service -DcentralHosts=central-gateway-service
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
@@ -720,7 +720,7 @@ jobs:
                 timeout-minutes: 5
                 run: >
                     ./gradlew :integration-tests:runGatewayProxyTest --info
-                    -Denvironment.config=-docker-modulith
+                    -Denvironment.config=-docker
                     -Ddiscovery.additionalHost=central-gateway-service
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
 
@@ -728,7 +728,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: GatewayProxyModulith-${{ env.JOB_ID }}
+                    name: GatewayProxy-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/test-results/runGatewayProxyTest/binary/**
@@ -737,10 +737,10 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    # Verifies the federation routing between two API ML modulith nodes that share one Discovery
+    # Verifies the federation routing between two API ML nodes that share one Discovery
     # service. Each node registers itself with its own apimlId, so the gateway of one node exposes
     # the other node as a target domain for the X-Forward-To header and the /<domain> path prefix.
-    CITestsModulithHaFederation:
+    CITestsHaFederation:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -794,7 +794,7 @@ jobs:
                 if: always()
                 timeout-minutes: 7
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-ha
                     -Dgateway.host=apiml,apiml-2 -Ddiscovery.host=apiml -Ddiscovery.additionalHost=apiml-2
                     -Dapicatalog.host=apiml,apiml-2
                     -Dgateway.instances=2 -Ddiscovery.instances=2 -Dapicatalog.instances=2 -Dcaching.instances=2
@@ -804,10 +804,10 @@ jobs:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
 
-            -   name: Run Modulith Federation Tests
+            -   name: Run Federation Tests
                 run: >
                     ./gradlew :integration-tests:runModulithFederationTests --info
-                    -Denvironment.config=-docker-modulith-ha
+                    -Denvironment.config=-docker-ha
                     -Dgateway.host=apiml,apiml-2 -Ddiscovery.host=apiml -Ddiscovery.additionalHost=apiml-2
                     -Dapicatalog.host=apiml,apiml-2
                     -Ddiscoverableclient.instances=1
@@ -825,7 +825,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsModulithHaFederation-${{ env.JOB_ID }}
+                    name: CITestsHaFederation-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/test-results/runModulithFederationTests/binary/**
@@ -834,7 +834,7 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    CITestsDiscoveryBasicAuthModulith:
+    CITestsDiscoveryBasicAuth:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -898,26 +898,26 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck --info -Denvironment.config=-docker-modulith-2-instances
+                    ./gradlew runStartUpCheck --info -Denvironment.config=-docker-2-instances
                     -Dapiml.security.ssl.verifySslCertificatesOfServices=false
                     -Dapiml.discovery.userid=eureka -Dapiml.discovery.password=password
 
             -   name: Run Discovery Basic Auth Tests
                 run: >
-                    ./gradlew :integration-tests:runDiscoveryBasicAuthTests -Denvironment.config=-docker-modulith-2-instances
+                    ./gradlew :integration-tests:runDiscoveryBasicAuthTests -Denvironment.config=-docker-2-instances
 
             -   name: Store results
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsDiscoveryBasicAuthModulith-${{ env.JOB_ID }}
+                    name: CITestsDiscoveryBasicAuth-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/reports/**
                         results/**
 
             -   uses: ./.github/actions/teardown
-    CITestsRegistrationModulith:
+    CITestsRegistration:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -948,7 +948,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                     -Ddiscovery.instances=1 -DcentralGateway.instances=0
                 env:
@@ -957,7 +957,7 @@ jobs:
 
             -   name: Run CI Tests
                 run: >
-                    ./gradlew :integration-tests:runRegistrationTests -Denvironment.config=-docker-modulith
+                    ./gradlew :integration-tests:runRegistrationTests -Denvironment.config=-docker
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
             # Coverage results are not stored in this job as it would not provide much additional data
 
@@ -972,7 +972,7 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    CITestsZosmfWithoutJwtModulith:
+    CITestsZosmfWithoutJwt:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -1009,7 +1009,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                     -DcentralGateway.instances=0
                 env:
@@ -1019,21 +1019,21 @@ jobs:
             -   name: Build with Gradle
                 run: >
                     ./gradlew :integration-tests:runZosmfAuthTest --info
-                    -Denvironment.config=-docker-modulith
+                    -Denvironment.config=-docker
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
             # Coverage results are not stored in this job as it would not provide much additional data
             -   name: Store results
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: ContainerCITestsZosmfWithoutJwtModulith-${{ env.JOB_ID }}
+                    name: ContainerCITestsZosmfWithoutJwt-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/reports/**
 
             -   uses: ./.github/actions/teardown
 
-    DeterministicHALoadBalancingModulith:
+    DeterministicHALoadBalancing:
         needs: [ResolveImageRefs, PublishJibContainers]
         container: ubuntu:latest
         runs-on: ubuntu-latest
@@ -1092,7 +1092,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-ha
                     -Ddiscoverableclient.instances=2 -Denvironment.gwCount=2 -Dgateway.instances=2 -Ddiscovery.instances=2
                     -Dcaching.instances=2 -Dapicatalog.instances=2
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
@@ -1103,7 +1103,7 @@ jobs:
             -   name: Run HA Tests
                 run: >
                     ./gradlew runDeterministicLbHaTests --info
-                    -Denvironment.config=-docker-modulith-ha -Ddiscoverableclient.instances=2
+                    -Denvironment.config=-docker-ha -Ddiscoverableclient.instances=2
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
@@ -1121,14 +1121,14 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: DeterministicLbHaTestModulith-${{ env.JOB_ID }}
+                    name: DeterministicLbHaTest-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/reports/**
 
             -   uses: ./.github/actions/teardown
 
-    StickySessionHALoadBalancingModulith:
+    StickySessionHALoadBalancing:
         needs: [ResolveImageRefs, PublishJibContainers]
         container: ubuntu:latest
         runs-on: ubuntu-latest
@@ -1185,7 +1185,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-ha
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                     -Dgateway.instances=2 -Ddiscovery.instances=2 -Dcaching.instances=2 -Dapicatalog.instances=2
                 env:
@@ -1194,7 +1194,7 @@ jobs:
 
             -   name: Run HA Tests
                 run: >
-                    ./gradlew runStickySessionLbHaTests -Denvironment.config=-docker-modulith-ha
+                    ./gradlew runStickySessionLbHaTests -Denvironment.config=-docker-ha
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
@@ -1212,14 +1212,14 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: StickySessionLbHaTestModulith-${{ env.JOB_ID }}
+                    name: StickySessionLbHaTest-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/reports/**
 
             -   uses: ./.github/actions/teardown
 
-    CITestsModulithWithInfinispan:
+    CITestsWithInfinispan:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -1270,7 +1270,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith-ha
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker-ha
                     -Dgateway.instances=2 -Ddiscovery.instances=2 -Dcaching.instances=2
                     -Ddiscoverableclient.instances=1 -DcentralGateway.instances=0
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
@@ -1280,8 +1280,8 @@ jobs:
 
             -   name: Build with Gradle
                 run: >
-                    ENV_CONFIG=docker-modulith ./gradlew :integration-tests:runModulithInfinispanServiceTests --info
-                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-modulith
+                    ENV_CONFIG=docker ./gradlew :integration-tests:runModulithInfinispanServiceTests --info
+                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
 
             -   uses: ./.github/actions/dump-jacoco
@@ -1293,7 +1293,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsModulithWithInfinispan-${{ env.JOB_ID }}
+                    name: CITestsWithInfinispan-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/reports/**
@@ -1301,8 +1301,8 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    E2EUITestsModulith:
-        # This stage needs to use modulith with gateway-service hostname due to the current OIDC provider setup
+    E2EUITests:
+        # This stage needs to use the gateway-service hostname due to the current OIDC provider setup
         # Where only gateway-service is an allowed hostname for redirects
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
@@ -1377,7 +1377,7 @@ jobs:
 
             -   name: Run startup check
                 run: >
-                    ./gradlew runStartUpCheck --scan -Denvironment.config=-docker-modulith-ha -Ddiscoverableclient.instances=1 -Denvironment.gwCount=1
+                    ./gradlew runStartUpCheck --scan -Denvironment.config=-docker-ha -Ddiscoverableclient.instances=1 -Denvironment.gwCount=1
                     -Dgateway.host=gateway-service,gateway-service-2 -Ddiscovery.host=gateway-service -Ddiscovery.additionalHost=gateway-service-2
                     -DcentralHosts=discoverable-client,gateway-service
 
@@ -1395,7 +1395,7 @@ jobs:
                     cd api-catalog-ui/frontend
                     export CYPRESS_AUTH0_USERNAME=${{ secrets.OIDC_WINNIE_USER }}
                     export CYPRESS_AUTH0_PASSWORD=${{ secrets.OIDC_WINNIE_PASS }}
-                    npm run cy:e2e:ci:modulith
+                    npm run cy:e2e:ci
 
             -   name: Dump CGW jacoco data
                 run: >
@@ -1409,7 +1409,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: E2EUITestsModulith-${{ env.JOB_ID }}
+                    name: E2EUITests-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         results/**
@@ -1418,7 +1418,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: cypress-snapshots-modulith
+                    name: cypress-snapshots
                     path: api-catalog-ui/frontend/cypress/screenshots
             -   uses: ./.github/actions/teardown
 
@@ -1451,7 +1451,7 @@ jobs:
             -   name: Run Startup Check
                 if: always()
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -Ddiscoverableclient.instances=0 -DcentralGateway.instances=0
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
@@ -1460,7 +1460,7 @@ jobs:
 
             -   name: Run Node.JS and Python Services Tests
                 run: >
-                    ./gradlew :integration-tests:runNodeAndPythonSampleServiceTests -Denvironment.config=-docker-modulith
+                    ./gradlew :integration-tests:runNodeAndPythonSampleServiceTests -Denvironment.config=-docker
 
             -   name: Store results
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -1474,7 +1474,7 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    CITestsServicePrefixReplacerModulith:
+    CITestsServicePrefixReplacer:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -1503,7 +1503,7 @@ jobs:
                 if: always()
                 timeout-minutes: 7
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -Ddiscoverableclient.instances=1 -DserviceIdReplaced=discoverableclient:sampleclient
                     -DcentralGateway.instances=0
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
@@ -1513,7 +1513,7 @@ jobs:
 
             -   name: Run Service ID Prefix Replacer Tests
                 run: >
-                    ./gradlew :integration-tests:runIdPrefixReplacerTests -Denvironment.config=-docker-modulith
+                    ./gradlew :integration-tests:runIdPrefixReplacerTests -Denvironment.config=-docker
                     -Ddiscoverableclient.instances=1
                     --tests "org.zowe.apiml.integration.discovery.ServicePrefixReplacerIntegrationTest"
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
@@ -1527,7 +1527,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsServicePrefixReplacerModulith-${{ env.JOB_ID }}
+                    name: CITestsServicePrefixReplacer-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/test-results/runIdPrefixReplacerTests/binary/**
@@ -1536,7 +1536,7 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
-    CITestsZaasModulith:
+    CITestsZaas:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
         container: ubuntu:latest
@@ -1570,7 +1570,7 @@ jobs:
                 if: always()
                 timeout-minutes: 7
                 run: >
-                    ./gradlew runStartUpCheck -Denvironment.config=-docker-modulith
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
                     -Ddiscoverableclient.instances=1 -DcentralGateway.instances=0
                     -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
@@ -1579,10 +1579,10 @@ jobs:
 
             -   name: Run ZAAS Tests
                 run: >
-                    ./gradlew :integration-tests:runZaasTest -Denvironment.config=-docker-modulith
+                    ./gradlew :integration-tests:runZaasTest -Denvironment.config=-docker
                     -Ddiscoverableclient.instances=1
                     --tests "org.zowe.apiml.integration.authentication.oauth2.OidcOauth2Test"
-                    --tests "org.zowe.apiml.integration.authentication.oauth2.ModulithOidcEndToEndTest"
+                    --tests "org.zowe.apiml.integration.authentication.oauth2.OidcEndToEndTest"
                     --tests "org.zowe.apiml.integration.authentication.services.ZaasClientIntegrationTest"
                     --tests "org.zowe.apiml.integration.authentication.schemes.GatewayAuthTest"
                     -Doidc.client.id=${{ secrets.OIDC_CLIENT_ID }} -Doidc.client.secret=${{ secrets.OIDC_CLIENT_SECRET }}
@@ -1600,7 +1600,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: CITestsZaasModulith-${{ env.JOB_ID }}
+                    name: CITestsZaas-${{ env.JOB_ID }}
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         integration-tests/build/test-results/runZaasTest/binary/**
@@ -1610,7 +1610,7 @@ jobs:
             -   uses: ./.github/actions/teardown
 
     PublishResults:
-        needs: [CITestsModulith, CITestsModulithHA]
+        needs: [CITests, CITestsHA]
         runs-on: ubuntu-latest
         timeout-minutes: 20
 
@@ -1625,15 +1625,15 @@ jobs:
 
             -   uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
                 with:
-                    name: ContainerCITestsModulith-${{ env.JOB_ID }}
-                    path: containercitestsmodulith
+                    name: ContainerCITests-${{ env.JOB_ID }}
+                    path: containercitests
             -   uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
                 with:
-                    name: ContainerCITestsModulithStandaloneInfinispan-${{ env.JOB_ID }}
-                    path: containercitestsmodulithstandaloneinfinispan
+                    name: ContainerCITestsStandaloneInfinispan-${{ env.JOB_ID }}
+                    path: containercitestsstandaloneinfinispan
             -   name: Code coverage and publish results
                 run: >
-                    ./gradlew --scan --info coverage sonar -Dresults="containercitestsmodulith/results,containercitestsmodulithstandaloneinfinispan/results"
+                    ./gradlew --scan --info coverage sonar -Dresults="containercitests/results,containercitestsstandaloneinfinispan/results"
                     -Psonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_TOKEN -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}

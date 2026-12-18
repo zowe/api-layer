@@ -7,7 +7,7 @@ The main perceived benefit is in the local development and in CICD pipeline bein
 
 It is a Spring Boot application. So you either add it as a run configuration and run it together with other services or the npm command to run API ML also runs the mock. 
 
-Command to run API ML (modulith): `npm run api-layer-modulith`.
+Command to run API ML: `npm run api-layer`.
 Review [IDE setup](../docs/ide-setup.md) to see how to set run configurations.
 
 ## zOSMF Mock

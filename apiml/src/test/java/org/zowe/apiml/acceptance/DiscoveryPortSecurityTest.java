@@ -29,20 +29,17 @@ import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.nullValue;
 
 /**
- * Modulith counterpart of the removed standalone discovery security tests ({@code HttpSecuredEndpointTest},
- * {@code HttpsSecuredEndpointsTest}, {@code SecurityConfigTest} and {@code EurekaEndpointTest}).
- * <p>
  * {@code EurekaAuthTest} and {@code EurekaEndpointsTests} cover the basic-auth mode on the discovery connector, the
  * client-certificate access to {@code /eureka/apps} and the rejection of peer replication. This test closes the
- * remaining cases on the internal discovery connector of the modulith:
+ * remaining cases on the internal discovery connector of API ML:
  * <ul>
  *     <li>the home page requires credentials and asks for basic authentication,</li>
  *     <li>{@code /eureka/apps} rejects requests without a trusted client certificate when SSL verification is enabled,</li>
- *     <li>an authorised Eureka response lists the locally registered modulith services and carries the security headers,</li>
+ *     <li>an authorised Eureka response lists the locally registered services and carries the security headers,</li>
  *     <li>a heartbeat for an unknown instance is answered with an empty {@code 404} as Eureka clients expect.</li>
  * </ul>
  * The standalone assertions about the discovery home page not sending HSTS and about the XML Eureka content type no
- * longer match the modulith: the discovery connector now answers JSON and the default security chain adds HSTS.
+ * longer match API ML: the discovery connector now answers JSON and the default security chain adds HSTS.
  */
 @AcceptanceTest
 class DiscoveryPortSecurityTest extends AcceptanceTestWithBasePath {

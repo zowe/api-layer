@@ -153,7 +153,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * This chain is only applicable for the Discovery Service connector in the API ML modulith
+     * Applies only to the Discovery Service connector.
      * Secures the /eureka/** API endpoints with an explicit exclusion for /eureka (homepage)
      *
      * @param http
@@ -167,7 +167,7 @@ public class WebSecurityConfig {
                 discoveryPortMatcher,
                 pathMatchers("/eureka/**"),
                 notInUnauthenticatedPaths,
-                exchange -> exchange.getRequest().getURI().getPath().startsWith("/eureka/") ? MatchResult.match() : MatchResult.notMatch() // Prevents matching /eureka (mapping for homepage in modulith)
+                exchange -> exchange.getRequest().getURI().getPath().startsWith("/eureka/") ? MatchResult.match() : MatchResult.notMatch() // Prevents matching /eureka (mapping for homepage in API ML)
             ))
             .authorizeExchange(authorizeExchangeSpec -> authorizeExchangeSpec.anyExchange().authenticated())
             .formLogin(ServerHttpSecurity.FormLoginSpec::disable);
@@ -266,7 +266,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * This chain is only applicable for the Discovery Service connector in the API ML modulith
+     * Applies only to the Discovery Service connector.
      *
      * @param http
      * @return
@@ -614,7 +614,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * Secures the API Catalog's apidoc and static-api refresh endpoints in the modulith.
+     * Secures the API Catalog's apidoc and static-api refresh endpoints in API ML.
      * These endpoints additionally support x509 client certificate authentication.
      * Unauthenticated requests receive a WWW-Authenticate: Basic header.
      */
@@ -648,7 +648,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * Secures the API Catalog's remaining protected endpoints in the modulith.
+     * Secures the API Catalog's remaining protected endpoints in API ML.
      * Supports authentication via JWT token, basic credentials, and OIDC token (when enabled).
      * The OIDC filter runs before TokenAuthFilter; on successful OIDC auth it strips the token
      * from the request so TokenAuthFilter does not reject the non-APIML JWT.

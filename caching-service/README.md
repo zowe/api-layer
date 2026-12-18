@@ -4,7 +4,7 @@ To support the High Availability of all components within Zowe, components eithe
 
 The Caching Service aims to provide an API which offers the possibility to store, retrieve and delete data associated with keys. The service is used only by internal Zowe applications and is not exposed to the internet. The Caching Service supports a hot-reload scenario in which a client service requests all available service data.
 
-In the single-service (modulith) deployment the Caching Service is part of the `apiml` process and uses Infinispan as its storage.
+The Caching Service runs inside the `apiml` process and uses Infinispan as its storage.
 
 ## Architecture
 
@@ -14,7 +14,7 @@ The API remains the same across the internal storage implementations. The only s
 
 ## How to use
 
-The Caching Service is dynamically registered in the API Mediation Layer (inside the modulith it is available as the internal `cachingservice` service). It appears in the API Catalog under the tile "Zowe Applications".
+The Caching Service is dynamically registered in the API Mediation Layer (it is available as the internal `cachingservice` service). It appears in the API Catalog under the tile "Zowe Applications".
 
 There are REST APIs available to create, delete, and update key-value pairs in the cache, as well as APIs to read a specific key-value pair or all key-value pairs in the cache.
 

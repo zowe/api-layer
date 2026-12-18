@@ -49,7 +49,7 @@ import javax.net.ssl.SSLException;
 @ControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 @RequiredArgsConstructor
-@ConditionalOnMissingBean(name = "modulithConfig")
+@ConditionalOnMissingBean(name = "apimlConfig")
 public class ZaasExceptionHandler {
 
     private final MessageService messageService;

@@ -6,7 +6,7 @@ inputs:
         description: >
             Comma (or whitespace) separated list of services to collect the dump from. Only the services the job
             actually starts should be listed, dumping a service which is not running just waits for a connection
-            that never comes. Known services are discoverable-client, mock-services and apiml (modulith), each
+            that never comes. Known services are discoverable-client, mock-services and apiml, each
             optionally with an instance suffix, such as apiml-2. Defaults to apiml.
         required: false
         default: "apiml"

@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * certificate and for other gateways registered through additional registration, whatever their address.
  */
 @AcceptanceTest
-@ActiveProfiles({"ApimlModulithAcceptanceTest", "test", AbstractXForwardedHeadersTest.PROXY_TEST_PROFILE})
+@ActiveProfiles({"ApimlAcceptanceTest", "test", AbstractXForwardedHeadersTest.PROXY_TEST_PROFILE})
 @TestPropertySource(properties = {
     "apiml.security.forwardHeader.trustedProxies=6\\.6\\.6\\.6",
     "test.proxyAddress=" + AbstractXForwardedHeadersTest.PROXY_ADDRESS

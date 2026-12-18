@@ -25,20 +25,14 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Modulith counterpart of the removed health tests of the standalone services ({@code GatewayHealthIndicatorTest},
- * {@code ProtectedHealthEndpointTest}, {@code ApiCatalogHealthIndicatorTest}, {@code CachingHealthIndicatorTest}).
- * <p>
- * The modulith exposes one aggregate {@code /application/health} on both connectors. This test checks which
+ * API ML exposes one aggregate {@code /application/health} on both connectors. This test checks which
  * contributors are wired into it:
  * <ul>
  *     <li>{@code gateway} - discovery, local ZAAS and API Catalog shown as details, with the instance counts,</li>
  *     <li>{@code zaas} - the authentication provider state,</li>
  *     <li>{@code infinispan} - the embedded caching storage,</li>
- *     <li>{@code discoveryComposite} - the Eureka registry with the locally registered modulith services.</li>
+ *     <li>{@code discoveryComposite} - the Eureka registry with the locally registered services.</li>
  * </ul>
- * The standalone {@code ApiCatalogHealthIndicator} and {@code CachingHealthIndicator} classes no longer exist and the
- * standalone discovery health report ({@code DiscoveryServiceHealthIndicator}) is not published by the modulith:
- * it looked for a ZAAS instance in the registry, which the modulith does not register because ZAAS is local.
  * The DOWN propagation is covered by {@link AggregateHealthDownPropagationTest}.
  */
 @AcceptanceTest
@@ -65,7 +59,7 @@ class AggregateHealthTest extends AcceptanceTestWithBasePath {
         assertTrue(components.keySet().containsAll(
             List.of("gateway", "zaas", "infinispan", "discoveryComposite")));
         assertFalse(components.containsKey("discoveryService"),
-            "The standalone discovery health report must not be published by the modulith");
+            "The standalone discovery health report must not be published by API ML");
         components.forEach((name, body) -> assertEquals("UP", ((Map<?, ?>) body).get("status"),
             "Unexpected status of the health component " + name));
 

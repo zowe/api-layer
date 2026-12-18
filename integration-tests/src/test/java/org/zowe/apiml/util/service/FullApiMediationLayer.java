@@ -68,9 +68,6 @@ public class FullApiMediationLayer {
         nodeJsBuilder = builder1.inheritIO();
     }
 
-    /**
-     * Modulith
-     */
     public void prepareApiml() {
         apimlService = new RunningService("apiml", "apiml/build/libs", null, null);
     }
@@ -94,10 +91,10 @@ public class FullApiMediationLayer {
 
     public void start() {
         try {
-            var apimlModulithEnv = new HashMap<>(env);
-            apimlModulithEnv.put("ZWE_configs_port", "10010");
-            apimlModulithEnv.put("ZWE_configs_internal_discovery_port", "10011");
-            apimlService.startWithScript("apiml-package/src/main/resources/bin", apimlModulithEnv);
+            var apimlEnv = new HashMap<>(env);
+            apimlEnv.put("ZWE_configs_port", "10010");
+            apimlEnv.put("ZWE_configs_internal_discovery_port", "10011");
+            apimlService.startWithScript("apiml-package/src/main/resources/bin", apimlEnv);
             System.setProperty("centralGateway.instances", "0");
 
             nodeJsSampleApp = nodeJsBuilder.start();

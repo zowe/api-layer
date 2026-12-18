@@ -448,7 +448,7 @@ public class AuthenticationService {
 
     /**
      * This method get all invalidated JWT token in the cache and distributes them to the instance (of the gateway,
-     * which serves the ZAAS endpoints in the modulith) with the name in argument toInstanceId. If the instance
+     * which serves the ZAAS endpoints in API ML) with the name in argument toInstanceId. If the instance
      * cannot be found it returns false. A notification can throw a runtime exception. In all other cases all
      * invalidated tokens are distributed and the method returns true.
      *

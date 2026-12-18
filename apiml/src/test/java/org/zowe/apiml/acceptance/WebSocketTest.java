@@ -55,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  * End-to-end WebSocket routing through the Gateway. The Gateway accepts the client's {@code wss} connection, opens
  * its own WebSocket session against the routed service and relays messages in both directions.
  * <p>
- * Modulith counterpart of {@code org.zowe.apiml.gateway.acceptance.WebSocketTest}, split into the two states of
+ * Verifies WebSocket connections with both settings of
  * {@code apiml.security.ssl.nonStrictVerifySslCertificatesOfServices}:
  * <ul>
  *     <li>{@link OnNonStrictHostname} - the service presents a certificate issued for another hostname and the
@@ -64,7 +64,7 @@ import static org.junit.jupiter.api.Assertions.fail;
  *     rejected and the client sees the failed session. Plain text, fragmented text and a framed binary message over
  *     the Tyrus endpoint (which answers with 8 KB chunks) are relayed.</li>
  * </ul>
- * The {@code WebSocketTest} profile configuration class of the standalone Gateway test is not ported; the modulith
+ * The {@code WebSocketTest} profile configuration class of the standalone Gateway test is not ported; API ML
  * context is already separate per {@link TestPropertySource}.
  */
 @NestedTestConfiguration(EnclosingConfiguration.OVERRIDE)

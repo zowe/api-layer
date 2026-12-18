@@ -54,7 +54,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * OIDC access token authentication of a service using the {@code zoweJwt} scheme in the modulith.
+ * OIDC access token authentication of a service using the {@code zoweJwt} scheme in API ML.
  * <p>
  * The OIDC token is validated against the configured user info endpoint (the {@code apiml.security.oidc.userInfo.uri}
  * endpoint validation) and the OIDC identity is mapped to a mainframe user id. A mapped user gets a Zowe JWT for the

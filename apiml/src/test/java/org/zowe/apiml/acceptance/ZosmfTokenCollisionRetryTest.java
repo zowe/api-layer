@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
  * token flagged as already invalidated.
  * <p>
  * Test will fail if {@code @EnableRetry} is not in Spring context, for example, if it's removed from
- * {@code ModulithConfig}.
+ * {@code ApimlConfig}.
  */
 @TestPropertySource(properties = "apiml.security.auth.zosmf.jwtAutoconfiguration=jwt")
 class ZosmfTokenCollisionRetryTest extends AcceptanceTestWithMockServices {

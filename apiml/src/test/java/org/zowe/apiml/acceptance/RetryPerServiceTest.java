@@ -22,8 +22,6 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Modulith counterpart of {@code org.zowe.apiml.gateway.acceptance.RetryPerServiceTest}.
- * <p>
  * Verifies the Gateway's Retry filter on a routed request:
  * <ul>
  *     <li>a GET answered with 503 is retried (the default retry predicate covers GET and SERVICE_UNAVAILABLE only),</li>
@@ -32,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *     case-insensitively on both the property value and the registered service ID.</li>
  * </ul>
  * The two ZAAS cases of the standalone Gateway test are not ported: they swapped the ZAAS discovery instances for
- * unreachable ones, and in the modulith ZAAS is not a registered service that could fail over.
+ * unreachable ones, and in API ML ZAAS is not a registered service that could fail over.
  */
 @AcceptanceTest
 @TestPropertySource(properties = {

@@ -38,10 +38,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
- * Covers authentication and authorization of the API Catalog REST API in the modulith: the protected
+ * Covers authentication and authorization of the API Catalog REST API in API ML: the protected
  * endpoint groups, the client certificate requirement of the api doc endpoints and the public endpoints.
  * Replaces the deleted catalog ApiCatalogProtectedEndpointTest (health indicator no longer exists; the
- * modulith health endpoint is covered by ActuatorConfigTest) and the certificate half of SecurityConfigTest.
+ * aggregate health endpoint is covered by ActuatorConfigTest) and the certificate half of SecurityConfigTest.
  */
 @AcceptanceTest
 class ApiCatalogSecurityAcceptanceTest extends AcceptanceTestWithMockServices {
