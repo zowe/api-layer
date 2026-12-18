@@ -78,6 +78,13 @@ public class McpAuditLog {
      */
     public static final String REASON_PINNING_PREFIX = "pinning:";
 
+    /**
+     * Start of the reason of a call denied by the embedded policy engine: {@code policy:<id>} for
+     * the rule that denied the call, {@code policy:default} when the default effect of the
+     * policy decided.
+     */
+    public static final String REASON_POLICY_PREFIX = "policy:";
+
     private static final Logger AUDIT = LoggerFactory.getLogger(LOGGER_NAME);
 
     private final McpAuditProperties properties;
@@ -93,6 +100,15 @@ public class McpAuditLog {
      */
     public static String pinningReason(McpToolPinning.PinStatus status) {
         return REASON_PINNING_PREFIX + ((status == null) ? McpWorkloadLimiter.MISSING_ID : status.label());
+    }
+
+    /**
+     * @param decision decision of the embedded policy engine denying the call
+     * @return reason of a call denied by the policy: {@code policy:<id>}, or {@code policy:default}
+     *     when the default effect of the policy decided
+     */
+    public static String policyReason(McpPolicyDecision decision) {
+        return REASON_POLICY_PREFIX + McpPolicyEnforcement.ruleLabel(decision);
     }
 
     /**
@@ -126,7 +142,8 @@ public class McpAuditLog {
      * @param agentId        agent ID of the request, may be {@code null}
      * @param decision       {@value #DECISION_ALLOWED} or {@value #DECISION_DENIED}
      * @param reason         reason of the decision ({@value #REASON_NONE}, {@value #REASON_SAF}, a
-     *                       {@value #REASON_LIMIT_PREFIX} or {@value #REASON_PINNING_PREFIX} reason)
+     *                       {@value #REASON_LIMIT_PREFIX}, {@value #REASON_PINNING_PREFIX} or
+     *                       {@value #REASON_POLICY_PREFIX} reason)
      * @param arguments      {@code params.arguments} of the request, {@code null} when absent
      */
     public void record(
