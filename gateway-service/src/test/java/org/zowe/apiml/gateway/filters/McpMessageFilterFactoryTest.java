@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageProperties;
+import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -120,6 +122,46 @@ class McpMessageFilterFactoryTest {
             assertEquals(new McpMessage(McpMessage.Kind.REQUEST, "tools/call", "1", "weather", "session-1", "2025-11-25"),
                 message);
             assertNull(exchange.getResponse().getStatusCode());
+        }
+
+        @Test
+        void givenToolsCallRequest_whenFilterRuns_thenArgumentsAreRecordedOnExchange() {
+            String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
+                + "\"params\":{\"name\":\"weather\",\"arguments\":{\"city\":\"Zürich\",\"token\":\"secret\"}}}";
+            MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post(PATH).contentType(MediaType.APPLICATION_JSON).body(body));
+            ArgumentCaptor<ServerWebExchange> captor = ArgumentCaptor.forClass(ServerWebExchange.class);
+
+            filter(1048576).filter(exchange, chainCapturing(captor)).block();
+
+            JsonNode arguments = McpToolCallArguments.recorded(captor.getValue());
+            assertEquals("Zürich", arguments.get("city").asText());
+            assertEquals("secret", arguments.get("token").asText());
+        }
+
+        @Test
+        void givenToolsCallRequestWithoutArguments_whenFilterRuns_thenNoArgumentsAreRecorded() {
+            String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"weather\"}}";
+            MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post(PATH).contentType(MediaType.APPLICATION_JSON).body(body));
+            ArgumentCaptor<ServerWebExchange> captor = ArgumentCaptor.forClass(ServerWebExchange.class);
+
+            filter(1048576).filter(exchange, chainCapturing(captor)).block();
+
+            assertNull(McpToolCallArguments.recorded(captor.getValue()));
+        }
+
+        @Test
+        void givenToolsListRequest_whenFilterRuns_thenNoArgumentsAreRecorded() {
+            String body = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\","
+                + "\"params\":{\"arguments\":{\"city\":\"Zürich\"}}}";
+            MockServerWebExchange exchange = MockServerWebExchange.from(
+                MockServerHttpRequest.post(PATH).contentType(MediaType.APPLICATION_JSON).body(body));
+            ArgumentCaptor<ServerWebExchange> captor = ArgumentCaptor.forClass(ServerWebExchange.class);
+
+            filter(1048576).filter(exchange, chainCapturing(captor)).block();
+
+            assertNull(McpToolCallArguments.recorded(captor.getValue()));
         }
 
         @Test

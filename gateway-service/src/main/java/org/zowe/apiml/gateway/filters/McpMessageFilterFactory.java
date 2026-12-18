@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
@@ -30,6 +31,7 @@ import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpMessageProperties;
 import org.zowe.apiml.gateway.mcp.McpOtelAttributes;
+import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -54,10 +56,12 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
 
     private final McpMessageProperties properties;
     private final McpMessageParser parser;
+    private final ObjectMapper objectMapper;
 
     public McpMessageFilterFactory(McpMessageProperties properties, ObjectMapper objectMapper) {
         super(Config.class);
         this.properties = properties;
+        this.objectMapper = objectMapper;
         this.parser = new McpMessageParser(objectMapper);
     }
 
@@ -95,8 +99,22 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
         );
         exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
         McpOtelAttributes.recordOn(exchange, message);
+        if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
+            recordArguments(exchange, bytes);
+        }
         log.debug("MCP message parsed: kind={}, method={}", message.kind(), message.method());
         return chain.filter(withBody(exchange, bytes));
+    }
+
+    /**
+     * Keeps the {@code params.arguments} of a {@code tools/call} request on the exchange for the
+     * components that decide about the call (see {@link McpToolCallArguments}).
+     */
+    private void recordArguments(ServerWebExchange exchange, byte[] bytes) {
+        JsonNode arguments = McpToolCallArguments.extract(objectMapper, bytes);
+        if (arguments != null) {
+            exchange.getAttributes().put(McpToolCallArguments.EXCHANGE_ATTRIBUTE, arguments);
+        }
     }
 
     private Mono<Void> rejectInvalid(ServerWebExchange exchange, McpMessageParser.Error error) {
