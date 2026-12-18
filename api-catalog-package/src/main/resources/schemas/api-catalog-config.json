@@ -87,6 +87,51 @@
                                     "description": "Custom link that would be displayed in the top right side of the header"
                                 }
                             }
+                        },
+                        "mcp": {
+                            "type": "object",
+                            "description": "MCP tool discovery performed by the API Catalog",
+                            "properties": {
+                                "discovery": {
+                                    "type": "object",
+                                    "description": "API Catalog runs MCP tools/list with a technical user and caches the tools per service",
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "description": "When true, the API Catalog discovers MCP tools itself with a technical user. When false, it proxies the Gateway MCP tools endpoint.",
+                                            "default": false
+                                        },
+                                        "refreshInterval": {
+                                            "type": "string",
+                                            "description": "Interval after which the cached tool list of a service is refreshed on demand (Spring duration, for example 10m).",
+                                            "default": "10m"
+                                        },
+                                        "certificate": {
+                                            "type": "object",
+                                            "description": "Client certificate the API Catalog uses to log in as the technical user. The keystore settings default to the API Catalog's own keystore settings.",
+                                            "properties": {
+                                                "keystore": {
+                                                    "type": "string",
+                                                    "description": "Path or safkeyring URL of the keystore with the technical user's certificate. Defaults to the API Catalog's keystore."
+                                                },
+                                                "keystoreType": {
+                                                    "type": "string",
+                                                    "description": "Type of the keystore with the technical user's certificate.",
+                                                    "default": "PKCS12"
+                                                },
+                                                "keystorePassword": {
+                                                    "type": "string",
+                                                    "description": "Password of the keystore with the technical user's certificate. Defaults to the API Catalog's keystore password."
+                                                },
+                                                "keyAlias": {
+                                                    "type": "string",
+                                                    "description": "Alias of the technical user's certificate in the keystore. Required when discovery is enabled."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 },

@@ -7,6 +7,11 @@
     margin-bottom: 16px;
 }
 
+.mcpPanel .mcp-source {
+    display: block;
+    margin-bottom: 8px;
+}
+
 .mcpPanel .mcp-endpoints label {
     margin-right: 5px;
     display: inline-block;
