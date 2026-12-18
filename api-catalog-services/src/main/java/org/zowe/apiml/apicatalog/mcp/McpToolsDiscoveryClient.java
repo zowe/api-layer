@@ -116,9 +116,9 @@ public class McpToolsDiscoveryClient {
         try {
             int requestId = 1;
             HttpResponse initialize = execute(HttpMethod.POST, url, null, initializeBody(requestId));
+            sessionId = sessionId(initialize);
             requireSuccess(initialize, METHOD_INITIALIZE);
             decodeResult(initialize, requestId, METHOD_INITIALIZE);
-            sessionId = sessionId(initialize);
 
             HttpResponse initialized = execute(HttpMethod.POST, url, sessionId, initializedBody());
             requireSuccess(initialized, METHOD_INITIALIZED);
