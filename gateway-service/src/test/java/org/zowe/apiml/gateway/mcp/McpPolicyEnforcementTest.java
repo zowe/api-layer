@@ -83,6 +83,20 @@ class McpPolicyEnforcementTest {
         defaultEffect: deny
         """;
 
+    private static final String POLICY_WHEN_ABSENT = """
+        version: 1
+        defaultEffect: allow
+        rules:
+          - id: deny-admin-absent
+            effect: deny
+            match:
+              service: mcpservice
+              tool: admin
+            when:
+              - pointer: /admin
+                absent: true
+        """;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final YamlMessageService messageService = new YamlMessageService("/gateway-log-messages.yml");
     private final List<Path> files = new ArrayList<>();
@@ -257,6 +271,28 @@ class McpPolicyEnforcementTest {
         McpPolicyEnforcement policy = enforcement(true, POLICY, audit(false));
 
         assertFalse(policy.isHidden(SERVICE_ID, "admin", USER_ID, AGENT_ID));
+    }
+
+    @Test
+    void givenAbsentConditionDenyRule_whenToolVisibilityAndCallsAreDecided_thenTheToolStaysListedAndOnlyCallsWithoutThePointerAreDenied() {
+        McpPolicyEnforcement policy = enforcement(true, POLICY_WHEN_ABSENT, audit(false));
+
+        assertFalse(policy.isHidden(SERVICE_ID, "admin", USER_ID, AGENT_ID),
+            "the when condition matches the no-arguments evaluation, but a conditional deny keeps the tool listed");
+
+        MockServerWebExchange withoutPointer = exchange();
+        McpPolicyDecision denied = policy.decideCall(withoutPointer, SERVICE_ID,
+            McpMessageParser.METHOD_TOOLS_CALL, "admin", USER_ID, AGENT_ID, json("{}"));
+        assertTrue(denied.isDeny());
+        assertEquals("deny-admin-absent", denied.ruleId());
+        assertEquals("denied by policy rule deny-admin-absent", McpPolicyEnforcement.denialMessage(denied));
+        assertEquals("deny-admin-absent", attribute(withoutPointer, OtelRequestContext.OTEL_ATTRIBUTE_MCP_POLICY_RULE));
+
+        MockServerWebExchange withPointer = exchange();
+        McpPolicyDecision allowed = policy.decideCall(withPointer, SERVICE_ID,
+            McpMessageParser.METHOD_TOOLS_CALL, "admin", USER_ID, AGENT_ID, json("{\"admin\":\"ops\"}"));
+        assertFalse(allowed.isDeny());
+        assertEquals("default", attribute(withPointer, OtelRequestContext.OTEL_ATTRIBUTE_MCP_POLICY_RULE));
     }
 
     @Test

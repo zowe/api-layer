@@ -234,6 +234,34 @@ class McpPolicyListFilteringTest {
     }
 
     @Test
+    void givenAbsentConditionDenyRule_whenToolsList_thenTheConditionallyDeniedToolStaysListed() {
+        String policy = """
+            version: 1
+            defaultEffect: allow
+            rules:
+              - id: deny-admin-absent
+                effect: deny
+                match:
+                  service: mcpservice
+                  tool: admin
+                when:
+                  - pointer: /admin
+                    absent: true
+            """;
+        MockServerWebExchange exchange = exchange(list(McpMessageParser.METHOD_TOOLS_LIST));
+
+        filter(true, policy, false)
+            .filter(exchange, writeResponse(HttpStatus.OK, MediaType.APPLICATION_JSON, TOOLS_BODY)).block();
+
+        JsonNode tools = readTree(responseBody(exchange)).at("/result/tools");
+        assertEquals(2, tools.size(), tools.toString());
+        assertEquals("weather", tools.at("/0/name").asText());
+        assertEquals("admin", tools.at("/1/name").asText(),
+            "a rule with a when condition matches the no-arguments evaluation, but the tool stays listed");
+        verifyNoInteractions(saf);
+    }
+
+    @Test
     void givenOnlyAllowingRules_whenToolsList_thenTheResponseBodyIsUnchanged() {
         String policy = """
             version: 1

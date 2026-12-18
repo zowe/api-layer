@@ -119,6 +119,20 @@ class McpPolicyFilterFactoryTest {
               method: ping
         """;
 
+    private static final String POLICY_WHEN_ABSENT = """
+        version: 1
+        defaultEffect: allow
+        rules:
+          - id: deny-admin-absent
+            effect: deny
+            match:
+              method: tools/call
+              tool: admin
+            when:
+              - pointer: /admin
+                absent: true
+        """;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final YamlMessageService messageService = new YamlMessageService("/gateway-log-messages.yml");
     private final List<Path> files = new ArrayList<>();
@@ -359,6 +373,38 @@ class McpPolicyFilterFactoryTest {
         filter(true, POLICY, false).filter(exchange, chain(forwarded)).block();
 
         assertTrue(forwarded.get() != null, "the call must be forwarded");
+        assertEquals(RESPONSE, exchange.getResponse().getBodyAsString().block());
+        assertEquals(McpAuthorizationDenials.DECISION_ALLOWED, attribute(exchange, POLICY_DECISION_ATTRIBUTE));
+        assertTrue(logs.list.isEmpty(), logs.list.toString());
+    }
+
+    @Test
+    void givenAbsentConditionDenyRule_whenToolCallWithoutThePointer_thenDenied403WithTheMessage() {
+        MockServerWebExchange exchange = exchange(toolsCall("7", "admin"));
+        arguments(exchange, "{\"other\":true}");
+        AtomicReference<MockServerWebExchange> forwarded = new AtomicReference<>();
+
+        filter(true, POLICY_WHEN_ABSENT, false).filter(exchange, chain(forwarded)).block();
+
+        assertNull(forwarded.get(), "the denied call must never be forwarded");
+        assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
+        JsonNode body = json(exchange);
+        assertEquals(McpJsonRpc.ACCESS_DENIED_CODE, body.at("/error/code").asInt(), body.toString());
+        assertEquals("denied by policy rule deny-admin-absent", body.at("/error/message").asText());
+        assertEquals(7, body.get(McpJsonRpc.FIELD_ID).asInt());
+        assertEquals("deny-admin-absent", attribute(exchange, POLICY_RULE_ATTRIBUTE));
+        assertEquals(1, lines(Level.INFO).size(), logs.list.toString());
+    }
+
+    @Test
+    void givenAbsentConditionDenyRule_whenToolCallCarriesThePointer_thenForwarded() {
+        MockServerWebExchange exchange = exchange(toolsCall("7", "admin"));
+        arguments(exchange, "{\"admin\":\"ops\"}");
+        AtomicReference<MockServerWebExchange> forwarded = new AtomicReference<>();
+
+        filter(true, POLICY_WHEN_ABSENT, false).filter(exchange, chain(forwarded)).block();
+
+        assertTrue(forwarded.get() != null, "the call carrying the pointer must be forwarded");
         assertEquals(RESPONSE, exchange.getResponse().getBodyAsString().block());
         assertEquals(McpAuthorizationDenials.DECISION_ALLOWED, attribute(exchange, POLICY_DECISION_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
