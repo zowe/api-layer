@@ -38,11 +38,14 @@ describe('>>> Service version compare Test', () => {
             'exist'
         );
 
-        const expectedServicesCount = 18;
+        // 19 = all catalog services in the E2E stack, including the static mcpmock
+        // service (MCP mock server for the MCP integration tests) registered in
+        // config/docker/api-defs/mock-services.yml
+        const expectedServicesCount = 19;
 
         cy.get('div.MuiTabs-flexContainer.MuiTabs-flexContainerVertical') // Select the parent div
             .find('a.MuiTab-root') // Find all the anchor elements within the div
-            .should('have.length', expectedServicesCount); // Check if there are 16 anchor elements within the div
+            .should('have.length', expectedServicesCount); // Check the anchor elements count within the div
         cy.contains('Compare API Versions').should('exist');
     });
 
