@@ -241,6 +241,13 @@ messages:
       reason: "The pins endpoint rewrites 'apiml.mcp.pinning.file' atomically (a temporary file in the same directory and a rename). The directory of the file is not writable by the Gateway, or the file could not be read at startup and is never overwritten."
       action: "Verify that the directory of 'apiml.mcp.pinning.file' exists and is writable by the Gateway and that the file was valid at startup; then change the pin again, or edit the pin file and restart the Gateway."
 
+    - key: org.zowe.apiml.gateway.mcp.policyInvalid
+      number: ZWEAG748
+      type: ERROR
+      text: "The MCP policy file '%s' cannot be used: %s."
+      reason: "When 'apiml.mcp.policy.enabled' is true, the Gateway reads the policy file 'apiml.mcp.policy.file' at startup: a YAML document with 'version: 1', an optional 'defaultEffect' of 'allow' or 'deny' and a list of rules, each with a unique 'id', an 'effect' of 'allow' or 'deny', optional 'match' globs for service, tool, method, user and agent and optional 'when' conditions on a JSON Pointer with one of equals, glob, prefix or absent."
+      action: "Fix or remove 'apiml.mcp.policy.file' and restart the Gateway. Until then every MCP request evaluated by the policy engine is denied."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired
