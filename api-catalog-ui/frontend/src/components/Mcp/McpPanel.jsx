@@ -11,10 +11,46 @@ import { useEffect, useState } from 'react';
 import { Button, Typography } from '@material-ui/core';
 import './McpPanel.css';
 
-const TOOLS_ENDPOINT = '/gateway/api/v1/mcp/services';
+const TOOLS_ENDPOINT = '/apicatalog/api/v1/mcp/services';
 const PRM_PATH_PREFIX = '/.well-known/oauth-protected-resource';
 const NOT_ANNOUNCED = 'not announced';
-const EMPTY_TEXT = 'No tools seen yet: the list fills when an MCP client lists tools through the Gateway';
+const SOURCE_CATALOG_DISCOVERY = 'catalog-discovery';
+const SOURCE_GATEWAY_REGISTRY = 'gateway-registry';
+const SOURCE_UNAVAILABLE = 'unavailable';
+const GATEWAY_SOURCE_TEXT = 'Seen by the Gateway';
+const CATALOG_SOURCE_TEXT = 'Discovered by the API Catalog';
+const EMPTY_TEXT_GATEWAY = 'No tools seen yet: the list fills when an MCP client lists tools through the Gateway';
+const EMPTY_TEXT_CATALOG = 'No tools discovered yet: the API Catalog technical user sees no tools on this service';
+const EMPTY_TEXT_UNAVAILABLE = 'No tools available: the service does not announce an MCP endpoint path';
+
+const EMPTY_TEXTS = {
+    [SOURCE_CATALOG_DISCOVERY]: EMPTY_TEXT_CATALOG,
+    [SOURCE_GATEWAY_REGISTRY]: EMPTY_TEXT_GATEWAY,
+    [SOURCE_UNAVAILABLE]: EMPTY_TEXT_UNAVAILABLE,
+};
+
+function normaliseSource(source) {
+    if (source === SOURCE_CATALOG_DISCOVERY || source === SOURCE_UNAVAILABLE) {
+        return source;
+    }
+    return SOURCE_GATEWAY_REGISTRY;
+}
+
+export function buildSourceText(source, discoveredAs, lastRefresh) {
+    if (!source) {
+        return null;
+    }
+    if (source === SOURCE_CATALOG_DISCOVERY) {
+        if (discoveredAs && lastRefresh) {
+            return `Discovered as ${discoveredAs} at ${lastRefresh}`;
+        }
+        return CATALOG_SOURCE_TEXT;
+    }
+    if (source === SOURCE_UNAVAILABLE) {
+        return null;
+    }
+    return GATEWAY_SOURCE_TEXT;
+}
 
 function gatewayBaseUrl() {
     return (import.meta.env.VITE_GATEWAY_URL || '').replace(/\/+$/, '');
@@ -44,7 +80,12 @@ export function buildPrmUrl(path) {
 export default function McpPanel({ service }) {
     const [status, setStatus] = useState('loading');
     const [tools, setTools] = useState([]);
+    const [source, setSource] = useState(null);
+    const [discoveredAs, setDiscoveredAs] = useState(null);
+    const [lastRefresh, setLastRefresh] = useState(null);
+    const [discoveryError, setDiscoveryError] = useState(null);
     const [errorStatus, setErrorStatus] = useState(null);
+    const [errorReason, setErrorReason] = useState(null);
     const [expandedTools, setExpandedTools] = useState({});
 
     const serviceId = service?.serviceId;
@@ -54,7 +95,12 @@ export default function McpPanel({ service }) {
         let active = true;
         setStatus('loading');
         setTools([]);
+        setSource(null);
+        setDiscoveredAs(null);
+        setLastRefresh(null);
+        setDiscoveryError(null);
         setErrorStatus(null);
+        setErrorReason(null);
 
         const url = `${gatewayBaseUrl()}${TOOLS_ENDPOINT}/${encodeURIComponent(serviceId)}/tools`;
         fetch(url, {
@@ -68,6 +114,7 @@ export default function McpPanel({ service }) {
                 if (!response.ok) {
                     if (active) {
                         setErrorStatus(response.status);
+                        setErrorReason(response.statusText || null);
                         setStatus('error');
                     }
                     return null;
@@ -79,12 +126,17 @@ export default function McpPanel({ service }) {
                     return;
                 }
                 const resultTools = Array.isArray(data?.tools) ? data.tools : [];
+                setSource(normaliseSource(data?.source));
+                setDiscoveredAs(data?.discoveredAs ?? null);
+                setLastRefresh(data?.lastRefresh ?? null);
+                setDiscoveryError(data?.error ?? null);
                 setTools(resultTools);
                 setStatus(resultTools.length === 0 ? 'empty' : 'ready');
             })
             .catch(() => {
                 if (active) {
                     setErrorStatus(null);
+                    setErrorReason(null);
                     setStatus('error');
                 }
             });
@@ -100,6 +152,8 @@ export default function McpPanel({ service }) {
 
     const endpointUrl = buildMcpEndpointUrl(mcpPath);
     const prmUrl = buildPrmUrl(mcpPath);
+    const sourceText = buildSourceText(source, discoveredAs, lastRefresh);
+    const emptyText = EMPTY_TEXTS[source] ?? EMPTY_TEXT_GATEWAY;
 
     return (
         <div className="mcpPanel" data-testid="mcp-panel">
@@ -117,6 +171,16 @@ export default function McpPanel({ service }) {
                     </span>
                 </Typography>
             </div>
+            {sourceText && (
+                <Typography variant="caption" className="mcp-source" data-testid="mcp-source">
+                    {sourceText}
+                </Typography>
+            )}
+            {discoveryError && (
+                <Typography variant="subtitle2" className="mcp-error" data-testid="mcp-discovery-error">
+                    Discovery failed: {discoveryError}
+                </Typography>
+            )}
             {status === 'loading' && (
                 <Typography variant="subtitle2" data-testid="mcp-loading">
                     Loading MCP tools...
@@ -124,12 +188,14 @@ export default function McpPanel({ service }) {
             )}
             {status === 'empty' && (
                 <Typography variant="subtitle2" data-testid="mcp-empty">
-                    {EMPTY_TEXT}
+                    {emptyText}
                 </Typography>
             )}
             {status === 'error' && (
                 <Typography variant="subtitle2" className="mcp-error" data-testid="mcp-error">
-                    {errorStatus ? `Failed to load MCP tools (HTTP ${errorStatus})` : 'Failed to load MCP tools'}
+                    {errorStatus
+                        ? `Failed to load MCP tools (HTTP ${errorStatus}${errorReason ? ` ${errorReason}` : ''})`
+                        : 'Failed to load MCP tools'}
                 </Typography>
             )}
             {status === 'ready' && (
