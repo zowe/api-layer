@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.gateway.mcp;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -18,14 +19,18 @@ import org.springframework.stereotype.Component;
 import org.zowe.apiml.message.core.MessageService;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 /**
@@ -46,6 +51,11 @@ import java.util.regex.Pattern;
  * the Gateway never saw the tool in a {@code tools/list} response (a call of such a tool fails
  * closed). Every changed or unpinned evaluation logs one warning per service, tool and new hash;
  * no tool argument, result or credential is ever logged.
+ * <p>
+ * The pins admin endpoint (decision H2 of #5108) lists the tools and pins of this instance
+ * ({@link #list()}), pins a reviewed definition hash ({@link #approve(String, String, String)})
+ * and removes a pin ({@link #remove(String, String)}); both changes rewrite the pin file
+ * atomically when one is configured.
  */
 @Slf4j
 @Component
@@ -62,6 +72,11 @@ public class McpToolPinning {
     public static final String PIN_MISMATCH_KEY = "org.zowe.apiml.gateway.mcp.pinMismatch";
 
     /**
+     * Message key of the error logged when the pin file cannot be written.
+     */
+    public static final String PIN_FILE_WRITE_FAILED_KEY = "org.zowe.apiml.gateway.mcp.pinFileWriteFailed";
+
+    /**
      * Pin status reported for a tool when the pinning is off ({@value McpPinningProperties#MODE_OFF}).
      */
     public static final String STATUS_OFF = "off";
@@ -70,12 +85,15 @@ public class McpToolPinning {
 
     private final McpPinningProperties properties;
     private final McpToolRegistry registry;
+    private final ObjectMapper objectMapper;
     private final MessageService messageService;
 
     /**
-     * Pins read from the pin file: lower-case service id to tool name to lower-case SHA-256 hex.
+     * Pins set explicitly: read from the pin file and changed by the pins admin endpoint
+     * (decision H2 of #5108); lower-case service id to tool name to lower-case SHA-256 hex. This
+     * is the content the pin file is rewritten with.
      */
-    private final Map<String, Map<String, String>> filePins;
+    private final Map<String, Map<String, String>> pins;
 
     /**
      * {@code true} when the pin file is absent or was read and validated.
@@ -100,6 +118,7 @@ public class McpToolPinning {
     ) {
         this.properties = properties;
         this.registry = registry;
+        this.objectMapper = objectMapper;
         this.messageService = messageService;
 
         Map<String, Map<String, String>> loaded = new HashMap<>();
@@ -115,7 +134,7 @@ public class McpToolPinning {
                     auditText(reasonOf(e))).mapToLogMessage());
             }
         }
-        this.filePins = loaded;
+        this.pins = new HashMap<>(loaded);
         this.pinsUsable = usable;
     }
 
@@ -161,6 +180,14 @@ public class McpToolPinning {
      */
     public boolean isEnforce() {
         return properties.isEnforce();
+    }
+
+    /**
+     * @return mode of the pinning: {@value McpPinningProperties#MODE_OFF},
+     *     {@value McpPinningProperties#MODE_WARN} or {@value McpPinningProperties#MODE_ENFORCE}
+     */
+    public String mode() {
+        return properties.getMode();
     }
 
     /**
@@ -251,10 +278,202 @@ public class McpToolPinning {
         return properties.isActive() ? statusOf(serviceId, tool).label() : STATUS_OFF;
     }
 
+    /**
+     * Lists every tool and pin known to this Gateway instance (decision H2 of #5108). The list has
+     * one entry for every tool of the registry, for every pin of the pin file and for every pin
+     * recorded on first sight, ordered by service ID and tool name. Listing never records a pin
+     * on first sight: a tool without a pin is reported as {@link PinStatus#UNPINNED}. A pin of a
+     * tool the Gateway never saw in a {@code tools/list} response cannot be verified against a
+     * current definition and is reported as {@link PinStatus#CHANGED} with a {@code null} current
+     * hash. With the pinning off the list is empty.
+     *
+     * @return snapshot of the tools and pins of this instance
+     */
+    public synchronized List<Pin> list() {
+        if (!properties.isActive()) {
+            return List.of();
+        }
+        Map<String, Pin> entries = new TreeMap<>();
+        for (Map<String, Map<String, String>> source : List.of(pins, firstSightPins)) {
+            for (Map.Entry<String, Map<String, String>> service : source.entrySet()) {
+                for (String tool : service.getValue().keySet()) {
+                    addEntry(entries, service.getKey(), tool);
+                }
+            }
+        }
+        for (Map.Entry<String, Map<String, McpTool>> service : registry.getServices().entrySet()) {
+            for (String tool : service.getValue().keySet()) {
+                addEntry(entries, service.getKey(), tool);
+            }
+        }
+        return List.copyOf(entries.values());
+    }
+
+    private void addEntry(Map<String, Pin> entries, String service, String tool) {
+        entries.putIfAbsent(service + '\n' + tool, pinOf(service, tool));
+    }
+
+    private Pin pinOf(String service, String tool) {
+        McpTool current = registry.getTools(service).get(tool);
+        String currentHash = (current == null) ? null : current.definitionHash();
+        String pin = pinnedHash(service, tool);
+        PinStatus status;
+        if (pin == null) {
+            status = PinStatus.UNPINNED;
+        } else {
+            status = pin.equalsIgnoreCase(currentHash) ? PinStatus.PINNED : PinStatus.CHANGED;
+        }
+        return new Pin(service, tool, pin, currentHash, status.label());
+    }
+
+    /**
+     * Pins the definition of a tool to exactly the given hash (decision H2 of #5108). The hash
+     * must equal the definition the Gateway currently knows for the tool, so that a definition
+     * nobody reviewed cannot be approved. The approved pin replaces the pin of the tool (a pin
+     * recorded on first sight included) and is written to the pin file when one is configured; a
+     * pin file that cannot be written leaves the pin changed in memory only
+     * ({@link PinChange#persisted()} is false).
+     *
+     * @param serviceId    ID of the MCP-enabled service
+     * @param toolName     name of the tool
+     * @param expectedHash SHA-256 hex of the definition to pin
+     * @return outcome of the change: {@link Outcome#NOT_LISTED} when the Gateway never saw the
+     *     tool in a {@code tools/list} response, {@link Outcome#HASH_MISMATCH} when the hash does
+     *     not equal the current definition, {@link Outcome#MODE_OFF} when the pinning is off
+     */
+    public synchronized PinChange approve(String serviceId, String toolName, String expectedHash) {
+        if (!properties.isActive()) {
+            return new PinChange(PinChange.Outcome.MODE_OFF, false, null, null, null);
+        }
+        McpTool current = currentTool(serviceId, toolName);
+        if (current == null) {
+            return new PinChange(PinChange.Outcome.NOT_LISTED, false, null, null, null);
+        }
+        String service = serviceId.toLowerCase(Locale.ROOT);
+        String oldHash = pinnedHash(service, toolName);
+        String newHash = StringUtils.trimToNull(expectedHash);
+        if ((newHash == null) || !newHash.equalsIgnoreCase(current.definitionHash())) {
+            return new PinChange(PinChange.Outcome.HASH_MISMATCH, false, oldHash, null, null);
+        }
+        newHash = newHash.toLowerCase(Locale.ROOT);
+        pins.computeIfAbsent(service, key -> new HashMap<>()).put(toolName, newHash);
+        removeFirstSight(service, toolName);
+        boolean persisted = persistPins();
+        return new PinChange(PinChange.Outcome.APPROVED, persisted, oldHash, newHash, pinOf(service, toolName));
+    }
+
+    /**
+     * Removes the pin of a tool (decision H2 of #5108): the tool is unpinned and pinned on first
+     * sight again when {@code apiml.mcp.pinning.trustOnFirstUse} is on. The pin file is rewritten
+     * when a pin was removed and one is configured. A tool without a pin is not an error: the
+     * change reports {@link Outcome#REMOVED} with a {@code null} old hash and nothing is written.
+     *
+     * @param serviceId ID of the MCP-enabled service
+     * @param toolName  name of the tool
+     * @return outcome of the change: {@link Outcome#NOT_LISTED} when the Gateway knows neither a
+     *     tool of that name nor a pin of it, {@link Outcome#MODE_OFF} when the pinning is off
+     */
+    public synchronized PinChange remove(String serviceId, String toolName) {
+        if (!properties.isActive()) {
+            return new PinChange(PinChange.Outcome.MODE_OFF, false, null, null, null);
+        }
+        String service = StringUtils.defaultString(serviceId).toLowerCase(Locale.ROOT);
+        String oldHash = pinnedHash(service, toolName);
+        if ((oldHash == null) && (currentTool(serviceId, toolName) == null)) {
+            return new PinChange(PinChange.Outcome.NOT_LISTED, false, null, null, null);
+        }
+        boolean removed = false;
+        Map<String, String> servicePins = pins.get(service);
+        if ((servicePins != null) && (servicePins.remove(toolName) != null)) {
+            removed = true;
+            if (servicePins.isEmpty()) {
+                pins.remove(service);
+            }
+        }
+        if (removeFirstSight(service, toolName)) {
+            removed = true;
+        }
+        boolean persisted = removed && persistPins();
+        return new PinChange(PinChange.Outcome.REMOVED, persisted, oldHash, null, pinOf(service, toolName));
+    }
+
+    private McpTool currentTool(String serviceId, String toolName) {
+        return StringUtils.isBlank(toolName) ? null : registry.getTools(serviceId).get(toolName);
+    }
+
+    private boolean removeFirstSight(String service, String toolName) {
+        Map<String, String> firstSight = firstSightPins.get(service);
+        if (firstSight == null) {
+            return false;
+        }
+        boolean removed = firstSight.remove(toolName) != null;
+        if (firstSight.isEmpty()) {
+            firstSightPins.remove(service);
+        }
+        return removed;
+    }
+
+    /**
+     * Writes the pins of this instance to the pin file when one is configured: the content is
+     * written to a temporary file in the directory of the pin file and renamed over it, so a
+     * failure never leaves a partial pin file. The file holds the pins set explicitly (read from
+     * the file and changed through the pins endpoint); pins recorded on first sight stay in memory
+     * of this instance.
+     *
+     * @return {@code true} only when the pin file was written; {@code false} when no file is
+     *     configured, the file could not be read at startup or the write failed (the pins are
+     *     changed in memory either way)
+     */
+    private boolean persistPins() {
+        String file = properties.getFile();
+        if (file == null) {
+            return false;
+        }
+        if (!pinsUsable) {
+            logWriteFailed(file, "the pin file could not be read at startup and is not overwritten");
+            return false;
+        }
+        Path target = Path.of(file).toAbsolutePath();
+        Path temporary = null;
+        try {
+            temporary = Files.createTempFile(target.getParent(), ".mcp-pins-", ".tmp");
+            Files.writeString(temporary, formatPins(), StandardCharsets.UTF_8);
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            temporary = null;
+            return true;
+        } catch (IOException | RuntimeException e) {
+            logWriteFailed(file, reasonOf(e));
+            return false;
+        } finally {
+            if (temporary != null) {
+                try {
+                    Files.deleteIfExists(temporary);
+                } catch (IOException e) {
+                    log.debug("Temporary MCP pin file '{}' could not be removed", temporary);
+                }
+            }
+        }
+    }
+
+    private void logWriteFailed(String file, String reason) {
+        log.error(messageService.createMessage(PIN_FILE_WRITE_FAILED_KEY, auditText(file),
+            auditText(reason)).mapToLogMessage());
+    }
+
+    private String formatPins() throws JsonProcessingException {
+        Map<String, Map<String, String>> sorted = new TreeMap<>();
+        for (Map.Entry<String, Map<String, String>> service : pins.entrySet()) {
+            if (!service.getValue().isEmpty()) {
+                sorted.put(service.getKey(), new TreeMap<>(service.getValue()));
+            }
+        }
+        return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(sorted) + "\n";
+    }
+
     private String pinnedHash(String service, String tool) {
-        Map<String, String> pins = filePins.get(service);
-        if ((pins != null) && pins.containsKey(tool)) {
-            return pins.get(tool);
+        Map<String, String> servicePins = pins.get(service);
+        if ((servicePins != null) && servicePins.containsKey(tool)) {
+            return servicePins.get(tool);
         }
         Map<String, String> firstSight = firstSightPins.get(service);
         return (firstSight == null) ? null : firstSight.get(tool);
@@ -324,6 +543,65 @@ public class McpToolPinning {
          */
         public String reason() {
             return reason;
+        }
+
+    }
+
+    /**
+     * One tool or pin of this Gateway instance as reported by the pins admin endpoint (decision
+     * H2 of #5108).
+     *
+     * @param serviceId     ID of the MCP-enabled service in lower case
+     * @param tool          name of the tool
+     * @param pinnedSha256  SHA-256 hex of the pinned definition, {@code null} when the tool has no pin
+     * @param currentSha256 SHA-256 hex of the definition the Gateway currently knows, {@code null}
+     *                      when the Gateway never saw the tool in a {@code tools/list} response
+     * @param status        label of the pin status: {@code pinned}, {@code changed} or {@code unpinned}
+     */
+    public record Pin(String serviceId, String tool, String pinnedSha256, String currentSha256, String status) {
+    }
+
+    /**
+     * Outcome of a change of a pin through the pins admin endpoint (decision H2 of #5108).
+     *
+     * @param outcome   what happened to the pin
+     * @param persisted {@code true} only when the pin file was written
+     * @param oldSha256 the pin before the change, {@code null} when the tool had no pin
+     * @param newSha256 the approved pin, {@code null} for a removal
+     * @param pin       the pin of the tool after the change, {@code null} when the change did not happen
+     */
+    public record PinChange(Outcome outcome, boolean persisted, String oldSha256, String newSha256, Pin pin) {
+
+        /**
+         * Outcome of a change of a pin.
+         */
+        public enum Outcome {
+
+            /**
+             * The definition hash was approved and pinned.
+             */
+            APPROVED,
+
+            /**
+             * The pin was removed (or the tool had no pin).
+             */
+            REMOVED,
+
+            /**
+             * The approved hash does not equal the definition the Gateway currently knows.
+             */
+            HASH_MISMATCH,
+
+            /**
+             * The Gateway knows neither a tool of that name nor a pin of it.
+             */
+            NOT_LISTED,
+
+            /**
+             * The pinning is off, so no pin can be changed.
+             */
+            MODE_OFF
+
         }
 
     }

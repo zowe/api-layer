@@ -141,6 +141,21 @@ public class McpToolRegistry {
         return Collections.unmodifiableMap(merged);
     }
 
+    /**
+     * @return unmodifiable snapshot of the tools of every service the registry recorded, keyed
+     *     by the lower-case service ID, each service's tools keyed by tool name
+     */
+    public synchronized Map<String, Map<String, McpTool>> getServices() {
+        Map<String, Map<String, McpTool>> snapshot = new LinkedHashMap<>();
+        for (String serviceId : services.keySet()) {
+            Map<String, McpTool> tools = getTools(serviceId);
+            if (!tools.isEmpty()) {
+                snapshot.put(serviceId, tools);
+            }
+        }
+        return Collections.unmodifiableMap(snapshot);
+    }
+
     private static String cursorKey(String requestCursor) {
         return StringUtils.isBlank(requestCursor) ? FIRST_PAGE : requestCursor;
     }
