@@ -688,6 +688,43 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.mcp.aggregation.backendTimeout 10s
 }
 
+@test "apiml-start: MCP limits mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_limits_enabled=true \
+        ZWE_components_gateway_apiml_mcp_limits_callsPerMinute=25 \
+        ZWE_components_gateway_apiml_mcp_limits_maxConcurrentCalls=4
+    assert_mapping_argument apiml.mcp.limits.enabled true
+    assert_mapping_argument apiml.mcp.limits.callsPerMinute 25
+    assert_mapping_argument apiml.mcp.limits.maxConcurrentCalls 4
+}
+
+@test "apiml-start: MCP limits mappings fall back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_limits_enabled=true \
+        ZWE_configs_apiml_mcp_limits_callsPerMinute=30 \
+        ZWE_configs_apiml_mcp_limits_maxConcurrentCalls=5
+    assert_mapping_argument apiml.mcp.limits.enabled true
+    assert_mapping_argument apiml.mcp.limits.callsPerMinute 30
+    assert_mapping_argument apiml.mcp.limits.maxConcurrentCalls 5
+}
+
+@test "apiml-start: Gateway MCP limits mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_limits_enabled=true \
+        ZWE_components_gateway_apiml_mcp_limits_callsPerMinute=25 \
+        ZWE_configs_apiml_mcp_limits_enabled=false \
+        ZWE_configs_apiml_mcp_limits_callsPerMinute=30
+    assert_mapping_argument apiml.mcp.limits.enabled true
+    assert_mapping_argument apiml.mcp.limits.callsPerMinute 25
+}
+
+@test "apiml-start: MCP limits mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.limits.enabled false
+    assert_mapping_argument apiml.mcp.limits.callsPerMinute 60
+    assert_mapping_argument apiml.mcp.limits.maxConcurrentCalls 10
+}
+
 @test "apiml-start: MCP OpenAPI cache TTL mapping uses Gateway component settings" {
     capture_mapping_arguments \
         ZWE_components_gateway_apiml_mcp_openapi_cacheTtl=5m

@@ -61,6 +61,28 @@ public final class McpServiceMetadata {
      */
     public static final String DEFAULT_OPENAPI_METHOD = "GET";
 
+    /**
+     * Prefix of the onboarding custom metadata keys that lower the workload limits of one MCP
+     * tool of the service. The full key is
+     * {@code apiml.mcp.limits.tools.<tool>.callsPerMinute} or
+     * {@code apiml.mcp.limits.tools.<tool>.maxConcurrentCalls}, where {@code <tool>} is the
+     * name of the tool as the service lists it. A service may only lower the Gateway limits;
+     * a value above them is ignored.
+     */
+    public static final String MCP_LIMITS_TOOLS_PREFIX = "apiml.mcp.limits.tools.";
+
+    /**
+     * Property name of the per-tool calls-per-minute limit in the
+     * {@value #MCP_LIMITS_TOOLS_PREFIX} metadata.
+     */
+    public static final String MCP_LIMITS_CALLS_PER_MINUTE = "callsPerMinute";
+
+    /**
+     * Property name of the per-tool concurrent-calls limit in the
+     * {@value #MCP_LIMITS_TOOLS_PREFIX} metadata.
+     */
+    public static final String MCP_LIMITS_MAX_CONCURRENT_CALLS = "maxConcurrentCalls";
+
     private static final Set<String> OPENAPI_METHODS = Set.of(
         "GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE"
     );
