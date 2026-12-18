@@ -33,14 +33,23 @@ import org.zowe.apiml.zaas.security.service.TokenCreationService;
 import org.zowe.apiml.zaas.security.service.saf.SafIdtException;
 import org.zowe.apiml.zaas.security.service.schema.source.*;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
+import org.zowe.apiml.mcp.McpDelegation;
 
 import javax.management.ServiceNotFoundException;
+import java.nio.charset.StandardCharsets;
+import java.security.cert.X509Certificate;
+import java.util.Base64;
 import java.util.Date;
+import java.util.Map;
 
 import static org.apache.http.HttpStatus.*;
 import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.Matchers.hasSize;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -82,7 +91,7 @@ class SchemeControllerTest {
 
     @BeforeEach
     void setUp() throws JSONException {
-        SchemeController zaasController = new SchemeController(authSourceService, passTicketService, zosmfService, tokenCreationService);
+        SchemeController zaasController = new SchemeController(authSourceService, passTicketService, zosmfService, tokenCreationService, McpDelegationProperties.defaults());
         MessageService messageService = new YamlMessageService("/zaas-messages.yml");
         mockMvc = MockMvcBuilders.standaloneSetup(zaasController).setControllerAdvice(new ZaasExceptionHandler(messageService)).build();
         ticketBody = new JSONObject()
@@ -119,6 +128,18 @@ class SchemeControllerTest {
                     .requestAttr(AUTH_SOURCE_ATTR, authSource))
                 .andExpect(status().is(SC_OK))
                 .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
+        }
+
+        @Test
+        void whenRequestZoweJwtTokenWithMappedUser_thenUserIdIsReturned() throws Exception {
+            when(authSourceService.getJWT(authSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, authSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test
@@ -228,7 +249,8 @@ class SchemeControllerTest {
                     .content(ticketBody.toString())
                     .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
                 .andExpect(status().is(SC_OK))
-                .andExpect(jsonPath("$.token", is(SAFIDT)));
+                .andExpect(jsonPath("$.token", is(SAFIDT)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test
@@ -389,4 +411,259 @@ class SchemeControllerTest {
             }
         }
     }
+
+    @Nested
+    class GivenOidcAccessToken {
+
+        private static final String AGENT_ID = "mcp-agent-client";
+
+        @Test
+        void givenClientId_whenRequestZoweJwt_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID, "azp", "other-party")));
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void givenOnlyAzp_whenRequestZoweJwt_thenAzpIsReturnedAsAgentId() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("azp", AGENT_ID)));
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void givenOidcTokenWithoutClientClaims_whenRequestZoweJwt_thenNoAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("scope", "openid")));
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").doesNotExist());
+        }
+
+        @Test
+        void givenNonOidcCredential_whenRequestZoweJwt_thenNoAgentIdIsReturned() throws Exception {
+            authSource = new JwtAuthSource(JWT_TOKEN);
+            when(authSourceService.getJWT(authSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, authSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").doesNotExist());
+        }
+
+        @Test
+        void whenRequestZosmfToken_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID)));
+            authParsedSource = new ParsedTokenAuthSource(USER, new Date(111), new Date(222), AuthSource.Origin.OIDC);
+            when(zosmfService.exchangeAuthenticationForZosmfToken(oidcAuthSource.getRawSource().toString(), authParsedSource))
+                .thenReturn(ZaasTokenResponse.builder().cookieName("jwtToken").token(JWT_TOKEN).build());
+
+            mockMvc.perform(post(ZOSMF_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void whenRequestPassticket_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID)));
+            authParsedSource = new ParsedTokenAuthSource(USER, new Date(111), new Date(222), AuthSource.Origin.OIDC);
+            when(passTicketService.generate(USER, APPLID)).thenReturn(PASSTICKET);
+
+            mockMvc.perform(post(PASSTICKET_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(ticketBody.toString())
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void whenRequestSafIdt_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID)));
+            authParsedSource = new ParsedTokenAuthSource(USER, new Date(111), new Date(222), AuthSource.Origin.OIDC);
+            when(tokenCreationService.createSafIdTokenWithoutCredentials(USER, APPLID)).thenReturn(SAFIDT);
+
+            mockMvc.perform(post(SAFIDT_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(ticketBody.toString())
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+    }
+
+
+    @Nested
+    class GivenMcpDelegation {
+
+        private static final String AGENT_ID = "mcp-agent-client";
+        private static final String TOKEN_WITH_ACTOR = "jwt-with-actor";
+        private static final String CLIENT_CERTIFICATE_ATTRIBUTE = "jakarta.servlet.request.X509Certificate";
+
+        private MockMvc mockMvcWithDelegation(boolean actorClaim) {
+            SchemeController zaasController = new SchemeController(authSourceService, passTicketService, zosmfService,
+                tokenCreationService, new McpDelegationProperties(actorClaim));
+            MessageService messageService = new YamlMessageService("/zaas-messages.yml");
+            return MockMvcBuilders.standaloneSetup(zaasController)
+                .setControllerAdvice(new ZaasExceptionHandler(messageService))
+                .build();
+        }
+
+        private OIDCAuthSource oidcAuthSourceWithAgent() {
+            return new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID, "sub", "testuser")));
+        }
+
+        @Test
+        void givenSwitchOnMarkedOverCertificateAndOidcAgent_whenRequestZoweJwt_thenTokenIsRequestedWithTheActor() throws Exception {
+            OIDCAuthSource oidcAuthSource = oidcAuthSourceWithAgent();
+            when(authSourceService.getJWT(oidcAuthSource, AGENT_ID)).thenReturn(TOKEN_WITH_ACTOR);
+
+            mockMvcWithDelegation(true).perform(post(ZOWE_TOKEN_URL)
+                    .header(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE)
+                    .requestAttr(CLIENT_CERTIFICATE_ATTRIBUTE, new X509Certificate[]{mock(X509Certificate.class)})
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(TOKEN_WITH_ACTOR)))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+
+            verify(authSourceService).getJWT(oidcAuthSource, AGENT_ID);
+            verify(authSourceService, never()).getJWT(oidcAuthSource);
+        }
+
+        @Test
+        void givenSwitchOnMarkerWithoutClientCertificate_whenRequestZoweJwt_thenTheSpoofedMarkerIsIgnored() throws Exception {
+            OIDCAuthSource oidcAuthSource = oidcAuthSourceWithAgent();
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvcWithDelegation(true).perform(post(ZOWE_TOKEN_URL)
+                    .header(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
+
+            verify(authSourceService).getJWT(oidcAuthSource);
+            verify(authSourceService, never()).getJWT(any(), any());
+        }
+
+        @Test
+        void givenSwitchOnMarkerWithoutValue_whenRequestZoweJwtOverCertificate_thenTokenIsUnchanged() throws Exception {
+            OIDCAuthSource oidcAuthSource = oidcAuthSourceWithAgent();
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvcWithDelegation(true).perform(post(ZOWE_TOKEN_URL)
+                    .header(McpDelegation.ROUTE_HEADER, "false")
+                    .requestAttr(CLIENT_CERTIFICATE_ATTRIBUTE, new X509Certificate[]{mock(X509Certificate.class)})
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
+
+            verify(authSourceService, never()).getJWT(any(), any());
+        }
+
+        @Test
+        void givenSwitchOffMarkedOverCertificate_whenRequestZoweJwt_thenTokenIsUnchanged() throws Exception {
+            OIDCAuthSource oidcAuthSource = oidcAuthSourceWithAgent();
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvcWithDelegation(false).perform(post(ZOWE_TOKEN_URL)
+                    .header(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE)
+                    .requestAttr(CLIENT_CERTIFICATE_ATTRIBUTE, new X509Certificate[]{mock(X509Certificate.class)})
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
+
+            verify(authSourceService, never()).getJWT(any(), any());
+        }
+
+        @Test
+        void givenSwitchOnMarkedOverCertificateAndOidcWithoutAgent_whenRequestZoweJwt_thenTokenIsUnchanged() throws Exception {
+            OIDCAuthSource oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("scope", "openid")));
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvcWithDelegation(true).perform(post(ZOWE_TOKEN_URL)
+                    .header(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE)
+                    .requestAttr(CLIENT_CERTIFICATE_ATTRIBUTE, new X509Certificate[]{mock(X509Certificate.class)})
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.agentId").doesNotExist());
+
+            verify(authSourceService, never()).getJWT(any(), any());
+        }
+
+        private String delegationZoweJwt(String actor) {
+            Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+            long now = System.currentTimeMillis() / 1000;
+            String payload = "{\"sub\":\"testuser\",\"iss\":\"APIML\",\"iat\":" + now + ",\"exp\":" + (now + 600)
+                + ",\"act\":{\"sub\":\"" + actor + "\"}}";
+            return encoder.encodeToString("{\"typ\":\"JWT\",\"alg\":\"RS256\"}".getBytes(StandardCharsets.UTF_8))
+                + "." + encoder.encodeToString(payload.getBytes(StandardCharsets.UTF_8)) + ".c2lnbmF0dXJl";
+        }
+
+        @Test
+        void givenSwitchOnMarkedOverCertificateAndZoweJwtWithActor_whenRequestZoweJwt_thenTokenWithItsActorIsKept() throws Exception {
+            String delegationToken = delegationZoweJwt(AGENT_ID);
+            JwtAuthSource jwtAuthSource = new JwtAuthSource(delegationToken);
+            when(authSourceService.getJWT(jwtAuthSource, AGENT_ID)).thenReturn(delegationToken);
+
+            mockMvcWithDelegation(true).perform(post(ZOWE_TOKEN_URL)
+                    .header(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE)
+                    .requestAttr(CLIENT_CERTIFICATE_ATTRIBUTE, new X509Certificate[]{mock(X509Certificate.class)})
+                    .requestAttr(AUTH_SOURCE_ATTR, jwtAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(delegationToken)))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+
+            verify(authSourceService).getJWT(jwtAuthSource, AGENT_ID);
+        }
+
+        @Test
+        void givenSwitchOffAndZoweJwtWithActor_whenRequestZoweJwt_thenActorIsStillTheAgentIdentity() throws Exception {
+            String delegationToken = delegationZoweJwt(AGENT_ID);
+            JwtAuthSource jwtAuthSource = new JwtAuthSource(delegationToken);
+            when(authSourceService.getJWT(jwtAuthSource)).thenReturn(delegationToken);
+
+            mockMvcWithDelegation(false).perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, jwtAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(delegationToken)))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+
+            verify(authSourceService).getJWT(jwtAuthSource);
+            verify(authSourceService, never()).getJWT(any(), any());
+        }
+
+        @Test
+        void givenSwitchOnMarkedOverCertificateAndPlainZoweJwt_whenRequestZoweJwt_thenTokenIsUnchanged() throws Exception {
+            JwtAuthSource jwtAuthSource = new JwtAuthSource(JWT_TOKEN);
+            when(authSourceService.getJWT(jwtAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvcWithDelegation(true).perform(post(ZOWE_TOKEN_URL)
+                    .header(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE)
+                    .requestAttr(CLIENT_CERTIFICATE_ATTRIBUTE, new X509Certificate[]{mock(X509Certificate.class)})
+                    .requestAttr(AUTH_SOURCE_ATTR, jwtAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.agentId").doesNotExist());
+
+            verify(authSourceService, never()).getJWT(any(), any());
+        }
+    }
+
 }
