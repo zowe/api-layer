@@ -53,7 +53,7 @@ class McpMockControllerTest {
 
     @BeforeEach
     void setUp() {
-        mockMvc = MockMvcBuilders.standaloneSetup(new McpMockController(new McpMockServer(objectMapper))).build();
+        mockMvc = MockMvcBuilders.standaloneSetup(new McpMockController(new McpMockServer())).build();
     }
 
     private String initialize() throws Exception {

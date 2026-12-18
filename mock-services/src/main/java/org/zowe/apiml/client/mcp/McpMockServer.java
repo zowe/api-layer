@@ -144,11 +144,15 @@ public class McpMockServer {
     private static final String STRING_TYPE = "string";
     private static final String EVENT_MESSAGE = "event: message\n";
 
-    private final ObjectMapper objectMapper;
+    /**
+     * JSON mapper of the mock server. Private instance on purpose: Spring Boot auto-configures
+     * only a Jackson 3 ({@code tools.jackson}) mapper, so no {@code com.fasterxml} ObjectMapper
+     * bean is available for injection.
+     */
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final Set<String> sessions = ConcurrentHashMap.newKeySet();
 
-    public McpMockServer(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    public McpMockServer() {
     }
 
     /**
