@@ -80,6 +80,10 @@ public final class OtelRequestContext {
      * Service ID of the MCP-enabled service the aggregated MCP request is forwarded to.
      */
     public static final String OTEL_ATTRIBUTE_MCP_TARGET_SERVICE = "zowe.apiml.mcp.target.service";
+    /**
+     * Workload limit that rejected a {@code tools/call}: {@code rate} or {@code concurrency}.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_LIMIT = "zowe.apiml.mcp.limit";
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -208,6 +212,15 @@ public final class OtelRequestContext {
      */
     public OtelRequestContext mcpTargetService(String serviceId) {
         return put(OTEL_ATTRIBUTE_MCP_TARGET_SERVICE, StringUtils.lowerCase(serviceId));
+    }
+
+    /**
+     * Records the workload limit that rejected a {@code tools/call}.
+     *
+     * @param limit {@code rate} or {@code concurrency}
+     */
+    public OtelRequestContext mcpLimit(String limit) {
+        return put(OTEL_ATTRIBUTE_MCP_LIMIT, limit);
     }
 
     @VisibleForTesting

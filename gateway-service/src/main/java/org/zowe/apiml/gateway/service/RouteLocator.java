@@ -26,15 +26,18 @@ import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.gateway.filters.McpAuthorizationFilterFactory;
+import org.zowe.apiml.gateway.filters.McpLimitsFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
 import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy.Mode;
+import org.zowe.apiml.gateway.mcp.McpWorkloadLimiter;
 import org.zowe.apiml.gateway.service.routing.ByHeader;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.product.routing.RoutedService;
 import org.zowe.apiml.util.StringUtils;
 import reactor.core.publisher.Flux;
@@ -89,6 +92,7 @@ public class RouteLocator implements RouteDefinitionLocator {
     private final List<RouteDefinitionProducer> routeDefinitionProducers;
     private final List<SchemeHandler> schemeHandlersList;
     private final McpAuthenticationPolicy mcpAuthenticationPolicy;
+    private final McpWorkloadLimiter mcpWorkloadLimiter;
     private final Map<AuthenticationScheme, SchemeHandler> schemeHandlers = new EnumMap<>(AuthenticationScheme.class);
 
     @PostConstruct
@@ -274,6 +278,10 @@ public class RouteLocator implements RouteDefinitionLocator {
         Optional<RateLimiterSettings> rateLimiterSettings
     ) {
         Authentication auth = metadataParser.parseAuthentication(serviceInstance.getMetadata());
+        if (McpServiceMetadata.isMcpEnabled(serviceInstance) || McpServiceMetadata.isOpenApiEnabled(serviceInstance)) {
+            // the per-tool limits the service may lower, and the warning of an ignored value
+            mcpWorkloadLimiter.configure(serviceInstance.getServiceId(), serviceInstance.getMetadata());
+        }
         if (mode == Mode.REJECT) {
             mcpAuthenticationPolicy.warnRejected(serviceInstance.getServiceId(), schemeOf(auth));
         }
@@ -306,6 +314,9 @@ public class RouteLocator implements RouteDefinitionLocator {
                                 setAuth(serviceInstance, routeDefinition, auth);
                                 filters.add(mcpFilter(
                                     McpAuthorizationFilterFactory.NAME, serviceInstance.getServiceId()));
+                                // after the SAF decision: a denied call never consumes a token or a slot
+                                filters.add(mcpFilter(
+                                    McpLimitsFilterFactory.NAME, serviceInstance.getServiceId()));
                                 filters.add(mcpFilter("McpAgentIdentityFilterFactory"));
                                 filters.add(mcpFilter("McpAuthFailureFilterFactory"));
                             }

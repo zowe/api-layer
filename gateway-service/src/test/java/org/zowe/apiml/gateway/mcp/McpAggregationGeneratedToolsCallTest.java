@@ -120,7 +120,8 @@ class McpAggregationGeneratedToolsCallTest {
 
     private static List<Class<?>> loggedClasses() {
         return List.of(McpAggregationController.class, McpOpenApiToolExecutor.class, McpOpenApiTools.class,
-            McpOpenApiToolGenerator.class, McpAuthorizer.class, McpAuthorizationDenials.class);
+            McpOpenApiToolGenerator.class, McpAuthorizer.class, McpAuthorizationDenials.class,
+            McpLimitRejections.class);
     }
 
     private static String fixture(String name) {
@@ -140,11 +141,19 @@ class McpAggregationGeneratedToolsCallTest {
     }
 
     private McpAggregationController controller(boolean authorizationEnabled, McpResponseProperties responseProperties) {
+        return controller(authorizationEnabled, responseProperties, McpLimitsProperties.defaults());
+    }
+
+    private McpAggregationController controller(
+        boolean authorizationEnabled,
+        McpResponseProperties responseProperties,
+        McpLimitsProperties limitsProperties
+    ) {
         McpOpenApiTools openApiTools = new McpOpenApiTools(discoveryClient, WebClient.builder().build(),
             new McpOpenApiProperties(Duration.ofMinutes(10)), new McpOpenApiToolGenerator(objectMapper),
             new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
             new McpAuthorizationProperties(authorizationEnabled), aggregationProperties, responseProperties, clock);
-        McpOpenApiToolExecutor executor = executor(authorizationEnabled, responseProperties);
+        McpOpenApiToolExecutor executor = executor(authorizationEnabled, responseProperties, limitsProperties);
         McpAggregationSessionRegistry registry = new McpAggregationSessionRegistry(aggregationProperties, clock);
         McpAggregationBackendClient backendClient = new McpAggregationBackendClient(WebClient.builder().build(),
             new McpProperties("", rest.url()), aggregationProperties, responseProperties, objectMapper);
@@ -154,10 +163,19 @@ class McpAggregationGeneratedToolsCallTest {
     }
 
     private McpOpenApiToolExecutor executor(boolean authorizationEnabled, McpResponseProperties responseProperties) {
+        return executor(authorizationEnabled, responseProperties, McpLimitsProperties.defaults());
+    }
+
+    private McpOpenApiToolExecutor executor(
+        boolean authorizationEnabled,
+        McpResponseProperties responseProperties,
+        McpLimitsProperties limitsProperties
+    ) {
         return new McpOpenApiToolExecutor(WebClient.builder().build(), new McpProperties("", rest.url()),
             responseProperties, aggregationProperties, new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
-            new McpAuthorizationProperties(authorizationEnabled), objectMapper,
-            new YamlMessageService("/gateway-log-messages.yml"));
+            new McpAuthorizationProperties(authorizationEnabled),
+            new McpWorkloadLimiter(limitsProperties, new YamlMessageService("/gateway-log-messages.yml")),
+            objectMapper, new YamlMessageService("/gateway-log-messages.yml"));
     }
 
     private static Map<String, String> serviceMetadata(String swaggerUrl, boolean optedIn, String methods) {
@@ -609,6 +627,77 @@ class McpAggregationGeneratedToolsCallTest {
 
         assertTrue(logs.list.stream().noneMatch(event -> event.getFormattedMessage().contains("marker-")),
             "an argument appeared in a log line");
+    }
+
+    @Test
+    void givenLimitsEnabled_whenGeneratedToolIsCalledOverTheRateLimit_thenRejectedWith429AndNoRestCall() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42}");
+        McpAggregationController controller = controller(false, new McpResponseProperties(1048576),
+            new McpLimitsProperties(true, 1, 10));
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> first = post(controller, sessionId,
+            call("30", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+        assertEquals(HttpStatus.OK, first.getStatus());
+
+        EntityExchangeResult<byte[]> second = post(controller, sessionId,
+            call("31", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, second.getStatus());
+        assertEquals("60", second.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+        JsonNode response = json(second);
+        assertEquals(McpJsonRpc.LIMIT_EXCEEDED_CODE, response.get(McpJsonRpc.FIELD_ERROR).path("code").asInt());
+        assertTrue(response.get(McpJsonRpc.FIELD_ERROR).path("message").asText().contains("rate"),
+            response.toString());
+        assertEquals(31, response.get(McpJsonRpc.FIELD_ID).asInt());
+        assertEquals(1, restCalls("/persons/api/v1/persons/42").size(),
+            "The limited call must never reach the service");
+        assertEquals(1, auditLines().stream().filter(line -> line.contains("ZWEAG735")).count(), auditLines().toString());
+    }
+
+    @Test
+    void givenLimitsEnabledAndMetadataBelowGateway_whenGeneratedToolIsCalled_thenTheServiceLimitApplies() {
+        Map<String, String> metadata = serviceMetadata(rest.url(DOCUMENT), true, "GET,POST");
+        metadata.put("apiml.mcp.limits.tools.getPersonV1.callsPerMinute", "1");
+        publishService(metadata);
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42}");
+        McpAggregationController controller = controller(false, new McpResponseProperties(1048576),
+            new McpLimitsProperties(true, 60, 10));
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> first = post(controller, sessionId,
+            call("32", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+        assertEquals(HttpStatus.OK, first.getStatus());
+
+        EntityExchangeResult<byte[]> second = post(controller, sessionId,
+            call("33", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, second.getStatus());
+        assertEquals(McpJsonRpc.LIMIT_EXCEEDED_CODE,
+            json(second).get(McpJsonRpc.FIELD_ERROR).path("code").asInt());
+        assertEquals(1, restCalls("/persons/api/v1/persons/42").size());
+    }
+
+    @Test
+    void givenLimitsDisabled_whenGeneratedToolIsCalledRepeatedly_thenNothingIsLimited() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42}");
+        McpAggregationController controller = controller(false, new McpResponseProperties(1048576),
+            new McpLimitsProperties(false, 1, 1));
+        String sessionId = initialize(controller);
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            EntityExchangeResult<byte[]> result = post(controller, sessionId,
+                call("34", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+
+            assertEquals(HttpStatus.OK, result.getStatus());
+            assertNull(result.getResponseHeaders().getFirst(HttpHeaders.RETRY_AFTER));
+            assertEquals("{\"id\":42}",
+                json(result).path(McpJsonRpc.FIELD_RESULT).path("content").get(0).path("text").asText());
+        }
+        assertEquals(3, restCalls("/persons/api/v1/persons/42").size());
+        assertTrue(auditLines().stream().noneMatch(line -> line.contains("ZWEAG735")), auditLines().toString());
     }
 
     private List<String> auditLines() {
