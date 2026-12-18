@@ -18,11 +18,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.zowe.apiml.gateway.mcp.McpDelegationRoute;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -57,6 +59,19 @@ class McpCredentialFilterFactoryTest {
             assertEquals(null, exchange.getResponse().getStatusCode());
         }
 
+    }
+
+    @Test
+    void givenCredential_whenFilterRuns_thenTheExchangeIsMarkedAsAnMcpRoute() {
+        GatewayFilterChain chain = mock(GatewayFilterChain.class);
+        when(chain.filter(any())).thenReturn(Mono.empty());
+        MockServerWebExchange exchange = MockServerWebExchange.from(
+            MockServerHttpRequest.get(REQUEST_PATH).header(HttpHeaders.AUTHORIZATION, "Bearer token").build()
+        );
+
+        factory.apply(new McpCredentialFilterFactory.Config()).filter(exchange, chain).block();
+
+        assertTrue(McpDelegationRoute.isMarked(exchange));
     }
 
     @Nested

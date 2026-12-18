@@ -39,4 +39,17 @@ public interface AuthSourceService {
     AuthSource.Parsed parse(AuthSource authSource);
 
     String getJWT(AuthSource authSource);
+
+    /**
+     * Provides the Zowe JWT for the authentication source, carrying the actor claim of a
+     * delegation token when an actor is requested (decision G4 of #5108).
+     *
+     * @param authSource AuthSource object which hold original source of authentication (JWT token, client certificate etc.)
+     * @param actorId    agent identity put into the {@code act} claim of the minted token, {@code null}
+     *                   or blank when the token must not carry the claim; a token of the source that
+     *                   is passed through unchanged is never nested
+     * @return the Zowe JWT, with {@code "act": {"sub": "<actorId>"}} when the actor is requested
+     *     and the source mints the token
+     */
+    String getJWT(AuthSource authSource, String actorId);
 }

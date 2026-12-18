@@ -37,6 +37,7 @@ import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.GeneratedTool;
 import org.zowe.apiml.gateway.mcp.McpOpenApiTools.ResolvedTool;
 import org.zowe.apiml.mcp.McpServiceMetadata;
+import org.zowe.apiml.mcp.McpDelegation;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.product.version.VersionInfo;
 import org.zowe.apiml.product.version.VersionInfoDetails;
@@ -94,11 +95,13 @@ class McpAggregationGeneratedToolsCallTest {
     private FakeRestService rest;
     private McpAggregationProperties aggregationProperties;
     private McpAuditProperties auditProperties;
+    private McpDelegationProperties delegationProperties;
     private ListAppender<ILoggingEvent> logs;
 
     @BeforeEach
     void setUp() throws Exception {
         auditProperties = McpAuditProperties.defaults();
+        delegationProperties = McpDelegationProperties.defaults();
         when(versionService.getVersion())
             .thenReturn(new VersionInfo(null, new VersionInfoDetails("3.5.0", "1", "abc1234")));
         when(discoveryClient.getServices())
@@ -184,7 +187,7 @@ class McpAggregationGeneratedToolsCallTest {
             new McpAuthorizationProperties(authorizationEnabled),
             new McpWorkloadLimiter(limitsProperties, new YamlMessageService("/gateway-log-messages.yml")),
             objectMapper, new YamlMessageService("/gateway-log-messages.yml"),
-            new McpAuditLog(auditProperties));
+            new McpAuditLog(auditProperties), delegationProperties);
     }
 
     private static Map<String, String> serviceMetadata(String swaggerUrl, boolean optedIn, String methods) {
@@ -340,6 +343,36 @@ class McpAggregationGeneratedToolsCallTest {
         assertFalse(response.path(McpJsonRpc.FIELD_RESULT).path("isError").asBoolean(), response.toString());
         assertEquals("{\"id\":42,\"name\":\"Jane\"}",
             response.at("/result/structuredContent").toString());
+    }
+
+    @Test
+    void givenActorClaimSwitchOn_whenGeneratedToolIsCalled_thenTheLoopbackCallCarriesTheMcpMarker() {
+        delegationProperties = new McpDelegationProperties(true);
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42,\"name\":\"Jane\"}");
+        McpAggregationController controller = controller();
+        String sessionId = initialize(controller);
+
+        post(controller, sessionId, call("7", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+
+        List<FakeRestService.Recorded> calls = restCalls("/persons/api/v1/persons/42");
+        assertEquals(1, calls.size());
+        assertEquals(McpDelegation.ROUTE_HEADER_VALUE, calls.get(0).header(McpDelegation.ROUTE_HEADER),
+            "the Generator marks its loopback call as an MCP call so the route mints a delegation token");
+    }
+
+    @Test
+    void givenActorClaimSwitchOff_whenGeneratedToolIsCalled_thenTheLoopbackCallIsUnchanged() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42,\"name\":\"Jane\"}");
+        McpAggregationController controller = controller();
+        String sessionId = initialize(controller);
+
+        post(controller, sessionId, call("8", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+
+        List<FakeRestService.Recorded> calls = restCalls("/persons/api/v1/persons/42");
+        assertEquals(1, calls.size());
+        assertNull(calls.get(0).header(McpDelegation.ROUTE_HEADER));
     }
 
     @Test

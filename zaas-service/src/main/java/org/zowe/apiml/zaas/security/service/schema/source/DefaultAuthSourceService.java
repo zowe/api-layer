@@ -165,4 +165,10 @@ public class DefaultAuthSourceService implements AuthSourceService {
         AuthSourceService service = getService(authSource);
         return service != null ? service.getJWT(authSource) : null;
     }
+
+    @Override
+    public String getJWT(AuthSource authSource, String actorId) {
+        AuthSourceService service = getService(authSource);
+        return service != null ? service.getJWT(authSource, actorId) : null;
+    }
 }

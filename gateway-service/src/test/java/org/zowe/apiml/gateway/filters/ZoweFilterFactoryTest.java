@@ -12,6 +12,7 @@ package org.zowe.apiml.gateway.filters;
 
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -19,7 +20,7 @@ class ZoweFilterFactoryTest {
 
     @Test
     void givenZoweFilterFactory_whenGetAuthenticationScheme_thenReturnZoweJwt() {
-        var zoweFilterFactory = new ZoweFilterFactory(null, null, null);
+        var zoweFilterFactory = new ZoweFilterFactory(null, null, null, McpDelegationProperties.defaults());
         assertEquals(AuthenticationScheme.ZOWE_JWT, zoweFilterFactory.getAuthenticationScheme());
     }
 

@@ -36,6 +36,7 @@ import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.Operation;
 import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.Parameter;
 import org.zowe.apiml.gateway.mcp.McpOpenApiTools.ResolvedTool;
+import org.zowe.apiml.mcp.McpDelegation;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.routing.RoutedService;
 import org.zowe.apiml.product.routing.RoutedServices;
@@ -107,7 +108,7 @@ public class McpOpenApiToolExecutor {
      * request are owned by the Gateway.
      */
     private static final Set<String> RESERVED_HEADERS = Set.of(
-        "authorization", "cookie", "client-cert", "x-forward-to"
+        "authorization", "cookie", "client-cert", "x-forward-to", McpDelegation.ROUTE_HEADER.toLowerCase(Locale.ROOT)
     );
 
     private final WebClient client;
@@ -120,6 +121,7 @@ public class McpOpenApiToolExecutor {
     private final ObjectMapper objectMapper;
     private final MessageService messageService;
     private final McpAuditLog auditLog;
+    private final McpDelegationProperties delegationProperties;
 
     /**
      * Creates the executor with the Gateway service HTTP client (client certificate, mTLS).
@@ -146,7 +148,8 @@ public class McpOpenApiToolExecutor {
         McpWorkloadLimiter limiter,
         ObjectMapper objectMapper,
         MessageService messageService,
-        McpAuditLog auditLog
+        McpAuditLog auditLog,
+        McpDelegationProperties delegationProperties
     ) {
         this.mcpProperties = mcpProperties;
         this.responseProperties = responseProperties;
@@ -157,6 +160,7 @@ public class McpOpenApiToolExecutor {
         this.objectMapper = objectMapper;
         this.messageService = messageService;
         this.auditLog = auditLog;
+        this.delegationProperties = delegationProperties;
         this.client = webClient.mutate()
             .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(responseProperties.getMaxResponseBodySize()))
             .build();
@@ -321,6 +325,11 @@ public class McpOpenApiToolExecutor {
             .headers(headers -> {
                 request.headers().forEach(headers::set);
                 credentials.forEach((name, values) -> headers.put(name, new ArrayList<>(values)));
+                if (delegationProperties.isActorClaim()) {
+                    // the loopback call of a generated tool is an MCP call: the route tells ZAAS so
+                    // over its client-certificate channel and the minted Zowe JWT carries the actor claim
+                    headers.set(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE);
+                }
             });
         WebClient.RequestHeadersSpec<?> ready = (request.body() == null)
             ? spec

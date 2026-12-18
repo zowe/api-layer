@@ -240,6 +240,40 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
                     .formatted(JwtUtils.describeJwtForLogging(parseJwt(jwtToken))))));
         }
 
+        @Test
+        void givenActor_whenCreateJwtToken_thenActorClaimIsSetAndSubjectStaysTheUser() throws Exception {
+            String jwtToken = authService.createJwtToken(USER, DOMAIN, LTPA, "mcp-agent-client");
+
+            JWTClaimsSet claims = parseJwt(jwtToken).getJWTClaimsSet();
+            assertEquals(USER, claims.getSubject());
+            assertEquals(Map.of("sub", "mcp-agent-client"), claims.getClaim("act"));
+        }
+
+        @Test
+        void givenNoActor_whenCreateJwtToken_thenNoActorClaim() throws Exception {
+            String jwtToken = authService.createJwtToken(USER, DOMAIN, LTPA);
+            String jwtTokenWithBlankActor = authService.createJwtToken(USER, DOMAIN, LTPA, "  ");
+
+            assertNull(parseJwt(jwtToken).getJWTClaimsSet().getClaim("act"));
+            assertNull(parseJwt(jwtTokenWithBlankActor).getJWTClaimsSet().getClaim("act"));
+        }
+
+        @Test
+        void givenTokensWithAndWithoutActor_whenValidated_thenTheValidationCacheKeysOnTheWholeToken() {
+            when(jwtSecurityInitializer.getJwtVerifier(any())).thenReturn(new RSASSAVerifier((RSAPublicKey) publicKey));
+            String delegatedToken = authService.createJwtToken(USER, DOMAIN, LTPA, "mcp-agent-client");
+            String plainToken = authService.createJwtToken(USER, DOMAIN, LTPA);
+            assertNotEquals(delegatedToken, plainToken);
+
+            TokenAuthentication delegated = authService.validateJwtToken(delegatedToken);
+            TokenAuthentication plain = authService.validateJwtToken(plainToken);
+
+            assertEquals(delegatedToken, delegated.getCredentials());
+            assertEquals(plainToken, plain.getCredentials());
+            verify(validatedJwtTokensCache).put(delegatedToken, delegated);
+            verify(validatedJwtTokensCache).put(plainToken, plain);
+        }
+
         private SignedJWT parseJwt(String jwtToken) {
             try {
                 return SignedJWT.parse(jwtToken);

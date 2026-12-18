@@ -16,6 +16,8 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
+import org.zowe.apiml.gateway.mcp.McpDelegationRoute;
 import org.zowe.apiml.gateway.service.InstanceInfoService;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.zaas.ZaasTokenResponse;
@@ -31,15 +33,30 @@ public class ZoweFilterFactory extends AbstractTokenFilterFactory<AbstractTokenF
     private String customHeader;
 
     private final ZaasSchemeTransform zaasSchemeTransform;
+    private final McpDelegationProperties delegationProperties;
 
-    public ZoweFilterFactory(ZaasSchemeTransform zaasSchemeTransform, InstanceInfoService instanceInfoService, MessageService messageService) {
+    public ZoweFilterFactory(ZaasSchemeTransform zaasSchemeTransform, InstanceInfoService instanceInfoService,
+                             MessageService messageService, McpDelegationProperties delegationProperties) {
         super(AbstractTokenFilterFactory.Config.class, instanceInfoService, messageService);
         this.zaasSchemeTransform = zaasSchemeTransform;
+        this.delegationProperties = delegationProperties;
     }
 
     @Override
     protected AuthenticationScheme getAuthenticationScheme() {
         return AuthenticationScheme.ZOWE_JWT;
+    }
+
+    /**
+     * Tells the scheme transform whether the request is an MCP call whose Zowe JWT must carry the
+     * actor claim (decision G4 of #5108): only with the switch on and on an MCP call, so a
+     * non-MCP route and the switch off keep the token unchanged.
+     */
+    @Override
+    protected RequestCredentials.RequestCredentialsBuilder createRequestCredentials(
+        ServerWebExchange exchange, AbstractTokenFilterFactory.Config config) {
+        return super.createRequestCredentials(exchange, config)
+            .mcpRoute(delegationProperties.isActorClaim() && McpDelegationRoute.isMarked(exchange));
     }
 
     @Override
