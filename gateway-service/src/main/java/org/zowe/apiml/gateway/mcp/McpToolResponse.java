@@ -22,6 +22,8 @@ public record McpToolResponse(
     @Schema(description = "The description of the tool") String description,
     @Schema(description = "The JSON Schema of the tool input as announced by the server", type = "object") Object inputSchema,
     @Schema(description = "The SHA-256 of the canonical JSON of the input schema (lower-case hex)") String inputSchemaSha256,
+    @Schema(description = "The SHA-256 of the canonical JSON of the tool definition: the name, title, description, input schema, output schema and annotations of the tool as listed (lower-case hex)") String definitionSha256,
+    @Schema(description = "Pin status of the tool definition: 'pinned' (the definition matches its pin), 'changed' (it differs from its pin), 'unpinned' (the tool has no pin and is not pinned on first sight) or 'off' (pinning is off)") String pinStatus,
     @Schema(description = "The time the tool was last seen in a tools/list response (ISO-8601)", type = "string", format = "date-time") String lastSeen
 ) {
 
@@ -31,9 +33,10 @@ public record McpToolResponse(
      *
      * @param tool         tool stored in the Gateway registry
      * @param objectMapper mapper used to parse the schema JSON
+     * @param pinStatus    pin status of the tool definition
      * @return response entry of the tool
      */
-    public static McpToolResponse of(McpTool tool, ObjectMapper objectMapper) {
+    public static McpToolResponse of(McpTool tool, ObjectMapper objectMapper, String pinStatus) {
         Object schema = (tool.inputSchema() == null) ? null : objectMapper.convertValue(tool.inputSchema(), Object.class);
         return new McpToolResponse(
             tool.name(),
@@ -41,6 +44,8 @@ public record McpToolResponse(
             tool.description(),
             schema,
             tool.inputSchemaHash(),
+            tool.definitionHash(),
+            pinStatus,
             (tool.lastSeen() == null) ? null : tool.lastSeen().toString()
         );
     }

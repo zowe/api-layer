@@ -41,6 +41,7 @@ import org.zowe.apiml.mcp.McpResponseDecoder;
 import org.zowe.apiml.gateway.mcp.McpResponseListFilter;
 import org.zowe.apiml.gateway.mcp.McpResponseProperties;
 import org.zowe.apiml.gateway.mcp.McpSafProfile;
+import org.zowe.apiml.gateway.mcp.McpToolPinning;
 import org.zowe.apiml.gateway.mcp.McpToolRegistry;
 import org.zowe.apiml.message.core.MessageService;
 import reactor.core.publisher.BaseSubscriber;
@@ -123,6 +124,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
     private final McpResponseProperties properties;
     private final McpAuthorizationProperties authorizationProperties;
     private final McpAuthorizer authorizer;
+    private final McpToolPinning pinning;
     private final MessageService messageService;
     private final McpResponseDecoder decoder;
 
@@ -132,13 +134,15 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         ObjectMapper objectMapper,
         MessageService messageService,
         McpAuthorizationProperties authorizationProperties,
-        McpAuthorizer authorizer
+        McpAuthorizer authorizer,
+        McpToolPinning pinning
     ) {
         super(Config.class);
         this.registry = registry;
         this.properties = properties;
         this.authorizationProperties = authorizationProperties;
         this.authorizer = authorizer;
+        this.pinning = pinning;
         this.messageService = messageService;
         this.decoder = new McpResponseDecoder(objectMapper);
     }
@@ -149,7 +153,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         if (StringUtils.isBlank(serviceId)) {
             return (exchange, chain) -> chain.filter(exchange);
         }
-        return new InspectingFilter(serviceId, authorizationProperties.isEnabled());
+        return new InspectingFilter(serviceId, authorizationProperties.isEnabled(), pinning.isEnforce());
     }
 
     /**
@@ -162,17 +166,19 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
     private final class InspectingFilter implements GatewayFilter, Ordered {
 
         private final String serviceId;
-        private final boolean filterTools;
+        private final boolean authorizeTargets;
+        private final boolean pinEnforce;
 
-        private InspectingFilter(String serviceId, boolean filterTools) {
+        private InspectingFilter(String serviceId, boolean authorizeTargets, boolean pinEnforce) {
             this.serviceId = serviceId;
-            this.filterTools = filterTools;
+            this.authorizeTargets = authorizeTargets;
+            this.pinEnforce = pinEnforce;
         }
 
         @Override
         public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
             ServerHttpResponseDecorator decorator = new InspectingResponseDecorator(
-                exchange, serviceId, filterTools);
+                exchange, serviceId, authorizeTargets, pinEnforce);
             return chain.filter(exchange.mutate().response(decorator).build());
         }
 
@@ -234,17 +240,29 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
 
         private final ServerWebExchange exchange;
         private final String serviceId;
-        private final boolean filterTools;
+        private final boolean authorizeTargets;
+        private final boolean pinEnforce;
 
         private InspectingResponseDecorator(
             ServerWebExchange exchange,
             String serviceId,
-            boolean filterTools
+            boolean authorizeTargets,
+            boolean pinEnforce
         ) {
             super(exchange.getResponse());
             this.exchange = exchange;
             this.serviceId = serviceId;
-            this.filterTools = filterTools;
+            this.authorizeTargets = authorizeTargets;
+            this.pinEnforce = pinEnforce;
+        }
+
+        /**
+         * @return {@code true} when the entries of the list response of the kind must be removed
+         *     from the response: the target authorization is on, or the pinning of the tool
+         *     definitions is enforced and the list is a tools list
+         */
+        private boolean filters(ListedKind kind) {
+            return authorizeTargets || (pinEnforce && (kind == ListedKind.TOOLS));
         }
 
         /**
@@ -269,13 +287,13 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             }
             ListedKind kind = ListedKind.ofMethod(message.method());
             if (!shouldInspect(kind)) {
-                if (!mustFailClosed()) {
+                if (!mustFailClosed(kind)) {
                     return super.writeWith(body);
                 }
                 prepareRewrite();
                 return super.writeWith(discardAndFailClosed(message, body));
             }
-            if (filterTools) {
+            if (filters(kind)) {
                 prepareRewrite();
             }
             return super.writeWith(inspect(message, kind, body));
@@ -291,13 +309,13 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             }
             ListedKind kind = ListedKind.ofMethod(message.method());
             if (!shouldInspect(kind)) {
-                if (!mustFailClosed()) {
+                if (!mustFailClosed(kind)) {
                     return super.writeAndFlushWith(body);
                 }
                 prepareRewrite();
                 return super.writeWith(discardAndFailClosed(message, Flux.from(body).concatMap(Flux::from)));
             }
-            if (filterTools) {
+            if (filters(kind)) {
                 prepareRewrite();
             }
             return super.writeWith(inspect(message, kind, Flux.from(body).concatMap(Flux::from)));
@@ -309,7 +327,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
          *     in the registry), a resources or prompts list only when the authorization is on
          */
         private boolean shouldInspect(ListedKind kind) {
-            if (!isSuccessful() || !(kind.recorded() || filterTools)) {
+            if (!isSuccessful() || !(kind.recorded() || filters(kind))) {
                 return false;
             }
             MediaType contentType = getHeaders().getContentType();
@@ -329,8 +347,8 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
          * @return {@code true} when the successful response carries no MCP body the Gateway could
          *     decode, so it must be replaced by the JSON-RPC error instead of being relayed
          */
-        private boolean mustFailClosed() {
-            return filterTools && isSuccessful();
+        private boolean mustFailClosed(ListedKind kind) {
+            return filters(kind) && isSuccessful();
         }
 
         /**
@@ -368,7 +386,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             ListedKind kind,
             org.reactivestreams.Publisher<? extends DataBuffer> body
         ) {
-            return filterTools ? inspectAndFilter(message, kind, body) : inspectAndRecord(message, body);
+            return filters(kind) ? inspectAndFilter(message, kind, body) : inspectAndRecord(message, body);
         }
 
         /**
@@ -463,8 +481,8 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
                         return;
                     }
                     JsonNode result = response.get(McpJsonRpc.FIELD_RESULT);
-                    if (result.isObject()) {
-                        registry.recordPage(serviceId, message.cursor(), result);
+                    if (result.isObject() && registry.recordPage(serviceId, message.cursor(), result)) {
+                        pinning.evaluate(serviceId, registry.getTools(serviceId));
                     }
                 } catch (RuntimeException e) {
                     log.debug("MCP tools/list response of service '{}' could not be recorded", serviceId, e);
@@ -580,14 +598,15 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
                 JsonNode response = decoded.response();
                 JsonNode result = response.get(McpJsonRpc.FIELD_RESULT);
                 if (kind.recorded() && !response.has(McpJsonRpc.FIELD_ERROR)
-                    && (result != null) && result.isObject()) {
+                    && (result != null) && result.isObject()
+                    && registry.recordPage(serviceId, message.cursor(), result)) {
                     // the registry always sees the unfiltered tools list
-                    registry.recordPage(serviceId, message.cursor(), result);
+                    pinning.evaluate(serviceId, registry.getTools(serviceId));
                 }
                 String userId = McpRequestUserId.recorded(exchange);
                 McpResponseListFilter.Outcome outcome = McpResponseListFilter.filter(
                     response, kind.listField(), kind.nameField(),
-                    name -> authorizer.isAllowed(serviceId, kind.safKind(), name, userId));
+                    name -> allowed(kind, name, userId));
                 if (outcome.isUndecodable()) {
                     return failClosed(message, contentType);
                 }
@@ -598,6 +617,18 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             } catch (RuntimeException e) {
                 return failClosed(message, contentType);
             }
+        }
+
+        /**
+         * @return {@code true} when the caller may see the target: it is allowed by the SAF
+         *     authorization (when on) and, for a tool, its definition is pinned (when the pinning
+         *     is enforced)
+         */
+        private boolean allowed(ListedKind kind, String name, String userId) {
+            if (authorizeTargets && !authorizer.isAllowed(serviceId, kind.safKind(), name, userId)) {
+                return false;
+            }
+            return !(pinEnforce && (kind == ListedKind.TOOLS)) || pinning.isPinned(serviceId, name);
         }
 
     }

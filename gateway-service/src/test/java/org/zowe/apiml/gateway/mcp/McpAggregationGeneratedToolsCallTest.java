@@ -308,6 +308,32 @@ class McpAggregationGeneratedToolsCallTest {
     }
 
     @Test
+    void givenGeneratedTool_whenPinningWouldDenyAnUnpinnedTool_thenGeneratedToolsAreNotPinned() throws Exception {
+        // decision G2 of #5108: generated (OpenAPI) tools are not pinned (known gap: they follow
+        // the service's OpenAPI document), so the pinning never hides or denies them
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42,\"name\":\"Jane\"}");
+        McpToolPinning pinning = new McpToolPinning(
+            new McpPinningProperties("enforce", null, false), new McpToolRegistry(objectMapper),
+            objectMapper, new YamlMessageService("/gateway-log-messages.yml"));
+        assertEquals(McpToolPinning.PinStatus.NEVER_LISTED,
+            pinning.statusOfCall("persons", "persons__getPersonV1"),
+            "the pinning component would deny an unpinned tool it was asked about");
+        McpAggregationController controller = controller();
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> result = post(controller, sessionId,
+            call("5", "persons__getPersonV1", "{" + REQUIREMENTS + "}"));
+
+        assertEquals(HttpStatus.OK, result.getStatus());
+        JsonNode response = json(result);
+        assertNull(response.get(McpJsonRpc.FIELD_ERROR), response.toString());
+        assertFalse(response.path(McpJsonRpc.FIELD_RESULT).path("isError").asBoolean(), response.toString());
+        assertEquals("{\"id\":42,\"name\":\"Jane\"}",
+            response.at("/result/structuredContent").toString());
+    }
+
+    @Test
     void givenGeneratedPostTool_whenToolsCallWithBody_thenSendTheJsonBodyToTheRoute() {
         publishService();
         rest.respond("/persons/api/v1/persons", 201, "application/json", "{\"id\":1,\"name\":\"Jane\"}");
