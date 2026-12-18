@@ -682,7 +682,8 @@ public class WebSecurityConfig {
                 "/apicatalog/api/v1/containers",
                 "/apicatalog/api/v1/containers/**",
                 "/apicatalog/api/v1/application/**",
-                "/apicatalog/api/v1/services/**"
+                "/apicatalog/api/v1/services/**",
+                "/apicatalog/api/v1/mcp/**"
             ))
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())

@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-package org.zowe.apiml.gateway.mcp;
+package org.zowe.apiml.mcp;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -33,11 +33,12 @@ import java.util.List;
  */
 public class McpResponseDecoder {
 
-    private static final String FIELD_JSONRPC = McpJsonRpc.FIELD_JSONRPC;
-    private static final String FIELD_ID = McpJsonRpc.FIELD_ID;
-    private static final String FIELD_METHOD = McpJsonRpc.FIELD_METHOD;
-    private static final String FIELD_RESULT = McpJsonRpc.FIELD_RESULT;
-    private static final String FIELD_ERROR = McpJsonRpc.FIELD_ERROR;
+    private static final String VERSION = "2.0";
+    private static final String FIELD_JSONRPC = "jsonrpc";
+    private static final String FIELD_ID = "id";
+    private static final String FIELD_METHOD = "method";
+    private static final String FIELD_RESULT = "result";
+    private static final String FIELD_ERROR = "error";
     private static final String DATA_FIELD = "data:";
 
     private final ObjectMapper objectMapper;
@@ -167,7 +168,7 @@ public class McpResponseDecoder {
             return null;
         }
         JsonNode version = node.get(FIELD_JSONRPC);
-        if ((version == null) || !version.isTextual() || !McpJsonRpc.VERSION.equals(version.asText())) {
+        if ((version == null) || !version.isTextual() || !VERSION.equals(version.asText())) {
             return null;
         }
         if (!node.has(FIELD_RESULT) && !node.has(FIELD_ERROR)) {
