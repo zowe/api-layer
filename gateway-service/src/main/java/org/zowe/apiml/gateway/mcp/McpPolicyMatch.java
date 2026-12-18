@@ -14,7 +14,7 @@ package org.zowe.apiml.gateway.mcp;
  * Match of a policy rule on the fields of an MCP request (decision G5 of #5108): the service, the
  * tool (the target of the call), the method, the user and the agent.
  * <p>
- * Every field is a case-insensitive glob ({@value McpPolicyGlob}) and an omitted field matches any
+ * Every field is a case-insensitive glob ({@link McpPolicyGlob}) and an omitted field matches any
  * value; an absent value (no user id, no agent id, no tool) never matches a glob, so only an
  * omitted field or {@value #NO_AGENT} for the agent matches a call without the value.
  *

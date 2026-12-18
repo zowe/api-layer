@@ -199,6 +199,13 @@ messages:
       reason: "With 'apiml.mcp.audit.arguments.enabled' set to true, the Gateway writes one audit line for every MCP 'tools/call' that reached a decision (allowed, or denied by SAF authorization, the pinning of the tool definitions, the policy or the workload limits). The arguments are logged with the values of sensitive keys masked, credentials in any value masked and long values truncated; the result of the call is never logged."
       action: "No action required. Use the line to audit the MCP tool calls; change 'apiml.mcp.audit.arguments.redactKeys', '.maxValueLength' or '.maxLength' when more or less detail of the arguments is needed, or set 'apiml.mcp.audit.arguments.enabled' to false."
 
+    - key: org.zowe.apiml.gateway.mcp.policyInvalid
+      number: ZWEAG741
+      type: ERROR
+      text: "The MCP policy file '%s' cannot be used: %s."
+      reason: "When 'apiml.mcp.policy.enabled' is true, the Gateway reads the policy file 'apiml.mcp.policy.file' at startup: a YAML document with 'version: 1', an optional 'defaultEffect' of 'allow' or 'deny' and a list of rules, each with a unique 'id', an 'effect' of 'allow' or 'deny', optional 'match' globs for service, tool, method, user and agent and optional 'when' conditions on a JSON Pointer with one of equals, glob, prefix or absent."
+      action: "Fix or remove 'apiml.mcp.policy.file' and restart the Gateway. Until then every MCP request evaluated by the policy engine is denied."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired
