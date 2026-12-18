@@ -39,7 +39,7 @@ import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpPolicyEnforcement;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
-import org.zowe.apiml.gateway.mcp.McpResponseDecoder;
+import org.zowe.apiml.mcp.McpResponseDecoder;
 import org.zowe.apiml.gateway.mcp.McpResponseListFilter;
 import org.zowe.apiml.gateway.mcp.McpResponseProperties;
 import org.zowe.apiml.gateway.mcp.McpSafProfile;

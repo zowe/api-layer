@@ -73,6 +73,7 @@ import static org.springframework.http.HttpMethod.*;
 import static org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers.pathMatchers;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
+import static org.zowe.apiml.gateway.mcp.McpPinsController.MCP_PINS_URL;
 import static org.zowe.apiml.gateway.mcp.McpToolsController.MCP_SERVICES_URL;
 
 @Configuration
@@ -682,7 +683,8 @@ public class WebSecurityConfig {
                 "/apicatalog/api/v1/containers",
                 "/apicatalog/api/v1/containers/**",
                 "/apicatalog/api/v1/application/**",
-                "/apicatalog/api/v1/services/**"
+                "/apicatalog/api/v1/services/**",
+                "/apicatalog/api/v1/mcp/**"
             ))
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
@@ -728,7 +730,9 @@ public class WebSecurityConfig {
                 SERVICES_FULL_URL,
                 SERVICES_FULL_URL + "/**",
                 MCP_SERVICES_URL,
-                MCP_SERVICES_URL + "/**"
+                MCP_SERVICES_URL + "/**",
+                MCP_PINS_URL,
+                MCP_PINS_URL + "/**"
             ))
             .authorizeExchange(authorizeExchangeSpec ->
                 authorizeExchangeSpec
