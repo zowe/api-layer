@@ -29,6 +29,8 @@ import org.zowe.apiml.gateway.filters.InMemoryRateLimiterFilterFactory;
 import org.zowe.apiml.gateway.filters.KeyResolver;
 import org.zowe.apiml.gateway.filters.RateLimitConfiguration;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
+import org.zowe.apiml.gateway.mcp.McpLimitsProperties;
+import org.zowe.apiml.gateway.mcp.McpWorkloadLimiter;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
@@ -359,7 +361,9 @@ class RateLimiterServiceIsolationTest {
                 Collections.emptyList(),
                 Collections.emptyList(),
                 Collections.emptyList(),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                new McpWorkloadLimiter(McpLimitsProperties.defaults(),
+                    new YamlMessageService("/gateway-log-messages.yml"))
             );
             routeLocator.otelDisabled = true;
             routeLocator.servicesToLimitRequestRateProperty = servicesToLimit;

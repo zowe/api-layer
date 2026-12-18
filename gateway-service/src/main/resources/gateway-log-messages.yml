@@ -157,6 +157,20 @@ messages:
       reason: "The API Gateway returns the tools only of registered services with 'apiml.mcp.enabled' set to true."
       action: "Verify that the service ID is correct and that the service is registered as MCP-enabled ('apiml.mcp.enabled=true')."
 
+    - key: org.zowe.apiml.gateway.mcp.limitExceeded
+      number: ZWEAG735
+      type: INFO
+      text: "MCP tool '%s' of service '%s' rejected for user '%s' (agent id: '%s'): the %s limit was exceeded."
+      reason: "The Gateway limits the workload of every MCP tool: 'apiml.mcp.limits.callsPerMinute' calls per minute for one user and agent, and 'apiml.mcp.limits.maxConcurrentCalls' calls of one tool in flight across all callers."
+      action: "Retry after the time given in the 'Retry-After' header, reduce the rate of the calls, or ask the administrator to raise 'apiml.mcp.limits.*' (a service may only lower the limits through the 'apiml.mcp.limits.tools.<tool>.*' metadata)."
+
+    - key: org.zowe.apiml.gateway.mcp.limitIgnored
+      number: ZWEAG736
+      type: WARNING
+      text: "The MCP workload limit '%s' of tool '%s' of service '%s' is ignored: %s."
+      reason: "A service may only lower the workload limits of its MCP tools through the 'apiml.mcp.limits.tools.<tool>.callsPerMinute' and 'apiml.mcp.limits.tools.<tool>.maxConcurrentCalls' metadata; a value above the Gateway limit or not a positive integer cannot be applied."
+      action: "Configure the metadata with a positive integer not above 'apiml.mcp.limits.callsPerMinute' (or 'apiml.mcp.limits.maxConcurrentCalls') of the Gateway, or remove the metadata."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

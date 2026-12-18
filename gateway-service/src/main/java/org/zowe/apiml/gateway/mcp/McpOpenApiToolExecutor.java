@@ -111,6 +111,7 @@ public class McpOpenApiToolExecutor {
     private final McpAggregationProperties aggregationProperties;
     private final McpAuthorizer authorizer;
     private final McpAuthorizationProperties authorizationProperties;
+    private final McpWorkloadLimiter limiter;
     private final ObjectMapper objectMapper;
     private final MessageService messageService;
 
@@ -123,6 +124,7 @@ public class McpOpenApiToolExecutor {
      * @param aggregationProperties  configuration of the generated tool call timeout
      * @param authorizer             MCP SAF authorizer
      * @param authorizationProperties configuration of the per-tool SAF authorization
+     * @param limiter                per-tool workload limits shared with the MCP routes
      * @param objectMapper           JSON mapper
      * @param messageService         message service of the Gateway
      */
@@ -134,6 +136,7 @@ public class McpOpenApiToolExecutor {
         McpAggregationProperties aggregationProperties,
         McpAuthorizer authorizer,
         McpAuthorizationProperties authorizationProperties,
+        McpWorkloadLimiter limiter,
         ObjectMapper objectMapper,
         MessageService messageService
     ) {
@@ -142,6 +145,7 @@ public class McpOpenApiToolExecutor {
         this.aggregationProperties = aggregationProperties;
         this.authorizer = authorizer;
         this.authorizationProperties = authorizationProperties;
+        this.limiter = limiter;
         this.objectMapper = objectMapper;
         this.messageService = messageService;
         this.client = webClient.mutate()
@@ -180,7 +184,7 @@ public class McpOpenApiToolExecutor {
     ) {
         if (!authorizationProperties.isEnabled()) {
             McpAuthorizationDenials.recordDecision(exchange, McpAuthorizationDenials.DECISION_NOT_EVALUATED);
-            return execute(exchange, message, resolved, arguments);
+            return limited(exchange, message, resolved, arguments, principal);
         }
         return Mono.fromCallable(() -> authorizer.isAllowed(
                 resolved.tool().serviceId(), McpSafProfile.Kind.TOOL, resolved.tool().name(), principal))
@@ -191,15 +195,52 @@ public class McpOpenApiToolExecutor {
                 return Mono.just(false);
             })
             .flatMap(allowed -> allowed
-                ? allow(exchange, message, resolved, arguments)
+                ? allow(exchange, message, resolved, arguments, principal)
                 : deny(exchange, message, resolved, principal));
     }
 
     private Mono<Void> allow(
-        ServerWebExchange exchange, McpMessage message, ResolvedTool resolved, JsonNode arguments
+        ServerWebExchange exchange,
+        McpMessage message,
+        ResolvedTool resolved,
+        JsonNode arguments,
+        String principal
     ) {
         McpAuthorizationDenials.recordDecision(exchange, McpAuthorizationDenials.DECISION_ALLOWED);
-        return execute(exchange, message, resolved, arguments);
+        return limited(exchange, message, resolved, arguments, principal);
+    }
+
+    /**
+     * Enforces the per-tool workload limits of the generated tools (decision G1 of #5108) with
+     * the limiter shared with the MCP routes, after the SAF decision: a denied call never
+     * consumes a token or a slot. A limited call is answered with HTTP 429, the
+     * {@code Retry-After} header and the JSON-RPC error {@code -32029} carrying the request id.
+     * The concurrency slot is held until the response is written, errors or is cancelled.
+     */
+    private Mono<Void> limited(
+        ServerWebExchange exchange,
+        McpMessage message,
+        ResolvedTool resolved,
+        JsonNode arguments,
+        String principal
+    ) {
+        if (!limiter.isEnabled()) {
+            return execute(exchange, message, resolved, arguments);
+        }
+        String serviceId = resolved.tool().serviceId();
+        String toolName = resolved.tool().name();
+        String agentId = McpAgentIdentity.recorded(exchange);
+        McpWorkloadLimiter.Admission admission =
+            limiter.tryAcquire(serviceId, toolName, principal, agentId, resolved.instance().getMetadata());
+        if (!admission.allowed()) {
+            McpLimitRejections.recordRejection(exchange, messageService, admission.limit(), serviceId,
+                toolName, principal, agentId);
+            return McpLimitRejections.writeRejection(exchange, message.rawId(), admission.limit(),
+                admission.retryAfterSeconds());
+        }
+        McpWorkloadLimiter.Permit permit = admission.permit();
+        Mono<Void> execution = execute(exchange, message, resolved, arguments);
+        return (permit == null) ? execution : execution.doFinally(signal -> permit.release());
     }
 
     private Mono<Void> deny(

@@ -76,6 +76,12 @@ public final class McpJsonRpc {
     public static final int ACCESS_DENIED_CODE = -32003;
 
     /**
+     * Code of the JSON-RPC error answering an MCP request rejected by a workload limit of the
+     * Gateway (rate or concurrency).
+     */
+    public static final int LIMIT_EXCEEDED_CODE = -32029;
+
+    /**
      * Code and message of the JSON-RPC Internal error, used when the Gateway fails closed on a
      * response it must not relay unfiltered.
      */

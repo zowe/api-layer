@@ -27,6 +27,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
+import org.zowe.apiml.gateway.mcp.McpLimitsProperties;
+import org.zowe.apiml.gateway.mcp.McpWorkloadLimiter;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
 import org.zowe.apiml.mcp.McpServiceMetadata;
@@ -58,6 +60,8 @@ class RouteLocatorTest {
 
     private static final McpAuthenticationPolicy MCP_AUTHENTICATION_POLICY =
         new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
+    private static final McpWorkloadLimiter MCP_WORKLOAD_LIMITER =
+        new McpWorkloadLimiter(McpLimitsProperties.defaults(), new YamlMessageService("/gateway-log-messages.yml"));
 
     private McpAuthenticationPolicy mcpAuthenticationPolicy;
 
@@ -74,7 +78,8 @@ class RouteLocatorTest {
             Arrays.asList(COMMON_FILTERS),
             Arrays.asList(PRODUCERS),
             Arrays.asList(SCHEME_HANDLER_FILTERS),
-            mcpAuthenticationPolicy
+            mcpAuthenticationPolicy,
+            MCP_WORKLOAD_LIMITER
         ));
         routeLocator.otelDisabled = true;
         routeLocator.servicesToLimitRequestRateProperty = Collections.emptyList();
@@ -345,7 +350,8 @@ class RouteLocatorTest {
                 Arrays.asList(COMMON_FILTERS),
                 Arrays.asList(PRODUCERS),
                 List.of(schemeHandler),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                MCP_WORKLOAD_LIMITER
             ));
             locator.otelDisabled = true;
             locator.servicesToLimitRequestRateProperty = Collections.emptyList();
@@ -383,7 +389,8 @@ class RouteLocatorTest {
                 Arrays.asList(COMMON_FILTERS),
                 Arrays.asList(PRODUCERS),
                 List.of(schemeHandler),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                MCP_WORKLOAD_LIMITER
             ));
             locator.otelDisabled = true;
             locator.servicesToLimitRequestRateProperty = Collections.emptyList();
@@ -398,17 +405,25 @@ class RouteLocatorTest {
                 List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
                 int scheme = names.indexOf("SchemeFilter");
                 int authorization = names.indexOf("McpAuthorizationFilterFactory");
+                int limits = names.indexOf("McpLimitsFilterFactory");
                 int identity = names.indexOf("McpAgentIdentityFilterFactory");
                 assertTrue(scheme >= 0, names.toString());
                 assertTrue(authorization > scheme,
                     "Authorization must run after the authentication scheme: " + names);
-                assertTrue(authorization < identity,
-                    "Authorization must run before the agent identity header is added: " + names);
+                assertTrue(authorization < limits,
+                    "The workload limits must run after the SAF authorization: " + names);
+                assertTrue(limits < identity,
+                    "The workload limits must run before the agent identity header is added: " + names);
                 FilterDefinition authorizationFilter = route.getFilters().stream()
                     .filter(filter -> "McpAuthorizationFilterFactory".equals(filter.getName()))
                     .findFirst()
                     .orElseThrow(() -> new AssertionError("McpAuthorizationFilterFactory missing: " + names));
                 assertEquals(Map.of("serviceId", "service1"), authorizationFilter.getArgs(), names.toString());
+                FilterDefinition limitsFilter = route.getFilters().stream()
+                    .filter(filter -> "McpLimitsFilterFactory".equals(filter.getName()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("McpLimitsFilterFactory missing: " + names));
+                assertEquals(Map.of("serviceId", "service1"), limitsFilter.getArgs(), names.toString());
             }
         }
 
@@ -429,6 +444,7 @@ class RouteLocatorTest {
                 assertFalse(names.contains("McpMethodAllowListFilterFactory"), names.toString());
                 assertFalse(names.contains("McpToolRegistryFilterFactory"), names.toString());
                 assertFalse(names.contains("McpAuthorizationFilterFactory"), names.toString());
+                assertFalse(names.contains("McpLimitsFilterFactory"), names.toString());
             });
         }
 
@@ -607,6 +623,41 @@ class RouteLocatorTest {
                 warnings.toString());
         }
 
+        @Test
+        void givenMcpEnabledServiceWithLimitAboveGateway_whenGetRouteDefinitions_thenTheLimitIsIgnoredWithOneWarning() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            instance.getMetadata().put("apiml.mcp.limits.tools.weather.callsPerMinute", "500");
+            doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+            McpWorkloadLimiter limiter = new McpWorkloadLimiter(new McpLimitsProperties(true, 5, 2),
+                new YamlMessageService("/gateway-log-messages.yml"));
+            ReflectionTestUtils.setField(routeLocator, "mcpWorkloadLimiter", limiter);
+
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            ch.qos.logback.classic.Logger logger = context.getLogger(McpWorkloadLimiter.class);
+            Level previousLevel = logger.getLevel();
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.setContext(context);
+            appender.start();
+            logger.setLevel(Level.WARN);
+            logger.addAppender(appender);
+            try {
+                routeLocator.getRouteDefinitions().toStream().toList();
+                routeLocator.getRouteDefinitions().toStream().toList();
+            } finally {
+                logger.detachAppender(appender);
+                logger.setLevel(previousLevel);
+            }
+
+            List<ILoggingEvent> warnings = appender.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .toList();
+            assertEquals(1, warnings.size(), appender.list.toString());
+            String message = warnings.get(0).getFormattedMessage();
+            assertTrue(message.contains("ZWEAG736W"), message);
+            assertTrue(message.contains("'service1'"), message);
+            assertTrue(message.contains("above the Gateway limit 5"), message);
+        }
+
         private List<ILoggingEvent> routeBuildWarnings(Runnable action) {
             LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
             ch.qos.logback.classic.Logger logger = context.getLogger(McpAuthenticationPolicy.class);
@@ -657,7 +708,7 @@ class RouteLocatorTest {
         class PostRoutingFilterDefinition {
 
             private static final List<FilterDefinition> COMMON_FILTERS = Collections.singletonList(mock(FilterDefinition.class));
-            private static final RouteLocator routeLocator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList(), MCP_AUTHENTICATION_POLICY);
+            private static final RouteLocator routeLocator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList(), MCP_AUTHENTICATION_POLICY, MCP_WORKLOAD_LIMITER);
             private final RoutedService routedService = new RoutedService("test", "api/v1", "/service1");
 
             @BeforeAll
@@ -832,7 +883,7 @@ class RouteLocatorTest {
 
                 @Test
                 void givenServiceEnabledByServiceList_whenGetPostRoutingFilters_thenOnlyServiceIdIsPassed() {
-                    RouteLocator locator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList(), MCP_AUTHENTICATION_POLICY);
+                    RouteLocator locator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList(), MCP_AUTHENTICATION_POLICY, MCP_WORKLOAD_LIMITER);
                     locator.otelDisabled = true;
                     locator.servicesToLimitRequestRateProperty = Collections.singletonList("dummy");
                     locator.servicesToDisableRetryProperty = Collections.emptyList();
@@ -878,7 +929,7 @@ class RouteLocatorTest {
 
                 @Test
                 void givenServiceEnabledByServiceList_whenAnInstanceCarriesOverridesWithoutTheFlag_thenTheOverridesAreIgnored() {
-                    RouteLocator locator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList(), MCP_AUTHENTICATION_POLICY);
+                    RouteLocator locator = new RouteLocator(null, COMMON_FILTERS, COMMON_FILTERS, Collections.emptyList(), Collections.emptyList(), MCP_AUTHENTICATION_POLICY, MCP_WORKLOAD_LIMITER);
                     locator.otelDisabled = true;
                     locator.servicesToLimitRequestRateProperty = Collections.singletonList("dummy");
                     locator.servicesToDisableRetryProperty = Collections.emptyList();
