@@ -87,6 +87,62 @@ messages:
       reason: "The gateway could not complete the OpenID Connect login."
       action: "Start a new login attempt. If the problem persists, ask your administrator to check the API ML authentication logs using the request ID."
 
+    - key: org.zowe.apiml.gateway.mcp.issuerNotConfigured
+      number: ZWEAG725
+      type: WARNING
+      text: "Protected Resource Metadata cannot be provided for MCP-enabled service '%s' because the OIDC issuer is not configured."
+      reason: "The service is registered as MCP-enabled, but 'apiml.security.oidc.issuer' is not set on the Gateway."
+      action: "Configure 'components.gateway.apiml.security.oidc.issuer' (or 'components.apiml.apiml.security.oidc.issuer')."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme
+      number: ZWEAG726
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered with the authentication scheme '%s', which would forward the credentials of the caller to the service. Requests to the service are rejected."
+      reason: "An MCP-enabled service must never receive the client credentials. The 'bypass' scheme and a missing scheme forward the original credentials of the caller to the service."
+      action: "Configure the service with an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or remove the 'apiml.mcp.enabled' metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationSchemeRejected
+      number: ZWEAG727
+      type: ERROR
+      text: "The request to the MCP-enabled service '%s' was rejected because the service is registered with the authentication scheme '%s'."
+      reason: "An MCP-enabled service must never receive the client credentials, and the authentication scheme of the service does not replace them."
+      action: "Contact the administrator of the service to configure an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or to remove the 'apiml.mcp.enabled' metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.audienceNotConfigured
+      number: ZWEAG728
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered, but 'apiml.security.oidc.aud' is not configured. Access tokens are accepted without audience validation."
+      reason: "The API ML does not validate the audience of the access tokens, so a token issued for another resource can be accepted by the MCP-enabled service."
+      action: "Configure 'apiml.security.oidc.aud' with the audience of the access tokens issued for the MCP-enabled services."
+
+    - key: org.zowe.apiml.gateway.mcp.methodNotAllowed
+      number: ZWEAG729
+      type: DEBUG
+      text: "MCP request rejected: the method '%s' is not allowed by 'apiml.mcp.allowedMethods'."
+      reason: "The API Gateway only forwards MCP methods permitted by the allow-list configured on the Gateway."
+      action: "Use an allowed MCP method, or ask the administrator to add the method to 'apiml.mcp.allowedMethods'."
+
+    - key: org.zowe.apiml.gateway.mcp.responseNotInspected
+      number: ZWEAG730
+      type: WARNING
+      text: "MCP response of service '%s' exceeds the maximum response body size of %s bytes. The response is relayed unchanged without inspecting its list."
+      reason: "The API Gateway only inspects MCP responses that fit into 'apiml.mcp.maxResponseBodySize' so that large responses do not exhaust its memory."
+      action: "Increase 'apiml.mcp.maxResponseBodySize' if the list of the service must be inspected (the tool listing is recorded and, with 'apiml.mcp.authorization.enabled' on, the tools, resources and prompts of the caller are filtered)."
+
+    - key: org.zowe.apiml.gateway.mcp.authorizationDenied
+      number: ZWEAG731
+      type: INFO
+      text: "MCP %s '%s' of service '%s' denied for user '%s' (agent id: '%s')."
+      reason: "The SAF provider did not allow the user READ access to the MCP target, or the z/OS user id or target of the request could not be established."
+      action: "Grant the user READ access to the SAF profile of the target: '<resourceNamePrefix>MCP.<SERVICEID>.<TOOL>' for a tool, '<resourceNamePrefix>MCP.<SERVICEID>.RESOURCE.<URI>' for a resource and '<resourceNamePrefix>MCP.<SERVICEID>.PROMPT.<NAME>' for a prompt (by default prefixed with 'APIML.'), and verify that the configured SAF provider and the ZAAS user mapping provide the z/OS user id of the request."
+
+    - key: org.zowe.apiml.gateway.mcp.responseNotDecoded
+      number: ZWEAG732
+      type: WARNING
+      text: "MCP %s response of service '%s' could not be decoded and is answered with the JSON-RPC error -32603."
+      reason: "With 'apiml.mcp.authorization.enabled' on, the API Gateway must decode every MCP list response to remove targets the caller is not allowed to access. A response without the JSON-RPC 2.0 result of the request, or larger than 'apiml.mcp.maxResponseBodySize', must never be relayed unfiltered."
+      action: "Verify that the MCP server of the service answers the request with a JSON-RPC 2.0 result whose id matches the request and that fits into 'apiml.mcp.maxResponseBodySize', or turn 'apiml.mcp.authorization.enabled' off."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

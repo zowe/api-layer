@@ -574,3 +574,69 @@ assert_catalog_settings() {
         ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=1800
     assert_mapping_argument apiml.security.auth.tokenProperties.expirationInSeconds 1800
 }
+
+@test "apiml-start: MCP mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_allowedMethods=tools/list,tools/call \
+        ZWE_components_gateway_apiml_mcp_maxRequestBodySize=2048
+    assert_mapping_argument apiml.mcp.allowedMethods tools/list,tools/call
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 2048
+}
+
+@test "apiml-start: MCP mappings fall back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_allowedMethods=tools/list \
+        ZWE_configs_apiml_mcp_maxRequestBodySize=4096
+    assert_mapping_argument apiml.mcp.allowedMethods tools/list
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 4096
+}
+
+@test "apiml-start: Gateway MCP mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_allowedMethods=tools/list \
+        ZWE_components_gateway_apiml_mcp_maxRequestBodySize=2048 \
+        ZWE_configs_apiml_mcp_allowedMethods=tools/call \
+        ZWE_configs_apiml_mcp_maxRequestBodySize=4096
+    assert_mapping_argument apiml.mcp.allowedMethods tools/list
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 2048
+}
+
+@test "apiml-start: MCP mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.allowedMethods ''
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 1048576
+}
+
+@test "apiml-start: MCP response size mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_maxResponseBodySize=65536
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 65536
+}
+
+@test "apiml-start: MCP response size mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_maxResponseBodySize=131072
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 131072
+}
+
+@test "apiml-start: MCP response size mapping retains the default when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 10485760
+}
+
+@test "apiml-start: MCP authorization mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_authorization_enabled=true
+    assert_mapping_argument apiml.mcp.authorization.enabled true
+}
+
+@test "apiml-start: MCP authorization mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_authorization_enabled=true
+    assert_mapping_argument apiml.mcp.authorization.enabled true
+}
+
+@test "apiml-start: MCP authorization mapping is disabled by default" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.authorization.enabled false
+}

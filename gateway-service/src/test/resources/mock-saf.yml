@@ -1,0 +1,18 @@
+safAccess:
+  ZOWE:
+    APIML.DEBUG:
+      CONTROL:
+        - USER
+    APIML.MCP.MCPSERVICE.WEATHER:
+      READ:
+        - USER1
+    APIML.MCP.MCPSERVICE.REPORTS:
+      READ:
+        - USER1
+        - USER2
+    APIML.MCP.MCPSERVICE.RESOURCE.FILE____A_B_TXT:
+      READ:
+        - USER1
+    APIML.MCP.MCPSERVICE.PROMPT.GREETING:
+      READ:
+        - USER1

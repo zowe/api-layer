@@ -49,6 +49,33 @@ public final class OtelRequestContext {
     private static final String OTEL_ATTRIBUTE_AUTH_ERROR_MESSAGE = "auth.error.message";
     private static final String OTEL_ATTRIBUTE_USER_ID = "user.id";
     private static final String OTEL_ATTRIBUTE_DISTRIBUTED_USER_ID = "user.distributed.id";
+    /**
+     * Agent identity of the request: the OAuth client of the validated access token
+     * (name pending alignment with the OTel MCP semantic conventions).
+     */
+    public static final String OTEL_ATTRIBUTE_AGENT_ID = "zowe.apiml.agent.id";
+
+    /**
+     * MCP attributes of the request span (OTel MCP semantic conventions, development status).
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_METHOD_NAME = "mcp.method.name";
+    public static final String OTEL_ATTRIBUTE_MCP_SESSION_ID = "mcp.session.id";
+    public static final String OTEL_ATTRIBUTE_MCP_PROTOCOL_VERSION = "mcp.protocol.version";
+    public static final String OTEL_ATTRIBUTE_JSONRPC_REQUEST_ID = "jsonrpc.request.id";
+    public static final String OTEL_ATTRIBUTE_GEN_AI_TOOL_NAME = "gen_ai.tool.name";
+    /**
+     * URI of the resource a {@code resources/read} or {@code resources/subscribe} request reads.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_RESOURCE_URI = "mcp.resource.uri";
+    /**
+     * Name of the prompt a {@code prompts/get} request asks for.
+     */
+    public static final String OTEL_ATTRIBUTE_GEN_AI_PROMPT_NAME = "gen_ai.prompt.name";
+    /**
+     * Decision of the per-target SAF authorization: {@code allowed}, {@code denied} or
+     * {@code not_evaluated}.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_AUTHORIZATION_DECISION = "zowe.apiml.mcp.authorization.decision";
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -132,6 +159,42 @@ public final class OtelRequestContext {
 
     public OtelRequestContext authSourceType(String authSourceType) {
         return put(OTEL_ATTRIBUTE_AUTH_SOURCE_TYPE, authSourceType);
+    }
+
+    public OtelRequestContext agentId(String agentId) {
+        return put(OTEL_ATTRIBUTE_AGENT_ID, agentId);
+    }
+
+    public OtelRequestContext mcpMethodName(String methodName) {
+        return put(OTEL_ATTRIBUTE_MCP_METHOD_NAME, methodName);
+    }
+
+    public OtelRequestContext mcpSessionId(String sessionId) {
+        return put(OTEL_ATTRIBUTE_MCP_SESSION_ID, sessionId);
+    }
+
+    public OtelRequestContext mcpProtocolVersion(String protocolVersion) {
+        return put(OTEL_ATTRIBUTE_MCP_PROTOCOL_VERSION, protocolVersion);
+    }
+
+    public OtelRequestContext jsonRpcRequestId(String requestId) {
+        return put(OTEL_ATTRIBUTE_JSONRPC_REQUEST_ID, requestId);
+    }
+
+    public OtelRequestContext genAiToolName(String toolName) {
+        return put(OTEL_ATTRIBUTE_GEN_AI_TOOL_NAME, toolName);
+    }
+
+    public OtelRequestContext mcpResourceUri(String resourceUri) {
+        return put(OTEL_ATTRIBUTE_MCP_RESOURCE_URI, resourceUri);
+    }
+
+    public OtelRequestContext genAiPromptName(String promptName) {
+        return put(OTEL_ATTRIBUTE_GEN_AI_PROMPT_NAME, promptName);
+    }
+
+    public OtelRequestContext mcpAuthorizationDecision(String decision) {
+        return put(OTEL_ATTRIBUTE_MCP_AUTHORIZATION_DECISION, decision);
     }
 
     @VisibleForTesting
