@@ -18,6 +18,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.gateway.controllers.ProtectedResourceMetadataController;
 import org.zowe.apiml.gateway.mcp.McpAggregationController;
 import org.zowe.apiml.gateway.mcp.McpMessage;
+import org.zowe.apiml.gateway.mcp.McpPinsController;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
 
 import static io.restassured.RestAssured.given;
@@ -119,6 +120,28 @@ class McpAggregationModulithAcceptanceTest extends AcceptanceTestWithBasePath {
         .then()
             .statusCode(401)
             .header(HttpHeaders.WWW_AUTHENTICATE, not(containsString("resource_metadata")));
+    }
+
+    @Test
+    void givenAggregationEnabled_whenUnauthenticatedGetOfThePinsEndpoint_thenReturn401() {
+        given()
+        .when()
+            .get(basePath + McpPinsController.MCP_PINS_URL)
+        .then()
+            .statusCode(401)
+            .header(HttpHeaders.WWW_AUTHENTICATE, not(containsString("resource_metadata")));
+    }
+
+    @Test
+    void givenAggregationEnabled_whenAuthenticatedGetOfThePinsEndpointWithoutSafAccess_thenReturn403() {
+        String token = JWTTestUtils.createZoweJwtToken("USER1", "z/OS", "ltpa", httpConfig.getHttpsConfig());
+
+        given()
+            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+        .when()
+            .get(basePath + McpPinsController.MCP_PINS_URL)
+        .then()
+            .statusCode(403);
     }
 
 }

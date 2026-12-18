@@ -19,3 +19,8 @@ safAccess:
     APIML.MCP.MCPSERVICE.PROMPT.GREETING:
       READ:
         - USER1
+    APIML.MCP.PINS:
+      READ:
+        - USER4
+      UPDATE:
+        - USER5
