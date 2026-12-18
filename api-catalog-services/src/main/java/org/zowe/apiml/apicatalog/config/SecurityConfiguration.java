@@ -12,7 +12,6 @@ package org.zowe.apiml.apicatalog.config;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ArrayUtils;
@@ -22,17 +21,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.http.HttpCookie;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
-import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
@@ -43,25 +39,14 @@ import org.springframework.web.server.WebFilter;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.MessageService;
-import org.zowe.apiml.security.client.EnableApimlAuth;
-import org.zowe.apiml.security.client.service.GatewaySecurity;
-import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.security.common.config.SafSecurityConfigurationProperties;
-import org.zowe.apiml.security.common.login.LoginFilter;
-import org.zowe.apiml.security.common.token.TokenAuthentication;
-import org.zowe.apiml.security.common.token.TokenNotValidException;
 import reactor.core.publisher.Mono;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
-import java.util.Map;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.apache.hc.core5.http.HttpStatus.SC_UNAUTHORIZED;
-import static org.zowe.apiml.constants.ApimlConstants.HEADER_OIDC_TOKEN;
-import static org.zowe.apiml.security.common.token.TokenAuthentication.createAuthenticated;
 
 /**
  * Main configuration class of Spring web security for Api Catalog
@@ -74,7 +59,6 @@ import static org.zowe.apiml.security.common.token.TokenAuthentication.createAut
 @Configuration
 @EnableWebFluxSecurity
 @RequiredArgsConstructor
-@EnableApimlAuth
 @EnableReactiveMethodSecurity
 @EnableConfigurationProperties(SafSecurityConfigurationProperties.class)
 public class SecurityConfiguration {
@@ -83,24 +67,11 @@ public class SecurityConfiguration {
     private static final String STATIC_REFRESH_ROUTE = "/static-api/refresh";
     private static final String APPLICATION_HEALTH = "/application/health";
 
-    private final GatewaySecurity gatewaySecurity;
-    private final AuthConfigurationProperties authConfigurationProperties;
-    private final MessageService messageService;
-    private final ObjectMapper objectMapper;
 
     @Value("${apiml.security.ssl.verifySslCertificatesOfServices:true}")
     private boolean verifySslCertificatesOfServices;
 
-    private WebFilter basicAuthenticationFilter;
-    private WebFilter tokenAuthenticationFilter;
-    private WebFilter oidcAuthenticationFilter;
 
-    @PostConstruct
-    void initFilters() {
-        basicAuthenticationFilter = basicAuthenticationFilter(gatewaySecurity);
-        tokenAuthenticationFilter = tokenAuthenticationFilter(gatewaySecurity, authConfigurationProperties, messageService, objectMapper);
-        oidcAuthenticationFilter = oidcAuthenticationFilter(gatewaySecurity);
-    }
 
     private String[] getFullUrls(String... baseUrl) {
         String prefix = "/apicatalog/api/v1";
@@ -177,94 +148,6 @@ public class SecurityConfiguration {
         Stream.of(webFiltersAuthorization).forEach(webFilter -> http.addFilterBefore(webFilter, SecurityWebFiltersOrder.AUTHENTICATION));
 
         return http;
-    }
-
-    WebFilter basicAuthenticationFilter(
-        GatewaySecurity gatewaySecurity
-    ) {
-        return (exchange, chain) -> chain.filter(exchange)
-            .contextWrite(context -> {
-                var authorizationHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-                return LoginFilter.getCredentialFromAuthorizationHeader(Optional.ofNullable(authorizationHeader)).map(login -> {
-                    try {
-                        return gatewaySecurity.login(login.getUsername(), login.getPassword(), null).map(token ->
-                            ReactiveSecurityContextHolder.withAuthentication(
-                                new UsernamePasswordAuthenticationToken(login.getUsername(), login.getPassword(), Collections.emptyList())
-                            )
-                        ).orElse(context);
-                    } catch (Exception e) {
-                        log.debug("Cannot verify basic auth", e);
-                        return context;
-                    }
-                }).orElse(context);
-            });
-    }
-
-    WebFilter tokenAuthenticationFilter(
-        GatewaySecurity gatewaySecurity,
-        AuthConfigurationProperties authConfigurationProperties,
-        MessageService messageService,
-        ObjectMapper mapper
-    ) {
-        AuthConfigurationProperties.CookieProperties cp = authConfigurationProperties.getCookieProperties();
-
-        return (exchange, chain) -> chain.filter(exchange)
-            .contextWrite(context ->
-                Optional.ofNullable(exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION))
-                    .filter(header -> header.startsWith("Bearer "))
-                    .map(header -> header.substring("Bearer ".length()))
-                    .map(String::trim)
-                    .or(() -> Optional.ofNullable(exchange.getRequest().getCookies().getFirst(cp.getCookieName()))
-                        .map(HttpCookie::getValue)
-                    )
-                    .map(token -> {
-                        try {
-                            return Map.entry(token, gatewaySecurity.query(token));
-                        } catch (TokenNotValidException e) {
-                            throw e;
-                        } catch (Exception e) {
-                            log.debug("Cannot query token: {}", token, e);
-                            return null;
-                        }
-                    })
-                    .map(pair -> ReactiveSecurityContextHolder.withAuthentication(
-                        createAuthenticated(pair.getValue().getUserId(), pair.getKey(), TokenAuthentication.Type.JWT)
-                    ))
-                    .orElse(context)
-            )
-            // TODO: only to mitigate breaking change, it should be removed and handled by a universal 401 message
-            .onErrorResume(TokenNotValidException.class, context -> {
-                try {
-                    ApiMessageView message = messageService.createMessage("org.zowe.apiml.common.unauthorized").mapToView();
-                    DataBuffer buffer = exchange.getResponse().bufferFactory().wrap(mapper.writeValueAsBytes(message));
-                    exchange.getResponse().setRawStatusCode(SC_UNAUTHORIZED);
-                    exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
-                    return exchange.getResponse().writeWith(Mono.just(buffer));
-                } catch (JsonProcessingException e) {
-                    throw new IllegalStateException("Cannot serialize the error message about unauthorized access", e);
-                }
-            });
-    }
-
-    WebFilter oidcAuthenticationFilter(
-        GatewaySecurity gatewaySecurity
-    ) {
-        return (exchange, chain) -> chain.filter(exchange)
-            .contextWrite(context ->
-                Optional.ofNullable(exchange.getRequest().getHeaders().getFirst(HEADER_OIDC_TOKEN))
-                    .map(token -> {
-                        try {
-                            var tokenAuthentication = gatewaySecurity.verifyOidc(token);
-                            tokenAuthentication.setAuthenticated(true);
-                            return tokenAuthentication;
-                        } catch (Exception e) {
-                            log.debug("Cannot verify OIDC token: {}", token, e);
-                            return null;
-                        }
-                    })
-                    .map(ReactiveSecurityContextHolder::withAuthentication)
-                    .orElse(context)
-            );
     }
 
     @Bean

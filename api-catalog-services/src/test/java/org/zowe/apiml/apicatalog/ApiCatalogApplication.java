@@ -26,6 +26,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.zowe.apiml.product.config.ServerAddressPropertiesUpdater;
 import org.zowe.apiml.product.logging.annotations.EnableApimlLogger;
 import org.zowe.apiml.product.monitoring.LatencyUtilsConfigInitializer;
+import org.zowe.apiml.security.common.config.WebClientConfig;
+import org.zowe.apiml.security.common.error.AuthExceptionHandler;
 
 @SpringBootApplication
 @EnableDiscoveryClient
@@ -33,13 +35,12 @@ import org.zowe.apiml.product.monitoring.LatencyUtilsConfigInitializer;
     "org.zowe.apiml.apicatalog",
     "org.zowe.apiml.product.compatibility",
     "org.zowe.apiml.product.eureka.web",
-    "org.zowe.apiml.product.security",
     "org.zowe.apiml.product.web",
     "org.zowe.apiml.product.gateway",
     "org.zowe.apiml.product.service",
     "org.zowe.apiml.filter"
 })
-@Import(ServerAddressPropertiesUpdater.class)
+@Import({ServerAddressPropertiesUpdater.class, AuthExceptionHandler.class, WebClientConfig.class})
 @EnableScheduling
 @EnableRetry
 @EnableAsync

@@ -73,6 +73,7 @@ caching:
     storage:
         mode: infinispan
         infinispan:
+            standalone: true
             initialHosts: localhost[7601]
 jgroups:
     bind:
