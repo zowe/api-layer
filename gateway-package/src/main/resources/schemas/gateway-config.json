@@ -186,6 +186,32 @@
                                 }
                             }
                         },
+                        "pinning": {
+                            "type": "object",
+                            "description": "Pinning of the definitions of the MCP tools of the MCP-enabled services: the SHA-256 of the canonical JSON of the name, title, description, input schema, output schema and annotations of each tool as listed.",
+                            "properties": {
+                                "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                        "off",
+                                        "warn",
+                                        "enforce"
+                                    ],
+                                    "description": "When 'warn', the Gateway logs one WARN per service, tool and new definition hash of a changed or unpinned tool and lets the tool through. When 'enforce', changed or unpinned tools are removed from the 'tools/list' responses and 'tools/call' of them (and of a tool the Gateway never saw listed) is answered with HTTP 403 and JSON-RPC error -32003. When 'off', the tool definitions are not pinned.",
+                                    "default": "off"
+                                },
+                                "file": {
+                                    "type": "string",
+                                    "description": "Optional path of the pin file read at startup: a JSON object mapping service IDs to objects mapping tool names to the SHA-256 hex digest of the tool definition, for example '{\"myservice\": {\"weather\": \"<64 hex chars>\"}}'. A file that cannot be read or validated is logged as an error and makes every tool unpinned.",
+                                    "default": ""
+                                },
+                                "trustOnFirstUse": {
+                                    "type": "boolean",
+                                    "description": "When true, a tool without a pin in the pin file is pinned to its definition when this Gateway instance sees it listed for the first time. When false, such a tool stays unpinned. Pins recorded on first sight are kept in memory per Gateway instance.",
+                                    "default": true
+                                }
+                            }
+                        },
                         "authorization": {
                             "type": "object",
                             "description": "Per-target SAF authorization of MCP requests.",

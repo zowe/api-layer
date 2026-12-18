@@ -725,6 +725,43 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.mcp.limits.maxConcurrentCalls 10
 }
 
+@test "apiml-start: MCP pinning mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_pinning_mode=enforce \
+        ZWE_components_gateway_apiml_mcp_pinning_file=/var/pins/mcp-pins.json \
+        ZWE_components_gateway_apiml_mcp_pinning_trustOnFirstUse=false
+    assert_mapping_argument apiml.mcp.pinning.mode enforce
+    assert_mapping_argument apiml.mcp.pinning.file /var/pins/mcp-pins.json
+    assert_mapping_argument apiml.mcp.pinning.trustOnFirstUse false
+}
+
+@test "apiml-start: MCP pinning mappings fall back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_pinning_mode=warn \
+        ZWE_configs_apiml_mcp_pinning_file=/var/pins/apiml-pins.json \
+        ZWE_configs_apiml_mcp_pinning_trustOnFirstUse=false
+    assert_mapping_argument apiml.mcp.pinning.mode warn
+    assert_mapping_argument apiml.mcp.pinning.file /var/pins/apiml-pins.json
+    assert_mapping_argument apiml.mcp.pinning.trustOnFirstUse false
+}
+
+@test "apiml-start: Gateway MCP pinning mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_pinning_mode=enforce \
+        ZWE_components_gateway_apiml_mcp_pinning_file=/var/pins/gateway-pins.json \
+        ZWE_configs_apiml_mcp_pinning_mode=warn \
+        ZWE_configs_apiml_mcp_pinning_file=/var/pins/apiml-pins.json
+    assert_mapping_argument apiml.mcp.pinning.mode enforce
+    assert_mapping_argument apiml.mcp.pinning.file /var/pins/gateway-pins.json
+}
+
+@test "apiml-start: MCP pinning mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.pinning.mode off
+    assert_mapping_argument apiml.mcp.pinning.file ""
+    assert_mapping_argument apiml.mcp.pinning.trustOnFirstUse true
+}
+
 @test "apiml-start: MCP OpenAPI cache TTL mapping uses Gateway component settings" {
     capture_mapping_arguments \
         ZWE_components_gateway_apiml_mcp_openapi_cacheTtl=5m
