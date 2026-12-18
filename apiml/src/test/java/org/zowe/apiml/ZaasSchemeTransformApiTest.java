@@ -20,6 +20,9 @@ import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.filters.McpAuthFailureFilterFactory;
 import org.zowe.apiml.gateway.filters.McpCredentialFilterFactory;
 import org.zowe.apiml.gateway.filters.RequestCredentials;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
+import org.zowe.apiml.gateway.mcp.McpDelegationRoute;
 import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
@@ -29,6 +32,7 @@ import org.zowe.apiml.security.common.token.NoMainframeIdentityException;
 import org.zowe.apiml.ticket.TicketResponse;
 import org.zowe.apiml.zaas.ZaasTokenResponse;
 import org.zowe.apiml.zaas.security.service.TokenCreationService;
+import org.zowe.apiml.zaas.security.service.schema.source.AgentIdentity;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSourceService;
 import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
@@ -83,7 +87,8 @@ class ZaasSchemeTransformApiTest {
             zosmfService,
             tokenCreationService,
             messageService,
-            new OidcAgentIdentity(new McpFeatureProperties(false))
+            new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(false))),
+            McpDelegationProperties.defaults()
         );
     }
 
@@ -375,7 +380,8 @@ class ZaasSchemeTransformApiTest {
                     zosmfService,
                     mock(TokenCreationService.class),
                     messageService,
-                    new OidcAgentIdentity(new McpFeatureProperties(false))
+                    new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(false))),
+                    McpDelegationProperties.defaults()
                 );
 
             }
@@ -436,7 +442,8 @@ class ZaasSchemeTransformApiTest {
 
         private ZaasSchemeTransformApi transformApi = new ZaasSchemeTransformApi(
             authSourceService, passTicketService, zosmfService, tokenCreationService, messageService,
-            new OidcAgentIdentity(new McpFeatureProperties(true))
+            new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(true))),
+            McpDelegationProperties.defaults()
         );
 
         @BeforeEach
@@ -572,6 +579,95 @@ class ZaasSchemeTransformApiTest {
         when(credentials.getCookies()).thenReturn(Map.of("JSESSIONID", "xyz"));
         when(credentials.getHeaders()).thenReturn(Map.of("authorization", new String[]{"Basic abc"}));
         return credentials;
+    }
+
+
+    @Nested
+    class GivenMcpDelegation {
+
+        private static final String AGENT_ID = "mcp-agent-client";
+
+        private OIDCAuthSource oidcAuthSourceWithAgent() {
+            Base64.Encoder encoder = Base64.getUrlEncoder().withoutPadding();
+            long now = System.currentTimeMillis() / 1000;
+            String payload = "{\"sub\":\"testuser\",\"client_id\":\"" + AGENT_ID + "\",\"iss\":\"APIML\",\"iat\":"
+                + now + ",\"exp\":" + (now + 600) + "}";
+            String token = encoder.encodeToString("{\"typ\":\"JWT\",\"alg\":\"RS256\"}".getBytes(StandardCharsets.UTF_8))
+                + "." + encoder.encodeToString(payload.getBytes(StandardCharsets.UTF_8)) + ".c2lnbmF0dXJl";
+            return new OIDCAuthSource(token);
+        }
+
+        private ServerWebExchange mcpExchange(boolean marked) {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/mcpservice/api/v1/mcp").build());
+            if (marked) {
+                McpDelegationRoute.mark(exchange);
+            }
+            return exchange;
+        }
+
+        private void stubParse(OIDCAuthSource authSource) {
+            var parsed = mock(AuthSource.Parsed.class);
+            when(parsed.getUserId()).thenReturn("USER1");
+            when(authSourceService.getAuthSourceFromRequest(any())).thenReturn(Optional.of(authSource));
+            when(authSourceService.parse(authSource)).thenReturn(parsed);
+        }
+
+        @Test
+        void givenSwitchOnMcpRouteAndOidcAgent_whenZoweJwt_thenTokenIsRequestedWithTheActor() {
+            transformApi = new ZaasSchemeTransformApi(authSourceService, passTicketService, zosmfService,
+                tokenCreationService, messageService, new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(true))), new McpDelegationProperties(true));
+            var oidcAuthSource = oidcAuthSourceWithAgent();
+            stubParse(oidcAuthSource);
+            when(authSourceService.getJWT(oidcAuthSource, AGENT_ID)).thenReturn("delegated-token");
+
+            StepVerifier.create(transformApi.zoweJwt(
+                    RequestCredentials.builder().serviceId("mcpservice").mcpRoute(true).build(),
+                    mcpExchange(true)))
+                .assertNext(result -> {
+                    assertEquals("delegated-token", result.getBody().getToken());
+                    assertEquals(AGENT_ID, result.getBody().getAgentId());
+                    verify(authSourceService).getJWT(oidcAuthSource, AGENT_ID);
+                    verify(authSourceService, never()).getJWT(oidcAuthSource);
+                })
+                .verifyComplete();
+        }
+
+        @Test
+        void givenSwitchOffMcpRoute_whenZoweJwt_thenTokenIsRequestedWithoutActor() {
+            transformApi = new ZaasSchemeTransformApi(authSourceService, passTicketService, zosmfService,
+                tokenCreationService, messageService, new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(true))), McpDelegationProperties.defaults());
+            var oidcAuthSource = oidcAuthSourceWithAgent();
+            stubParse(oidcAuthSource);
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn("plain-token");
+
+            StepVerifier.create(transformApi.zoweJwt(
+                    RequestCredentials.builder().serviceId("mcpservice").mcpRoute(true).build(),
+                    mcpExchange(true)))
+                .assertNext(result -> {
+                    assertEquals("plain-token", result.getBody().getToken());
+                    verify(authSourceService, never()).getJWT(any(), any());
+                })
+                .verifyComplete();
+        }
+
+        @Test
+        void givenSwitchOnNonMcpRoute_whenZoweJwt_thenTokenIsRequestedWithoutActor() {
+            transformApi = new ZaasSchemeTransformApi(authSourceService, passTicketService, zosmfService,
+                tokenCreationService, messageService, new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(true))), new McpDelegationProperties(true));
+            var oidcAuthSource = oidcAuthSourceWithAgent();
+            stubParse(oidcAuthSource);
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn("plain-token");
+
+            StepVerifier.create(transformApi.zoweJwt(
+                    RequestCredentials.builder().serviceId("mcpservice").build(),
+                    mcpExchange(false)))
+                .assertNext(result -> {
+                    assertEquals("plain-token", result.getBody().getToken());
+                    verify(authSourceService, never()).getJWT(any(), any());
+                })
+                .verifyComplete();
+        }
+
     }
 
 }

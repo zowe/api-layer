@@ -13,6 +13,7 @@ package org.zowe.apiml.zaas.security.service.schema.source;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.security.common.token.AccessTokenProvider;
 import org.zowe.apiml.security.common.token.QueryResponse;
@@ -103,6 +104,15 @@ public class PATAuthSourceService extends TokenAuthSourceService {
     public String getJWT(AuthSource authSource) {
         ParsedTokenAuthSource parsed = (ParsedTokenAuthSource) parse(authSource);
         return tokenService.createJwtTokenWithoutCredentials(parsed.getUserId());
+    }
+
+    @Override
+    public String getJWT(AuthSource authSource, String actorId) {
+        if (StringUtils.isBlank(actorId)) {
+            return getJWT(authSource);
+        }
+        ParsedTokenAuthSource parsed = (ParsedTokenAuthSource) parse(authSource);
+        return tokenService.createJwtTokenWithoutCredentials(parsed.getUserId(), actorId);
     }
 
 }

@@ -25,6 +25,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
@@ -190,7 +191,7 @@ class McpNoTokenPassthroughTest {
             when(zaasSchemeTransform.zoweJwt(any(), any())).thenReturn(Mono.just(tokenResponse(response)));
             ZoweFilterFactory.Config config = new ZoweFilterFactory.Config();
             config.setServiceId(SERVICE_ID);
-            return new ZoweFilterFactory(zaasSchemeTransform, null, messageService).apply(config);
+            return new ZoweFilterFactory(zaasSchemeTransform, null, messageService, McpDelegationProperties.defaults()).apply(config);
         }
 
         private ZaasTokenResponse oidcFallback() {

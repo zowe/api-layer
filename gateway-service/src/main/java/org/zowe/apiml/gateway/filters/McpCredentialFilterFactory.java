@@ -16,6 +16,7 @@ import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.mcp.McpDelegationRoute;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.McpRequestCredentials;
 import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
@@ -41,6 +42,7 @@ public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<Mcp
     @Override
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
+            McpDelegationRoute.mark(exchange);
             String path = McpUnauthorizedResponder.recordRequestPath(exchange, config.getServiceId());
             exchange.getAttributes().put(RESOURCE_ATTRIBUTE, mcpProperties.getResourceUrlForRequestPath(path));
             if (!McpRequestCredentials.hasCredentials(exchange.getRequest())) {

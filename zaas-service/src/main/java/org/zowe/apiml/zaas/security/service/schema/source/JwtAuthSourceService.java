@@ -90,4 +90,14 @@ public class JwtAuthSourceService extends TokenAuthSourceService {
     public String getJWT(AuthSource authSource) {
         return ((JwtAuthSource) authSource).getRawSource();
     }
+
+    /**
+     * A Zowe JWT is passed through unchanged: an {@code act} claim it already carries is kept and
+     * never nested, so an MCP server calling further APIs with its delegation token keeps the
+     * original actor.
+     */
+    @Override
+    public String getJWT(AuthSource authSource, String actorId) {
+        return getJWT(authSource);
+    }
 }

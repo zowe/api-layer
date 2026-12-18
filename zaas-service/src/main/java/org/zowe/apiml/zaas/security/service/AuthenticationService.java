@@ -46,6 +46,7 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.mcp.McpDelegation;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.security.common.token.*;
@@ -122,11 +123,31 @@ public class AuthenticationService {
      * @return the JWT token
      */
     public String createJwtToken(@NonNull String username, String domain, String ltpaToken) {
+        return createJwtToken(username, domain, ltpaToken, null);
+    }
+
+    /**
+     * Create the JWT token like {@link #createJwtToken(String, String, String)} and, when an actor
+     * is requested, add the actor claim {@code "act": {"sub": "<actorId>"}} (RFC 8693 section 4.1).
+     * The subject stays the z/OS user, so the token expresses that the agent acts on behalf of the
+     * user.
+     *
+     * @param username  the username (the subject of the token)
+     * @param domain    the domain
+     * @param ltpaToken the LTPA token
+     * @param actorId   agent identity put into the actor claim, {@code null} or blank for a token
+     *                  without the claim
+     * @return the JWT token
+     */
+    public String createJwtToken(@NonNull String username, String domain, String ltpaToken, String actorId) {
         long now = System.currentTimeMillis();
         long expiration = calculateExpiration(now, username);
         Map<String, Object> claims = new HashMap<>();
         claims.put(DOMAIN_CLAIM_NAME, domain);
         claims.put(LTPA_CLAIM_NAME, ltpaToken);
+        if (StringUtils.isNotBlank(actorId)) {
+            claims.put(McpDelegation.ACT_CLAIM, Map.of(McpDelegation.ACT_SUB_CLAIM, actorId));
+        }
         String issuer = authConfigurationProperties.getTokenProperties().getIssuer();
         return createJWT(username, issuer, claims, now, expiration);
     }
