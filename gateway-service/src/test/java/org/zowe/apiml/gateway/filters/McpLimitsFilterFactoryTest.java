@@ -32,6 +32,8 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpAuditLog;
+import org.zowe.apiml.gateway.mcp.McpAuditProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationDenials;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
@@ -110,7 +112,8 @@ class McpLimitsFilterFactoryTest {
     private GatewayFilter filter(McpWorkloadLimiter limiter) {
         McpLimitsFilterFactory.Config config = new McpLimitsFilterFactory.Config();
         config.setServiceId(SERVICE_ID);
-        return new McpLimitsFilterFactory(limiter, messageService).apply(config);
+        return new McpLimitsFilterFactory(limiter, messageService, new McpAuditLog(McpAuditProperties.defaults()))
+            .apply(config);
     }
 
     private static McpMessage toolsCall(String rawId, String toolName) {
@@ -413,7 +416,8 @@ class McpLimitsFilterFactoryTest {
         McpAuthorizationFilterFactory.Config config = new McpAuthorizationFilterFactory.Config();
         config.setServiceId(SERVICE_ID);
         GatewayFilter authorizationFilter = new McpAuthorizationFilterFactory(
-            new McpAuthorizationProperties(true), new McpAuthorizer(saf, "ZOWE", "APIML."), messageService)
+            new McpAuthorizationProperties(true), new McpAuthorizer(saf, "ZOWE", "APIML."), messageService,
+            new McpAuditLog(McpAuditProperties.defaults()))
             .apply(config);
 
         for (int denied = 0; denied < 3; denied++) {

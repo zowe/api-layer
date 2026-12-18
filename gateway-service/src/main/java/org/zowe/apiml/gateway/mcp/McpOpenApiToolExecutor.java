@@ -75,6 +75,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * reaches the service and is answered with HTTP 403 and JSON-RPC error {@code -32003} after the
  * shared INFO audit line (see {@link McpAuthorizationDenials}).
  * <p>
+ * Every {@code tools/call} of a generated tool that reached a Gateway decision — allowed, or
+ * denied by the SAF authorization or the workload limits — writes one audit line with its
+ * REDACTED arguments through the shared {@link McpAuditLog}, exactly like a call of a real MCP
+ * tool on an MCP route (decision G3 of #5108). The result of the call is never logged.
+ * <p>
  * The result is {@code content=[{type:"text", text:<body>}]}, with {@code structuredContent} when
  * the body is a JSON object, {@code isError=true} for an HTTP status of 400 or above and for a
  * body longer than {@code apiml.mcp.maxResponseBodySize} (which is truncated to the limit).
@@ -114,6 +119,7 @@ public class McpOpenApiToolExecutor {
     private final McpWorkloadLimiter limiter;
     private final ObjectMapper objectMapper;
     private final MessageService messageService;
+    private final McpAuditLog auditLog;
 
     /**
      * Creates the executor with the Gateway service HTTP client (client certificate, mTLS).
@@ -127,6 +133,7 @@ public class McpOpenApiToolExecutor {
      * @param limiter                per-tool workload limits shared with the MCP routes
      * @param objectMapper           JSON mapper
      * @param messageService         message service of the Gateway
+     * @param auditLog               audit of the tool calls shared with the MCP routes
      */
     @Autowired
     public McpOpenApiToolExecutor(
@@ -138,7 +145,8 @@ public class McpOpenApiToolExecutor {
         McpAuthorizationProperties authorizationProperties,
         McpWorkloadLimiter limiter,
         ObjectMapper objectMapper,
-        MessageService messageService
+        MessageService messageService,
+        McpAuditLog auditLog
     ) {
         this.mcpProperties = mcpProperties;
         this.responseProperties = responseProperties;
@@ -148,6 +156,7 @@ public class McpOpenApiToolExecutor {
         this.limiter = limiter;
         this.objectMapper = objectMapper;
         this.messageService = messageService;
+        this.auditLog = auditLog;
         this.client = webClient.mutate()
             .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(responseProperties.getMaxResponseBodySize()))
             .build();
@@ -196,7 +205,7 @@ public class McpOpenApiToolExecutor {
             })
             .flatMap(allowed -> allowed
                 ? allow(exchange, message, resolved, arguments, principal)
-                : deny(exchange, message, resolved, principal));
+                : deny(exchange, message, resolved, arguments, principal));
     }
 
     private Mono<Void> allow(
@@ -225,6 +234,7 @@ public class McpOpenApiToolExecutor {
         String principal
     ) {
         if (!limiter.isEnabled()) {
+            audit(exchange, resolved, arguments, principal, McpAuditLog.DECISION_ALLOWED, McpAuditLog.REASON_NONE);
             return execute(exchange, message, resolved, arguments);
         }
         String serviceId = resolved.tool().serviceId();
@@ -235,9 +245,12 @@ public class McpOpenApiToolExecutor {
         if (!admission.allowed()) {
             McpLimitRejections.recordRejection(exchange, messageService, admission.limit(), serviceId,
                 toolName, principal, agentId);
+            audit(exchange, resolved, arguments, principal, McpAuditLog.DECISION_DENIED,
+                McpAuditLog.limitReason(admission.limit()));
             return McpLimitRejections.writeRejection(exchange, message.rawId(), admission.limit(),
                 admission.retryAfterSeconds());
         }
+        audit(exchange, resolved, arguments, principal, McpAuditLog.DECISION_ALLOWED, McpAuditLog.REASON_NONE);
         McpWorkloadLimiter.Permit permit = admission.permit();
         Mono<Void> execution = execute(exchange, message, resolved, arguments);
         return (permit == null) ? execution : execution.doFinally(signal -> permit.release());
@@ -247,12 +260,26 @@ public class McpOpenApiToolExecutor {
         ServerWebExchange exchange,
         McpMessage message,
         ResolvedTool resolved,
+        JsonNode arguments,
         String principal
     ) {
         McpAuthorizationDenials.recordDenial(exchange, messageService, McpSafProfile.Kind.TOOL,
             resolved.tool().name(), resolved.tool().serviceId(), principal);
+        audit(exchange, resolved, arguments, principal, McpAuditLog.DECISION_DENIED, McpAuditLog.REASON_SAF);
         return McpAuthorizationDenials.writeDenial(exchange, message.rawId(), McpSafProfile.Kind.TOOL,
             resolved.tool().name());
+    }
+
+    private void audit(
+        ServerWebExchange exchange,
+        ResolvedTool resolved,
+        JsonNode arguments,
+        String principal,
+        String decision,
+        String reason
+    ) {
+        auditLog.record(messageService, resolved.tool().serviceId(), resolved.tool().name(), principal,
+            McpAgentIdentity.recorded(exchange), decision, reason, arguments);
     }
 
     private Mono<Void> execute(

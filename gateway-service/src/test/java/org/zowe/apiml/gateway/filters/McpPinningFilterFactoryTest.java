@@ -28,6 +28,8 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpAuditLog;
+import org.zowe.apiml.gateway.mcp.McpAuditProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationDenials;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpMessage;
@@ -148,7 +150,8 @@ class McpPinningFilterFactoryTest {
     private GatewayFilter filter(String mode, String file, boolean trustOnFirstUse) {
         McpPinningFilterFactory.Config config = new McpPinningFilterFactory.Config();
         config.setServiceId(SERVICE_ID);
-        return new McpPinningFilterFactory(pinning(mode, file, trustOnFirstUse), messageService).apply(config);
+        return new McpPinningFilterFactory(pinning(mode, file, trustOnFirstUse), messageService,
+            new McpAuditLog(McpAuditProperties.defaults())).apply(config);
     }
 
     private static McpMessage toolsCall(String rawId, String toolName) {
@@ -435,7 +438,8 @@ class McpPinningFilterFactoryTest {
         MockServerWebExchange exchange = exchange(toolsCall("7", TOOL));
         AtomicReference<MockServerWebExchange> forwarded = new AtomicReference<>();
 
-        new McpPinningFilterFactory(pinning("enforce", null, false), messageService).apply(config)
+        new McpPinningFilterFactory(pinning("enforce", null, false), messageService,
+            new McpAuditLog(McpAuditProperties.defaults())).apply(config)
             .filter(exchange, chain(forwarded)).block();
 
         assertTrue(forwarded.get() != null);

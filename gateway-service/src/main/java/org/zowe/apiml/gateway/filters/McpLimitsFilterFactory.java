@@ -22,11 +22,13 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpAuditLog;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpLimitRejections;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
+import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
 import org.zowe.apiml.gateway.mcp.McpWorkloadLimiter;
 import org.zowe.apiml.message.core.MessageService;
 import reactor.core.publisher.Mono;
@@ -56,11 +58,13 @@ public class McpLimitsFilterFactory extends AbstractGatewayFilterFactory<McpLimi
 
     private final McpWorkloadLimiter limiter;
     private final MessageService messageService;
+    private final McpAuditLog auditLog;
 
-    public McpLimitsFilterFactory(McpWorkloadLimiter limiter, MessageService messageService) {
+    public McpLimitsFilterFactory(McpWorkloadLimiter limiter, MessageService messageService, McpAuditLog auditLog) {
         super(Config.class);
         this.limiter = limiter;
         this.messageService = messageService;
+        this.auditLog = auditLog;
     }
 
     @Override
@@ -100,6 +104,9 @@ public class McpLimitsFilterFactory extends AbstractGatewayFilterFactory<McpLimi
     ) {
         McpLimitRejections.recordRejection(exchange, messageService, admission.limit(), serviceId,
             message.toolName(), userId, agentId);
+        auditLog.record(messageService, serviceId, message.toolName(), userId, agentId,
+            McpAuditLog.DECISION_DENIED, McpAuditLog.limitReason(admission.limit()),
+            McpToolCallArguments.recorded(exchange));
         if (message.isNotification()) {
             // a notification must not receive a JSON-RPC response
             exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER,

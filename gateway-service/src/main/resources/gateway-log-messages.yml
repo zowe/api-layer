@@ -192,6 +192,13 @@ messages:
       reason: "The Gateway reads 'apiml.mcp.pinning.file' at startup; the file must be a JSON object mapping service IDs to JSON objects mapping tool names to the SHA-256 hex digests of their definitions."
       action: "Fix or remove 'apiml.mcp.pinning.file' and restart the Gateway. Until then every MCP tool counts as unpinned, so with 'apiml.mcp.pinning.mode=enforce' every tool is hidden from 'tools/list' and every 'tools/call' is denied."
 
+    - key: org.zowe.apiml.gateway.mcp.toolCallAudit
+      number: ZWEAG740
+      type: INFO
+      text: "MCP tool '%s' of service '%s' called for user '%s' (agent id: '%s'): decision '%s', reason '%s', arguments: %s"
+      reason: "With 'apiml.mcp.audit.arguments.enabled' set to true, the Gateway writes one audit line for every MCP 'tools/call' that reached a decision (allowed, or denied by SAF authorization, the pinning of the tool definitions, the policy or the workload limits). The arguments are logged with the values of sensitive keys masked, credentials in any value masked and long values truncated; the result of the call is never logged."
+      action: "No action required. Use the line to audit the MCP tool calls; change 'apiml.mcp.audit.arguments.redactKeys', '.maxValueLength' or '.maxLength' when more or less detail of the arguments is needed, or set 'apiml.mcp.audit.arguments.enabled' to false."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

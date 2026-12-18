@@ -467,6 +467,50 @@ class RouteLocatorTest {
         }
 
         @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenAddAuditFilterAfterEveryControl() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            RouteLocator locator = spy(new RouteLocator(
+                discoveryClient,
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(PRODUCERS),
+                Collections.emptyList(),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                MCP_WORKLOAD_LIMITER
+            ));
+            locator.otelDisabled = true;
+            locator.servicesToLimitRequestRateProperty = Collections.emptyList();
+            locator.servicesToDisableRetryProperty = Collections.emptyList();
+            locator.afterPropertiesSet();
+            doReturn(Flux.just(List.of(instance))).when(locator).getServiceInstances();
+
+            List<RouteDefinition> routes = locator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                int authorization = names.indexOf("McpAuthorizationFilterFactory");
+                int pinning = names.indexOf("McpPinningFilterFactory");
+                int limits = names.indexOf("McpLimitsFilterFactory");
+                int audit = names.indexOf("McpAuditFilterFactory");
+                int identity = names.indexOf("McpAgentIdentityFilterFactory");
+                assertTrue(audit > limits,
+                    "The audit of the tool calls must run after the workload limits: " + names);
+                assertTrue(audit > pinning,
+                    "The audit of the tool calls must run after the pinning: " + names);
+                assertTrue(audit > authorization,
+                    "The audit of the tool calls must run after the SAF authorization: " + names);
+                assertTrue(audit < identity,
+                    "The audit of the tool calls must run before the agent identity header is added: " + names);
+                FilterDefinition auditFilter = route.getFilters().stream()
+                    .filter(filter -> "McpAuditFilterFactory".equals(filter.getName()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("McpAuditFilterFactory missing: " + names));
+                assertEquals(Map.of("serviceId", "service1"), auditFilter.getArgs(), names.toString());
+            }
+        }
+
+        @Test
         void givenNonMcpInstance_whenGetRouteDefinitions_thenDoNotAddMcpFilters() {
             doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
                 .when(routeLocator).getServiceInstances();
@@ -484,6 +528,7 @@ class RouteLocatorTest {
                 assertFalse(names.contains("McpToolRegistryFilterFactory"), names.toString());
                 assertFalse(names.contains("McpAuthorizationFilterFactory"), names.toString());
                 assertFalse(names.contains("McpLimitsFilterFactory"), names.toString());
+                assertFalse(names.contains("McpAuditFilterFactory"), names.toString());
             });
         }
 

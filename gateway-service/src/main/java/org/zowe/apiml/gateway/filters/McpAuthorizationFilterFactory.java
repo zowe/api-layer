@@ -21,13 +21,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpAuditLog;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationDenials;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpMessage;
+import org.zowe.apiml.gateway.mcp.McpMessageParser;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
 import org.zowe.apiml.gateway.mcp.McpTarget;
+import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
 import reactor.core.publisher.Mono;
@@ -85,16 +89,19 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
     private final McpAuthorizationProperties properties;
     private final McpAuthorizer authorizer;
     private final MessageService messageService;
+    private final McpAuditLog auditLog;
 
     public McpAuthorizationFilterFactory(
         McpAuthorizationProperties properties,
         McpAuthorizer authorizer,
-        MessageService messageService
+        MessageService messageService,
+        McpAuditLog auditLog
     ) {
         super(Config.class);
         this.properties = properties;
         this.authorizer = authorizer;
         this.messageService = messageService;
+        this.auditLog = auditLog;
     }
 
     @Override
@@ -143,6 +150,10 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
     ) {
         McpAuthorizationDenials.recordDenial(exchange, messageService, target.kind(),
             StringUtils.defaultString(target.name()), serviceId, userId);
+        if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
+            auditLog.record(messageService, serviceId, target.name(), userId, McpAgentIdentity.recorded(exchange),
+                McpAuditLog.DECISION_DENIED, McpAuditLog.REASON_SAF, McpToolCallArguments.recorded(exchange));
+        }
         if (message.isNotification()) {
             return McpJsonRpc.writeEmpty(exchange, HttpStatus.FORBIDDEN);
         }
