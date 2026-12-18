@@ -688,6 +688,30 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.mcp.aggregation.backendTimeout 10s
 }
 
+@test "apiml-start: MCP delegation actor claim mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_delegation_actorClaim=true
+    assert_mapping_argument apiml.mcp.delegation.actorClaim true
+}
+
+@test "apiml-start: MCP delegation actor claim mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_delegation_actorClaim=true
+    assert_mapping_argument apiml.mcp.delegation.actorClaim true
+}
+
+@test "apiml-start: Gateway MCP delegation actor claim mapping takes precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_delegation_actorClaim=true \
+        ZWE_configs_apiml_mcp_delegation_actorClaim=false
+    assert_mapping_argument apiml.mcp.delegation.actorClaim true
+}
+
+@test "apiml-start: MCP delegation actor claim mapping retains its default when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.delegation.actorClaim false
+}
+
 @test "apiml-start: MCP limits mappings use Gateway component settings" {
     capture_mapping_arguments \
         ZWE_components_gateway_apiml_mcp_limits_enabled=true \

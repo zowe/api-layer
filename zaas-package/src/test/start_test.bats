@@ -103,3 +103,37 @@ assert_expiration_in_seconds() {
         ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds=3600 \
         ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=
 }
+
+assert_actor_claim() {
+    expected_actor_claim=$1
+    shift
+    run env -i PATH="${PATH}" \
+        LAUNCH_COMPONENT="${TEST_TEMP_DIR}" \
+        ZWE_java_home="${TEST_TEMP_DIR}/java" \
+        "$@" "${ZAAS_START}"
+
+    [ "$status" -eq 0 ]
+    actor_claim_argument=$(printf '%s\n' "$output" | sed -n '/^-Dapiml\.mcp\.delegation\.actorClaim=/p')
+    [ "${actor_claim_argument}" = "-Dapiml.mcp.delegation.actorClaim=${expected_actor_claim}" ]
+}
+
+@test "zaas-start: defaults the MCP delegation actor claim to false" {
+    assert_actor_claim false
+}
+
+@test "zaas-start: inherits the MCP delegation actor claim from the Gateway configuration" {
+    assert_actor_claim true \
+        ZWE_components_gateway_apiml_mcp_delegation_actorClaim=true
+}
+
+@test "zaas-start: explicit ZAAS MCP delegation actor claim overrides Gateway" {
+    assert_actor_claim false \
+        ZWE_components_gateway_apiml_mcp_delegation_actorClaim=true \
+        ZWE_configs_apiml_mcp_delegation_actorClaim=false
+}
+
+@test "zaas-start: empty ZAAS MCP delegation actor claim inherits Gateway" {
+    assert_actor_claim true \
+        ZWE_components_gateway_apiml_mcp_delegation_actorClaim=true \
+        ZWE_configs_apiml_mcp_delegation_actorClaim=
+}

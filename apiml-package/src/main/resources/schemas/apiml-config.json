@@ -326,6 +326,17 @@
                                 }
                             }
                         },
+                        "delegation": {
+                            "type": "object",
+                            "description": "Delegation token of MCP calls: the Zowe JWT minted for a call on an MCP route (scheme 'zoweJwt') can carry the RFC 8693 actor claim of the agent acting on behalf of the user.",
+                            "properties": {
+                                "actorClaim": {
+                                    "type": "boolean",
+                                    "description": "When true, the Zowe JWT minted for a call on an MCP route with the 'zoweJwt' scheme and a known agent identity (the OAuth client of the validated access token, or the actor of an incoming delegation token) carries 'act': {'sub': '<agentId>'} while 'sub' stays the mapped z/OS user. The Gateway marks its scheme call to ZAAS as an MCP call; ZAAS honours the mark only over the Gateway client-certificate channel. A Zowe JWT received with an 'act' claim keeps it unchanged (never nested) and the actor becomes the agent identity of the request. When false, every minted token is unchanged.",
+                                    "default": false
+                                }
+                            }
+                        },
                         "limits": {
                             "type": "object",
                             "description": "Per-tool workload limits of MCP tool calls enforced by the Gateway: a rate limit per service, tool, user and agent and a cap on the calls in flight per service and tool.",

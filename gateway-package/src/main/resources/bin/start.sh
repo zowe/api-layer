@@ -187,6 +187,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${GATEWAY_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.mcp.audit.arguments.maxValueLength=${ZWE_configs_apiml_mcp_audit_arguments_maxValueLength:-${ZWE_components_gateway_apiml_mcp_audit_arguments_maxValueLength:-256}} \
     -Dapiml.mcp.audit.arguments.redactKeys=${ZWE_configs_apiml_mcp_audit_arguments_redactKeys:-${ZWE_components_gateway_apiml_mcp_audit_arguments_redactKeys:-password,passwd,pwd,secret,token,apikey,authorization,cookie,credential,credentials,passphrase,pin,privatekey,clientsecret}} \
     -Dapiml.mcp.authorization.enabled=${ZWE_configs_apiml_mcp_authorization_enabled:-${ZWE_components_gateway_apiml_mcp_authorization_enabled:-false}} \
+    -Dapiml.mcp.delegation.actorClaim=${ZWE_configs_apiml_mcp_delegation_actorClaim:-${ZWE_components_gateway_apiml_mcp_delegation_actorClaim:-false}} \
     -Dapiml.mcp.limits.callsPerMinute=${ZWE_configs_apiml_mcp_limits_callsPerMinute:-${ZWE_components_gateway_apiml_mcp_limits_callsPerMinute:-60}} \
     -Dapiml.mcp.limits.enabled=${ZWE_configs_apiml_mcp_limits_enabled:-${ZWE_components_gateway_apiml_mcp_limits_enabled:-false}} \
     -Dapiml.mcp.limits.maxConcurrentCalls=${ZWE_configs_apiml_mcp_limits_maxConcurrentCalls:-${ZWE_components_gateway_apiml_mcp_limits_maxConcurrentCalls:-10}} \
