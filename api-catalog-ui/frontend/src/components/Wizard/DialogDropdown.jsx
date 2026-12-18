@@ -66,7 +66,6 @@ export default class DialogDropdown extends Component {
                     size="medium"
                     variant="outlined"
                     id="onboard-wizard-button"
-                    style={{ borderRadius: '0.1875em' }}
                     endIcon={<KeyboardArrowDownIcon />}
                 >
                     Onboard New API

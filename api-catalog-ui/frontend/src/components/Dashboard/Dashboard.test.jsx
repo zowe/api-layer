@@ -55,6 +55,68 @@ describe('>>> Dashboard component tests', () => {
         expect(button.length).toEqual(1);
     });
 
+    it('should say that nothing is registered when the catalog is empty', () => {
+        // An installation with nothing onboarded answers with an empty catalog, and a blank page
+        // cannot be told from one that is still loading or from a Catalog that is not answering.
+        const dashboard = shallow(
+            <Dashboard
+                tiles={[]}
+                searchCriteria=""
+                fetchTilesStart={jest.fn()}
+                clearService={jest.fn()}
+                fetchTilesStop={jest.fn()}
+                clear={jest.fn()}
+                fetchTilesFailed={jest.fn()}
+                assertAuthorization={jest.fn()}
+                authentication={auth}
+            />
+        );
+
+        expect(dashboard.find('#no_services').children().text()).toEqual(
+            'No services are registered with the API Mediation Layer. Services appear here once they are registered.'
+        );
+    });
+
+    it('should not say that nothing is registered while the catalog is still loading', () => {
+        const dashboard = shallow(
+            <Dashboard
+                tiles={[]}
+                searchCriteria=""
+                isLoading
+                fetchTilesStart={jest.fn()}
+                clearService={jest.fn()}
+                fetchTilesStop={jest.fn()}
+                clear={jest.fn()}
+                fetchTilesFailed={jest.fn()}
+                assertAuthorization={jest.fn()}
+                authentication={auth}
+            />
+        );
+
+        expect(dashboard.find('#no_services').exists()).toEqual(false);
+    });
+
+    it('should ask the Catalog about the endpoints whenever the criteria changes', () => {
+        const searchCatalog = jest.fn();
+        const props = {
+            tiles: [],
+            searchCatalog,
+            fetchTilesStart: jest.fn(),
+            clearService: jest.fn(),
+            fetchTilesStop: jest.fn(),
+            clear: jest.fn(),
+            authentication: auth,
+        };
+        const { rerender } = render(<Dashboard {...props} searchCriteria="" />);
+
+        const description = 'Will evict all the invalidated tokens which are not relevant anymore';
+        rerender(<Dashboard {...props} searchCriteria={description} />);
+        expect(searchCatalog).toHaveBeenLastCalledWith(description);
+
+        rerender(<Dashboard {...props} searchCriteria="" />);
+        expect(searchCatalog).toHaveBeenLastCalledWith('');
+    });
+
     it('should display no results if search fails', () => {
         const dashboard = shallow(
             <Dashboard

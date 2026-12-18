@@ -11,6 +11,7 @@ import React, {Component} from 'react';
 import {
     Dialog,
     DialogActions,
+    Button,
     DialogContent,
     DialogTitle,
     Divider,
@@ -64,7 +65,7 @@ export default class ServiceVersionDiff extends Component {
             <div className="api-diff-container">
                 <Dialog open={open} fullWidth maxWidth="md">
                     <DialogActions>
-                        <IconButton id="close-dialog" variant="outlined" onClick={handleDialog}>
+                        <IconButton id="close-dialog" aria-label="Close the version comparison" variant="outlined" onClick={handleDialog}>
                             {closeIcon}
                         </IconButton>
                     </DialogActions>
@@ -109,7 +110,7 @@ export default class ServiceVersionDiff extends Component {
                                     ))}
                                 </Select>
                             </FormControl>
-                            <IconButton
+                            <Button
                                 disabled={!selectedVersion1 && !selectedVersion2}
                                 id="diff-button"
                                 data-testid="diff-button"
@@ -118,7 +119,7 @@ export default class ServiceVersionDiff extends Component {
                                 }}
                             >
                                 Show
-                            </IconButton>
+                            </Button>
                         </div>
                         {/* eslint-disable-next-line react/no-danger */}
                         <div className="api-diff-content" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(diffText) }} />

@@ -1,5 +1,5 @@
 body {
-    background-color: #EFEFEF !important;
+    background-color: var(--apiml-surface-muted) !important;
     background-image: none;
 }
 
@@ -13,6 +13,7 @@ a {
     justify-items: center;
     padding: 0 3rem 3rem 36px;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-gap: 20px;
     margin-left: auto;
     margin-right: auto;
@@ -30,7 +31,7 @@ a {
 }
 
 .api-heading {
-    color: #58606e ;
+    color: var(--apiml-text-muted) ;
     text-align: center;
     font-weight: 440;
     margin-top: auto;
@@ -71,7 +72,7 @@ a {
 #footer-menu-separator {
     width: 2px;
     height: 202px;
-    background-color: #1d5bbf;
+    background-color: var(--apiml-accent);
 }
 
 .links {
@@ -128,13 +129,16 @@ a {
 }
 
 #search {
+    /* The suggestions hang from this box, so they are positioned against it rather than taking part in the
+       layout of the dashboard, where the tiles would be drawn over them. */
+    position: relative;
     height: 50px;
     width: 422px;
     margin-top: -20px;
     margin-left: auto;
     margin-right: auto;
-    background: #FFFFFF;
-    border: 1px solid #C9C8C5;
+    background: var(--apiml-surface);
+    border: 1px solid var(--apiml-border);
 }
 
 #search .MuiInputBase-root {
@@ -157,7 +161,7 @@ a {
 
 
 #search_no_results {
-    color: #1d5bbf;
+    color: var(--apiml-accent);
 }
 
 .no-tiles-container {
@@ -257,8 +261,8 @@ a {
 #refresh-api-button, #onboard-wizard-button, #wizard-done-button, #wizard-cancel-button, #onboard-wizard-button.MuiButton-label, .wizardForm .MuiButton-label, .wizardForm button.MuiButtonBase-root.MuiButton-root.MuiButton-text {
     font-size: 16px;
     height: 2em;
-    color: #3272d9;
-    background-color: #ffffff;
+    color: var(--apiml-link);
+    background-color: var(--apiml-surface);
     margin-right: 10px;
 }
 
@@ -274,13 +278,13 @@ a {
 #separator {
     /*disabled for Zowe Catalog*/
     display: none;
-    background-color: #1d5bbf;
+    background-color: var(--apiml-accent);
     height: 5px;
     width: 120px;
 }
 
 #separator2 {
-    background-color: #1d5bbf;
+    background-color: var(--apiml-accent);
     margin-bottom: auto;
     margin-top: auto;
     height: 2px;

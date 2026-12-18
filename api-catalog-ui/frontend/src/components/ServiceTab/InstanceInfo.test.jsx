@@ -68,4 +68,52 @@ describe('>>> InstanceInfo component tests', () => {
 
         expect(instanceInfo.find('span').at(1).prop('children')).toEqual('zowe.apiml.gateway');
     });
+
+    it('shows the onboarding metadata API ML received for the service', () => {
+        const service = {
+            serviceId: 'zowejwt',
+            baseUrl: 'https://localhost:10012',
+            basePath: '/zowejwt/api/{api-version}',
+            defaultApiVersion: 'v1',
+            sso: true,
+            ssoAllInstances: true,
+            instances: ['STATIC-localhost:zowejwt:10012'],
+            apis: { v1: { apiId: 'zowe.apiml.zowejwt', gatewayUrl: 'api/v1' } },
+        };
+        const instanceInfo = shallow(
+            <InstanceInfo service={service} selectedVersion="v1" tiles={[{ hideServiceInfo: false }]} />
+        );
+        const text = (id) => instanceInfo.find(`#${id}`).prop('children');
+
+        expect(text('serviceId')).toEqual('zowejwt');
+        expect(text('basePath')).toEqual('/zowejwt/api/{api-version}');
+        expect(text('apiRoute')).toEqual('api/v1');
+        expect(text('apiVersion')).toEqual('v1');
+        expect(text('ssoSupport')).toEqual('Yes, all instances');
+        expect(text('instanceCount')).toEqual(1);
+    });
+
+    it('distinguishes partial single sign-on support and omits absent metadata', () => {
+        const service = {
+            baseUrl: 'https://localhost:10012',
+            sso: true,
+            ssoAllInstances: false,
+            apis: { default: { apiId: 'zowe.apiml.zowejwt' } },
+        };
+        const instanceInfo = shallow(
+            <InstanceInfo service={service} tiles={[{ hideServiceInfo: false }]} />
+        );
+
+        expect(instanceInfo.find('#ssoSupport').prop('children')).toEqual('Yes, some instances');
+        // nothing is rendered as "undefined" when the service did not provide the field
+        expect(instanceInfo.find('#serviceId')).toHaveLength(0);
+        expect(instanceInfo.find('#basePath')).toHaveLength(0);
+        expect(instanceInfo.find('#instanceCount')).toHaveLength(0);
+    });
+
+    it('reports no single sign-on when the service does not support it', () => {
+        const service = { baseUrl: 'https://localhost:10012', sso: false, apis: { default: { apiId: 'x' } } };
+        const instanceInfo = shallow(<InstanceInfo service={service} tiles={[{ hideServiceInfo: false }]} />);
+        expect(instanceInfo.find('#ssoSupport').prop('children')).toEqual('No');
+    });
 });

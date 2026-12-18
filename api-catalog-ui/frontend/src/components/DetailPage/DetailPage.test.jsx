@@ -78,6 +78,7 @@ describe('>>> Detailed Page component tests', () => {
                             currentTileId="apicatalog"
                             fetchNewService={fetchNewService}
                             fetchTilesStart={fetchTilesStart}
+                            fetchTilesStop={jest.fn()}
                             fetchServiceStop={jest.fn()}
                         />}/>
                     </Routes>
@@ -97,6 +98,7 @@ describe('>>> Detailed Page component tests', () => {
                         fetchNewService={jest.fn()}
                         fetchServiceStop={fetchServiceStop}
                         fetchTilesStart={fetchTilesStart}
+                        fetchTilesStop={jest.fn()}
                     />}/>
                 </Routes>
             </BrowserRouter>
@@ -116,6 +118,7 @@ describe('>>> Detailed Page component tests', () => {
                         fetchNewService={jest.fn()}
                         fetchServiceStop={jest.fn()}
                         fetchTilesStart={jest.fn()}
+                        fetchTilesStop={jest.fn()}
                     />}/>
                 </Routes>
             </BrowserRouter>
@@ -132,6 +135,7 @@ describe('>>> Detailed Page component tests', () => {
                     <Route path="*" element={<DetailPage
                         tiles={[tile]}
                         fetchTilesStart={jest.fn()}
+                        fetchTilesStop={jest.fn()}
                         fetchNewService={jest.fn()}
                         fetchServiceStop={jest.fn()}
                         isLoading={isLoading}
@@ -153,6 +157,7 @@ describe('>>> Detailed Page component tests', () => {
                         service={tile.services[0]}
                         currentTileId="apicatalog"
                         fetchTilesStart={jest.fn()}
+                        fetchTilesStop={jest.fn()}
                         fetchNewService={jest.fn()}
                         fetchServiceStop={jest.fn()}
                         isLoading={isLoading}
@@ -176,6 +181,7 @@ describe('>>> Detailed Page component tests', () => {
                     <Route path="*" element={<DetailPage
                         tiles={[tile]}
                         fetchTilesStart={jest.fn()}
+                        fetchTilesStop={jest.fn()}
                         fetchNewService={jest.fn()}
                         fetchServiceStop={fetchServiceStop}
                         fetchServiceError={fetchServiceError}
@@ -200,6 +206,7 @@ describe('>>> Detailed Page component tests', () => {
                     <Route path="*" element={<DetailPage
                         tiles={[tile]}
                         fetchTilesStart={jest.fn()}
+                        fetchTilesStop={jest.fn()}
                         fetchNewService={jest.fn()}
                         fetchServiceStop={fetchServiceStop}
                         fetchServiceError={fetchServiceError}

@@ -11,11 +11,46 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { shallow } from 'enzyme';
 import { describe, expect, it, jest } from '@jest/globals';
+import { render, screen, waitFor } from '@testing-library/react';
 import SwaggerUIApiml from "./SwaggerUIApiml";
 
 describe('>>> Swagger component tests', () => {
     afterEach(() => {
         document.body.innerHTML = '';
+    });
+
+    it('expands and scrolls to the selected HTTP method at a shared path', async () => {
+        const path = '/tokens/{id}';
+        const service = {
+            serviceId: 'gateway',
+            apis: { default: { apiId: 'gateway' } },
+            apiDoc: JSON.stringify({
+                openapi: '3.0.0',
+                info: { title: 'Gateway', version: '1' },
+                paths: {
+                    [path]: {
+                        get: { description: 'Read details for the token', responses: { 200: { description: 'OK' } } },
+                        delete: { description: 'Evict the expired token', responses: { 204: { description: 'Removed' } } },
+                    },
+                },
+            }),
+        };
+        const scrollIntoView = jest.fn();
+        const originalScroll = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { container } = render(
+                <SwaggerUIApiml service={service} operationMethod="delete" operationPath={path} />
+            );
+            await screen.findByText('Evict the expired token');
+            const selected = container.querySelector('.opblock-delete');
+            expect(selected.querySelector('.opblock-summary-control').getAttribute('aria-expanded')).toBe('true');
+            expect(container.querySelector('.opblock-get .opblock-summary-control').getAttribute('aria-expanded')).toBe('false');
+            await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+            expect(scrollIntoView.mock.contexts[0]).toBe(selected);
+        } finally {
+            Element.prototype.scrollIntoView = originalScroll;
+        }
     });
 
     it('should not render swagger if apiDoc is null', () => {
@@ -286,6 +321,52 @@ describe('>>> Swagger component tests', () => {
         const swaggerDiv = wrapper.find('#swaggerContainer');
 
         expect(swaggerDiv).toBeDefined();
+    });
+
+    it('should not call a service broken while its API document is still on its way', () => {
+        // The service is shown out of the catalog as soon as it is opened, before its own answer arrives, and
+        // until then it carries no document. Saying it could not be retrieved would accuse a service that is well.
+        const withoutDocument = { serviceId: 'testservice', title: 'Service', apis: [] };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withoutDocument} serviceFetching />);
+
+        expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+    });
+
+    it('should report a document that is missing once it has been asked for', () => {
+        const withoutDocument = { serviceId: 'testservice', title: 'Service', apis: [] };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withoutDocument} serviceFetching={false} />);
+
+        expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(true);
+    });
+
+    it('should start Swagger UI filtered on what the service was found by', () => {
+        // The service was found by one of its endpoints: Swagger UI opens on that endpoint rather than at the
+        // top of a document that can hold hundreds of operations.
+        const withDocument = {
+            serviceId: 'testservice',
+            title: 'Service',
+            apiDoc: JSON.stringify({ openapi: '3.0.0', paths: {} }),
+            apis: [],
+        };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withDocument} filterText="certificates" />);
+
+        expect(wrapper.state('swaggerProps').filter).toEqual('certificates');
+    });
+
+    it('should leave the filter box empty when the service was opened directly', () => {
+        const withDocument = {
+            serviceId: 'testservice',
+            title: 'Service',
+            apiDoc: JSON.stringify({ openapi: '3.0.0', paths: {} }),
+            apis: [],
+        };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withDocument} filterText="" />);
+
+        expect(wrapper.state('swaggerProps').filter).toEqual(true);
     });
 
     describe('when the selected version fails to load', () => {

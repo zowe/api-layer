@@ -446,19 +446,22 @@ class WizardInputs extends Component {
         }
         return (
             <Tooltip className="wizardTooltip" title={finalTooltip}>
-                <TextField
-                    id={itemKey}
-                    name={itemKey}
-                    label={question}
-                    value={value}
-                    onChange={(event) => this.handleInputChange(event, index)}
-                    disabled={disabled}
-                    variant="outlined"
-                    fullWidth
-                    className="wizardFormFields"
-                    helperText={caption}
-                    InputLabelProps={{ shrink: true }}
-                />
+                <div className="wizardField">
+                    <label className="wizardFieldLabel" htmlFor={itemKey}>
+                        {question}
+                    </label>
+                    <TextField
+                        id={itemKey}
+                        name={itemKey}
+                        value={value}
+                        onChange={(event) => this.handleInputChange(event, index)}
+                        disabled={disabled}
+                        variant="outlined"
+                        fullWidth
+                        className="wizardFormFields"
+                        helperText={caption}
+                    />
+                </div>
             </Tooltip>
         );
     }
@@ -469,7 +472,7 @@ class WizardInputs extends Component {
             <div className="wizardForm">
                 {this.loadInputs()}
                 {multiple && typeof isMinion === 'undefined' ? (
-                    <Button onClick={this.addFieldsToCurrentCategory} style={{ borderRadius: '0.1875em' }}>
+                    <Button onClick={this.addFieldsToCurrentCategory}>
                         Add more fields
                     </Button>
                 ) : null}

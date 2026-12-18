@@ -18,6 +18,7 @@ import {
 } from '../../actions/catalog-tile-actions';
 import {clearService, selectService} from '../../actions/selected-service-actions';
 import { filterText, clear } from '../../actions/filter-actions';
+import { searchCatalog } from '../../actions/search-actions';
 import { createLoadingSelector, getFilteredServices } from '../../selectors/selectors';
 import { clearError, refreshedStaticApi } from '../../actions/refresh-static-apis-actions';
 import { selectEnabler, wizardToggleDisplay } from '../../actions/wizard-actions';
@@ -25,19 +26,27 @@ import { userActions } from '../../actions/user-actions';
 
 const loadingSelector = createLoadingSelector(['FETCH']);
 
-const mapStateToProps = (state) => ({
-    searchCriteria: state.filtersReducer.text,
-    tiles: getFilteredServices(state.tilesReducer.tiles, state.filtersReducer.text),
-    fetchTilesError: state.tilesReducer.error,
-    services: state.tilesReducer.services,
-    isLoading: loadingSelector(state),
-    refreshedStaticApisError: state.refreshStaticApisReducer.error,
-    refreshTimestamp: state.refreshStaticApisReducer.refreshTimestamp,
-    authentication: state.authenticationReducer,
+const mapStateToProps = (state) => {
+    const searchCriteria = state.filtersReducer.text;
+    const searchQuery = (searchCriteria ?? '').trim();
+    const searchResults =
+        searchQuery && state.searchReducer?.query === searchQuery ? state.searchReducer.results : [];
 
-});
+    return {
+        searchCriteria,
+        tiles: getFilteredServices(state.tilesReducer.tiles, searchCriteria, searchResults),
+        searchResults,
+        fetchTilesError: state.tilesReducer.error,
+        services: state.tilesReducer.services,
+        isLoading: loadingSelector(state),
+        refreshedStaticApisError: state.refreshStaticApisReducer.error,
+        refreshTimestamp: state.refreshStaticApisReducer.refreshTimestamp,
+        authentication: state.authenticationReducer,
+    };
+};
 
 const mapDispatchToProps = {
+    searchCatalog,
     clearService,
     fetchTilesStart,
     fetchTilesSuccess,

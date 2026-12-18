@@ -665,6 +665,7 @@ public class WebSecurityConfig {
                 "/apicatalog/api/v1/static-api/**",
                 "/apicatalog/api/v1/containers",
                 "/apicatalog/api/v1/containers/**",
+                "/apicatalog/api/v1/search",
                 "/apicatalog/api/v1/application/**",
                 "/apicatalog/api/v1/services/**"
             ))

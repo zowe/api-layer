@@ -9,11 +9,13 @@
  */
 
 import { Button, Link, MenuItem, Select, Tooltip, Typography } from '@material-ui/core';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import SwaggerContainer from '../Swagger/SwaggerContainer';
 import ServiceVersionDiffContainer from '../ServiceVersionDiff/ServiceVersionDiffContainer';
 import GraphQLUIApiml from "../GraphQL/GraphQLUIApiml";
+import countDeprecatedOperations from '../../utils/deprecation';
 
 function ServiceTab({service}) {
 
@@ -21,7 +23,35 @@ function ServiceTab({service}) {
         return service && 'apiVersions' in service && service.apiVersions;
     }
 
-    const [selectedVersion, setSelectedVersion] = useState(null);
+    // The version on screen is held in the address bar, so that a link to the documentation of a
+    // particular version can be sent to someone else and the browser's Back button returns to the
+    // version that was open before. The diff is a view rather than a version and stays out of it.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const versionInUrl = searchParams.get('version');
+    const [selectedVersion, setVersionOnScreen] = useState(versionInUrl);
+
+    const setSelectedVersion = (version) => {
+        setVersionOnScreen(version);
+        if (version === 'diff') {
+            return;
+        }
+        const parameters = new URLSearchParams(searchParams);
+        if (version) {
+            parameters.set('version', version);
+        } else {
+            parameters.delete('version');
+        }
+        setSearchParams(parameters);
+    };
+
+    useEffect(() => {
+        // Back and Forward change the address without going through the selector above.
+        if (selectedVersion !== 'diff' && versionInUrl !== selectedVersion) {
+            setVersionOnScreen(versionInUrl);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [versionInUrl]);
+
     const [previousVersion, setPreviousVersion] = useState(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
 
@@ -61,10 +91,10 @@ function ServiceTab({service}) {
                     selectedVersion === null &&
                     (service.defaultApiVersion === version || service.apiVersions.length === 1)
                 ) {
-                    tabStyle = { backgroundColor: '#fff' };
+                    tabStyle = { backgroundColor: 'var(--apiml-surface)' };
                 }
                 if (selectedVersion === version) {
-                    tabStyle = { backgroundColor: '#fff' };
+                    tabStyle = { backgroundColor: 'var(--apiml-surface)' };
                 }
                 return (
                     <MenuItem
@@ -117,6 +147,22 @@ function ServiceTab({service}) {
     const message = 'The API documentation was retrieved but could not be displayed.';
     const sso = service.ssoAllInstances ? 'supported' : 'not supported';
 
+    // service.apiDoc holds the default version only, so the warning is suppressed while another
+    // version - or the version diff - is on screen, where the counts would not describe what is shown.
+    const deprecation = useMemo(() => countDeprecatedOperations(service?.apiDoc), [service?.apiDoc]);
+    const showsDefaultVersion = selectedVersion === null || selectedVersion === service.defaultApiVersion;
+    const deprecationWarning = () => {
+        if (!showsDefaultVersion || !deprecation?.deprecated) {
+            return null;
+        }
+        const { deprecated, total } = deprecation;
+        const operations = deprecated === 1 ? 'operation is' : 'operations are';
+        return deprecated === total
+            ? `All ${total} ${operations} deprecated in this API version. Check the documentation of the service for a replacement.`
+            : `${deprecated} of ${total} ${operations} deprecated in this API version.`;
+    };
+    const deprecationMessage = deprecationWarning();
+
     return (
         <>
 
@@ -152,6 +198,13 @@ function ServiceTab({service}) {
                                     </Tooltip>
                                 )}
                             </>
+                        )}
+                        {deprecationMessage && (
+                            <div className="deprecation-warning" data-testid="deprecation-warning" role="status">
+                                <Typography id="deprecation-warning-text" variant="subtitle2">
+                                    {deprecationMessage}
+                                </Typography>
+                            </div>
                         )}
                         <div className="apiInfo-item">
                             <Tooltip
@@ -213,7 +266,7 @@ function ServiceTab({service}) {
                             <Select
                                 displayEmpty
                                 id="version-menu"
-                                style={{ backgroundColor: '#fff', color: '#0056B3' }}
+                                style={{ backgroundColor: 'var(--apiml-surface)', color: 'var(--apiml-accent-dark)' }}
                                 value={
                                     selectedVersion
                                         ? selectedVersion
@@ -227,7 +280,7 @@ function ServiceTab({service}) {
                             <Button
                                 id="compare-button"
                                 data-testid="diff-button"
-                                style={{ backgroundColor: '#fff', color: '#0056B3' }}
+                                style={{ backgroundColor: 'var(--apiml-surface)', color: 'var(--apiml-accent-dark)' }}
                                 onClick={() => handleDialogOpen(service)}
                                 key="diff"
                             >
@@ -237,7 +290,12 @@ function ServiceTab({service}) {
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
                     {graphqlUrl === null && selectedVersion !== 'diff' && (
-                        <SwaggerContainer selectedVersion={selectedVersion} />
+                        <SwaggerContainer
+                            selectedVersion={selectedVersion}
+                            filterText={searchParams.get('q') ?? ''}
+                            operationMethod={searchParams.get('method')}
+                            operationPath={searchParams.get('path')}
+                        />
                     )}
                     {graphqlUrl === null && selectedVersion === 'diff' && isDialogOpen && containsVersion() && (
                         <ServiceVersionDiffContainer

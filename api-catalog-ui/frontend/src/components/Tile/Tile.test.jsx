@@ -91,4 +91,60 @@ describe('>>> Tile component tests', () => {
         render(<Tile tile={sampleTile} service={sampleTile.services[0]}/>);
         screen.getByText('(SSO)');
     });
+
+    it('should carry what was searched for into the service page', () => {
+        // A service is often found by one of its endpoints; opening it at the top of a long document loses
+        // what the search had just found, so the text travels with the link.
+        mockNavigate.mockClear();
+        render(
+            <Tile fetchNewService={jest.fn()} service={sampleTile.services[0]} searchCriteria="certificates" />
+        );
+
+        fireEvent.click(screen.getByTestId('tile'));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/service/apicatalog?q=certificates');
+    });
+
+    it('should link to the service alone when nothing was searched for', () => {
+        mockNavigate.mockClear();
+        render(<Tile fetchNewService={jest.fn()} service={sampleTile.services[0]} searchCriteria="" />);
+
+        fireEvent.click(screen.getByTestId('tile'));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/service/apicatalog');
+    });
+
+
+    it('should say which operations answered the search', () => {
+        // A search for a path or for what an operation does is answered by the Catalog, out of documents the
+        // browser does not hold: without this the tile of a service whose title has nothing to do with what was
+        // typed looks like a mistake.
+        render(
+            <Tile
+                fetchNewService={jest.fn()}
+                service={sampleTile.services[0]}
+                searchCriteria="certificate"
+                matchingOperations={[
+                    { path: '/metadata', method: 'get', summary: 'Lists metadata' },
+                    { path: '/api/v1/certificates', method: 'post', summary: 'Uploads a certificate' },
+                ]}
+            />
+        );
+
+        screen.getByTestId('tile-matches');
+        screen.getByText('POST');
+        screen.getByText('/api/v1/certificates');
+        screen.getByText('Uploads a certificate');
+        screen.getByText('+1 more endpoint');
+        expect(screen.queryByText('/metadata')).toBeNull();
+    });
+
+    it('should show nothing of the sort when the service answered for itself', () => {
+        render(
+            <Tile fetchNewService={jest.fn()} service={sampleTile.services[0]} matchingOperations={[]} />
+        );
+
+        expect(screen.queryByTestId('tile-matches')).toBeNull();
+    });
+
 });

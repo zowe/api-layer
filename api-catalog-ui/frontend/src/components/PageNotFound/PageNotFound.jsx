@@ -7,7 +7,7 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { IconButton, Typography } from '@material-ui/core';
+import { Button, Typography } from '@material-ui/core';
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import {useNavigate} from "react-router";
 
@@ -27,7 +27,7 @@ function PageNotFound() {
                     Page Not Found
                 </Typography>
                 <div>
-                    <IconButton
+                    <Button
                         id="go-back-button"
                         data-testid="go-home-button"
                         onClick={handleGoToHome}
@@ -35,7 +35,7 @@ function PageNotFound() {
                     >
                         {iconBack}
                         Go to Dashboard
-                    </IconButton>
+                    </Button>
                 </div>
             </div>
         );

@@ -9,7 +9,7 @@
     display: flex;
     height: 100vh;
     text-align: left;
-    background-color: #EFEFEF;
+    background-color: var(--apiml-surface-muted);
 }
 
 .back-button {
@@ -17,10 +17,10 @@
 }
 
 .api-desc {
-    background-color: #ffffff;
+    background-color: var(--apiml-surface);
     margin-bottom: 1rem;
     margin-top: 1rem;
-    border-bottom: #111 3px thin;
+    border-bottom: var(--apiml-text) 3px thin;
     padding: 1rem;
     padding-left: 2rem;
     padding-right: 2rem;
@@ -36,7 +36,7 @@
 }
 
 .api-title-container {
-    border-bottom: #111 3px thin;
+    border-bottom: var(--apiml-text) 3px thin;
     padding: .3rem;
     padding-left: 2rem;
     padding-right: 2rem;
@@ -78,18 +78,18 @@
     padding-right: .6rem;
     height: 32px;
     border-radius: 3px;
-    background-color: #fff;
+    background-color: var(--apiml-surface);
     cursor: pointer;
     color: #0c7bb3;
     transition: .3s background-color;
 }
 
 #go-back-button:hover {
-    background-color: #f5f7fa;
+    background-color: var(--apiml-surface-sunken);
 }
 
 #title {
-    color: #58606e;
+    color: var(--apiml-text-muted);
     font-size: 28px;
     font-weight: 700;
     line-height: 1.0;
@@ -98,7 +98,7 @@
 
 #description {
     font-size: 16px;
-    color: #58606e;
+    color: var(--apiml-text-muted);
     line-height: 130%;
     width: 90%;
 }
