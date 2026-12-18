@@ -140,6 +140,162 @@
                         }
                     }
                 },
+                "mcp": {
+                    "type": "object",
+                    "description": "Configuration of MCP-enabled services (Model Context Protocol).",
+                    "properties": {
+                        "aggregation": {
+                            "type": "object",
+                            "description": "Configuration of the aggregated MCP endpoint of the Gateway (/gateway/api/v1/mcp) that exposes the MCP-enabled services under one MCP server.",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "When true, the Gateway serves the aggregated MCP endpoint at /gateway/api/v1/mcp. When false, the endpoint does not exist.",
+                                    "default": false
+                                },
+                                "sessionTimeout": {
+                                    "type": "string",
+                                    "description": "Idle timeout of an aggregated MCP session, for example '30m' or '1800s'. An expired session is answered like an unknown one.",
+                                    "default": "30m"
+                                },
+                                "maxSessions": {
+                                    "type": "integer",
+                                    "description": "Largest number of concurrent aggregated MCP sessions. A new 'initialize' request over the cap is rejected with HTTP 503.",
+                                    "default": 1000
+                                },
+                                "separator": {
+                                    "type": "string",
+                                    "description": "Separator between the service ID and the tool name in the name of an aggregated tool.",
+                                    "default": "__"
+                                },
+                                "backendTimeout": {
+                                    "type": "string",
+                                    "description": "Timeout of a call from the aggregated MCP endpoint to a backend MCP server, for example '10s'.",
+                                    "default": "10s"
+                                }
+                            }
+                        },
+                        "audit": {
+                            "type": "object",
+                            "description": "Audit logging of the arguments of the MCP tool calls (tools/call).",
+                            "properties": {
+                                "arguments": {
+                                    "type": "object",
+                                    "description": "Audit line written for every MCP tools/call that reached a Gateway decision (allowed, or denied by SAF, pinning, policy or the workload limits) on the logger 'org.zowe.apiml.gateway.mcp.audit'. Tool results and response bodies are never logged.",
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean",
+                                            "description": "When true, the Gateway writes one INFO audit line with the redacted arguments of every MCP tools/call that reached a decision. When false, no audit line is written.",
+                                            "default": false
+                                        },
+                                        "redactKeys": {
+                                            "type": "string",
+                                            "description": "Comma separated list of argument keys whose values are replaced with '***' at any depth. Matching is case-insensitive and ignores '-' and '_', so 'api_key', 'Api-Key' and 'apiKey' are all matched by 'apikey'.",
+                                            "default": "password,passwd,pwd,secret,token,apikey,authorization,cookie,credential,credentials,passphrase,pin,privatekey,clientsecret"
+                                        },
+                                        "maxValueLength": {
+                                            "type": "integer",
+                                            "description": "Longest string value of an argument kept in the audit line; a longer value is truncated and followed by a '...(+N chars)' marker.",
+                                            "default": 256
+                                        },
+                                        "maxLength": {
+                                            "type": "integer",
+                                            "description": "Cap of the redacted arguments JSON kept in the audit line; a longer JSON is truncated and followed by a '...(+N chars)' marker.",
+                                            "default": 4096
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "openapi": {
+                            "type": "object",
+                            "description": "Configuration of MCP tools generated from the OpenAPI documents of REST services that opt in with the 'apiml.mcp.openapi.enabled' metadata.",
+                            "properties": {
+                                "cacheTtl": {
+                                    "type": "string",
+                                    "description": "How long the Gateway caches the OpenAPI document and the generated tools of a service before fetching the document again, for example '10m' or '600s'.",
+                                    "default": "10m"
+                                }
+                            }
+                        },
+                        "pinning": {
+                            "type": "object",
+                            "description": "Pinning of the definitions of the MCP tools of the MCP-enabled services: the SHA-256 of the canonical JSON of the name, title, description, input schema, output schema and annotations of each tool as listed.",
+                            "properties": {
+                                "mode": {
+                                    "type": "string",
+                                    "enum": [
+                                        "off",
+                                        "warn",
+                                        "enforce"
+                                    ],
+                                    "description": "When 'warn', the Gateway logs one WARN per service, tool and new definition hash of a changed or unpinned tool and lets the tool through. When 'enforce', changed or unpinned tools are removed from the 'tools/list' responses and 'tools/call' of them (and of a tool the Gateway never saw listed) is answered with HTTP 403 and JSON-RPC error -32003. When 'off', the tool definitions are not pinned.",
+                                    "default": "off"
+                                },
+                                "file": {
+                                    "type": "string",
+                                    "description": "Optional path of the pin file read at startup: a JSON object mapping service IDs to objects mapping tool names to the SHA-256 hex digest of the tool definition, for example '{\"myservice\": {\"weather\": \"<64 hex chars>\"}}'. A file that cannot be read or validated is logged as an error and makes every tool unpinned.",
+                                    "default": ""
+                                },
+                                "trustOnFirstUse": {
+                                    "type": "boolean",
+                                    "description": "When true, a tool without a pin in the pin file is pinned to its definition when this Gateway instance sees it listed for the first time. When false, such a tool stays unpinned. Pins recorded on first sight are kept in memory per Gateway instance.",
+                                    "default": true
+                                }
+                            }
+                        },
+                        "authorization": {
+                            "type": "object",
+                            "description": "Per-target SAF authorization of MCP requests.",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "When true, the Gateway authorizes every 'tools/call', 'resources/read', 'resources/subscribe', 'prompts/get' and 'completion/complete' of a prompt reference against SAF before forwarding it: the caller needs READ access to the profile '<resourceNamePrefix>MCP.<SERVICEID>.<TOOL>' (default 'APIML.MCP.<SERVICEID>.<TOOL>'), '<resourceNamePrefix>MCP.<SERVICEID>.RESOURCE.<URI>' or '<resourceNamePrefix>MCP.<SERVICEID>.PROMPT.<NAME>' in the configured resourceClass. The 'tools/list', 'resources/list' and 'prompts/list' responses are filtered so that only targets the caller may access reach the client. A denied request is answered with HTTP 403 and JSON-RPC error -32003 and is not forwarded. Requests whose z/OS user id cannot be established, and SAF errors, are denied.",
+                                    "default": false
+                                }
+                            }
+                        },
+                        "limits": {
+                            "type": "object",
+                            "description": "Per-tool workload limits of MCP tool calls enforced by the Gateway: a rate limit per service, tool, user and agent and a cap on the calls in flight per service and tool.",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "When true, the Gateway limits the 'tools/call' requests of MCP-enabled services and of the MCP tools generated from OpenAPI documents. A call whose rate bucket or concurrency slots are exhausted is answered with HTTP 429, the 'Retry-After' header and JSON-RPC error -32029; a call denied by the SAF authorization consumes neither. Service metadata 'apiml.mcp.limits.tools.<tool>.callsPerMinute' and 'apiml.mcp.limits.tools.<tool>.maxConcurrentCalls' may only lower the Gateway limits. Counters are kept per Gateway instance.",
+                                    "default": false
+                                },
+                                "callsPerMinute": {
+                                    "type": "integer",
+                                    "description": "Largest number of 'tools/call' requests of one tool for one user and agent in a one-minute window (per Gateway instance).",
+                                    "default": 60
+                                },
+                                "maxConcurrentCalls": {
+                                    "type": "integer",
+                                    "description": "Largest number of in-flight 'tools/call' requests of one tool across all callers (per Gateway instance).",
+                                    "default": 10
+                                }
+                            }
+                        },
+                        "maxRequestBodySize": {
+                            "type": "integer",
+                            "description": "Largest request body in bytes accepted on a POST to an MCP-enabled service. Larger bodies are rejected with HTTP 413.",
+                            "default": 1048576
+                        },
+                        "maxResponseBodySize": {
+                            "type": "integer",
+                            "description": "Largest response body in bytes of a tools/list response buffered to record the tools of an MCP-enabled service. Larger responses are relayed unchanged without inspection.",
+                            "default": 10485760
+                        },
+                        "allowedMethods": {
+                            "type": "array",
+                            "description": "MCP methods (JSON-RPC methods) allowed to reach an MCP-enabled service. Defaults to every client-to-server request and notification of MCP specification 2025-11-25.",
+                            "items": {
+                                "type": "string",
+                                "description": "JSON-RPC method name, for example 'tools/list' or 'notifications/initialized'."
+                            }
+                        }
+                    }
+                },
                 "security": {
                     "type": "object",
                     "description": "Security configuration of the Gateway",
@@ -366,6 +522,10 @@
                                 "aud": {
                                     "type": "string",
                                     "description": "Required audience for accepted OIDC."
+                                },
+                                "issuer": {
+                                    "type": "string",
+                                    "description": "OIDC issuer URL used as the authorization server in RFC 9728 Protected Resource Metadata."
                                 },
                                 "enabled": {
                                     "type": "boolean",

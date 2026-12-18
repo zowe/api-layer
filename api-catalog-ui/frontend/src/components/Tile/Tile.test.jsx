@@ -91,4 +91,32 @@ describe('>>> Tile component tests', () => {
         render(<Tile tile={sampleTile} service={sampleTile.services[0]}/>);
         screen.getByText('(SSO)');
     });
+
+    it('should show the MCP chip for an MCP-enabled service', () => {
+        const mcpService = {
+            ...sampleTile.services[0],
+            serviceId: 'mcpservice',
+            title: 'MCP Service',
+            mcp: { enabled: true, path: '/mcpservice/api/v1/mcp' },
+        };
+        render(<Tile tile={sampleTile} service={mcpService} />);
+        expect(screen.getByTestId('mcp-chip')).toHaveTextContent('MCP');
+    });
+
+    it('should not show the MCP chip when mcp is disabled', () => {
+        const nonMcpService = {
+            ...sampleTile.services[0],
+            serviceId: 'plainrest',
+            title: 'Plain REST Service',
+            mcp: { enabled: false, path: null },
+        };
+        render(<Tile tile={sampleTile} service={nonMcpService} />);
+        expect(screen.queryByTestId('mcp-chip')).not.toBeInTheDocument();
+        expect(screen.queryByText('MCP')).not.toBeInTheDocument();
+    });
+
+    it('should not show the MCP chip when the service has no mcp field (regression)', () => {
+        render(<Tile tile={sampleTile} service={sampleTile.services[0]} />);
+        expect(screen.queryByTestId('mcp-chip')).not.toBeInTheDocument();
+    });
 });

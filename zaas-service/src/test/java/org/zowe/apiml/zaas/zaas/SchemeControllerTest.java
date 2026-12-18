@@ -36,6 +36,7 @@ import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 
 import javax.management.ServiceNotFoundException;
 import java.util.Date;
+import java.util.Map;
 
 import static org.apache.http.HttpStatus.*;
 import static org.hamcrest.CoreMatchers.containsString;
@@ -119,6 +120,18 @@ class SchemeControllerTest {
                     .requestAttr(AUTH_SOURCE_ATTR, authSource))
                 .andExpect(status().is(SC_OK))
                 .andExpect(jsonPath("$.token", is(JWT_TOKEN)));
+        }
+
+        @Test
+        void whenRequestZoweJwtTokenWithMappedUser_thenUserIdIsReturned() throws Exception {
+            when(authSourceService.getJWT(authSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, authSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test
@@ -228,7 +241,8 @@ class SchemeControllerTest {
                     .content(ticketBody.toString())
                     .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
                 .andExpect(status().is(SC_OK))
-                .andExpect(jsonPath("$.token", is(SAFIDT)));
+                .andExpect(jsonPath("$.token", is(SAFIDT)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test
@@ -389,4 +403,101 @@ class SchemeControllerTest {
             }
         }
     }
+
+    @Nested
+    class GivenOidcAccessToken {
+
+        private static final String AGENT_ID = "mcp-agent-client";
+
+        @Test
+        void givenClientId_whenRequestZoweJwt_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID, "azp", "other-party")));
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void givenOnlyAzp_whenRequestZoweJwt_thenAzpIsReturnedAsAgentId() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("azp", AGENT_ID)));
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void givenOidcTokenWithoutClientClaims_whenRequestZoweJwt_thenNoAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("scope", "openid")));
+            when(authSourceService.getJWT(oidcAuthSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").doesNotExist());
+        }
+
+        @Test
+        void givenNonOidcCredential_whenRequestZoweJwt_thenNoAgentIdIsReturned() throws Exception {
+            authSource = new JwtAuthSource(JWT_TOKEN);
+            when(authSourceService.getJWT(authSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, authSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").doesNotExist());
+        }
+
+        @Test
+        void whenRequestZosmfToken_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID)));
+            authParsedSource = new ParsedTokenAuthSource(USER, new Date(111), new Date(222), AuthSource.Origin.OIDC);
+            when(zosmfService.exchangeAuthenticationForZosmfToken(oidcAuthSource.getRawSource().toString(), authParsedSource))
+                .thenReturn(ZaasTokenResponse.builder().cookieName("jwtToken").token(JWT_TOKEN).build());
+
+            mockMvc.perform(post(ZOSMF_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void whenRequestPassticket_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID)));
+            authParsedSource = new ParsedTokenAuthSource(USER, new Date(111), new Date(222), AuthSource.Origin.OIDC);
+            when(passTicketService.generate(USER, APPLID)).thenReturn(PASSTICKET);
+
+            mockMvc.perform(post(PASSTICKET_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(ticketBody.toString())
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+        @Test
+        void whenRequestSafIdt_thenAgentIdIsReturned() throws Exception {
+            var oidcAuthSource = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID)));
+            authParsedSource = new ParsedTokenAuthSource(USER, new Date(111), new Date(222), AuthSource.Origin.OIDC);
+            when(tokenCreationService.createSafIdTokenWithoutCredentials(USER, APPLID)).thenReturn(SAFIDT);
+
+            mockMvc.perform(post(SAFIDT_URL)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(ticketBody.toString())
+                    .requestAttr(AUTH_SOURCE_ATTR, oidcAuthSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+        }
+
+    }
+
 }
