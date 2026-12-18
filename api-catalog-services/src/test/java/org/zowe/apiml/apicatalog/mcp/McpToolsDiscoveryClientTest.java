@@ -278,18 +278,49 @@ class McpToolsDiscoveryClientTest {
     }
 
     @Test
-    void givenMalformedInitializeResponse_whenDiscover_thenFails() {
+    void givenMalformedInitializeResponse_whenDiscover_thenFailsAndDeletesIssuedSession() {
         gateway.respond(request -> {
             if (request.url().endsWith(McpTechnicalUserAuthenticator.LOGIN_PATH)) {
                 return McpTestSupport.loginResponse(jwt);
             }
-            return McpTestSupport.json(200, "{not-json");
+            if (request.method() == HttpMethod.DELETE) {
+                return ClientResponse.create(HttpStatusCode.valueOf(204)).build();
+            }
+            return McpTestSupport.jsonWithHeader(200, McpToolsDiscoveryClient.SESSION_ID_HEADER, SESSION_ID, "{not-json");
         });
 
         McpDiscoveryException exception = assertThrows(McpDiscoveryException.class,
             () -> client.discover(SERVICE_ID, MCP_PATH));
 
         assertEquals("initialize response did not contain a matching JSON-RPC response", exception.getMessage());
+        List<McpTestSupport.RecordedRequest> deletes = requestsOf("DELETE", null);
+        assertEquals(1, deletes.size());
+        assertEquals(MCP_URL, deletes.get(0).url());
+        assertEquals(SESSION_ID, deletes.get(0).header(McpToolsDiscoveryClient.SESSION_ID_HEADER));
+    }
+
+    @Test
+    void givenInitializeJsonRpcErrorWithSession_whenDiscover_thenFailsAndDeletesIssuedSession() {
+        gateway.respond(request -> {
+            if (request.url().endsWith(McpTechnicalUserAuthenticator.LOGIN_PATH)) {
+                return McpTestSupport.loginResponse(jwt);
+            }
+            if (request.method() == HttpMethod.DELETE) {
+                return ClientResponse.create(HttpStatusCode.valueOf(204)).build();
+            }
+            JsonNode body = parse(request.body());
+            return McpTestSupport.jsonWithHeader(200, McpToolsDiscoveryClient.SESSION_ID_HEADER, SESSION_ID,
+                "{\"jsonrpc\":\"2.0\",\"id\":" + body.get("id").asInt()
+                    + ",\"error\":{\"code\":-32603,\"message\":\"initialize failed\"}}");
+        });
+
+        McpDiscoveryException exception = assertThrows(McpDiscoveryException.class,
+            () -> client.discover(SERVICE_ID, MCP_PATH));
+
+        assertEquals("initialize returned JSON-RPC error -32603", exception.getMessage());
+        List<McpTestSupport.RecordedRequest> deletes = requestsOf("DELETE", null);
+        assertEquals(1, deletes.size());
+        assertEquals(SESSION_ID, deletes.get(0).header(McpToolsDiscoveryClient.SESSION_ID_HEADER));
     }
 
     @Test
