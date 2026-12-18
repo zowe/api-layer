@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class McpPolicyEngineTest {
 
-    private static final String POLICY_FILE_INVALID_NUMBER = "ZWEAG741";
+    private static final String POLICY_FILE_INVALID_NUMBER = "ZWEAG748";
 
     private static final String VALID_POLICY = """
         version: 1

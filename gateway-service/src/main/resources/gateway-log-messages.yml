@@ -249,7 +249,7 @@ messages:
       action: "Fix or remove 'apiml.mcp.policy.file' and restart the Gateway. Until then every MCP request evaluated by the policy engine is denied."
 
     - key: org.zowe.apiml.gateway.mcp.policyDenied
-      number: ZWEAG742
+      number: ZWEAG749
       type: INFO
       text: "MCP %s '%s' of service '%s' denied for user '%s' (agent id: '%s'): %s"
       reason: "The embedded policy engine ('apiml.mcp.policy.enabled') denied the MCP request: a matching rule of 'apiml.mcp.policy.file' has the effect 'deny', no rule matched a policy whose 'defaultEffect' is 'deny', or the policy file could not be loaded and the engine fails closed."
