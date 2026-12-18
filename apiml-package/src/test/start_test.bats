@@ -170,6 +170,63 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.catalog.hide.serviceInfo false
 }
 
+mcp_discovery_settings() {
+    local prefix="$1"
+    MCP_DISCOVERY_SETTINGS=(
+        "${prefix}_mcp_discovery_certificate_keyAlias=mcpuser"
+        "${prefix}_mcp_discovery_certificate_keystore=/brand/mcp.keystore.p12"
+        "${prefix}_mcp_discovery_certificate_keystorePassword=mcpsecret"
+        "${prefix}_mcp_discovery_certificate_keystoreType=PKCS12"
+        "${prefix}_mcp_discovery_enabled=true"
+        "${prefix}_mcp_discovery_refreshInterval=5m"
+    )
+}
+
+assert_mcp_discovery_settings() {
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keyAlias mcpuser
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystore /brand/mcp.keystore.p12
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystorePassword mcpsecret
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystoreType PKCS12
+    assert_mapping_argument apiml.catalog.mcp.discovery.enabled true
+    assert_mapping_argument apiml.catalog.mcp.discovery.refreshInterval 5m
+}
+
+@test "apiml-start: Catalog MCP discovery mappings use the api-catalog component settings" {
+    mcp_discovery_settings ZWE_components_api_catalog_apiml_catalog
+    capture_mapping_arguments "${MCP_DISCOVERY_SETTINGS[@]}"
+    assert_mcp_discovery_settings
+}
+
+@test "apiml-start: Catalog MCP discovery mappings fall back to APIML settings" {
+    mcp_discovery_settings ZWE_configs_apiml_catalog
+    capture_mapping_arguments "${MCP_DISCOVERY_SETTINGS[@]}"
+    assert_mcp_discovery_settings
+}
+
+@test "apiml-start: Catalog MCP discovery component mappings override APIML settings" {
+    mcp_discovery_settings ZWE_components_api_catalog_apiml_catalog
+    capture_mapping_arguments "${MCP_DISCOVERY_SETTINGS[@]}" \
+        ZWE_configs_apiml_catalog_mcp_discovery_enabled=false \
+        ZWE_configs_apiml_catalog_mcp_discovery_refreshInterval=30m \
+        ZWE_configs_apiml_catalog_mcp_discovery_certificate_keyAlias=fallbackalias
+    assert_mapping_argument apiml.catalog.mcp.discovery.enabled true
+    assert_mapping_argument apiml.catalog.mcp.discovery.refreshInterval 5m
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keyAlias mcpuser
+}
+
+@test "apiml-start: Catalog MCP discovery mappings retain defaults when unset" {
+    capture_mapping_arguments \
+        ZWE_configs_certificate_keystore_file=/brand/catalog.p12 \
+        ZWE_configs_certificate_keystore_password=catalogsecret \
+        ZWE_configs_certificate_keystore_type=PKCS12
+    assert_mapping_argument apiml.catalog.mcp.discovery.enabled false
+    assert_mapping_argument apiml.catalog.mcp.discovery.refreshInterval 10m
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystore /brand/catalog.p12
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystorePassword catalogsecret
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystoreType PKCS12
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keyAlias ''
+}
+
 @test "apiml-start: registry mappings use Gateway component settings" {
     capture_mapping_arguments \
         ZWE_components_gateway_apiml_gateway_registry_maxSimultaneousRequests=73 \
