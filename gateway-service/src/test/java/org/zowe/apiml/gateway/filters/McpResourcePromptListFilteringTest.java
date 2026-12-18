@@ -24,6 +24,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.http.server.reactive.MockServerHttpResponse;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
+import org.zowe.apiml.gateway.mcp.McpPolicyTestSupport;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
@@ -128,7 +129,8 @@ class McpResourcePromptListFilteringTest {
             messageService,
             new McpAuthorizationProperties(enabled),
             new McpAuthorizer(saf, "ZOWE", "APIML."),
-            new McpToolPinning(McpPinningProperties.defaults(), registry, objectMapper, messageService)
+            new McpToolPinning(McpPinningProperties.defaults(), registry, objectMapper, messageService),
+            McpPolicyTestSupport.disabled(messageService)
         ).apply(config);
     }
 

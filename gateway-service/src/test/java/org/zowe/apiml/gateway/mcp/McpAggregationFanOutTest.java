@@ -65,6 +65,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -128,7 +129,7 @@ class McpAggregationFanOutTest {
             WebClient.builder().build(), mcpProperties, aggregationProperties,
             responseProperties, objectMapper);
         McpOpenApiTools openApiTools = mock(McpOpenApiTools.class);
-        when(openApiTools.list(anyString())).thenReturn(Mono.just(List.of()));
+        when(openApiTools.list(anyString(), any())).thenReturn(Mono.just(List.of()));
         when(openApiTools.find(anyString(), anyString())).thenReturn(Mono.empty());
         return new McpAggregationController(
             aggregationProperties, registry, new McpMessageProperties(1048576, ""),

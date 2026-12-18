@@ -20,7 +20,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
-import org.zowe.apiml.gateway.mcp.McpAuditLog;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
@@ -29,7 +28,6 @@ import org.zowe.apiml.gateway.mcp.McpPolicyEnforcement;
 import org.zowe.apiml.gateway.mcp.McpRequestParams;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
 import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
-import org.zowe.apiml.message.core.MessageService;
 import reactor.core.publisher.Mono;
 
 /**

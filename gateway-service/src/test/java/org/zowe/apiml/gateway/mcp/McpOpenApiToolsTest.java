@@ -31,6 +31,7 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.gateway.mcp.McpOpenApiTools.ResolvedTool;
 import org.zowe.apiml.mcp.McpServiceMetadata;
+import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import reactor.core.publisher.Flux;
 
@@ -117,6 +118,7 @@ class McpOpenApiToolsTest {
             new McpAuthorizationProperties(authorizationEnabled),
             new McpAggregationProperties(true, Duration.ofMinutes(30), 1000, "__", Duration.ofSeconds(5)),
             new McpResponseProperties(maxResponseBodySize),
+            McpPolicyTestSupport.disabled(new YamlMessageService("/gateway-log-messages.yml")),
             clock);
     }
 
@@ -157,21 +159,21 @@ class McpOpenApiToolsTest {
         publish("persons", server.url("/openapi.json"));
         McpOpenApiTools tools = tools(false);
 
-        List<JsonNode> first = tools.list(USER).block();
+        List<JsonNode> first = tools.list(USER, null).block();
         assertEquals(List.of("persons__getPersons", "persons__getPerson", "persons__get__persons__id__tags"), names(first));
         assertEquals(1, server.requests().size());
         assertEquals(List.of("/openapi.json"), server.requests());
         assertEquals("object", first.get(0).path("inputSchema").path("type").asText());
         assertTrue(first.get(0).path("annotations").path("readOnlyHint").asBoolean());
 
-        List<JsonNode> second = tools.list(USER).block();
+        List<JsonNode> second = tools.list(USER, null).block();
         assertEquals(3, second.size());
         assertEquals(1, server.requests().size());
         assertEquals(0, warnCount());
 
         clock.advance(CACHE_TTL);
 
-        List<JsonNode> afterExpiry = tools.list(USER).block();
+        List<JsonNode> afterExpiry = tools.list(USER, null).block();
         assertEquals(3, afterExpiry.size());
         assertEquals(2, server.requests().size());
     }
@@ -186,7 +188,7 @@ class McpOpenApiToolsTest {
         disabled.put(McpServiceMetadata.MCP_OPENAPI_ENABLED, "false");
         publish("bytes", new DefaultServiceInstance("bytes-1", "bytes", "localhost", 8080, false, disabled));
 
-        List<JsonNode> tools = tools(false).list(USER).block();
+        List<JsonNode> tools = tools(false).list(USER, null).block();
 
         assertTrue(tools.isEmpty());
         assertTrue(server.requests().isEmpty());
@@ -202,7 +204,7 @@ class McpOpenApiToolsTest {
         when(down.getInstanceInfo()).thenReturn(instanceInfo);
         publish("persons", down);
 
-        List<JsonNode> tools = tools(false).list(USER).block();
+        List<JsonNode> tools = tools(false).list(USER, null).block();
 
         assertTrue(tools.isEmpty());
         assertTrue(server.requests().isEmpty());
@@ -213,7 +215,7 @@ class McpOpenApiToolsTest {
         server.respond("/openapi.json", 500, "application/json", "{\"error\":\"boom\"}");
         publish("persons", server.url("/openapi.json"));
 
-        List<JsonNode> tools = tools(false).list(USER).block();
+        List<JsonNode> tools = tools(false).list(USER, null).block();
 
         assertTrue(tools.isEmpty());
         assertEquals(1, server.requests().size());
@@ -227,7 +229,7 @@ class McpOpenApiToolsTest {
         publish("broken", server.url("/broken.json"));
         publish("persons", server.url("/openapi.json"));
 
-        List<JsonNode> tools = tools(false).list(USER).block();
+        List<JsonNode> tools = tools(false).list(USER, null).block();
 
         assertEquals(List.of("persons__listPersons", "persons__getPerson"), names(tools));
         assertEquals(2, server.requests().size());
@@ -239,7 +241,7 @@ class McpOpenApiToolsTest {
         publish("persons", new DefaultServiceInstance("persons-1", "persons", "localhost", 8080, false,
             metadata(null)));
 
-        List<JsonNode> tools = tools(false).list(USER).block();
+        List<JsonNode> tools = tools(false).list(USER, null).block();
 
         assertTrue(tools.isEmpty());
         assertTrue(server.requests().isEmpty());
@@ -299,7 +301,7 @@ class McpOpenApiToolsTest {
         when(safResourceAccessVerifying.hasSafResourceAccess(any(), eq("ZOWE"),
             eq("APIML.MCP.PERSONS.GETPERSONS"), eq("READ"))).thenReturn(true);
 
-        List<JsonNode> tools = tools(true).list(USER).block();
+        List<JsonNode> tools = tools(true).list(USER, null).block();
 
         assertEquals(List.of("persons__getPersons"), names(tools));
         ArgumentCaptor<Authentication> authentication = ArgumentCaptor.forClass(Authentication.class);
@@ -317,7 +319,7 @@ class McpOpenApiToolsTest {
         when(safResourceAccessVerifying.hasSafResourceAccess(any(), eq("ZOWE"),
             eq("APIML.MCP.PERSONS.GETPERSON"), eq("READ"))).thenReturn(true);
 
-        List<JsonNode> tools = tools(true).list(USER).block();
+        List<JsonNode> tools = tools(true).list(USER, null).block();
 
         assertEquals(List.of("persons__getPerson"), names(tools));
     }
@@ -327,7 +329,7 @@ class McpOpenApiToolsTest {
         server.respond("/openapi.json", 200, "application/json", fixture("openapi30.json"));
         publish("persons", server.url("/openapi.json"));
 
-        List<JsonNode> tools = tools(false).list(USER).block();
+        List<JsonNode> tools = tools(false).list(USER, null).block();
 
         assertEquals(3, tools.size());
         verifyNoInteractions(safResourceAccessVerifying);
@@ -339,7 +341,7 @@ class McpOpenApiToolsTest {
         publish("PERSONS", new DefaultServiceInstance("PERSONS-1", "PERSONS", "localhost", 8080, false,
             metadata(server.url("/openapi.json"))));
 
-        List<JsonNode> tools = tools(false).list(USER).block();
+        List<JsonNode> tools = tools(false).list(USER, null).block();
 
         assertEquals(List.of("persons__getPersons", "persons__getPerson", "persons__get__persons__id__tags"), names(tools));
     }
@@ -355,7 +357,7 @@ class McpOpenApiToolsTest {
         publish("big", server.url("/big.json"));
         publish("small", server.url("/small.json"));
 
-        List<JsonNode> tools = tools(false, 600).list(USER).block();
+        List<JsonNode> tools = tools(false, 600).list(USER, null).block();
 
         assertEquals(List.of("small__list"), names(tools));
         assertEquals(1, warnCount());

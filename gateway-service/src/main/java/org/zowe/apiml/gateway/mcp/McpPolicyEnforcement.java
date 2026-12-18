@@ -11,6 +11,7 @@
 package org.zowe.apiml.gateway.mcp;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -40,8 +41,12 @@ import reactor.core.publisher.Mono;
  * alone, no matter the arguments. A tool denied only by a rule with {@code when} conditions, and
  * a tool whose call the default effect denies, stay listed — the decision is per call.
  * <p>
+ * A failure of the evaluation is a denial (fail closed): the request is denied by the default
+ * policy and a tool whose visibility cannot be decided is omitted from the list.
+ * <p>
  * With {@code apiml.mcp.policy.enabled} off every method leaves the exchange untouched.
  */
+@Slf4j
 @Component
 public class McpPolicyEnforcement {
 
@@ -109,8 +114,13 @@ public class McpPolicyEnforcement {
         String agentId,
         JsonNode argumentsOrParams
     ) {
-        McpPolicyDecision decision = engine.evaluate(serviceId, method, targetName, userId, agentId,
-            argumentsOrParams);
+        McpPolicyDecision decision;
+        try {
+            decision = engine.evaluate(serviceId, method, targetName, userId, agentId, argumentsOrParams);
+        } catch (RuntimeException e) {
+            log.debug("Evaluation of the MCP policy failed closed: {}", e.getClass().getName());
+            decision = McpPolicyDecision.DENY_BY_DEFAULT;
+        }
         OtelRequestContext.of(exchange)
             .mcpPolicyRule(ruleLabel(decision))
             .mcpPolicyDecision(decision.isDeny()
@@ -136,8 +146,14 @@ public class McpPolicyEnforcement {
         if (!engine.isEnabled()) {
             return false;
         }
-        McpPolicyDecision decision = engine.evaluate(serviceId, McpMessageParser.METHOD_TOOLS_CALL, toolName,
-            userId, agentId, null);
+        McpPolicyDecision decision;
+        try {
+            decision = engine.evaluate(serviceId, McpMessageParser.METHOD_TOOLS_CALL, toolName, userId, agentId,
+                null);
+        } catch (RuntimeException e) {
+            log.debug("Evaluation of the MCP policy failed closed: {}", e.getClass().getName());
+            return true;
+        }
         if (!decision.isDeny() || (decision.ruleId() == null)) {
             return false;
         }
@@ -145,10 +161,10 @@ public class McpPolicyEnforcement {
     }
 
     /**
-     * Answers a request the policy denied: sets the OTel decision and the policy attributes are
-     * already recorded, writes the INFO audit line, the audit line of a denied {@code tools/call}
-     * for the shared {@link McpAuditLog} and the HTTP 403 response with the JSON-RPC error
-     * {@value McpJsonRpc#ACCESS_DENIED_CODE}.
+     * Answers a request the policy denied, after {@link #decideCall} recorded the OTel attributes
+     * of the decision: sets the OTel authorization decision and writes the INFO audit line and the
+     * audit line of a denied {@code tools/call} for the shared {@link McpAuditLog}, then answers
+     * with HTTP 403 and the JSON-RPC error {@value McpJsonRpc#ACCESS_DENIED_CODE}.
      *
      * @param exchange   exchange of the request
      * @param message    parsed request, its id is restored in the response

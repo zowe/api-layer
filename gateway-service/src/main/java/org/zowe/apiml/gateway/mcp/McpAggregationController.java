@@ -394,7 +394,7 @@ public class McpAggregationController {
             .flatMapSequential(backend -> backendTools(session, backend, credentials))
             .collectList()
             .map(McpAggregationController::flatten);
-        Mono<List<JsonNode>> generatedToolList = openApiTools.list(principal)
+        Mono<List<JsonNode>> generatedToolList = openApiTools.list(principal, McpAgentIdentity.recorded(exchange))
             .onErrorResume(error -> {
                 log.warn("Cannot list the MCP tools generated from OpenAPI documents: {}",
                     error.getClass().getSimpleName());

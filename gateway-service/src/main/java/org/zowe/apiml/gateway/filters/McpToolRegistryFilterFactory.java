@@ -31,11 +31,13 @@ import org.springframework.http.server.reactive.ServerHttpResponseDecorator;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
 import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
+import org.zowe.apiml.gateway.mcp.McpPolicyEnforcement;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
 import org.zowe.apiml.gateway.mcp.McpResponseDecoder;
 import org.zowe.apiml.gateway.mcp.McpResponseListFilter;
@@ -69,9 +71,12 @@ import java.util.concurrent.atomic.AtomicReference;
  * tools of {@code result.tools} (denied by tool name), the resources of
  * {@code result.resources} (denied by {@code uri}) and the prompts of {@code result.prompts}
  * (denied by {@code name}); {@code nextCursor} and all other fields and Server-Sent Events are
- * kept. The SAF access decision is computed once per target per response. A successful response
- * the Gateway cannot decode (or one larger than {@code apiml.mcp.maxResponseBodySize}) is never
- * relayed unfiltered: it is replaced by the JSON-RPC error
+ * kept. The SAF access decision is computed once per target per response. When
+ * {@code apiml.mcp.policy.enabled} is on, a tool the embedded policy engine hides from a tool
+ * list (decision G6 of #5108) is removed from {@code result.tools} of a {@code tools/list}
+ * response as well; a resource or prompt list is never filtered by the policy. A successful
+ * response the Gateway cannot decode (or one larger than {@code apiml.mcp.maxResponseBodySize})
+ * is never relayed unfiltered: it is replaced by the JSON-RPC error
  * {@value McpJsonRpc#INTERNAL_ERROR_CODE} (fail closed, the content type of the response is
  * kept) and a warning is logged.
  * <p>
@@ -124,6 +129,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
     private final McpAuthorizationProperties authorizationProperties;
     private final McpAuthorizer authorizer;
     private final McpToolPinning pinning;
+    private final McpPolicyEnforcement policy;
     private final MessageService messageService;
     private final McpResponseDecoder decoder;
 
@@ -134,7 +140,8 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         MessageService messageService,
         McpAuthorizationProperties authorizationProperties,
         McpAuthorizer authorizer,
-        McpToolPinning pinning
+        McpToolPinning pinning,
+        McpPolicyEnforcement policy
     ) {
         super(Config.class);
         this.registry = registry;
@@ -142,6 +149,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         this.authorizationProperties = authorizationProperties;
         this.authorizer = authorizer;
         this.pinning = pinning;
+        this.policy = policy;
         this.messageService = messageService;
         this.decoder = new McpResponseDecoder(objectMapper);
     }
@@ -152,7 +160,8 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         if (StringUtils.isBlank(serviceId)) {
             return (exchange, chain) -> chain.filter(exchange);
         }
-        return new InspectingFilter(serviceId, authorizationProperties.isEnabled(), pinning.isEnforce());
+        return new InspectingFilter(serviceId, authorizationProperties.isEnabled(), pinning.isEnforce(),
+            policy.isEnabled());
     }
 
     /**
@@ -167,17 +176,24 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         private final String serviceId;
         private final boolean authorizeTargets;
         private final boolean pinEnforce;
+        private final boolean policyEnabled;
 
-        private InspectingFilter(String serviceId, boolean authorizeTargets, boolean pinEnforce) {
+        private InspectingFilter(
+            String serviceId,
+            boolean authorizeTargets,
+            boolean pinEnforce,
+            boolean policyEnabled
+        ) {
             this.serviceId = serviceId;
             this.authorizeTargets = authorizeTargets;
             this.pinEnforce = pinEnforce;
+            this.policyEnabled = policyEnabled;
         }
 
         @Override
         public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
             ServerHttpResponseDecorator decorator = new InspectingResponseDecorator(
-                exchange, serviceId, authorizeTargets, pinEnforce);
+                exchange, serviceId, authorizeTargets, pinEnforce, policyEnabled);
             return chain.filter(exchange.mutate().response(decorator).build());
         }
 
@@ -278,27 +294,32 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
         private final String serviceId;
         private final boolean authorizeTargets;
         private final boolean pinEnforce;
+        private final boolean policyEnabled;
 
         private InspectingResponseDecorator(
             ServerWebExchange exchange,
             String serviceId,
             boolean authorizeTargets,
-            boolean pinEnforce
+            boolean pinEnforce,
+            boolean policyEnabled
         ) {
             super(exchange.getResponse());
             this.exchange = exchange;
             this.serviceId = serviceId;
             this.authorizeTargets = authorizeTargets;
             this.pinEnforce = pinEnforce;
+            this.policyEnabled = policyEnabled;
         }
 
         /**
          * @return {@code true} when the entries of the list response of the kind must be removed
-         *     from the response: the target authorization is on, or the pinning of the tool
-         *     definitions is enforced and the list is a tools list
+         *     from the response: the target authorization is on, the embedded policy engine is on
+         *     and the list is a tools list, or the pinning of the tool definitions is enforced
+         *     and the list is a tools list
          */
         private boolean filters(ListedKind kind) {
-            return authorizeTargets || (pinEnforce && (kind == ListedKind.TOOLS));
+            return authorizeTargets
+                || (((policyEnabled || pinEnforce) && (kind == ListedKind.TOOLS)));
         }
 
         /**
@@ -591,11 +612,15 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
 
         /**
          * @return {@code true} when the caller may see the target: it is allowed by the SAF
-         *     authorization (when on) and, for a tool, its definition is pinned (when the pinning
-         *     is enforced)
+         *     authorization (when on), a tool is not hidden by the embedded policy engine (when
+         *     on) and, for a tool, its definition is pinned (when the pinning is enforced)
          */
         private boolean allowed(ListedKind kind, String name, String userId) {
             if (authorizeTargets && !authorizer.isAllowed(serviceId, kind.safKind(), name, userId)) {
+                return false;
+            }
+            if ((kind == ListedKind.TOOLS) && policyEnabled
+                && policy.isHidden(serviceId, name, userId, McpAgentIdentity.recorded(exchange))) {
                 return false;
             }
             return !(pinEnforce && (kind == ListedKind.TOOLS)) || pinning.isPinned(serviceId, name);

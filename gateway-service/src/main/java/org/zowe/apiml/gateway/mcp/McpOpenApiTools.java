@@ -51,7 +51,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link McpAuthorizer} and the E5 SAF profile of the tool
  * ({@code <prefix>MCP.<SERVICEID>.<TOOL>} with the generated name before prefixing), where the
  * user is the authenticated principal of the aggregated request; a SAF error omits the tool (fail
- * closed). The filtered list is never cached, the cache keeps the unfiltered tools only.
+ * closed). When {@code apiml.mcp.policy.enabled} is on, a generated tool the embedded policy
+ * engine hides from a tool list (decision G6 of #5108) is omitted as well. The filtered list is
+ * never cached, the cache keeps the unfiltered tools only.
  */
 @Slf4j
 @Component
@@ -64,6 +66,7 @@ public class McpOpenApiTools {
     private final McpAuthorizer authorizer;
     private final McpAuthorizationProperties authorizationProperties;
     private final McpAggregationProperties aggregationProperties;
+    private final McpPolicyEnforcement policy;
     private final Clock clock;
     private final Map<String, CachedTools> cache = new ConcurrentHashMap<>();
 
@@ -78,6 +81,7 @@ public class McpOpenApiTools {
      * @param authorizationProperties configuration of the per-tool SAF authorization
      * @param aggregationProperties  configuration of the aggregated endpoint (separator, timeout)
      * @param responseProperties     configuration of the response body limit
+     * @param policy                 embedded policy engine shared with the MCP routes
      */
     @Autowired
     public McpOpenApiTools(
@@ -88,10 +92,11 @@ public class McpOpenApiTools {
         McpAuthorizer authorizer,
         McpAuthorizationProperties authorizationProperties,
         McpAggregationProperties aggregationProperties,
-        McpResponseProperties responseProperties
+        McpResponseProperties responseProperties,
+        McpPolicyEnforcement policy
     ) {
         this(discoveryClient, webClient, properties, generator, authorizer, authorizationProperties,
-            aggregationProperties, responseProperties, Clock.systemUTC());
+            aggregationProperties, responseProperties, policy, Clock.systemUTC());
     }
 
     /**
@@ -107,6 +112,7 @@ public class McpOpenApiTools {
      * @param authorizationProperties configuration of the per-tool SAF authorization
      * @param aggregationProperties   configuration of the aggregated endpoint (separator, timeout)
      * @param responseProperties      configuration of the response body limit
+     * @param policy                  embedded policy engine shared with the MCP routes
      * @param clock                   clock whose instant decides about the cache expiry
      */
     McpOpenApiTools(
@@ -118,6 +124,7 @@ public class McpOpenApiTools {
         McpAuthorizationProperties authorizationProperties,
         McpAggregationProperties aggregationProperties,
         McpResponseProperties responseProperties,
+        McpPolicyEnforcement policy,
         Clock clock
     ) {
         this.discoveryClient = discoveryClient;
@@ -126,6 +133,7 @@ public class McpOpenApiTools {
         this.authorizer = authorizer;
         this.authorizationProperties = authorizationProperties;
         this.aggregationProperties = aggregationProperties;
+        this.policy = policy;
         this.clock = clock;
         this.client = webClient.mutate()
             .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(responseProperties.getMaxResponseBodySize()))
@@ -137,11 +145,13 @@ public class McpOpenApiTools {
      * is allowed to use, sorted by the service ID.
      *
      * @param principal name of the authenticated principal of the aggregated request, the user
-     *                  of the SAF authorization
+     *                  of the SAF authorization and of the policy engine
+     * @param agentId   agent ID of the aggregated request, {@code null} when there is none
      * @return the tools as they appear in the aggregated {@code tools/list}, every tool filtered
-     *     with the SAF authorization when it is enabled
+     *     with the SAF authorization when it is enabled and hidden by the embedded policy engine
+     *     when it is enabled
      */
-    public Mono<List<JsonNode>> list(String principal) {
+    public Mono<List<JsonNode>> list(String principal, String agentId) {
         return discoveryClient.getServices()
             .map(String::trim)
             .filter(StringUtils::isNotBlank)
@@ -150,7 +160,7 @@ public class McpOpenApiTools {
             .collectList()
             .map(McpOpenApiTools::sorted)
             .flatMapMany(Flux::fromIterable)
-            .concatMap(instance -> toolsOf(instance, principal))
+            .concatMap(instance -> toolsOf(instance, principal, agentId))
             .collectList()
             .map(McpOpenApiTools::flatten);
     }
@@ -184,7 +194,7 @@ public class McpOpenApiTools {
         return instance.getServiceId().toLowerCase(Locale.ROOT);
     }
 
-    private Mono<List<JsonNode>> toolsOf(ServiceInstance instance, String principal) {
+    private Mono<List<JsonNode>> toolsOf(ServiceInstance instance, String principal, String agentId) {
         String serviceId = lowerCaseServiceId(instance);
         return generatedTools(instance)
             .onErrorResume(error -> {
@@ -192,7 +202,7 @@ public class McpOpenApiTools {
                     error.getClass().getSimpleName());
                 return Mono.just(List.of());
             })
-            .map(tools -> published(tools, principal));
+            .map(tools -> published(tools, principal, agentId));
     }
 
     private Mono<List<GeneratedTool>> generatedTools(ServiceInstance instance) {
@@ -272,15 +282,19 @@ public class McpOpenApiTools {
         return Mono.empty();
     }
 
-    private List<JsonNode> published(List<GeneratedTool> tools, String principal) {
+    private List<JsonNode> published(List<GeneratedTool> tools, String principal, String agentId) {
         List<JsonNode> published = new ArrayList<>(tools.size());
         boolean authorize = authorizationProperties.isEnabled();
         for (GeneratedTool tool : tools) {
-            if (!authorize || isAllowed(tool, principal)) {
+            if ((!authorize || isAllowed(tool, principal)) && !isHidden(tool, principal, agentId)) {
                 published.add(tool.tool());
             }
         }
         return List.copyOf(published);
+    }
+
+    private boolean isHidden(GeneratedTool tool, String principal, String agentId) {
+        return policy.isEnabled() && policy.isHidden(tool.serviceId(), tool.name(), principal, agentId);
     }
 
     private boolean isAllowed(GeneratedTool tool, String principal) {

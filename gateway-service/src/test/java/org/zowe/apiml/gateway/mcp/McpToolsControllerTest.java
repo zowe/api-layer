@@ -92,6 +92,15 @@ class McpToolsControllerTest {
     }
 
     private McpToolsController controller(boolean authorizationEnabled, McpPinningProperties pinningProperties) {
+        return controller(authorizationEnabled, pinningProperties,
+            McpPolicyTestSupport.disabled(messageService));
+    }
+
+    private McpToolsController controller(
+        boolean authorizationEnabled,
+        McpPinningProperties pinningProperties,
+        McpPolicyEnforcement policy
+    ) {
         return new McpToolsController(
             discoveryClient,
             registry,
@@ -99,8 +108,15 @@ class McpToolsControllerTest {
             new McpAuthorizer(saf, "ZOWE", "APIML."),
             new McpAuthorizationProperties(authorizationEnabled),
             new McpToolPinning(pinningProperties, registry, objectMapper, messageService),
+            policy,
             messageService
         );
+    }
+
+    private McpPolicyEnforcement policy(String content) {
+        String file = pinFile(content);
+        return new McpPolicyEnforcement(new McpPolicyEngine(new McpPolicyProperties(true, file), messageService),
+            messageService, new McpAuditLog(McpAuditProperties.defaults()));
     }
 
     private String pinFile(String content) {
@@ -373,6 +389,72 @@ class McpToolsControllerTest {
 
     private static Authentication matchesAuthentication(String userId) {
         return org.mockito.ArgumentMatchers.argThat(auth -> (auth != null) && userId.equals(auth.getName()));
+    }
+
+    private static final String POLICY = """
+        version: 1
+        defaultEffect: allow
+        rules:
+          - id: deny-admin
+            effect: deny
+            match:
+              service: mcpservice
+              tool: admin
+          - id: deny-weather-heavy
+            effect: deny
+            match:
+              tool: weather
+            when:
+              - pointer: /heavy
+                equals: "true"
+        """;
+
+    @Test
+    void givenPolicyDeniesToolUnconditionally_whenGetTools_thenTheDeniedToolIsOmitted() {
+        givenMcpService(Map.of());
+        recordWeatherAndAdmin();
+
+        JsonNode json = getJson(controller(false, McpPinningProperties.defaults(), policy(POLICY)),
+            user(USER_ID), TOOLS_URL, 200);
+
+        assertEquals(1, json.get("tools").size(), json.toString());
+        assertEquals("weather", json.at("/tools/0/name").asText(),
+            "the conditionally denied weather stays listed, the unconditionally denied admin is omitted");
+        verifyNoInteractions(saf);
+    }
+
+    @Test
+    void givenPolicyDeniesToolUnconditionally_whenCertificateCallerReadsTheCatalog_thenTheDeniedToolIsOmitted() {
+        givenMcpService(Map.of());
+        recordWeatherAndAdmin();
+
+        JsonNode json = getJson(controller(true, McpPinningProperties.defaults(), policy(POLICY)),
+            certificate(), TOOLS_URL, 200);
+
+        assertEquals(1, json.get("tools").size(), json.toString());
+        assertEquals("weather", json.at("/tools/0/name").asText());
+        verifyNoInteractions(saf);
+    }
+
+    @Test
+    void givenPolicyAllowsEveryTool_whenGetTools_thenEveryToolIsReturned() {
+        givenMcpService(Map.of());
+        recordWeatherAndAdmin();
+        String policy = """
+            version: 1
+            defaultEffect: allow
+            rules:
+              - id: deny-other
+                effect: deny
+                match:
+                  tool: other
+            """;
+
+        JsonNode json = getJson(controller(false, McpPinningProperties.defaults(), policy(policy)),
+            user(USER_ID), TOOLS_URL, 200);
+
+        assertEquals(2, json.get("tools").size(), json.toString());
+        verifyNoInteractions(saf);
     }
 
 }
