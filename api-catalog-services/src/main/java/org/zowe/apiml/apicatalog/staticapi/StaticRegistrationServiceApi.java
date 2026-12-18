@@ -14,7 +14,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.product.discovery.StaticServicesRegistration;
 import reactor.core.publisher.Mono;
@@ -24,7 +23,6 @@ import static org.apache.hc.core5.http.HttpStatus.SC_OK;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@ConditionalOnBean(name = "modulithConfig")
 public class StaticRegistrationServiceApi implements StaticRegistrationService {
 
     private ObjectMapper mapper = new ObjectMapper();

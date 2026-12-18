@@ -3,18 +3,7 @@ spring.profiles.group.attls: attlsServer,attlsClient
 
 caching:
     storage:
-        mode: inMemory
-        redis:
-            timeout: 60
-            sentinel:
-                enabled: false
-                masterInstance: redismaster
-            ssl:
-                enabled: true
-                keyStore: ${server.ssl.keyStore}
-                keyStorePassword: ${server.ssl.keyStorePassword}
-                trustStore: ${server.ssl.trustStore}
-                trustStorePassword: ${server.ssl.trustStorePassword}
+        mode: infinispan
         infinispan:
             persistence:
                 dataLocation: data

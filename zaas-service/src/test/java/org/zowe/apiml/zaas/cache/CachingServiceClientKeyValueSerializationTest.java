@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The caching service answers a read with {@code {"key":"salt","value":"..."}}, and ZAAS binds that
- * body into {@link CachingServiceClient.KeyValue} with the Jackson 3 mapper Spring Boot 4 builds for
+ * body into {@link CachingClient.KeyValue} with the Jackson 3 mapper Spring Boot 4 builds for
  * the {@code RestTemplate}.
  *
  * <p>Jackson 3 stopped populating final fields by default ({@code ALLOW_FINAL_FIELDS_AS_MUTATORS}
@@ -39,9 +39,9 @@ class CachingServiceClientKeyValueSerializationTest {
 
         @Test
         void whenDeserialized_thenKeyAndValueAreBound() {
-            CachingServiceClient.KeyValue keyValue = mapper.readValue(
+            CachingClient.KeyValue keyValue = mapper.readValue(
                 "{\"key\":\"salt\",\"value\":\"WB9CMtMEqZBqSPHywcBB2g==\"}",
-                CachingServiceClient.KeyValue.class
+                CachingClient.KeyValue.class
             );
 
             assertEquals("salt", keyValue.getKey());

@@ -29,8 +29,6 @@ import static org.zowe.apiml.util.requests.Endpoints.ROUTED_SERVICE;
 @Slf4j
 public class ConfigReader {
 
-    public static final boolean IS_MODULITH_ENABLED = Boolean.getBoolean("environment.modulith");
-
     private static final String PASSWORD = "password";
     private static String configurationFile;
 
@@ -52,7 +50,7 @@ public class ConfigReader {
                         Path path = Paths.get(Objects.requireNonNull(classLoader.getResource(configFileName)).toURI());
                         configFile = path.toFile();
                     } catch (URISyntaxException e) {
-                        log.error("Incorrect environment-configuration.yml location: " + e.getMessage(), e);
+                        log.error("Incorrect environment-configuration file location: " + e.getMessage(), e);
                         configFile = new File(Objects.requireNonNull(classLoader.getResource(configFileName)).getFile());
                     }
                     ObjectMapper mapper = new ObjectMapper(new YAMLFactory());
@@ -131,11 +129,6 @@ public class ConfigReader {
                         }
                     );
 
-                    if (!IS_MODULITH_ENABLED) {
-                        configuration.getZaasConfiguration().setScheme(System.getProperty("zaas.scheme", configuration.getZaasConfiguration().getScheme()));
-                        configuration.getZaasConfiguration().setHost(System.getProperty("zaas.host", configuration.getZaasConfiguration().getHost()));
-                        configuration.getZaasConfiguration().setPort(parseInt(System.getProperty("zaas.port", String.valueOf(configuration.getZaasConfiguration().getPort()))));
-                    }
                     configuration.getDiscoveryServiceConfiguration().setScheme(System.getProperty("discovery.scheme", configuration.getDiscoveryServiceConfiguration().getScheme()));
                     configuration.getDiscoveryServiceConfiguration().setUser(System.getProperty("discovery.user", configuration.getDiscoveryServiceConfiguration().getUser()));
                     configuration.getDiscoveryServiceConfiguration().setPassword(System.getProperty("discovery.password", configuration.getDiscoveryServiceConfiguration().getPassword()));

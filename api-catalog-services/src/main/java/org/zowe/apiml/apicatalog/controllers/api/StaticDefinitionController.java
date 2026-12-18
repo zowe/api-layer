@@ -11,8 +11,6 @@
 package org.zowe.apiml.apicatalog.controllers.api;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -28,6 +26,8 @@ import java.io.IOException;
  * a static definition file from the Wizard interface
  */
 @RequiredArgsConstructor
+@RestController
+@RequestMapping("/apicatalog/api/v1/static-api")
 @PreAuthorize("@safMethodSecurityExpressionRoot.hasSafServiceResourceAccess('SERVICES', 'READ',#root)")
 public class StaticDefinitionController {
 
@@ -40,7 +40,6 @@ public class StaticDefinitionController {
      * @return the response entity
      */
     @PostMapping(value = "/generate", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseBody
     public Mono<ResponseEntity<String>> generateStaticDef(@RequestBody String payload, @RequestHeader(value = "Service-Id") String serviceId) throws IOException {
         StaticAPIResponse staticAPIResponse = staticDefinitionGenerator.generateFile(payload, serviceId);
         return Mono.just(ResponseEntity
@@ -55,7 +54,6 @@ public class StaticDefinitionController {
      * @return the response entity
      */
     @PostMapping(value = "/override", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseBody
     public Mono<ResponseEntity<String>> overrideStaticDef(@RequestBody String payload, @RequestHeader(value = "Service-Id") String serviceId) throws IOException {
         StaticAPIResponse staticAPIResponse = staticDefinitionGenerator.overrideFile(payload, serviceId);
         return Mono.just(ResponseEntity
@@ -64,7 +62,6 @@ public class StaticDefinitionController {
     }
 
     @DeleteMapping(value = "/delete", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseBody
     public Mono<ResponseEntity<String>> deleteStaticDef(@RequestHeader(value = "Service-Id") String serviceId) throws IOException {
         StaticAPIResponse staticAPIResponse = staticDefinitionGenerator.deleteFile(serviceId);
         return Mono.just(ResponseEntity.status(staticAPIResponse.getStatusCode()).body(staticAPIResponse.getBody()));
@@ -72,24 +69,3 @@ public class StaticDefinitionController {
 
 }
 
-@RestController
-@RequestMapping("/apicatalog/api/v1/static-api")
-@ConditionalOnBean(name = "modulithConfig")
-class StaticDefinitionControllerModulith extends StaticDefinitionController {
-
-    public StaticDefinitionControllerModulith(StaticDefinitionGenerator staticDefinitionGenerator) {
-        super(staticDefinitionGenerator);
-    }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/static-api")
-@ConditionalOnMissingBean(name = "modulithConfig")
-class StaticDefinitionControllerMicroservice extends StaticDefinitionController {
-
-    public StaticDefinitionControllerMicroservice(StaticDefinitionGenerator staticDefinitionGenerator) {
-        super(staticDefinitionGenerator);
-    }
-
-}

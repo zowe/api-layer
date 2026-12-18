@@ -27,7 +27,6 @@ import org.zowe.apiml.security.common.error.AccessTokenTooManyScopesException;
 import org.zowe.apiml.security.common.token.AccessTokenProvider;
 import org.zowe.apiml.security.common.token.QueryResponse;
 import org.zowe.apiml.zaas.cache.CachingClient;
-import org.zowe.apiml.zaas.cache.CachingServiceClient;
 import org.zowe.apiml.zaas.cache.CachingServiceClientException;
 import org.zowe.apiml.zaas.security.service.AuthenticationService;
 
@@ -131,7 +130,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
 
         String json = objectMapper.writeValueAsString(container);
         cachingServiceClient.appendList(INVALID_TOKENS_KEY,
-            new CachingServiceClient.KeyValue(hashedValue, json, secondsUntil(queryResponse.getExpiration())));
+            new CachingClient.KeyValue(hashedValue, json, secondsUntil(queryResponse.getExpiration())));
     }
 
     public void invalidateAllTokensForUser(String userId, long timestamp) throws CachingServiceClientException {
@@ -142,7 +141,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
         }
         log.trace("hashedUserId {}, timestamp {}", hashedUserId, timestamp);
         cachingServiceClient.appendList(INVALID_USERS_KEY,
-            new CachingServiceClient.KeyValue(hashedUserId, Long.toString(timestamp), ruleTtlSeconds(timestamp)));
+            new CachingClient.KeyValue(hashedUserId, Long.toString(timestamp), ruleTtlSeconds(timestamp)));
     }
 
     public void invalidateAllTokensForService(String serviceId, long timestamp) throws CachingServiceClientException {
@@ -153,7 +152,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
         }
         log.trace("serviceIdHash {}, timestamp {}", hashedServiceId, timestamp);
         cachingServiceClient.appendList(INVALID_SCOPES_KEY,
-            new CachingServiceClient.KeyValue(hashedServiceId, Long.toString(timestamp), ruleTtlSeconds(timestamp)));
+            new CachingClient.KeyValue(hashedServiceId, Long.toString(timestamp), ruleTtlSeconds(timestamp)));
     }
 
     private Long secondsUntil(Date moment) {
@@ -369,7 +368,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
         // millisecond precision, so this node agrees with the ones that read it back
         var minted = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         try {
-            cachingServiceClient.create(new CachingServiceClient.KeyValue(CUTOVER_EPOCH_KEY, Long.toString(minted.toEpochMilli())));
+            cachingServiceClient.create(new CachingClient.KeyValue(CUTOVER_EPOCH_KEY, Long.toString(minted.toEpochMilli())));
             apimlLog.log("org.zowe.apiml.zaas.pat.cutoverEpochMinted", minted);
             logCutoverEpoch("minted", minted);
             return Optional.of(minted);
@@ -403,7 +402,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
 
     private Instant readCutoverEpoch() {
         try {
-            CachingServiceClient.KeyValue keyValue = cachingServiceClient.read(CUTOVER_EPOCH_KEY);
+            CachingClient.KeyValue keyValue = cachingServiceClient.read(CUTOVER_EPOCH_KEY);
             if (keyValue == null || keyValue.getValue() == null) {
                 return null;
             }
@@ -499,12 +498,12 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
     String initializeSalt() throws CachingServiceClientException, SecureTokenInitializationException {
         String localSalt = null;
         try {
-            CachingServiceClient.KeyValue keyValue = cachingServiceClient.read(SALT_KEY);
+            CachingClient.KeyValue keyValue = cachingServiceClient.read(SALT_KEY);
             if (keyValue != null && keyValue.getValue() != null) {
                 localSalt = keyValue.getValue();
                 if (!isBase64EncodedSalt(localSalt)) {
                     localSalt = Base64.getEncoder().encodeToString(localSalt.getBytes());
-                    cachingServiceClient.update(new CachingServiceClient.KeyValue(SALT_KEY, localSalt));
+                    cachingServiceClient.update(new CachingClient.KeyValue(SALT_KEY, localSalt));
                 }
             }
         } catch (CachingServiceClientException | StorageException e) {
@@ -616,7 +615,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
 
     private void storeSalt(String salt) throws CachingServiceClientException {
         try {
-            cachingServiceClient.create(new CachingServiceClient.KeyValue(SALT_KEY, salt));
+            cachingServiceClient.create(new CachingClient.KeyValue(SALT_KEY, salt));
         } catch (CachingServiceClientException e) {
             if (e.isKeyCollision()) {
                 log.warn("Salt initialization encountered a key collision. Verify your configuration (property 'jgroups.tcpping.initial_hosts') and using caching service '/application/health' endpoint verify that your clustering/JGroups cluster members are properly joined.");

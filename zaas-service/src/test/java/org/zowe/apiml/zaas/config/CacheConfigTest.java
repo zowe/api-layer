@@ -10,68 +10,47 @@
 
 package org.zowe.apiml.zaas.config;
 
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.cache.CacheManager;
-import org.springframework.cache.jcache.JCacheCacheManager;
-import org.springframework.cache.support.NoOpCacheManager;
+import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.web.client.RestTemplate;
-import org.zowe.apiml.product.gateway.GatewayClient;
+import org.zowe.apiml.cache.CompositeKeyGenerator;
+import org.zowe.apiml.cache.CompositeKeyGeneratorWithoutLast;
+import org.zowe.apiml.cache.Storage;
+import org.zowe.apiml.security.HttpsConfig;
+import org.zowe.apiml.zaas.cache.CachingClient;
+import org.zowe.apiml.zaas.cache.LocalCachingClient;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.assertj.core.api.Assertions.assertThat;
 
-
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, classes = CacheConfig.class)
+@ActiveProfiles("test")
 class CacheConfigTest {
 
-    @Nested
-    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, classes = CacheConfig.class)
-    @ActiveProfiles("test")
-    class EnabledCache {
+    @MockitoBean
+    private Storage storage;
 
-        @MockitoBean
-        private GatewayClient gatewayClient;
+    @MockitoBean
+    private HttpsConfig httpsConfig;
 
-        @MockitoBean(name = "restTemplateWithKeystore")
-        private RestTemplate restTemplateWithKeystore;
+    @MockitoBean
+    private CacheManager cacheManager;
 
-        @Autowired
-        private CacheManager cacheManager;
+    @Autowired
+    private ApplicationContext context;
 
-        @Test
-        void testCacheManagerIsRealImplementation() {
-            assertNotNull(cacheManager);
-            assertTrue(cacheManager instanceof JCacheCacheManager);
-        }
-
+    @Test
+    void givenCacheConfig_whenContextStarts_thenKeyGeneratorsAreDefined() {
+        assertThat(context.getBean(CacheConfig.COMPOSITE_KEY_GENERATOR)).isInstanceOf(CompositeKeyGenerator.class);
+        assertThat(context.getBean(CacheConfig.COMPOSITE_KEY_GENERATOR_WITHOUT_LAST)).isInstanceOf(CompositeKeyGeneratorWithoutLast.class);
     }
 
-    @Nested
-    @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, classes = CacheConfig.class, properties = {
-        "apiml.caching.enabled=false"
-    })
-    @ActiveProfiles("test")
-    class DisabledCache {
-
-        @MockitoBean
-        private GatewayClient gatewayClient;
-
-        @MockitoBean(name = "restTemplateWithKeystore")
-        private RestTemplate restTemplateWithKeystore;
-
-        @Autowired
-        private CacheManager cacheManager;
-
-        @Test
-        void testDisabledCacheManager() {
-            assertNotNull(cacheManager);
-            assertTrue(cacheManager instanceof NoOpCacheManager);
-        }
-
+    @Test
+    void givenCacheConfig_whenContextStarts_thenCachingClientIsLocal() {
+        assertThat(context.getBean(CachingClient.class)).isInstanceOf(LocalCachingClient.class);
     }
 
 }

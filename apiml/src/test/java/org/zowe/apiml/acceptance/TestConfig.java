@@ -36,7 +36,7 @@ import org.zowe.apiml.gateway.ApplicationRegistry;
 import reactor.core.publisher.Flux;
 
 @TestConfiguration
-@Profile("ApimlModulithAcceptanceTest")
+@Profile("ApimlAcceptanceTest")
 @RequiredArgsConstructor
 public class TestConfig {
 

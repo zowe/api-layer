@@ -267,7 +267,7 @@ configuration that cannot be found by searching for a file name.
 
 | DN | Referenced by |
 |---|---|
-| `CN=Zowe Service` | `config/local/gateway-service.yml` (`x509.registry.allowedUsers`), `apiml-security-common` `TrustedCertificatesProviderTest` |
+| `CN=Zowe Service` | `config/local/apiml-service.yml` (`apiml.security.x509.registry.allowedUsers`), `apiml-security-common` `TrustedCertificatesProviderTest` |
 | `CN=APIMTST` | `mock-services` user list, `integration-tests` `environment-configuration*.yml` (`clientUser`/`clientCN`), `GatewayProxyTest`, `ActuatorConfigTest`, CI workflow environment variables |
 | `CN=USER` | `mock-services` user list, `APIML_SECURITY_X509_REGISTRY_ALLOWEDUSERS` in CI |
 | `CN=UNKNOWNUSER` | `APIML_SECURITY_X509_REGISTRY_ALLOWEDUSERS` in CI |

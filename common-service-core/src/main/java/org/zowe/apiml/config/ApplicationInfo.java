@@ -16,6 +16,5 @@ import lombok.Data;
 @Data
 @Builder
 public class ApplicationInfo {
-    private boolean isModulith;
     private String authServiceId;
 }

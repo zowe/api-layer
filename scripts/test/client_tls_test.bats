@@ -13,7 +13,7 @@ setup() {
 printf '%s\n' "$@" > "${JAVA_ARGUMENTS_FILE}"
 MOCK_JAVA
     chmod +x "${TEST_TEMP_DIR}/java/bin/java"
-    COMPONENTS=(gateway zaas discovery api-catalog caching-service apiml)
+    COMPONENTS=(apiml)
     cd "${PROJECT_ROOT}"
 }
 

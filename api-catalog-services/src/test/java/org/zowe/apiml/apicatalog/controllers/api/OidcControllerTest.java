@@ -29,15 +29,15 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@WebFluxTest(controllers = OidcControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
-@ContextConfiguration(classes = OidcControllerMicroservice.class)
+@WebFluxTest(controllers = OidcController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@ContextConfiguration(classes = OidcController.class)
 class OidcControllerTest {
 
     @Autowired
     private WebTestClient webTestClient;
 
     @Autowired
-    private OidcControllerMicroservice oidcController;
+    private OidcController oidcController;
 
     @Nested
     class OidcProviders {
@@ -71,7 +71,7 @@ class OidcControllerTest {
         void givenSystemEnv_whenInvokeOidcProviders_thenReturnTheList() {
             Arrays.stream(env).forEach(k -> getEnvMap().put(k, "anyValue"));
             List<String> oidcProviders = webTestClient
-                .get().uri("/apicatalog/oidc/provider").exchange()
+                .get().uri("/apicatalog/api/v1/oidc/provider").exchange()
                 .returnResult(List.class).getResponseBody().blockFirst();
             assertEquals(2, oidcProviders.size());
             assertTrue(oidcProviders.contains("oidc1"));
@@ -81,7 +81,7 @@ class OidcControllerTest {
         @Test
         void givenNoSystemEnv_whenInvokeOidcProviders_thenReturnAnEmptyList() {
             List<String> oidcProviders = webTestClient
-                .get().uri("/apicatalog/oidc/provider").exchange()
+                .get().uri("/apicatalog/api/v1/oidc/provider").exchange()
                 .returnResult(List.class).getResponseBody().blockFirst();
             assertEquals(0, oidcProviders.size());
         }

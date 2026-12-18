@@ -48,7 +48,7 @@ class StandaloneInfinispanTest {
     private InfinispanHealthIndicator healthIndicator;
 
     @Test
-    void startsModulithWithPersistentLocalCachesAndHealthyStorage() {
+    void startsApimlWithPersistentLocalCachesAndHealthyStorage() {
         assertTrue(cacheManager.isInitialized());
         assertFalse(cacheManager.getCacheManagerConfiguration().isClustered());
         assertNull(cacheManager.getAddress());

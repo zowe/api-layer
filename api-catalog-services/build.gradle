@@ -1,64 +1,8 @@
-buildscript {
-    repositories mavenRepositories
-    dependencies {
-        classpath libs.spring.boot.gradle.plugin
-        classpath libs.gradle.git.properties
-        classpath libs.jgit
-    }
-}
-
-plugins {
-    alias(libs.plugins.gradle.git.properties)
-}
-
 normalization {
     runtimeClasspath {
         ignore("**/*git.properties*")
         ignore("**/*build-info.properties*")
     }
-}
-
-apply plugin: 'org.springframework.boot'
-apply from: "$projectDir/gradle/lite.gradle"
-apply plugin: 'com.google.cloud.tools.jib'
-apply from: "../gradle/jib.gradle"
-
-def applicationPort = '10014'
-def javaAgentPort = '6304'
-def debugPort = '5124'
-def componentName = "api-catalog-services"
-if (project.hasProperty('zowe.jib.image.suffix')) { // Prefix for the component name (for the standalone catalog container)
-    componentName += '-' + project.getProperty('zowe.jib.image.suffix')
-}
-if (project.hasProperty('zowe.jib.image.javaAgentPort')) {
-    javaAgentPort = project.getProperty('zowe.jib.image.javaAgentPort')
-}
-if (project.hasProperty('zowe.jib.image.debugPort')) {
-    debugPort = project.getProperty('zowe.jib.image.debugPort')
-}
-
-setJib(componentName, javaAgentPort, debugPort, applicationPort)
-
-springBoot {
-    // This statement tells the Gradle Spring Boot plugin to generate a file
-    // build/resources/main/META-INF/build-info.properties that is picked up by Spring Boot to display
-    // via /info endpoint
-    buildInfo {
-        properties {
-            // Generate extra build info:
-            additional = [
-                by             : System.properties['user.name'],
-                operatingSystem: "${System.properties['os.name']} (${System.properties['os.version']})",
-                number         : System.getenv('BUILD_NUMBER') ? System.getenv('BUILD_NUMBER') : "n/a",
-                machine        : InetAddress.localHost.hostName
-            ]
-        }
-    }
-}
-
-gitProperties {
-    dotGitDirectory = project.rootProject.layout.projectDirectory.dir(".git")
-    gitPropertiesDir = new File("${project.rootDir}/${name}/build/resources/main/META-INF")
 }
 
 dependencies {
@@ -105,19 +49,6 @@ dependencies {
     testAnnotationProcessor libs.lombok
 }
 
-bootJar {
-    archiveFileName = "api-catalog-services.jar"
-    manifest {
-        attributes 'Main-Class': 'org.springframework.boot.loader.launch.PropertiesLauncher'
-    }
-    archiveClassifier = "application"
-}
-
-jar {
-    enabled true
-    archiveClassifier = ""
-}
-
 def uiModule = "${project(':api-catalog-ui').projectDir}"
 def uiStaticDir = layout.buildDirectory.dir('uiStatic')
 
@@ -142,41 +73,11 @@ tasks.named('processResources') {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
 }
 
-bootRun {
-    if (project.hasProperty('args')) {
-        args project.args.split(',')
-    }
-
-    jvmArgs([
-        '--add-opens=java.base/java.nio.channels.spi=ALL-UNNAMED',
-        '--add-opens=java.base/sun.nio.ch=ALL-UNNAMED',
-        '--add-opens=java.base/java.io=ALL-UNNAMED',
-        '--add-opens=java.base/java.util=ALL-UNNAMED',
-        '--add-opens=java.base/java.util.concurrent=ALL-UNNAMED',
-        '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED',
-        '--add-opens=java.base/java.lang.reflect=ALL-UNNAMED',
-        '--add-opens=java.base/javax.net.ssl=ALL-UNNAMED',
-        '--add-opens=java.base/java.net=ALL-UNNAMED'
-    ])
-
-    debugOptions {
-        port = 5014
-        suspend = false
-        server = true
-    }
-
-    workingDir = project.rootDir
-
-    systemProperties = System.properties
+tasks.withType(JavaCompile).configureEach {
+    // The Spring Boot plugin added -parameters; these modules are plain libraries now, but Spring 6.1
+    // no longer reads parameter names from the local variable table, so keep the flag.
+    options.compilerArgs.add('-parameters')
 }
 
-publishing {
-    publications {
-        mavenJavaFat(MavenPublication) {
-            groupId = 'org.zowe.apiml'
-            artifactId = 'api-catalog-fat-jar'
 
-            artifact bootJar
-        }
-    }
-}
+

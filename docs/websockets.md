@@ -1,6 +1,6 @@
 # WebSocket Support in Gateway
 
-The gateway-service includes a basic WebSocket proxy which enables Gateway access to applications that use WebSockets together with a web UI and REST API.
+The API Mediation Layer gateway module includes a basic WebSocket proxy which enables Gateway access to applications that use WebSockets together with a web UI and REST API.
 
 The WebSockets are not documented via the API Catalog.
 

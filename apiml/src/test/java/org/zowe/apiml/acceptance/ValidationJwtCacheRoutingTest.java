@@ -31,6 +31,9 @@ import java.util.stream.Stream;
 import static io.restassured.RestAssured.given;
 import static org.apache.http.HttpStatus.SC_OK;
 import static org.apache.http.HttpStatus.SC_UNAUTHORIZED;
+import static org.hamcrest.Matchers.emptyOrNullString;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.*;
 
 @AcceptanceTest
@@ -48,6 +51,7 @@ class ValidationJwtCacheRoutingTest extends AcceptanceTestWithMockServices {
     private String hostname;
 
     private String expiredJwtToken;
+    private String validJwtToken;
 
     private Cache validationJwtTokenCache;
 
@@ -81,6 +85,7 @@ class ValidationJwtCacheRoutingTest extends AcceptanceTestWithMockServices {
         SslContextConfigurer configurer = new SslContextConfigurer(password, client_cert_keystore, keystore);
         SslContext.prepareSslAuthentication(configurer);
         expiredJwtToken = JWTTestUtils.createExpiredZoweJwtToken("user", "z/OS", "Ltpa", httpConfig.getHttpsConfig());
+        validJwtToken = JWTTestUtils.createZoweJwtToken("user", "z/OS", "Ltpa", httpConfig.getHttpsConfig());
         validationJwtTokenCache = cacheManager.getCache("validatedJwtTokens");
         validationJwtTokenCache.put(expiredJwtToken, new TokenAuthentication(expiredJwtToken));
     }
@@ -111,12 +116,51 @@ class ValidationJwtCacheRoutingTest extends AcceptanceTestWithMockServices {
     @Test
     void whenExpiredTokenInValidationCacheQuery_thenAuthorizationFails() {
         //@formatter:off
-        given()
+        var response = given()
             .cookie(COOKIE, expiredJwtToken)
             .when()
-            .get("https://%s:%d/gateway/api/v1/auth/query".formatted(hostname, port))
+            .get("https://%s:%d/gateway/api/v1/auth/query".formatted(hostname, port));
+        //@formatter:on
+
+        assertEquals(SC_UNAUTHORIZED, response.getStatusCode());
+        assertTrue(response.asString().contains("org.zowe.apiml.security.expiredToken"),
+            "the query must report the expired token, unexpected body: " + response.asString());
+    }
+
+    @Test
+    void whenExpiredTokenInValidationCacheTicketEndpoint_thenAuthorizationFails() {
+        // The ZAAS scheme endpoint /zaas/scheme/ticket is served by the gateway as /gateway/api/v1/auth/ticket.
+        //@formatter:off
+        given()
+            .config(ClientCertificateConfig.forAlias("apimtst"))
+            .cookie(COOKIE, expiredJwtToken)
+            .contentType("application/json")
+            .body("{\"applicationName\":\"IZUDFLT\"}")
+            .when()
+            .post("https://%s:%d/gateway/api/v1/auth/ticket".formatted(hostname, port))
             .then()
-            .statusCode(SC_UNAUTHORIZED);
+            .statusCode(SC_UNAUTHORIZED)
+            .body("messages[0].messageKey", is("org.zowe.apiml.security.expiredToken"));
+        //@formatter:on
+    }
+
+    @Test
+    void whenValidTokenOnTicketEndpoint_thenReturnsPassTicket() {
+        // Positive control for the expired-token case: same certificate and request, only the token is valid.
+        //@formatter:off
+        given()
+            .config(ClientCertificateConfig.forAlias("apimtst"))
+            .cookie(COOKIE, validJwtToken)
+            .contentType("application/json")
+            .body("{\"applicationName\":\"IZUDFLT\"}")
+            .when()
+            .post("https://%s:%d/gateway/api/v1/auth/ticket".formatted(hostname, port))
+            .then()
+            .statusCode(SC_OK)
+            .body("userId", is("user"))
+            .body("applicationName", is("IZUDFLT"))
+            .body("token", is(validJwtToken))
+            .body("ticket", not(emptyOrNullString()));
         //@formatter:on
     }
 }

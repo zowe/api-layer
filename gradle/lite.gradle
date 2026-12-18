@@ -79,16 +79,9 @@ task liteLibJarAllJar(type: Jar) {
     }.collect() }
 }
 
+// Only :apiml is a deployable application in v4, so it is the only producer of lite-lib jars.
 liteLibJarAll.dependsOn(":apiml:build")
-liteLibJarAll.dependsOn(":zaas-service:build")
-liteLibJarAll.dependsOn(":gateway-service:build")
-liteLibJarAll.dependsOn(":discovery-service:build")
-liteLibJarAll.dependsOn(":api-catalog-services:build")
-
 liteLibJarAll.dependsOn(":apiml:liteLibJar")
-liteLibJarAll.dependsOn(":zaas-service:liteLibJar")
-liteLibJarAll.dependsOn(":discovery-service:liteLibJar")
-liteLibJarAll.dependsOn(":api-catalog-services:liteLibJar")
 
 liteLibJarAllJar.dependsOn(liteLibJarAll)
 liteLibJarAll.finalizedBy(liteLibJarAllJar)

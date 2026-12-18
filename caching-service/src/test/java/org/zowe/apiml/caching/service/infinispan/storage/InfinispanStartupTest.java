@@ -18,9 +18,12 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = {
     "caching.storage.mode=infinispan",
+    "caching.storage.infinispan.standalone=false",
+    "attlsEnabledOnInfinispanTest=true",
     "infinispan.embedded.enabled=true",
     "jgroups.bind.port=7600",
     "jgroups.bind.address=localhost",
@@ -34,7 +37,8 @@ class InfinispanStartupTest {
     DefaultCacheManager cacheManager;
 
     @Test
-    void whenCacheIsRequested_thenReturnNotNull() {
+    void startsClusteredCacheWithAttls() {
+        assertTrue(cacheManager.getCacheManagerConfiguration().isClustered());
         assertNotNull(cacheManager.getCache("zoweCache"));
     }
 }
