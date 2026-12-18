@@ -87,6 +87,34 @@ messages:
       reason: "The gateway could not complete the OpenID Connect login."
       action: "Start a new login attempt. If the problem persists, ask your administrator to check the API ML authentication logs using the request ID."
 
+    - key: org.zowe.apiml.gateway.mcp.issuerNotConfigured
+      number: ZWEAG725
+      type: WARNING
+      text: "Protected Resource Metadata cannot be provided for MCP-enabled service '%s' because the OIDC issuer is not configured."
+      reason: "The service is registered as MCP-enabled, but 'apiml.security.oidc.issuer' is not set on the Gateway."
+      action: "Configure 'components.gateway.apiml.security.oidc.issuer' (or 'components.apiml.apiml.security.oidc.issuer')."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme
+      number: ZWEAG726
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered with the authentication scheme '%s', which would forward the credentials of the caller to the service. Requests to the service are rejected."
+      reason: "An MCP-enabled service must never receive the client credentials. The 'bypass' scheme and a missing scheme forward the original credentials of the caller to the service."
+      action: "Configure the service with an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or remove the 'apiml.mcp.enabled' metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationSchemeRejected
+      number: ZWEAG727
+      type: ERROR
+      text: "The request to the MCP-enabled service '%s' was rejected because the service is registered with the authentication scheme '%s'."
+      reason: "An MCP-enabled service must never receive the client credentials, and the authentication scheme of the service does not replace them."
+      action: "Contact the administrator of the service to configure an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or to remove the 'apiml.mcp.enabled' metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.audienceNotConfigured
+      number: ZWEAG728
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered, but 'apiml.security.oidc.aud' is not configured. Access tokens are accepted without audience validation."
+      reason: "The API ML does not validate the audience of the access tokens, so a token issued for another resource can be accepted by the MCP-enabled service."
+      action: "Configure 'apiml.security.oidc.aud' with the audience of the access tokens issued for the MCP-enabled services."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

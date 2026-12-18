@@ -147,6 +147,12 @@ class OtelRequestContextTest {
     }
 
     @Test
+    void givenOtelContext_whenSetAgentId_thenStoreIt() {
+        OtelRequestContext.of(exchange).agentId("mcp-agent-client");
+        assertEquals("mcp-agent-client", getValue("zowe.apiml.agent.id"));
+    }
+
+    @Test
     void givenOtelContext_whenSetDistributedUserId_thenStoreAsArray() {
         OtelRequestContext.of(exchange).distributedIds(Arrays.asList("userId1", "userId2"));
         List<String> value = getValue("user.distributed.id", AttributeKey::stringArrayKey);
