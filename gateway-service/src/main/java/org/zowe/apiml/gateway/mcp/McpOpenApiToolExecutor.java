@@ -77,9 +77,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * shared INFO audit line (see {@link McpAuthorizationDenials}).
  * <p>
  * Every {@code tools/call} of a generated tool that reached a Gateway decision — allowed, or
- * denied by the SAF authorization or the workload limits — writes one audit line with its
- * REDACTED arguments through the shared {@link McpAuditLog}, exactly like a call of a real MCP
- * tool on an MCP route (decision G3 of #5108). The result of the call is never logged.
+ * denied by the SAF authorization, the embedded policy engine or the workload limits — writes
+ * one audit line with its REDACTED arguments through the shared {@link McpAuditLog}, exactly
+ * like a call of a real MCP tool on an MCP route (decision G3 of #5108). The policy is
+ * evaluated after the SAF decision and before the workload limits (decision G6 of #5108), so
+ * a call SAF denied never reaches the policy and a denied call never consumes a token or a
+ * slot. The result of the call is never logged.
  * <p>
  * The result is {@code content=[{type:"text", text:<body>}]}, with {@code structuredContent} when
  * the body is a JSON object, {@code isError=true} for an HTTP status of 400 or above and for a
@@ -118,6 +121,7 @@ public class McpOpenApiToolExecutor {
     private final McpAuthorizer authorizer;
     private final McpAuthorizationProperties authorizationProperties;
     private final McpWorkloadLimiter limiter;
+    private final McpPolicyEnforcement policy;
     private final ObjectMapper objectMapper;
     private final MessageService messageService;
     private final McpAuditLog auditLog;
@@ -133,9 +137,11 @@ public class McpOpenApiToolExecutor {
      * @param authorizer             MCP SAF authorizer
      * @param authorizationProperties configuration of the per-tool SAF authorization
      * @param limiter                per-tool workload limits shared with the MCP routes
+     * @param policy                 embedded policy engine shared with the MCP routes
      * @param objectMapper           JSON mapper
      * @param messageService         message service of the Gateway
      * @param auditLog               audit of the tool calls shared with the MCP routes
+     * @param delegationProperties   configuration of the delegation actor claim
      */
     @Autowired
     public McpOpenApiToolExecutor(
@@ -146,6 +152,7 @@ public class McpOpenApiToolExecutor {
         McpAuthorizer authorizer,
         McpAuthorizationProperties authorizationProperties,
         McpWorkloadLimiter limiter,
+        McpPolicyEnforcement policy,
         ObjectMapper objectMapper,
         MessageService messageService,
         McpAuditLog auditLog,
@@ -157,6 +164,7 @@ public class McpOpenApiToolExecutor {
         this.authorizer = authorizer;
         this.authorizationProperties = authorizationProperties;
         this.limiter = limiter;
+        this.policy = policy;
         this.objectMapper = objectMapper;
         this.messageService = messageService;
         this.auditLog = auditLog;
@@ -197,7 +205,7 @@ public class McpOpenApiToolExecutor {
     ) {
         if (!authorizationProperties.isEnabled()) {
             McpAuthorizationDenials.recordDecision(exchange, McpAuthorizationDenials.DECISION_NOT_EVALUATED);
-            return limited(exchange, message, resolved, arguments, principal);
+            return policyChecked(exchange, message, resolved, arguments, principal);
         }
         return Mono.fromCallable(() -> authorizer.isAllowed(
                 resolved.tool().serviceId(), McpSafProfile.Kind.TOOL, resolved.tool().name(), principal))
@@ -220,6 +228,35 @@ public class McpOpenApiToolExecutor {
         String principal
     ) {
         McpAuthorizationDenials.recordDecision(exchange, McpAuthorizationDenials.DECISION_ALLOWED);
+        return policyChecked(exchange, message, resolved, arguments, principal);
+    }
+
+    /**
+     * Enforces the embedded policy engine of the generated tools (decision G6 of #5108) with the
+     * enforcement shared with the MCP routes, after the SAF decision and before the workload
+     * limits: a call SAF denied never reaches the policy, and a call the policy denies never
+     * consumes a token or a slot and never reaches the service. The tool is evaluated by its
+     * generated name before the prefix of the aggregated endpoint, like its SAF profile.
+     */
+    private Mono<Void> policyChecked(
+        ServerWebExchange exchange,
+        McpMessage message,
+        ResolvedTool resolved,
+        JsonNode arguments,
+        String principal
+    ) {
+        if (!policy.isEnabled()) {
+            return limited(exchange, message, resolved, arguments, principal);
+        }
+        String serviceId = resolved.tool().serviceId();
+        String toolName = resolved.tool().name();
+        String agentId = McpAgentIdentity.recorded(exchange);
+        McpPolicyDecision decision = policy.decideCall(exchange, serviceId, McpMessageParser.METHOD_TOOLS_CALL,
+            toolName, principal, agentId, arguments);
+        if (decision.isDeny()) {
+            return policy.deny(exchange, message, McpSafProfile.Kind.TOOL.label(), toolName, serviceId, principal,
+                agentId, arguments, decision);
+        }
         return limited(exchange, message, resolved, arguments, principal);
     }
 

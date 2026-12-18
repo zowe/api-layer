@@ -467,6 +467,48 @@ class RouteLocatorTest {
         }
 
         @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenAddPolicyFilterBetweenPinningAndLimits() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            RouteLocator locator = spy(new RouteLocator(
+                discoveryClient,
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(PRODUCERS),
+                Collections.emptyList(),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                MCP_WORKLOAD_LIMITER
+            ));
+            locator.otelDisabled = true;
+            locator.servicesToLimitRequestRateProperty = Collections.emptyList();
+            locator.servicesToDisableRetryProperty = Collections.emptyList();
+            locator.afterPropertiesSet();
+            doReturn(Flux.just(List.of(instance))).when(locator).getServiceInstances();
+
+            List<RouteDefinition> routes = locator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                int authorization = names.indexOf("McpAuthorizationFilterFactory");
+                int pinning = names.indexOf("McpPinningFilterFactory");
+                int policy = names.indexOf("McpPolicyFilterFactory");
+                int limits = names.indexOf("McpLimitsFilterFactory");
+                assertTrue(authorization >= 0, names.toString());
+                assertTrue(policy > authorization,
+                    "The policy must run after the SAF authorization: " + names);
+                assertTrue(policy > pinning,
+                    "The policy must run after the pinning of the tool definitions: " + names);
+                assertTrue(policy < limits,
+                    "The policy must run before the workload limits: " + names);
+                FilterDefinition policyFilter = route.getFilters().stream()
+                    .filter(filter -> "McpPolicyFilterFactory".equals(filter.getName()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("McpPolicyFilterFactory missing: " + names));
+                assertEquals(Map.of("serviceId", "service1"), policyFilter.getArgs(), names.toString());
+            }
+        }
+
+        @Test
         void givenMcpEnabledInstance_whenGetRouteDefinitions_thenAddAuditFilterAfterEveryControl() {
             ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
             RouteLocator locator = spy(new RouteLocator(

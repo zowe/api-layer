@@ -91,6 +91,7 @@ class McpAggregationGeneratedToolsCallTest {
     private final SafResourceAccessVerifying safResourceAccessVerifying = mock(SafResourceAccessVerifying.class);
     private final Map<String, List<ServiceInstance>> services = new HashMap<>();
     private final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+    private final List<java.nio.file.Path> filesToDelete = new ArrayList<>();
 
     private FakeRestService rest;
     private McpAggregationProperties aggregationProperties;
@@ -123,6 +124,13 @@ class McpAggregationGeneratedToolsCallTest {
         loggedClasses().forEach(type -> ((Logger) LoggerFactory.getLogger(type)).detachAppender(logs));
         auditLogger().detachAppender(logs);
         rest.close();
+        for (java.nio.file.Path file : filesToDelete) {
+            try {
+                java.nio.file.Files.deleteIfExists(file);
+            } catch (IOException e) {
+                // the temporary policy files are removed on a best effort basis
+            }
+        }
     }
 
     private static Logger auditLogger() {
@@ -160,11 +168,20 @@ class McpAggregationGeneratedToolsCallTest {
         McpResponseProperties responseProperties,
         McpLimitsProperties limitsProperties
     ) {
+        return controller(authorizationEnabled, responseProperties, limitsProperties, policy(null));
+    }
+
+    private McpAggregationController controller(
+        boolean authorizationEnabled,
+        McpResponseProperties responseProperties,
+        McpLimitsProperties limitsProperties,
+        McpPolicyEnforcement policy
+    ) {
         McpOpenApiTools openApiTools = new McpOpenApiTools(discoveryClient, WebClient.builder().build(),
             new McpOpenApiProperties(Duration.ofMinutes(10)), new McpOpenApiToolGenerator(objectMapper),
             new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
             new McpAuthorizationProperties(authorizationEnabled), aggregationProperties, responseProperties, clock);
-        McpOpenApiToolExecutor executor = executor(authorizationEnabled, responseProperties, limitsProperties);
+        McpOpenApiToolExecutor executor = executor(authorizationEnabled, responseProperties, limitsProperties, policy);
         McpAggregationSessionRegistry registry = new McpAggregationSessionRegistry(aggregationProperties, clock);
         McpAggregationBackendClient backendClient = new McpAggregationBackendClient(WebClient.builder().build(),
             new McpProperties("", rest.url()), aggregationProperties, responseProperties, objectMapper);
@@ -182,12 +199,46 @@ class McpAggregationGeneratedToolsCallTest {
         McpResponseProperties responseProperties,
         McpLimitsProperties limitsProperties
     ) {
+        return executor(authorizationEnabled, responseProperties, limitsProperties, policy(null));
+    }
+
+    private McpOpenApiToolExecutor executor(
+        boolean authorizationEnabled,
+        McpResponseProperties responseProperties,
+        McpLimitsProperties limitsProperties,
+        McpPolicyEnforcement policy
+    ) {
         return new McpOpenApiToolExecutor(WebClient.builder().build(), new McpProperties("", rest.url()),
             responseProperties, aggregationProperties, new McpAuthorizer(safResourceAccessVerifying, "ZOWE", "APIML."),
             new McpAuthorizationProperties(authorizationEnabled),
             new McpWorkloadLimiter(limitsProperties, new YamlMessageService("/gateway-log-messages.yml")),
+            policy,
             objectMapper, new YamlMessageService("/gateway-log-messages.yml"),
             new McpAuditLog(auditProperties), delegationProperties);
+    }
+
+    /**
+     * @param content YAML of the policy file, {@code null} for the policy switched off
+     * @return the enforcement shared by the route filters and the generated tools
+     */
+    private McpPolicyEnforcement policy(String content) {
+        String file = null;
+        if (content != null) {
+            try {
+                java.nio.file.Path path = java.nio.file.Files.createTempFile("mcp-policy", ".yml");
+                java.nio.file.Files.writeString(path, content);
+                filesToDelete.add(path);
+                file = path.toString();
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        McpPolicyEngine engine = new McpPolicyEngine(new McpPolicyProperties(content != null, file), messageService());
+        return new McpPolicyEnforcement(engine, messageService(), new McpAuditLog(auditProperties));
+    }
+
+    private YamlMessageService messageService() {
+        return new YamlMessageService("/gateway-log-messages.yml");
     }
 
     private static Map<String, String> serviceMetadata(String swaggerUrl, boolean optedIn, String methods) {
@@ -891,6 +942,125 @@ class McpAggregationGeneratedToolsCallTest {
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatus());
         assertTrue(toolCallAuditLines().isEmpty(), toolCallAuditLines().toString());
         assertEquals(1, auditLines().stream().filter(line -> line.contains("ZWEAG731")).count(), auditLines().toString());
+    }
+
+    private static final String POLICY_DENY_GET_PERSON = """
+        version: 1
+        defaultEffect: allow
+        rules:
+          - id: deny-get-person
+            effect: deny
+            match:
+              service: persons
+              tool: getPersonV1
+        """;
+
+    private static final String POLICY_DENY_PERSON_42 = """
+        version: 1
+        defaultEffect: allow
+        rules:
+          - id: deny-person-42
+            effect: deny
+            match:
+              service: persons
+              tool: getPersonV1
+              method: tools/call
+            when:
+              - pointer: /id
+                equals: "42"
+        """;
+
+    @Test
+    void givenPolicyOff_whenGeneratedToolIsCalled_thenTheCallIsUnchangedAndNoPolicyLineIsWritten() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42}");
+        McpAggregationController controller = controller();
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> result = post(controller, sessionId,
+            call("50", "persons__getPersonV1", "{\"id\":\"42\",\"X-Request-Id\":\"req-7\"}"));
+
+        assertEquals(HttpStatus.OK, result.getStatus());
+        assertEquals("{\"id\":42}", json(result).at("/result/structuredContent").toString());
+        assertEquals(1, restCalls("/persons/api/v1/persons/42").size());
+        assertTrue(auditLines().stream().noneMatch(line -> line.contains("ZWEAG742")), auditLines().toString());
+    }
+
+    @Test
+    void givenPolicyDeniesGeneratedTool_whenToolCall_then403AuditedAndTheServiceIsNeverCalled() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/42", 200, "application/json", "{\"id\":42}");
+        auditProperties = auditEnabled();
+        McpAggregationController controller = controller(false, new McpResponseProperties(1048576),
+            McpLimitsProperties.defaults(), policy(POLICY_DENY_GET_PERSON));
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> result = post(controller, sessionId, call("51", "persons__getPersonV1",
+            "{\"id\":\"42\",\"X-Request-Id\":\"req-7\",\"password\":\"marker-password\"}"));
+
+        assertEquals(HttpStatus.FORBIDDEN, result.getStatus());
+        JsonNode response = json(result);
+        assertEquals(McpJsonRpc.ACCESS_DENIED_CODE, response.at("/error/code").asInt(), response.toString());
+        assertEquals("denied by policy rule deny-get-person", response.at("/error/message").asText());
+        assertEquals(51, response.get(McpJsonRpc.FIELD_ID).asInt());
+        assertNoRestCalls();
+        List<String> info = auditLines();
+        assertTrue(info.stream().anyMatch(line -> line.contains("ZWEAG742")
+            && line.contains("MCP tool 'getPersonV1' of service 'persons'")
+            && line.contains("denied by policy rule deny-get-person")), info.toString());
+        List<String> toolCalls = toolCallAuditLines();
+        assertEquals(1, toolCalls.size(), toolCalls.toString());
+        assertTrue(toolCalls.get(0).contains("decision 'denied'"), toolCalls.get(0));
+        assertTrue(toolCalls.get(0).contains("reason 'policy:deny-get-person'"), toolCalls.get(0));
+        assertTrue(toolCalls.get(0).contains("\"password\":\"***\""), toolCalls.get(0));
+        assertFalse(toolCalls.get(0).contains("marker-password"), toolCalls.get(0));
+    }
+
+    @Test
+    void givenSafDeniesAndPolicyWouldDenyToo_whenGeneratedToolIsCalled_thenTheSafDenialWinsAndThePolicyIsNotEvaluated() {
+        publishService();
+        when(safResourceAccessVerifying.hasSafResourceAccess(any(), anyString(), anyString(), anyString()))
+            .thenReturn(false);
+        auditProperties = auditEnabled();
+        McpAggregationController controller = controller(true, new McpResponseProperties(1048576),
+            McpLimitsProperties.defaults(), policy(POLICY_DENY_GET_PERSON));
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> result = post(controller, sessionId,
+            call("52", "persons__getPersonV1", "{\"id\":\"42\",\"X-Request-Id\":\"req-7\"}"));
+
+        assertEquals(HttpStatus.FORBIDDEN, result.getStatus());
+        JsonNode response = json(result);
+        assertEquals(McpJsonRpc.ACCESS_DENIED_CODE, response.at("/error/code").asInt(), response.toString());
+        assertEquals("Access to tool 'getPersonV1' is denied", response.at("/error/message").asText());
+        assertTrue(auditLines().stream().noneMatch(line -> line.contains("ZWEAG742")),
+            "the policy must not be evaluated after SAF denied the call: " + auditLines());
+        List<String> toolCalls = toolCallAuditLines();
+        assertEquals(1, toolCalls.size(), toolCalls.toString());
+        assertTrue(toolCalls.get(0).contains("reason 'saf'"), toolCalls.get(0));
+    }
+
+    @Test
+    void givenPolicyDeniesConditionally_whenArgumentsMatch_thenTheCallIsDeniedAndNoLimitTokenIsConsumed() {
+        publishService();
+        rest.respond("/persons/api/v1/persons/43", 200, "application/json", "{\"id\":43}");
+        McpAggregationController controller = controller(false, new McpResponseProperties(1048576),
+            new McpLimitsProperties(true, 1, 10), policy(POLICY_DENY_PERSON_42));
+        String sessionId = initialize(controller);
+
+        EntityExchangeResult<byte[]> denied = post(controller, sessionId,
+            call("53", "persons__getPersonV1", "{\"id\":\"42\",\"X-Request-Id\":\"req-7\"}"));
+        EntityExchangeResult<byte[]> allowed = post(controller, sessionId,
+            call("54", "persons__getPersonV1", "{\"id\":\"43\",\"X-Request-Id\":\"req-7\"}"));
+
+        assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
+        assertEquals("denied by policy rule deny-person-42", json(denied).at("/error/message").asText());
+        assertEquals(HttpStatus.OK, allowed.getStatus(),
+            "the denied call must not consume the only token of the one-call-per-minute limit");
+        assertEquals("{\"id\":43}", json(allowed).at("/result/structuredContent").toString());
+        assertEquals(1, restCalls("/persons/api/v1/persons/43").size());
+        assertTrue(rest.requests().stream().noneMatch(request -> "/persons/api/v1/persons/42".equals(request.rawPath())),
+            "the denied call must never reach the service");
     }
 
 }
