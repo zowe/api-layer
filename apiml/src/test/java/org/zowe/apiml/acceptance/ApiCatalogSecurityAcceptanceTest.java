@@ -112,6 +112,7 @@ class ApiCatalogSecurityAcceptanceTest extends AcceptanceTestWithMockServices {
             .get(basePath + path)
         .then()
             .statusCode(SC_UNAUTHORIZED)
+            .body("messages[0].messageKey", is("org.zowe.apiml.security.login.invalidCredentials"))
             .header(WWW_AUTHENTICATE, is("Basic"))
             .header("Strict-Transport-Security", is(HSTS));
     }
