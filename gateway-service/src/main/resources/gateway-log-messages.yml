@@ -199,6 +199,55 @@ messages:
       reason: "With 'apiml.mcp.audit.arguments.enabled' set to true, the Gateway writes one audit line for every MCP 'tools/call' that reached a decision (allowed, or denied by SAF authorization, the pinning of the tool definitions, the policy or the workload limits). The arguments are logged with the values of sensitive keys masked, credentials in any value masked and long values truncated; the result of the call is never logged."
       action: "No action required. Use the line to audit the MCP tool calls; change 'apiml.mcp.audit.arguments.redactKeys', '.maxValueLength' or '.maxLength' when more or less detail of the arguments is needed, or set 'apiml.mcp.audit.arguments.enabled' to false."
 
+    - key: org.zowe.apiml.gateway.mcp.toolNotFound
+      number: ZWEAG741
+      type: ERROR
+      text: "MCP tool '%s' of service '%s' was not found."
+      reason: "The pins endpoint only changes the pin of a tool the Gateway knows from a 'tools/list' response of an MCP-enabled service, or of a tool that has a pin."
+      action: "Verify that the service ID and the tool name are correct, that the service is registered as MCP-enabled ('apiml.mcp.enabled=true') and that a client called 'tools/list' of the service."
+
+    - key: org.zowe.apiml.gateway.mcp.pinHashMismatch
+      number: ZWEAG742
+      type: ERROR
+      text: "The definition hash '%s' does not match the current definition of MCP tool '%s' of service '%s'; the pin was not changed."
+      reason: "The pins endpoint only pins a hash that equals the definition the Gateway currently knows for the tool, so that a definition nobody reviewed cannot be approved."
+      action: "Read the current definition hash of the tool from 'GET /gateway/api/v1/mcp/pins' ('currentSha256') or from the tools endpoint ('definitionSha256'), review the definition and approve that hash."
+
+    - key: org.zowe.apiml.gateway.mcp.pinningDisabled
+      number: ZWEAG743
+      type: ERROR
+      text: "The pins of the MCP tool definitions cannot be changed because 'apiml.mcp.pinning.mode' is '%s'."
+      reason: "The pins endpoint changes pins only while the pinning of the MCP tool definitions is on ('warn' or 'enforce')."
+      action: "Set 'apiml.mcp.pinning.mode' to 'warn' or 'enforce' and restart the Gateway."
+
+    - key: org.zowe.apiml.gateway.mcp.pinsUserRequired
+      number: ZWEAG744
+      type: ERROR
+      text: "The pin of the MCP tool definition cannot be changed: the caller is not authenticated as a z/OS user."
+      reason: "Every change of a pin is attributed to a z/OS user; a caller authenticated only by a client certificate without a mapped user ID cannot change pins."
+      action: "Call the endpoint with a credential of a z/OS user that has UPDATE access to '<resourceNamePrefix>MCP.PINS'."
+
+    - key: org.zowe.apiml.gateway.mcp.pinApproved
+      number: ZWEAG745
+      type: INFO
+      text: "MCP tool '%s' of service '%s': pin approved by user '%s', definition hash '%s' (previous '%s')."
+      reason: "An administrator approved the definition hash of an MCP tool through the pins endpoint of the Gateway."
+      action: "No action required. The tool is pinned to the approved definition on this Gateway instance."
+
+    - key: org.zowe.apiml.gateway.mcp.pinRemoved
+      number: ZWEAG746
+      type: INFO
+      text: "MCP tool '%s' of service '%s': pin removed by user '%s' (previous definition hash '%s')."
+      reason: "An administrator removed the pin of an MCP tool through the pins endpoint of the Gateway."
+      action: "No action required. The tool is unpinned; with 'apiml.mcp.pinning.trustOnFirstUse' on, the Gateway pins the tool again when it lists it for the first time."
+
+    - key: org.zowe.apiml.gateway.mcp.pinFileWriteFailed
+      number: ZWEAG747
+      type: ERROR
+      text: "The MCP tool pin file '%s' could not be written: %s. The change is kept in memory only."
+      reason: "The pins endpoint rewrites 'apiml.mcp.pinning.file' atomically (a temporary file in the same directory and a rename). The directory of the file is not writable by the Gateway, or the file could not be read at startup and is never overwritten."
+      action: "Verify that the directory of 'apiml.mcp.pinning.file' exists and is writable by the Gateway and that the file was valid at startup; then change the pin again, or edit the pin file and restart the Gateway."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired
