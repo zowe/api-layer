@@ -259,18 +259,24 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         }
 
         @Test
-        void givenTokensWithAndWithoutActor_whenValidated_thenTheValidationCacheKeysOnTheWholeToken() {
+        void givenTokensOfTwoAgentsAndWithoutActor_whenValidated_thenEachIsCachedUnderItsOwnToken() {
             when(jwtSecurityInitializer.getJwtVerifier(any())).thenReturn(new RSASSAVerifier((RSAPublicKey) publicKey));
-            String delegatedToken = authService.createJwtToken(USER, DOMAIN, LTPA, "mcp-agent-client");
+            String agentAToken = authService.createJwtToken(USER, DOMAIN, LTPA, "mcp-agent-a");
+            String agentBToken = authService.createJwtToken(USER, DOMAIN, LTPA, "mcp-agent-b");
             String plainToken = authService.createJwtToken(USER, DOMAIN, LTPA);
-            assertNotEquals(delegatedToken, plainToken);
+            assertNotEquals(agentAToken, agentBToken);
+            assertNotEquals(agentAToken, plainToken);
+            assertNotEquals(agentBToken, plainToken);
 
-            TokenAuthentication delegated = authService.validateJwtToken(delegatedToken);
+            TokenAuthentication agentA = authService.validateJwtToken(agentAToken);
+            TokenAuthentication agentB = authService.validateJwtToken(agentBToken);
             TokenAuthentication plain = authService.validateJwtToken(plainToken);
 
-            assertEquals(delegatedToken, delegated.getCredentials());
+            assertEquals(agentAToken, agentA.getCredentials());
+            assertEquals(agentBToken, agentB.getCredentials());
             assertEquals(plainToken, plain.getCredentials());
-            verify(validatedJwtTokensCache).put(delegatedToken, delegated);
+            verify(validatedJwtTokensCache).put(agentAToken, agentA);
+            verify(validatedJwtTokensCache).put(agentBToken, agentB);
             verify(validatedJwtTokensCache).put(plainToken, plain);
         }
 

@@ -627,9 +627,26 @@ class SchemeControllerTest {
                     .requestAttr(CLIENT_CERTIFICATE_ATTRIBUTE, new X509Certificate[]{mock(X509Certificate.class)})
                     .requestAttr(AUTH_SOURCE_ATTR, jwtAuthSource))
                 .andExpect(status().is(SC_OK))
-                .andExpect(jsonPath("$.token", is(delegationToken)));
+                .andExpect(jsonPath("$.token", is(delegationToken)))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
 
             verify(authSourceService).getJWT(jwtAuthSource, AGENT_ID);
+        }
+
+        @Test
+        void givenSwitchOffAndZoweJwtWithActor_whenRequestZoweJwt_thenActorIsStillTheAgentIdentity() throws Exception {
+            String delegationToken = delegationZoweJwt(AGENT_ID);
+            JwtAuthSource jwtAuthSource = new JwtAuthSource(delegationToken);
+            when(authSourceService.getJWT(jwtAuthSource)).thenReturn(delegationToken);
+
+            mockMvcWithDelegation(false).perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, jwtAuthSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(delegationToken)))
+                .andExpect(jsonPath("$.agentId").value(AGENT_ID));
+
+            verify(authSourceService).getJWT(jwtAuthSource);
+            verify(authSourceService, never()).getJWT(any(), any());
         }
 
         @Test

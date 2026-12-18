@@ -12,6 +12,7 @@ package org.zowe.apiml.zaas.zaas;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.zowe.apiml.mcp.McpDelegation;
 
 /**
  * Configuration of the MCP delegation token (decision G4 of #5108): whether the Zowe JWT minted
@@ -19,8 +20,12 @@ import org.springframework.stereotype.Component;
  * ({@code apiml.mcp.delegation.actorClaim}). ZAAS adds the claim only when the switch is on, the
  * call is marked by the Gateway as an MCP call and the agent identity of the validated credential
  * is known.
+ * <p>
+ * The Gateway reads the same property in its own class of the same simple name; an explicit bean
+ * name keeps the two beans apart in the modulith deployment, where both packages are
+ * component-scanned.
  */
-@Component
+@Component("zaasMcpDelegationProperties")
 public class McpDelegationProperties {
 
     /**
@@ -30,7 +35,7 @@ public class McpDelegationProperties {
 
     private final boolean actorClaim;
 
-    public McpDelegationProperties(@Value("${apiml.mcp.delegation.actorClaim:false}") boolean actorClaim) {
+    public McpDelegationProperties(@Value("${" + McpDelegation.PROPERTY_ACTOR_CLAIM + ":false}") boolean actorClaim) {
         this.actorClaim = actorClaim;
     }
 
