@@ -315,6 +315,22 @@
                                 }
                             }
                         },
+                        "policy": {
+                            "type": "object",
+                            "description": "Embedded policy engine of the MCP requests: a declarative YAML rule file read at startup and evaluated by the Gateway before a tool is called.",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "When true, the Gateway reads the policy file 'apiml.mcp.policy.file' at startup and evaluates its rules for MCP requests. When false, the policy file is never read. A policy file that cannot be read or validated is logged as an error and every request evaluated by the policy engine is denied (fail closed) until the Gateway is restarted with a valid file.",
+                                    "default": false
+                                },
+                                "file": {
+                                    "type": "string",
+                                    "description": "Path of the YAML policy file read at startup when 'apiml.mcp.policy.enabled' is true: 'version: 1', an optional 'defaultEffect' of 'allow' (default) or 'deny', and a list of rules, each with a unique 'id', an 'effect' of 'allow' or 'deny', an optional 'match' of case-insensitive globs ('*' and '?') for service, tool, method, user and agent (agent '-' matches calls without an agent id) and optional 'when' conditions on a JSON Pointer into the arguments of tools/call or the params of other methods with one of 'equals', 'glob', 'prefix' or 'absent'. Values are compared as text and capped at 1024 characters; regular expressions are not supported.",
+                                    "default": ""
+                                }
+                            }
+                        },
                         "authorization": {
                             "type": "object",
                             "description": "Per-target SAF authorization of MCP requests.",

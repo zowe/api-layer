@@ -786,6 +786,38 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.mcp.pinning.trustOnFirstUse true
 }
 
+@test "apiml-start: MCP policy mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_policy_enabled=true \
+        ZWE_components_gateway_apiml_mcp_policy_file=/var/policy/mcp-policy.yml
+    assert_mapping_argument apiml.mcp.policy.enabled true
+    assert_mapping_argument apiml.mcp.policy.file /var/policy/mcp-policy.yml
+}
+
+@test "apiml-start: MCP policy mappings fall back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_policy_enabled=true \
+        ZWE_configs_apiml_mcp_policy_file=/var/policy/apiml-mcp-policy.yml
+    assert_mapping_argument apiml.mcp.policy.enabled true
+    assert_mapping_argument apiml.mcp.policy.file /var/policy/apiml-mcp-policy.yml
+}
+
+@test "apiml-start: Gateway MCP policy mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_policy_enabled=true \
+        ZWE_components_gateway_apiml_mcp_policy_file=/var/policy/gateway-policy.yml \
+        ZWE_configs_apiml_mcp_policy_enabled=false \
+        ZWE_configs_apiml_mcp_policy_file=/var/policy/apiml-policy.yml
+    assert_mapping_argument apiml.mcp.policy.enabled true
+    assert_mapping_argument apiml.mcp.policy.file /var/policy/gateway-policy.yml
+}
+
+@test "apiml-start: MCP policy mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.policy.enabled false
+    assert_mapping_argument apiml.mcp.policy.file ""
+}
+
 @test "apiml-start: MCP argument audit mappings use Gateway component settings" {
     capture_mapping_arguments \
         ZWE_components_gateway_apiml_mcp_audit_arguments_enabled=true \
