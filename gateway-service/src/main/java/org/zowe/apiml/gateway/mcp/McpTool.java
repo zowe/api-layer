@@ -22,6 +22,10 @@ import java.time.Instant;
  * @param description      description of the tool, {@code null} when the server does not declare one
  * @param inputSchema      the tool's {@code inputSchema} JSON as received, {@code null} when the server does not declare one
  * @param inputSchemaHash  SHA-256 (lower-case hex) of the canonical JSON of the tool's {@code inputSchema}
+ * @param definitionHash   SHA-256 (lower-case hex) of the canonical JSON of the tool definition (decision G2 of
+ *                         #5108): the {@code name}, {@code title}, {@code description}, {@code inputSchema},
+ *                         {@code outputSchema} and {@code annotations} of the tool as listed, a field the server does
+ *                         not declare being {@code null}
  * @param lastSeen         time the tool was last seen in a {@code tools/list} response
  */
 public record McpTool(
@@ -30,6 +34,7 @@ public record McpTool(
     String description,
     JsonNode inputSchema,
     String inputSchemaHash,
+    String definitionHash,
     Instant lastSeen
 ) {
 }

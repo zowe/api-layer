@@ -13,6 +13,9 @@ package org.zowe.apiml.gateway.mcp;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.NullNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
@@ -56,8 +59,12 @@ public class McpToolRegistry {
     private static final String FIELD_TITLE = "title";
     private static final String FIELD_DESCRIPTION = "description";
     private static final String FIELD_INPUT_SCHEMA = "inputSchema";
+    private static final String FIELD_OUTPUT_SCHEMA = "outputSchema";
+    private static final String FIELD_ANNOTATIONS = "annotations";
     private static final String FIELD_NEXT_CURSOR = "nextCursor";
     private static final String FIRST_PAGE = "";
+    private static final List<String> DEFINITION_FIELDS = List.of(FIELD_NAME, FIELD_TITLE, FIELD_DESCRIPTION,
+        FIELD_INPUT_SCHEMA, FIELD_OUTPUT_SCHEMA, FIELD_ANNOTATIONS);
 
     private final ObjectMapper objectMapper;
     private final Map<String, ServiceTools> services = new HashMap<>();
@@ -153,8 +160,28 @@ public class McpToolRegistry {
             textOrNull(node.get(FIELD_DESCRIPTION)),
             (schemaNode == null) ? null : schemaNode.deepCopy(),
             sha256(canonicalJson(schemaNode)),
+            sha256(canonicalJson(definition(node))),
             now
         );
+    }
+
+    /**
+     * Builds the definition of a tool the Gateway pins (decision G2 of #5108): the {@code name},
+     * {@code title}, {@code description}, {@code inputSchema}, {@code outputSchema} and
+     * {@code annotations} of the tool as listed. A field the server does not declare is
+     * {@code null}, so that the hash covers the whole definition the client sees and not only the
+     * input schema (the tool-poisoning vector).
+     *
+     * @param node tool entry of a {@code tools/list} result
+     * @return JSON object with the six fields of the definition
+     */
+    private static JsonNode definition(JsonNode node) {
+        ObjectNode definition = JsonNodeFactory.instance.objectNode();
+        for (String field : DEFINITION_FIELDS) {
+            JsonNode value = node.get(field);
+            definition.set(field, (value == null) ? NullNode.getInstance() : value);
+        }
+        return definition;
     }
 
     private static String textOrNull(JsonNode node) {

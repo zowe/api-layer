@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -65,6 +66,7 @@ class McpToolsControllerTest {
     private ReactiveDiscoveryClient discoveryClient;
     private SafResourceAccessVerifying saf;
     private YamlMessageService messageService;
+    private final List<java.nio.file.Path> filesToDelete = new java.util.ArrayList<>();
 
     @BeforeEach
     void setUp() {
@@ -74,15 +76,42 @@ class McpToolsControllerTest {
         lenient().when(discoveryClient.getInstances(anyString())).thenReturn(Flux.empty());
     }
 
+    @org.junit.jupiter.api.AfterEach
+    void tearDown() {
+        for (java.nio.file.Path file : filesToDelete) {
+            try {
+                java.nio.file.Files.deleteIfExists(file);
+            } catch (java.io.IOException e) {
+                // the temporary pin file is removed on a best effort basis
+            }
+        }
+    }
+
     private McpToolsController controller(boolean authorizationEnabled) {
+        return controller(authorizationEnabled, McpPinningProperties.defaults());
+    }
+
+    private McpToolsController controller(boolean authorizationEnabled, McpPinningProperties pinningProperties) {
         return new McpToolsController(
             discoveryClient,
             registry,
             objectMapper,
             new McpAuthorizer(saf, "ZOWE", "APIML."),
             new McpAuthorizationProperties(authorizationEnabled),
+            new McpToolPinning(pinningProperties, registry, objectMapper, messageService),
             messageService
         );
+    }
+
+    private String pinFile(String content) {
+        try {
+            java.nio.file.Path file = java.nio.file.Files.createTempFile("mcp-pins", ".json");
+            java.nio.file.Files.writeString(file, content);
+            filesToDelete.add(file);
+            return file.toString();
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Authentication user(String userId) {
@@ -171,6 +200,9 @@ class McpToolsControllerTest {
         assertEquals("string", weather.get("inputSchema").at("/properties/city/type").asText());
         assertTrue(weather.get("inputSchemaSha256").asText().matches("[0-9a-f]{64}"), weather.toString());
         assertNull(weather.get("inputSchemaHash"));
+        assertTrue(weather.get("definitionSha256").asText().matches("[0-9a-f]{64}"), weather.toString());
+        assertNotEquals(weather.get("inputSchemaSha256").asText(), weather.get("definitionSha256").asText());
+        assertEquals("off", weather.get("pinStatus").asText(), weather.toString());
         assertNotNull(Instant.parse(weather.get("lastSeen").asText()));
         assertEquals("admin", tools.get(1).get("name").asText());
 
@@ -290,6 +322,52 @@ class McpToolsControllerTest {
         JsonNode json = getJson(controller(true), user(USER_ID), TOOLS_URL, 200);
 
         assertEquals(0, json.get("tools").size());
+        verifyNoInteractions(saf);
+    }
+
+    @Test
+    void givenPinningEnforcedAndTrustOnFirstUseOff_whenGetTools_thenToolsAreUnpinned() {
+        givenMcpService(Map.of());
+        recordWeatherAndAdmin();
+
+        JsonNode json = getJson(controller(false, new McpPinningProperties("enforce", null, false)),
+            user(USER_ID), TOOLS_URL, 200);
+
+        assertEquals(2, json.get("tools").size(), json.toString());
+        assertEquals("unpinned", json.at("/tools/0/pinStatus").asText(), json.toString());
+        assertEquals("unpinned", json.at("/tools/1/pinStatus").asText(), json.toString());
+        verifyNoInteractions(saf);
+    }
+
+    @Test
+    void givenPinningWithTrustOnFirstUse_whenGetTools_thenFirstSightPinsTheTool() {
+        givenMcpService(Map.of());
+        recordWeatherAndAdmin();
+
+        JsonNode json = getJson(controller(false, new McpPinningProperties("warn", null, true)),
+            user(USER_ID), TOOLS_URL, 200);
+
+        assertEquals("pinned", json.at("/tools/0/pinStatus").asText(), json.toString());
+        assertEquals("pinned", json.at("/tools/1/pinStatus").asText(), json.toString());
+        assertEquals(registry.getTools(SERVICE_ID).get("weather").definitionHash(),
+            json.at("/tools/0/definitionSha256").asText());
+    }
+
+    @Test
+    void givenPinFileWithMatchingAndChangedPin_whenGetTools_thenReportPinnedAndChanged() {
+        givenMcpService(Map.of());
+        recordWeatherAndAdmin();
+        String weatherHash = registry.getTools(SERVICE_ID).get("weather").definitionHash();
+        String pins = pinFile("{\"" + SERVICE_ID + "\": {\"weather\": \"" + weatherHash
+            + "\", \"admin\": \"" + "0".repeat(64) + "\"}}");
+
+        JsonNode json = getJson(controller(false, new McpPinningProperties("enforce", pins, true)),
+            user(USER_ID), TOOLS_URL, 200);
+
+        assertEquals(2, json.get("tools").size(), json.toString());
+        assertEquals("pinned", json.at("/tools/0/pinStatus").asText(), json.toString());
+        assertEquals("changed", json.at("/tools/1/pinStatus").asText(), json.toString());
+        assertEquals(weatherHash, json.at("/tools/0/definitionSha256").asText());
         verifyNoInteractions(saf);
     }
 

@@ -34,8 +34,10 @@ import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
+import org.zowe.apiml.gateway.mcp.McpPinningProperties;
 import org.zowe.apiml.gateway.mcp.McpResponseProperties;
 import org.zowe.apiml.gateway.mcp.McpTool;
+import org.zowe.apiml.gateway.mcp.McpToolPinning;
 import org.zowe.apiml.gateway.mcp.McpToolRegistry;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
@@ -85,7 +87,9 @@ class McpToolRegistryFilterFactoryTest {
             objectMapper,
             new YamlMessageService("/gateway-log-messages.yml"),
             new McpAuthorizationProperties(false),
-            new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML.")
+            new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML."),
+            new McpToolPinning(McpPinningProperties.defaults(), registry, objectMapper,
+                new YamlMessageService("/gateway-log-messages.yml"))
         ).apply(config);
     }
 
@@ -304,7 +308,9 @@ class McpToolRegistryFilterFactoryTest {
             new McpToolRegistryFilterFactory(registry, new McpResponseProperties(64), objectMapper,
                 new YamlMessageService("/gateway-log-messages.yml"),
                 new McpAuthorizationProperties(false),
-                new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML.")).apply(config)
+                new McpAuthorizer(mock(SafResourceAccessVerifying.class), "ZOWE", "APIML."),
+                new McpToolPinning(McpPinningProperties.defaults(), registry, objectMapper,
+                    new YamlMessageService("/gateway-log-messages.yml"))).apply(config)
                 .filter(exchange, chainExchange -> {
                     forwarded.set(chainExchange);
                     return chainExchange.getResponse().setComplete();

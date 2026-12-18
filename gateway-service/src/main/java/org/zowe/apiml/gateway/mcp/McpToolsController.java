@@ -86,6 +86,7 @@ public class McpToolsController {
     private final ObjectMapper objectMapper;
     private final McpAuthorizer authorizer;
     private final McpAuthorizationProperties authorizationProperties;
+    private final McpToolPinning pinning;
     private final MessageService messageService;
 
     private static final String TRUSTED_CERTIFICATE_AUTHORITY = "TRUSTED_CERTIFICATE";
@@ -96,6 +97,7 @@ public class McpToolsController {
         operationId = "getMcpServiceTools",
         description = "Use this endpoint to obtain the tools the Gateway recorded from the successful tools/list responses of an MCP-enabled service. " +
             "When 'apiml.mcp.authorization.enabled' is on, tools the caller is not allowed to access are omitted. " +
+            "Each tool carries the SHA-256 of its definition ('definitionSha256') and the pin status of that definition ('pinStatus': 'pinned', 'changed', 'unpinned', or 'off' when 'apiml.mcp.pinning.mode' is off). " +
             "This endpoint is protected by the 'APIML.SERVICES' resource in the 'ZOWE' class. At least 'READ' access is required.",
         security = {
             @SecurityRequirement(name = "ClientCert"),
@@ -142,7 +144,7 @@ public class McpToolsController {
         List<McpToolResponse> views = new ArrayList<>(tools.size());
         for (McpTool tool : tools.values()) {
             if (unfiltered || isAllowed(serviceId, tool.name(), caller.userId())) {
-                views.add(McpToolResponse.of(tool, objectMapper));
+                views.add(McpToolResponse.of(tool, objectMapper, pinning.statusLabel(serviceId, tool)));
             }
         }
         McpServiceToolsResponse body = new McpServiceToolsResponse(

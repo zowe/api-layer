@@ -29,6 +29,7 @@ import org.zowe.apiml.gateway.filters.McpAuthorizationFilterFactory;
 import org.zowe.apiml.gateway.filters.McpLimitsFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
 import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
+import org.zowe.apiml.gateway.filters.McpPinningFilterFactory;
 import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
@@ -303,7 +304,10 @@ public class RouteLocator implements RouteDefinitionLocator {
                             if (mcpEnabled) {
                                 routeDefinition.getFilters().add(mcpFilter(
                                     McpAuthorizationFilterFactory.NAME, serviceInstance.getServiceId()));
-                                // after the SAF decision: a denied call never consumes a token or a slot
+                                // after the SAF decision and before the limits: a denied call never
+                                // reveals the pin status and never consumes a token or a slot
+                                routeDefinition.getFilters().add(mcpFilter(
+                                    McpPinningFilterFactory.NAME, serviceInstance.getServiceId()));
                                 routeDefinition.getFilters().add(mcpFilter(
                                     McpLimitsFilterFactory.NAME, serviceInstance.getServiceId()));
                                 routeDefinition.getFilters().add(mcpFilter("McpAgentIdentityFilterFactory"));

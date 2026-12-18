@@ -30,9 +30,11 @@ import org.zowe.apiml.gateway.mcp.McpAuthorizationProperties;
 import org.zowe.apiml.gateway.mcp.McpAuthorizer;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.gateway.mcp.McpMessageParser;
+import org.zowe.apiml.gateway.mcp.McpPinningProperties;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
 import org.zowe.apiml.gateway.mcp.McpResponseProperties;
 import org.zowe.apiml.gateway.mcp.McpTool;
+import org.zowe.apiml.gateway.mcp.McpToolPinning;
 import org.zowe.apiml.gateway.mcp.McpToolRegistry;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
@@ -105,7 +107,8 @@ class McpToolListFilteringTest {
             objectMapper,
             messageService,
             new McpAuthorizationProperties(enabled),
-            new McpAuthorizer(saf, "ZOWE", "APIML.")
+            new McpAuthorizer(saf, "ZOWE", "APIML."),
+            new McpToolPinning(McpPinningProperties.defaults(), registry, objectMapper, messageService)
         ).apply(config);
     }
 

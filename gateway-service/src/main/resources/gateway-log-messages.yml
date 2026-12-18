@@ -171,6 +171,27 @@ messages:
       reason: "A service may only lower the workload limits of its MCP tools through the 'apiml.mcp.limits.tools.<tool>.callsPerMinute' and 'apiml.mcp.limits.tools.<tool>.maxConcurrentCalls' metadata; a value above the Gateway limit or not a positive integer cannot be applied."
       action: "Configure the metadata with a positive integer not above 'apiml.mcp.limits.callsPerMinute' (or 'apiml.mcp.limits.maxConcurrentCalls') of the Gateway, or remove the metadata."
 
+    - key: org.zowe.apiml.gateway.mcp.pinMismatch
+      number: ZWEAG737
+      type: WARNING
+      text: "MCP tool '%s' of service '%s': %s; the definition hash of the tool as listed is '%s'."
+      reason: "The Gateway pins the definition of every MCP tool (its name, title, description, input schema, output schema and annotations) from the pin file 'apiml.mcp.pinning.file' or, for a tool without a file pin, on first sight. A changed definition may be a tool-poisoning attempt."
+      action: "Verify the tool definition of the service and update its pin in 'apiml.mcp.pinning.file' to the reported definition hash, or remove the pin so that 'apiml.mcp.pinning.trustOnFirstUse' pins the tool again. With 'apiml.mcp.pinning.mode=enforce' the tool is hidden from 'tools/list' and cannot be called."
+
+    - key: org.zowe.apiml.gateway.mcp.definitionDenied
+      number: ZWEAG738
+      type: INFO
+      text: "MCP tool '%s' of service '%s' rejected for user '%s' (agent id: '%s'): %s."
+      reason: "With 'apiml.mcp.pinning.mode' set to 'enforce', the Gateway only lets a caller use a tool whose definition matches its pin and that the Gateway has seen in a 'tools/list' response."
+      action: "Verify the tool definition of the service and its pin in 'apiml.mcp.pinning.file', and make sure the client calls 'tools/list' before calling the tool."
+
+    - key: org.zowe.apiml.gateway.mcp.pinFileInvalid
+      number: ZWEAG739
+      type: ERROR
+      text: "The MCP tool pin file '%s' cannot be used: %s."
+      reason: "The Gateway reads 'apiml.mcp.pinning.file' at startup; the file must be a JSON object mapping service IDs to JSON objects mapping tool names to the SHA-256 hex digests of their definitions."
+      action: "Fix or remove 'apiml.mcp.pinning.file' and restart the Gateway. Until then every MCP tool counts as unpinned, so with 'apiml.mcp.pinning.mode=enforce' every tool is hidden from 'tools/list' and every 'tools/call' is denied."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

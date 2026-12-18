@@ -37,6 +37,12 @@ public final class McpAuthorizationDenials {
     public static final String AUTHORIZATION_DENIED_KEY = "org.zowe.apiml.gateway.mcp.authorizationDenied";
 
     /**
+     * Message key of the INFO audit line logged for a denied {@code tools/call} of a tool whose
+     * definition is not pinned as the Gateway requires (decision G2 of #5108).
+     */
+    public static final String DEFINITION_DENIED_KEY = "org.zowe.apiml.gateway.mcp.definitionDenied";
+
+    /**
      * OTel decision recorded when the target was authorized.
      */
     public static final String DECISION_ALLOWED = "allowed";
@@ -103,6 +109,65 @@ public final class McpAuthorizationDenials {
     ) {
         return McpJsonRpc.writeError(exchange, HttpStatus.FORBIDDEN, McpJsonRpc.ACCESS_DENIED_CODE,
             denialMessage(kind, targetName), rawId);
+    }
+
+    /**
+     * Records the denial of a {@code tools/call} whose tool definition is changed, unpinned or was
+     * never listed (decision G2 of #5108): the OTel decision of the request is set to
+     * {@value #DECISION_DENIED} and the INFO audit line naming the reason is written.
+     *
+     * @param exchange       exchange of the denied request
+     * @param messageService message service of the Gateway
+     * @param toolName       name of the denied tool
+     * @param serviceId      ID of the service the tool belongs to
+     * @param userId         mapped z/OS user ID of the request, may be {@code null}
+     * @param status         pin status that denied the call
+     */
+    public static void recordDefinitionDenial(
+        ServerWebExchange exchange,
+        MessageService messageService,
+        String toolName,
+        String serviceId,
+        String userId,
+        McpToolPinning.PinStatus status
+    ) {
+        recordDecision(exchange, DECISION_DENIED);
+        log.info(messageService.createMessage(
+            DEFINITION_DENIED_KEY,
+            auditText(toolName),
+            auditText(serviceId),
+            auditText(userId),
+            auditText(McpAgentIdentity.recorded(exchange)),
+            auditText(definitionDenialMessage(status))
+        ).mapToLogMessage());
+    }
+
+    /**
+     * Builds the JSON-RPC denial of a {@code tools/call} whose tool definition is changed,
+     * unpinned or was never listed: HTTP 403 with the JSON-RPC error
+     * {@value McpJsonRpc#ACCESS_DENIED_CODE} carrying the request id.
+     *
+     * @param exchange exchange the denial is written to
+     * @param rawId    JSON value of the request id, {@code null} for a notification
+     * @param status   pin status that denies the call
+     * @return completion of the denial response
+     */
+    public static Mono<Void> writeDefinitionDenial(
+        ServerWebExchange exchange,
+        String rawId,
+        McpToolPinning.PinStatus status
+    ) {
+        return McpJsonRpc.writeError(exchange, HttpStatus.FORBIDDEN, McpJsonRpc.ACCESS_DENIED_CODE,
+            definitionDenialMessage(status), rawId);
+    }
+
+    /**
+     * @param status pin status that denies the call
+     * @return message of the JSON-RPC denial naming the reason: the definition changed since it was
+     *     pinned, it is not pinned, or the tool was never listed
+     */
+    public static String definitionDenialMessage(McpToolPinning.PinStatus status) {
+        return StringUtils.defaultString((status == null) ? null : status.reason());
     }
 
     /**

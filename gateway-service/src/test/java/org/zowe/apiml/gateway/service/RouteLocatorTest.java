@@ -428,6 +428,45 @@ class RouteLocatorTest {
         }
 
         @Test
+        void givenMcpEnabledInstance_whenGetRouteDefinitions_thenAddPinningFilterBetweenAuthorizationAndLimits() {
+            ServiceInstance instance = createMcpServiceInstance("service1", AuthenticationScheme.ZOWE_JWT.getScheme());
+            RouteLocator locator = spy(new RouteLocator(
+                discoveryClient,
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(COMMON_FILTERS),
+                Arrays.asList(PRODUCERS),
+                Collections.emptyList(),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                MCP_WORKLOAD_LIMITER
+            ));
+            locator.otelDisabled = true;
+            locator.servicesToLimitRequestRateProperty = Collections.emptyList();
+            locator.servicesToDisableRetryProperty = Collections.emptyList();
+            locator.afterPropertiesSet();
+            doReturn(Flux.just(List.of(instance))).when(locator).getServiceInstances();
+
+            List<RouteDefinition> routes = locator.getRouteDefinitions().toStream().toList();
+
+            assertEquals(3, routes.size());
+            for (RouteDefinition route : routes) {
+                List<String> names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                int authorization = names.indexOf("McpAuthorizationFilterFactory");
+                int pinning = names.indexOf("McpPinningFilterFactory");
+                int limits = names.indexOf("McpLimitsFilterFactory");
+                assertTrue(authorization >= 0, names.toString());
+                assertTrue(pinning > authorization,
+                    "The pinning of the tool definitions must run after the SAF authorization: " + names);
+                assertTrue(pinning < limits,
+                    "The pinning of the tool definitions must run before the workload limits: " + names);
+                FilterDefinition pinningFilter = route.getFilters().stream()
+                    .filter(filter -> "McpPinningFilterFactory".equals(filter.getName()))
+                    .findFirst()
+                    .orElseThrow(() -> new AssertionError("McpPinningFilterFactory missing: " + names));
+                assertEquals(Map.of("serviceId", "service1"), pinningFilter.getArgs(), names.toString());
+            }
+        }
+
+        @Test
         void givenNonMcpInstance_whenGetRouteDefinitions_thenDoNotAddMcpFilters() {
             doReturn(Flux.just(List.of(createServiceInstance("service1", "/"))))
                 .when(routeLocator).getServiceInstances();

@@ -84,6 +84,11 @@ public final class OtelRequestContext {
      * Workload limit that rejected a {@code tools/call}: {@code rate} or {@code concurrency}.
      */
     public static final String OTEL_ATTRIBUTE_MCP_LIMIT = "zowe.apiml.mcp.limit";
+    /**
+     * Pin status of the tool a {@code tools/call} targets: {@code pinned}, {@code changed},
+     * {@code unpinned} or {@code never_listed}.
+     */
+    public static final String OTEL_ATTRIBUTE_MCP_PIN_STATUS = "zowe.apiml.mcp.pin.status";
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
@@ -221,6 +226,15 @@ public final class OtelRequestContext {
      */
     public OtelRequestContext mcpLimit(String limit) {
         return put(OTEL_ATTRIBUTE_MCP_LIMIT, limit);
+    }
+
+    /**
+     * Records the pin status of the tool a {@code tools/call} targets.
+     *
+     * @param status {@code pinned}, {@code changed}, {@code unpinned} or {@code never_listed}
+     */
+    public OtelRequestContext mcpPinStatus(String status) {
+        return put(OTEL_ATTRIBUTE_MCP_PIN_STATUS, status);
     }
 
     @VisibleForTesting
