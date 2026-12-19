@@ -45,6 +45,7 @@ import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.filter.*;
 import org.zowe.apiml.gateway.filters.security.AuthExceptionHandlerReactive;
 import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
+import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.handler.FailedAuthenticationWebHandler;
 import org.zowe.apiml.handler.LocalTokenProvider;
 import org.zowe.apiml.product.constants.CoreService;
@@ -70,6 +71,7 @@ import static org.springframework.http.HttpMethod.*;
 import static org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers.pathMatchers;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
+import static org.zowe.apiml.gateway.mcp.McpToolsController.MCP_SERVICES_URL;
 
 @Configuration
 @EnableWebFluxSecurity
@@ -337,6 +339,18 @@ public class WebSecurityConfig {
     @Bean
     SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager(SafResourceAccessVerifying safResourceAccessVerifying) {
         return new SafAuthorizationManager<>(safResourceAccessVerifying, "ZOWE", "APIML.DEBUG", "CONTROL");
+    }
+
+    @Bean
+    @Order(3)
+    SecurityWebFilterChain mcpProtectedResourceMetadataFilterChain(ServerHttpSecurity http) {
+        return http
+            .securityMatcher(pathMatchers(McpProperties.PROTECTED_RESOURCE_METADATA_PATH + "/**"))
+            .csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .authorizeExchange(exchange -> exchange.anyExchange().permitAll())
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+            .build();
     }
 
     /**
@@ -666,7 +680,8 @@ public class WebSecurityConfig {
                 "/apicatalog/api/v1/containers",
                 "/apicatalog/api/v1/containers/**",
                 "/apicatalog/api/v1/application/**",
-                "/apicatalog/api/v1/services/**"
+                "/apicatalog/api/v1/services/**",
+                "/apicatalog/api/v1/mcp/**"
             ))
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
@@ -710,7 +725,9 @@ public class WebSecurityConfig {
                 SERVICES_SHORT_URL,
                 SERVICES_SHORT_URL + "/**",
                 SERVICES_FULL_URL,
-                SERVICES_FULL_URL + "/**"
+                SERVICES_FULL_URL + "/**",
+                MCP_SERVICES_URL,
+                MCP_SERVICES_URL + "/**"
             ))
             .authorizeExchange(authorizeExchangeSpec ->
                 authorizeExchangeSpec
