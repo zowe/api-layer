@@ -117,9 +117,12 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
 
                 log.debug("Obtain service instances for {} from the cache", serviceId);
                 return cache.retrieve(userId, serviceId)
-                    .onErrorResume(t -> Mono.empty())
+                    .onErrorResume(t -> {
+                        log.debug("Cannot retrieve the load balancer cache record for service {}: {}", serviceId, t.getMessage());
+                        return Mono.empty();
+                    })
                     .flatMapMany(cacheRecord -> filterInstances(userId, serviceId, cacheRecord, serviceInstances))
-                    .switchIfEmpty(Flux.just(serviceInstances));
+                    .switchIfEmpty(Flux.defer(() -> chooseOne(userId, serviceInstances)));
             })
             .doOnError(e -> log.debug("Error in determining service instances", e));
     }
@@ -242,6 +245,10 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
         }
         ServiceInstance chosenInstance = stream.findAny().orElse(serviceInstances.get(0));
         return cache.store(user, chosenInstance.getServiceId(), new LoadBalancerCacheRecord(chosenInstance.getInstanceId()))
+            .onErrorResume(t -> {
+                log.debug("Cannot store the load balancer cache record for service {}: {}", chosenInstance.getServiceId(), t.getMessage());
+                return Mono.empty();
+            })
             .thenMany(just(Collections.singletonList(chosenInstance)));
     }
 
