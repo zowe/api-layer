@@ -17,8 +17,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
 import org.zowe.apiml.registry.client.RegistryClient;
-
-import java.util.regex.Pattern;
+import org.zowe.apiml.registry.client.RegistryCache;
+import org.zowe.apiml.registry.model.Applications;
 
 /**
  * The {@code /application/eurekaversion} actuator endpoint, served from this service's registry view.
@@ -37,11 +37,14 @@ import java.util.regex.Pattern;
  * </pre>
  * The startup check gates every integration test job, so the whole suite failed on it.
  * <p>
- * The number reported is <b>the count of UP instances</b>, not a version - it is derived by matching
- * {@code UP_(\d+)_} against the registry hash code, exactly as the Eureka-based endpoints did and as the
- * Discovery Service's own replacement still does. The check compares the value <em>between</em> instances, so
- * reporting anything else here would make the comparison meaningless. See
- * {@code discovery-service}'s {@code RegistryVersionEndpoint}, which documents the same choice.
+ * Reports the cached registry snapshot's monotonic {@code Applications.version()}, not the count of UP instances
+ * parsed out of {@code Applications.appsHashCode()}. The check compares the value <em>between</em> instances, so
+ * every service has to report the same monotonic sequence - see {@code discovery-service}'s
+ * {@code RegistryVersionEndpoint}, which reports the local registry's version.
+ * <p>
+ * {@code -1} is the pre-snapshot/unavailable sentinel returned when the cache has no applications snapshot or no
+ * version yet. {@code RegistryCache} starts with a version of {@code 0} before its first fetch, which is treated
+ * the same way. The startup checker treats {@code -1} as "not ready".
  * <p>
  * Declared as a bean by {@link RegistryClientAutoConfiguration} rather than as a component, and only when
  * actuator is on the classpath. A service that serves this endpoint from its own registry - the Discovery
@@ -53,22 +56,22 @@ import java.util.regex.Pattern;
 @Slf4j
 public class RegistryClientVersionEndpoint {
 
-    private static final Pattern VERSION_PATTERN = Pattern.compile("UP_(\\d+)_");
+    private static final long NOT_READY = -1L;
 
     private final RegistryClient client;
 
     @ReadOperation
     public VersionDto status() {
-        var applications = client.cache().applications();
-        String hashCode = applications == null ? null : applications.appsHashCode();
-        var matcher = VERSION_PATTERN.matcher(hashCode == null ? "" : hashCode);
-        if (matcher.find()) {
-            return VersionDto.builder().version(Long.parseLong(matcher.group(1))).build();
+        RegistryCache cache = client.cache();
+        Applications applications = cache == null ? null : cache.applications();
+        Long version = applications == null ? null : applications.version();
+        if (version == null || version <= 0) {
+            // No snapshot or no version in this service's view yet. -1 is what the startup checker treats as
+            // "not ready".
+            log.debug("No registry version available yet");
+            return VersionDto.builder().version(NOT_READY).build();
         }
-        // No UP instances in this service's view yet. -1 is what the Eureka-based endpoint reported before its
-        // first registry update, and the startup checker treats it as "not ready".
-        log.debug("No UP instances in registry hash code '{}'", hashCode);
-        return VersionDto.builder().version(-1L).build();
+        return VersionDto.builder().version(version).build();
     }
 
     @Builder

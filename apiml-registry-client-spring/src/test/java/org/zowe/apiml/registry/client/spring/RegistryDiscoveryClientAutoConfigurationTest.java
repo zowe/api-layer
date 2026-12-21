@@ -189,6 +189,15 @@ class RegistryDiscoveryClientAutoConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(RegistryClientVersionEndpoint.class);
+
+            context.getBean(RegistryClient.class).cache().replace(new Applications(
+                List.of(new Application(SERVICE.toUpperCase(),
+                    List.of(instance(SERVICE, 10012, InstanceStatus.UP)))),
+                9L,
+                "UP_1_"));
+
+            assertThat(context.getBean(RegistryClientVersionEndpoint.class).status().getVersion())
+                .isEqualTo(9L);
         });
     }
 

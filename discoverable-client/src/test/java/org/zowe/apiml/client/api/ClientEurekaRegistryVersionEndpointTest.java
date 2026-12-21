@@ -11,6 +11,8 @@
 package org.zowe.apiml.client.api;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -41,28 +43,65 @@ class ClientEurekaRegistryVersionEndpointTest {
         clientEurekaRegistryVersionEndpoint = new ClientEurekaRegistryVersionEndpoint(apiMediationClient);
     }
 
-    @ParameterizedTest(name = "When the cached registry hash code is {0} then expected /eurekaversion is {1}")
-    @MethodSource("provideTestData")
-    void getCorrectVersionOnEurekaEvent(boolean hasClient, String hashcode, Long expectedVersion) {
-        if (hasClient) {
-            var registryClient = Mockito.mock(RegistryClient.class);
-            var cache = Mockito.mock(RegistryCache.class);
-            Mockito.doReturn(cache).when(registryClient).cache();
-            Mockito.doReturn(new Applications(List.of(), 0L, hashcode)).when(cache).applications();
-            Mockito.when(apiMediationClient.getRegistryClient()).thenReturn(registryClient);
-        } else {
-            Mockito.when(apiMediationClient.getRegistryClient()).thenReturn(null);
-        }
+    @ParameterizedTest(name = "When the cached registry version is {0} (hash code {1}) then /eurekaversion is {2}")
+    @MethodSource("provideVersionTestData")
+    void getCorrectVersionOnEurekaEvent(Long version, String hashcode, Long expectedVersion) {
+        stubCache(new Applications(List.of(), version, hashcode));
 
-        assertEquals(ClientEurekaRegistryVersionEndpoint.VersionDto.builder().version(expectedVersion).build(), clientEurekaRegistryVersionEndpoint.status());
+        assertEquals(ClientEurekaRegistryVersionEndpoint.VersionDto.builder().version(expectedVersion).build(),
+            clientEurekaRegistryVersionEndpoint.status());
     }
 
-    static Stream<Arguments> provideTestData() {
+    static Stream<Arguments> provideVersionTestData() {
         return Stream.of(
-            Arguments.of(false, "DOWN_12_UP_3_", -1L),
-            Arguments.of(true, "DOWN_12_UP_3_", 3L),
-            Arguments.of(true, "DOWN_14_", -1L),
-            Arguments.of(true, "UP_24_", 24L));
+            Arguments.of(7L, "DOWN_12_UP_3_", 7L),
+            Arguments.of(42L, "DOWN_14_", 42L),
+            Arguments.of(24L, "UP_1_", 24L),
+            Arguments.of(0L, "UP_3_", -1L),
+            Arguments.of(null, "UP_3_", -1L));
+    }
+
+    @Test
+    @DisplayName("The hash code does not affect the reported version")
+    void hashCodeIsIgnored() {
+        stubCache(new Applications(List.of(), 11L, "UP_3_"));
+        long withUpHash = clientEurekaRegistryVersionEndpoint.status().getVersion();
+
+        stubCache(new Applications(List.of(), 11L, ""));
+        long withEmptyHash = clientEurekaRegistryVersionEndpoint.status().getVersion();
+
+        assertEquals(11L, withUpHash);
+        assertEquals(withUpHash, withEmptyHash);
+    }
+
+    @Test
+    @DisplayName("No registry client reports -1")
+    void noRegistryClientReportsNotReady() {
+        Mockito.when(apiMediationClient.getRegistryClient()).thenReturn(null);
+
+        assertEquals(ClientEurekaRegistryVersionEndpoint.VersionDto.builder().version(-1L).build(),
+            clientEurekaRegistryVersionEndpoint.status());
+    }
+
+    @Test
+    @DisplayName("A missing applications snapshot reports -1")
+    void nullApplicationsReportsNotReady() {
+        var registryClient = Mockito.mock(RegistryClient.class);
+        var cache = Mockito.mock(RegistryCache.class);
+        Mockito.doReturn(cache).when(registryClient).cache();
+        Mockito.doReturn(null).when(cache).applications();
+        Mockito.when(apiMediationClient.getRegistryClient()).thenReturn(registryClient);
+
+        assertEquals(ClientEurekaRegistryVersionEndpoint.VersionDto.builder().version(-1L).build(),
+            clientEurekaRegistryVersionEndpoint.status());
+    }
+
+    private void stubCache(Applications applications) {
+        var registryClient = Mockito.mock(RegistryClient.class);
+        var cache = Mockito.mock(RegistryCache.class);
+        Mockito.doReturn(cache).when(registryClient).cache();
+        Mockito.doReturn(applications).when(cache).applications();
+        Mockito.when(apiMediationClient.getRegistryClient()).thenReturn(registryClient);
     }
 
 }

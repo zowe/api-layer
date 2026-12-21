@@ -18,23 +18,19 @@ import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.registry.ServiceRegistry;
-
-import java.util.regex.Pattern;
+import org.zowe.apiml.registry.model.Applications;
 
 /**
  * The {@code /application/eurekaversion} actuator endpoint, served from the local registry.
  * <p>
- * Despite the name, the number reported is <b>the count of UP instances</b>, not a version. It is derived by
- * matching {@code UP_(\d+)_} against the registry hash code, which is what the Eureka-based endpoints did and
- * still do.
+ * Reports the registry's own monotonic {@code Applications.version()}, which starts at 1 in
+ * {@code InMemoryServiceRegistry} and increments on every registry mutation. It is not the count of UP instances
+ * and does not depend on {@code Applications.appsHashCode()}.
  * <p>
- * That definition is preserved deliberately, even though this registry has a genuine monotonic version available
- * in {@code Applications.version()}. The integration startup check compares this value <em>between</em> APIML
- * instances to decide whether they have converged, and the clients - the Caching Service, the discoverable client
- * and anything using {@code EurekaRegistryVersionEndpoint} - still compute it from a Eureka client's hash code.
- * Reporting a monotonic counter here while they report an instance count would make those comparisons meaningless.
- * Switching to the real version belongs with Phase 5, when the clients move across, and needs doing on both sides
- * at once.
+ * The integration startup check compares this value <em>between</em> APIML instances to decide whether they have
+ * converged, so every endpoint must report the same monotonic sequence. {@code -1} is the pre-snapshot/unavailable
+ * sentinel: it is returned when the registry has no applications snapshot or no version yet, and the startup
+ * checker treats it as "not ready".
  */
 @Component
 @Endpoint(id = "eurekaversion")
@@ -42,21 +38,20 @@ import java.util.regex.Pattern;
 @Slf4j
 public class RegistryVersionEndpoint {
 
-    private static final Pattern VERSION_PATTERN = Pattern.compile("UP_(\\d+)_");
+    private static final long NOT_READY = -1L;
 
     private final ServiceRegistry registry;
 
     @ReadOperation
     public VersionDto status() {
-        String hashCode = registry.applications().appsHashCode();
-        var matcher = VERSION_PATTERN.matcher(hashCode == null ? "" : hashCode);
-        if (matcher.find()) {
-            return VersionDto.builder().version(Long.parseLong(matcher.group(1))).build();
+        Applications applications = registry.applications();
+        Long version = applications == null ? null : applications.version();
+        if (version == null || version <= 0) {
+            // No snapshot or no version yet. -1 is what the startup checker treats as "not ready".
+            log.debug("Registry has no version available yet");
+            return VersionDto.builder().version(NOT_READY).build();
         }
-        // No UP instances yet. -1 is what the Eureka-based endpoint reported before its first registry update,
-        // and the startup checker treats it as "not ready".
-        log.debug("No UP instances in registry hash code '{}'", hashCode);
-        return VersionDto.builder().version(-1L).build();
+        return VersionDto.builder().version(version).build();
     }
 
     @Builder

@@ -19,9 +19,8 @@ import java.util.TreeMap;
 /**
  * A registry snapshot: the response body of GET /eureka/apps and GET /eureka/apps/delta.
  * <p>
- * {@code appsHashCode} is not merely a cache key. Clients compare it to decide whether their view is stale, and
- * APIML additionally parses a counter out of it to publish a registry version on the {@code eurekaversion}
- * actuator endpoint. Its format is therefore part of the contract - see {@link #computeHashCode}.
+ * {@code appsHashCode} is not merely a cache key. Clients compare it to decide whether their view is stale.
+ * Its format is therefore part of the contract - see {@link #computeHashCode}.
  */
 public final class Applications {
 
@@ -56,8 +55,7 @@ public final class Applications {
      * {@code <STATUS>_<count>_} concatenated.
      * <p>
      * Verified against the wire-contract fixtures - a registry holding three UP instances yields {@code "UP_3_"}.
-     * The trailing underscore and the ordering both matter: APIML's own registry-version endpoint matches
-     * {@code UP_(\d+)_} against this value, and clients compare it byte-for-byte to detect drift.
+     * The trailing underscore and the ordering both matter: clients compare it byte-for-byte to detect drift.
      */
     public static String computeHashCode(List<Application> applications) {
         // Keyed by the status NAME in a TreeMap, so ordering is alphabetical - DOWN, OUT_OF_SERVICE, STARTING,
