@@ -26,7 +26,6 @@ import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.cache.Storage;
 import org.zowe.apiml.caching.model.KeyValue;
-import org.zowe.apiml.config.ApplicationInfo;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -69,7 +68,7 @@ class StandaloneInfinispanTest {
     }
 
     private LazyCacheManager cacheManager(InfinispanConfig config) {
-        return config.cacheManager(new DefaultResourceLoader(), ApplicationInfo.builder().build());
+        return config.cacheManager(new DefaultResourceLoader());
     }
 
     @Nested
@@ -116,7 +115,6 @@ class StandaloneInfinispanTest {
             }
             var clustered = new ApplicationContextRunner()
                 .withUserConfiguration(InfinispanConfig.class)
-                .withBean(ApplicationInfo.class, () -> ApplicationInfo.builder().build())
                 .withPropertyValues(
                     "caching.storage.mode=infinispan",
                     "caching.storage.infinispan.numSegments=16",

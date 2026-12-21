@@ -39,7 +39,6 @@ import org.zowe.apiml.cache.Storage;
 import org.zowe.apiml.caching.service.infinispan.ApimlSslKeyExchange;
 import org.zowe.apiml.caching.service.infinispan.exception.InfinispanConfigException;
 import org.zowe.apiml.caching.service.infinispan.storage.InfinispanStorage;
-import org.zowe.apiml.config.ApplicationInfo;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -332,7 +331,7 @@ public class InfinispanConfig implements InitializingBean {
     }
 
     @Bean(destroyMethod = "stop")
-    LazyCacheManager cacheManager(ResourceLoader resourceLoader, ApplicationInfo applicationInfo) {
+    LazyCacheManager cacheManager(ResourceLoader resourceLoader) {
         if (standalone) {
             validateStandaloneConfiguration(System.getenv(), "apiml");
         } else {

@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.config.ApiInfo;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.product.instance.ServiceAddress;
 import org.zowe.apiml.product.routing.RoutedService;
@@ -49,7 +48,7 @@ class AbstractApiDocServiceTest {
     @BeforeEach
     void setUp() {
         GatewayClient gatewayClient = new GatewayClient(getProperties());
-        abstractApiDocService = new DummyApiDocService(ApplicationInfo.builder().build(), gatewayClient);
+        abstractApiDocService = new DummyApiDocService(gatewayClient);
     }
 
     @Test

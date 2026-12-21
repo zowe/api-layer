@@ -20,7 +20,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
-import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.zowe.apiml.product.config.ServerAddressPropertiesUpdater;
@@ -45,7 +44,6 @@ import static org.mockito.Mockito.mock;
 })
 @Import({ServerAddressPropertiesUpdater.class, AuthExceptionHandler.class, WebClientConfig.class})
 @EnableScheduling
-@EnableRetry
 @EnableAsync
 @EnableApimlLogger
 public class ApiCatalogApplication {
