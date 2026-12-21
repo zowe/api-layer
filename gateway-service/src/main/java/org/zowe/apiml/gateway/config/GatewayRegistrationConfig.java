@@ -123,7 +123,9 @@ public class GatewayRegistrationConfig {
                 log.warn("Additional registration has no discovery service URLs configured; skipping it");
                 continue;
             }
-            log.debug("Additional registration into {}", urls);
+            // Log what the operator configured, not the transport's input: discoveryUrls() embeds the Discovery
+            // Service credentials into the URLs when TLS verification is off, and those must not reach a log.
+            log.debug("Additional registration into {}", registration.getDiscoveryServiceUrls());
 
             var transport = new HttpRegistryTransport(
                 urls,

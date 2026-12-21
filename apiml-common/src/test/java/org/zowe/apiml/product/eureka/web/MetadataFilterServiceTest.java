@@ -21,10 +21,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.cloud.client.DefaultServiceInstance;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
+import org.zowe.apiml.registry.model.DiscoveryMetadata;
 
 import java.net.InetAddress;
 import java.net.NetworkInterface;
@@ -114,6 +116,23 @@ class MetadataFilterServiceTest {
         return new MetadataFilterService.Candidate(
             hostname + ":gateway:" + port, null, hostname, port,
             "https://" + hostname + ":" + port + "/", null, null, null, Map.of());
+    }
+
+    @Test
+    void candidateOfRevalidatesTheAdvertisedHomePageUrl() {
+        ReflectionTestUtils.setField(metadataFilterService, "allowedDomains", "localhost:*");
+        metadataFilterService.afterPropertiesSet();
+
+        var allowed = MetadataFilterService.Candidate.of(
+            new DefaultServiceInstance("id", "svc", "localhost", 8080, true,
+                Map.of(DiscoveryMetadata.HOME_PAGE_URL, "https://localhost:8080/svc/")));
+        assertDoesNotThrow(() -> metadataFilterService.verifyAllowedDomains(allowed));
+
+        var disallowed = MetadataFilterService.Candidate.of(
+            new DefaultServiceInstance("id", "svc", "localhost", 8080, true,
+                Map.of(DiscoveryMetadata.HOME_PAGE_URL, "https://elsewhere.example/svc/")));
+        assertThrows(DomainAllowListMetadataException.class,
+            () -> metadataFilterService.verifyAllowedDomains(disallowed));
     }
 
     @Nested

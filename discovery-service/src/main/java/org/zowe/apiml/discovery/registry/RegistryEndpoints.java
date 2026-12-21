@@ -10,6 +10,8 @@
 
 package org.zowe.apiml.discovery.registry;
 
+import com.fasterxml.jackson.core.JsonFactory;
+import com.fasterxml.jackson.core.JsonGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.zowe.apiml.exception.MetadataValidationException;
@@ -27,6 +29,9 @@ import org.zowe.apiml.registry.replication.ReplicationBatch;
 import org.zowe.apiml.registry.replication.ReplicationItem;
 import org.zowe.apiml.registry.replication.ReplicationResponse;
 
+import java.io.IOException;
+import java.io.StringWriter;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -81,6 +86,8 @@ public class RegistryEndpoints {
             return new Result(status, null, null);
         }
     }
+
+    private static final JsonFactory JSON = new JsonFactory();
 
     private final ServiceRegistry registry;
     private final RegistryCodec codec;
@@ -159,35 +166,38 @@ public class RegistryEndpoints {
      * every write path - standalone, modulith and peer replication - refuses the same junk; both failure
      * modes raise {@link IllegalArgumentException}, which the adapters map to 400.
      */
-    public Result register(String appId, String payload, boolean replication) {
+    public Result register(String appId, String payload) {
         ServiceInstance instance = codec.decodeInstance(payload);
         if (appId != null && instance.appName() != null && !appId.equalsIgnoreCase(instance.appName())) {
             throw new IllegalArgumentException(
                 "Application name in the path (" + appId + ") does not match the appName in the body ("
                     + instance.appName() + ")");
         }
-        registry.register(instance, replication ? RegistrationKind.REPLICATED : RegistrationKind.DYNAMIC);
+        // Always DYNAMIC: the replication marker header is honoured only on the peer replication endpoint, so a
+        // client-facing write cannot claim the semantics of a peer-sourced one (no onward replication, the
+        // replicated status/lease rules). Peer registrations arrive through replicate() below.
+        registry.register(instance, RegistrationKind.DYNAMIC);
         // 204, matching Eureka: register returns no content and a client treats a body here as unexpected.
         return Result.noContent();
     }
 
-    public Result renew(String appId, String instanceId, boolean replication) {
-        return registry.renew(appId, instanceId, replication) ? Result.empty(200) : Result.notFound();
+    public Result renew(String appId, String instanceId) {
+        return registry.renew(appId, instanceId, false) ? Result.empty(200) : Result.notFound();
     }
 
-    public Result cancel(String appId, String instanceId, boolean replication) {
-        return registry.cancel(appId, instanceId, replication) ? Result.empty(200) : Result.notFound();
+    public Result cancel(String appId, String instanceId) {
+        return registry.cancel(appId, instanceId, false) ? Result.empty(200) : Result.notFound();
     }
 
-    public Result overrideStatus(String appId, String instanceId, String value, boolean replication) {
-        return registry.overrideStatus(appId, instanceId, InstanceStatus.fromWire(value), replication)
+    public Result overrideStatus(String appId, String instanceId, String value) {
+        return registry.overrideStatus(appId, instanceId, InstanceStatus.fromWire(value), false)
             ? Result.empty(200)
             : Result.notFound();
     }
 
-    public Result clearStatusOverride(String appId, String instanceId, String value, boolean replication) {
+    public Result clearStatusOverride(String appId, String instanceId, String value) {
         InstanceStatus revertTo = value == null ? InstanceStatus.UP : InstanceStatus.fromWire(value);
-        return registry.clearStatusOverride(appId, instanceId, revertTo, replication)
+        return registry.clearStatusOverride(appId, instanceId, revertTo, false)
             ? Result.empty(200)
             : Result.notFound();
     }
@@ -236,50 +246,40 @@ public class RegistryEndpoints {
      */
     public Result status(long now) {
         var snapshot = registry.applications();
-        StringBuilder json = new StringBuilder(256);
-        json.append('{');
-        json.append("\"registrySize\":").append(registry.size()).append(',');
-        json.append("\"evictionAllowed\":").append(registry.evictionAllowed()).append(',');
-        json.append("\"appsHashCode\":").append(quote(snapshot.appsHashCode())).append(',');
-        json.append("\"version\":").append(snapshot.version()).append(',');
-        json.append("\"applications\":[");
-
-        boolean firstApp = true;
-        for (Application application : snapshot.applications()) {
-            if (!firstApp) {
-                json.append(',');
-            }
-            firstApp = false;
-            json.append('{').append("\"name\":").append(quote(application.name())).append(',');
-            json.append("\"instances\":[");
-            boolean firstInstance = true;
-            for (ServiceInstance instance : application.instances()) {
-                if (!firstInstance) {
-                    json.append(',');
+        try {
+            var out = new StringWriter(256);
+            try (JsonGenerator json = JSON.createGenerator(out)) {
+                json.writeStartObject();
+                json.writeNumberField("registrySize", registry.size());
+                json.writeBooleanField("evictionAllowed", registry.evictionAllowed());
+                json.writeStringField("appsHashCode", snapshot.appsHashCode());
+                json.writeNumberField("version", snapshot.version());
+                json.writeArrayFieldStart("applications");
+                for (Application application : snapshot.applications()) {
+                    json.writeStartObject();
+                    json.writeStringField("name", application.name());
+                    json.writeArrayFieldStart("instances");
+                    for (ServiceInstance instance : application.instances()) {
+                        var lease = instance.lease();
+                        json.writeStartObject();
+                        json.writeStringField("instanceId", instance.instanceId());
+                        json.writeStringField("status", instance.effectiveStatus().name());
+                        json.writeStringField("reportedStatus", String.valueOf(instance.status()));
+                        json.writeBooleanField("permanentLease", lease != null && lease.permanent());
+                        json.writeNumberField("secondsSinceRenewal",
+                            lease == null ? -1 : Math.max(0, (now - lease.lastRenewalTimestamp()) / 1000));
+                        json.writeEndObject();
+                    }
+                    json.writeEndArray();
+                    json.writeEndObject();
                 }
-                firstInstance = false;
-                var lease = instance.lease();
-                json.append('{')
-                    .append("\"instanceId\":").append(quote(instance.instanceId())).append(',')
-                    .append("\"status\":").append(quote(instance.effectiveStatus().name())).append(',')
-                    .append("\"reportedStatus\":").append(quote(String.valueOf(instance.status()))).append(',')
-                    .append("\"permanentLease\":").append(lease != null && lease.permanent()).append(',')
-                    .append("\"secondsSinceRenewal\":")
-                    .append(lease == null ? -1 : Math.max(0, (now - lease.lastRenewalTimestamp()) / 1000))
-                    .append('}');
+                json.writeEndArray();
+                json.writeEndObject();
             }
-            json.append("]}");
+            return Result.json(out.toString());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to encode the registry status", e);
         }
-        json.append("]}");
-        return Result.json(json.toString());
-    }
-
-    /** Minimal JSON string escaping - registry values are ids and status names, not free text. */
-    private static String quote(String value) {
-        if (value == null) {
-            return "null";
-        }
-        return '"' + value.replace("\\", "\\\\").replace("\"", "\\\"") + '"';
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -362,10 +362,6 @@ public class RegistryEndpoints {
         return registry.instance(item.appName(), item.id())
             .map(stored -> stored.lastDirtyTimestamp() > item.lastDirtyTimestamp())
             .orElse(false);
-    }
-
-    public static boolean isReplication(String header) {
-        return Boolean.parseBoolean(header);
     }
 
 }

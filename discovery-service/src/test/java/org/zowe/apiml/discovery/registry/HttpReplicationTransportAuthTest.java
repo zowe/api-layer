@@ -13,11 +13,19 @@ package org.zowe.apiml.discovery.registry;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import javax.net.ssl.SSLContext;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.zowe.apiml.registry.codec.RegistryCodec;
+import org.zowe.apiml.registry.replication.ReplicationBatch;
+import org.zowe.apiml.registry.replication.ReplicationTransport.ReplicationTransportException;
 
 /**
  * The credentials peer replication calls with.
@@ -43,6 +51,20 @@ class HttpReplicationTransportAuthTest {
     void thenNoUseridMeansNoHeader() {
         assertNull(HttpReplicationTransport.basicAuthorization(null, "password"));
         assertNull(HttpReplicationTransport.basicAuthorization("", "password"));
+    }
+
+    @Test
+    @DisplayName("A plain HTTP peer URL is refused when AT-TLS is not enabled")
+    void thenPlainHttpPeerIsRefusedWithoutAttls() throws Exception {
+        try (HttpReplicationTransport transport = new HttpReplicationTransport(
+            SSLContext.getDefault(), new RegistryCodec(), true, false, 1000, 1000, 1, "eureka", "password")) {
+
+            var failure = assertThrows(ReplicationTransportException.class,
+                () -> transport.send("http://discovery-service-2:10011/eureka", new ReplicationBatch(List.of())));
+
+            assertTrue(failure.getMessage().contains("plain HTTP"),
+                "the refusal must name the reason so the operator knows why replication is not happening");
+        }
     }
 
 }
