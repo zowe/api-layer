@@ -17,7 +17,6 @@ import org.springframework.stereotype.Component;
 import org.zowe.apiml.registry.ServiceRegistry;
 import org.zowe.apiml.registry.model.Application;
 import org.zowe.apiml.registry.model.InstanceStatus;
-import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.LinkedHashMap;
 import java.util.Locale;
