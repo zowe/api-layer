@@ -21,6 +21,7 @@ import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
+import org.zowe.apiml.registry.model.DiscoveryMetadata;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -171,23 +172,26 @@ public class MetadataFilterService implements InitializingBean {
         /**
          * Builds a candidate from an instance discovered through Spring Cloud.
          * <p>
-         * Spring's {@code ServiceInstance} carries no home-page, health-check or status-page URL, so those are
-         * left unset - {@code validateEntry} treats a blank value as allowed. That is not a hole: an instance's
-         * own URLs are checked when it registers, by the allow-list interceptor in the Discovery Service. What a
-         * consumer needs re-checked here is the <em>metadata</em> - swaggerUrl, graphqlUrl, documentationUrl,
-         * externalUrl - because that is what it is about to dereference, and those are all present.
+         * The home page URL is carried in {@link DiscoveryMetadata#HOME_PAGE_URL} by the registry adapters and is
+         * re-validated from there. Spring's {@code ServiceInstance} has nowhere to put the health-check and
+         * status-page URLs, nor the IP address, so those are left unset - {@code validateEntry} treats a blank
+         * value as allowed. That is not a hole: an instance's own fields are checked when it registers, by the
+         * allow-list interceptor in the Discovery Service. What a consumer needs re-checked here is the
+         * <em>metadata</em> - swaggerUrl, graphqlUrl, documentationUrl, externalUrl - because that is what it is
+         * about to dereference, and those are all present.
          */
         public static Candidate of(ServiceInstance instance) {
+            var metadata = instance.getMetadata() == null ? Map.<String, String>of() : instance.getMetadata();
             return new Candidate(
                 instance.getInstanceId(),
                 null,
                 instance.getHost(),
                 instance.getPort(),
+                metadata.get(DiscoveryMetadata.HOME_PAGE_URL),
                 null,
                 null,
                 null,
-                null,
-                instance.getMetadata()
+                metadata
             );
         }
 

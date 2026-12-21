@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
 import org.zowe.apiml.registry.RegistrationKind;
+import org.zowe.apiml.registry.RegistryEvent;
 import org.zowe.apiml.registry.RegistrySettings;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
@@ -452,6 +453,67 @@ class RegistryControllerTest {
             .andReturn().getResponse().getContentAsString();
         var decoded = new org.zowe.apiml.registry.codec.RegistryCodec().decodeApplications(json);
         assertEquals(2, decoded.applications().size(), "both the fixture and the poisoned registration");
+    }
+
+    // -----------------------------------------------------------------------------------------------------
+    // /eureka/status representation and the replication marker header
+    // -----------------------------------------------------------------------------------------------------
+
+    @Test
+    @DisplayName("the replication marker header on a client-facing registration does not grant replicated semantics")
+    void replicationHeaderOnClientRegistrationIsIgnored() throws Exception {
+        List<RegistryEvent> events = new java.util.ArrayList<>();
+        registry.addListener(events::add);
+
+        String payload = """
+            {"instance":{"instanceId":"localhost:clientsvc:10100","app":"CLIENTSVC",\
+            "hostName":"localhost","ipAddr":"127.0.0.1","status":"UP",\
+            "dataCenterInfo":{"name":"MyOwn"},\
+            "port":{"$":10100,"@enabled":"true"}}}""";
+
+        mvc.perform(post("/eureka/apps/CLIENTSVC")
+                .header("x-netflix-discovery-replication", "true")
+                .contentType("application/json")
+                .content(payload))
+            .andExpect(status().isNoContent());
+
+        var registered = events.stream()
+            .filter(RegistryEvent.InstanceRegistered.class::isInstance)
+            .map(RegistryEvent.InstanceRegistered.class::cast)
+            .filter(event -> "localhost:clientsvc:10100".equals(event.instance().instanceId()))
+            .findFirst()
+            .orElseThrow();
+
+        assertEquals(RegistrationKind.DYNAMIC, registered.kind(),
+            "a client-facing write must never be stored as peer-sourced");
+        assertFalse(registered.fromPeer());
+    }
+
+    @Test
+    @DisplayName("/eureka/status emits well-formed JSON even for values needing escaping")
+    void statusEscapesRegistryValuesLikeAJsonEncoder() throws Exception {
+        registry.register(ServiceInstance.builder()
+            .instanceId("localhost:quoted:1\"q\"\nnext")
+            .appName("QUOTED")
+            .hostName("localhost")
+            .ipAddr("127.0.0.1")
+            .port(10099, true)
+            .status(InstanceStatus.UP)
+            .lease(Lease.renewable(30, 90, NOW))
+            .build(), RegistrationKind.DYNAMIC);
+
+        String body = mvc.perform(get("/eureka/status"))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType("application/json"))
+            .andReturn().getResponse().getContentAsString();
+
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+        assertEquals(2, json.get("registrySize").asInt());
+        var quoted = json.get("applications").findValues("name").stream()
+            .filter(node -> "QUOTED".equals(node.asText()))
+            .findFirst()
+            .orElseThrow();
+        assertEquals("QUOTED", quoted.asText());
     }
 
 }

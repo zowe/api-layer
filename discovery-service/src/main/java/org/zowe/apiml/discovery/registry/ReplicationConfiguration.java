@@ -83,6 +83,10 @@ public class ReplicationConfiguration {
     @Value("${apiml.security.ssl.nonStrictVerifySslCertificatesOfServices:false}")
     private boolean nonStrictVerify;
 
+    /** Plain HTTP peer URLs are only valid when the stack terminates TLS (AT-TLS) below the application. */
+    @Value("${server.attlsClient.enabled:false}")
+    private boolean attlsClientEnabled;
+
     /**
      * Credentials for the peer calls.
      * <p>
@@ -106,6 +110,7 @@ public class ReplicationConfiguration {
             secureSslContext,
             codec,
             !nonStrictVerify,
+            attlsClientEnabled,
             peerConnectTimeoutMs,
             peerReadTimeoutMs,
             connectionsPerPeer,
@@ -146,8 +151,27 @@ public class ReplicationConfiguration {
             .map(String::trim)
             .filter(url -> !url.isEmpty())
             .map(ReplicationConfiguration::withoutUserInfo)
+            .filter(this::transportAllowed)
             .filter(url -> !isLocal(url))
             .toList();
+    }
+
+    /**
+     * Plain HTTP peer URLs are refused unless AT-TLS terminates TLS below the application.
+     * <p>
+     * The Eureka-based replication client registered a plain socket factory only when AT-TLS was on, so an
+     * {@code http://} peer URL failed instead of replicating in clear text. Rejecting the URL keeps that
+     * fail-closed behaviour: an operator who configures plain HTTP without AT-TLS gets a warning and no
+     * replication, rather than the Discovery Service credentials and every registration crossing the network
+     * unencrypted.
+     */
+    private boolean transportAllowed(String url) {
+        if (!attlsClientEnabled && url.regionMatches(true, 0, "http://", 0, "http://".length())) {
+            log.warn("Refusing peer URL {}: plain HTTP is only allowed when server.attlsClient.enabled is true. "
+                + "Use an https:// peer URL or enable AT-TLS.", url);
+            return false;
+        }
+        return true;
     }
 
     /**

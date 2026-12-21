@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.registry.client;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.hc.client5.http.classic.methods.HttpDelete;
 import org.apache.hc.client5.http.classic.methods.HttpGet;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
@@ -53,6 +54,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * {@code application/xml}, as recorded in {@code wire-contract/http-contract.json}. A client that omits the
  * header gets XML and, if it only parses JSON, fails in a way that looks like a corrupt registry.
  */
+@Slf4j
 public final class HttpRegistryTransport implements RegistryTransport, AutoCloseable {
 
     /**
@@ -101,6 +103,15 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
         // Credentials can arrive embedded in these URLs; they have to come out before the URL is called.
         var addresses = serviceUrls.stream().map(HttpRegistryTransport::withoutEmbeddedCredentials).toList();
         this.serviceUrls = addresses.stream().map(Address::url).toList();
+        for (String url : this.serviceUrls) {
+            // Restores the warning the Eureka client's transport emitted for the same configuration
+            // (org.zowe.apiml.common.insecureHttpWarning): plain HTTP is only safe when AT-TLS terminates TLS
+            // below the application, and without that the credentials and registrations travel in clear text.
+            if (url != null && url.regionMatches(true, 0, "http://", 0, "http://".length())) {
+                log.warn("Discovery Service URL {} uses plain HTTP; credentials and registrations are sent "
+                    + "unencrypted unless server.attlsClient.enabled is true", url);
+            }
+        }
         var embedded = addresses.stream().filter(address -> address.userid() != null).findFirst().orElse(null);
         var effectiveUserid = embedded == null ? userid : embedded.userid();
         var effectivePassword = embedded == null ? password : embedded.password();

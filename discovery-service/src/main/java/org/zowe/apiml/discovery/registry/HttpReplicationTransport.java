@@ -45,8 +45,11 @@ import java.util.Base64;
  *         {@code apiml.security.ssl.nonStrictVerifySslCertificatesOfServices} switches to a no-op verifier.
  *         Needed where peer certificates carry names that do not match the address used to reach them, which is
  *         common on z/OS.</li>
- *     <li><b>Plain HTTP is allowed under AT-TLS.</b> With {@code server.attlsClient.enabled} the TLS is applied
- *         below the application by the stack, so the application must speak cleartext to the socket.</li>
+ *     <li><b>Plain HTTP is allowed only under AT-TLS.</b> With {@code server.attlsClient.enabled} the TLS is applied
+ *         below the application by the stack, so the application must speak cleartext to the socket. Without
+ *         AT-TLS a {@code http://} peer URL is refused rather than silently sending the peer credentials and every
+ *         registration in clear text - which is what the Eureka-based replication client did by registering a
+ *         plain socket factory only when AT-TLS was on.</li>
  *     <li><b>Redirects are not followed.</b> A replication client must stay pinned to the peer it was addressed
  *         to; following a redirect would silently replicate into the wrong node.</li>
  * </ul>
@@ -60,11 +63,14 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
     private final RegistryCodec codec;
     /** Sent on every peer call when the Discovery Service is protected, null when it is open. */
     private final String authorization;
+    /** Whether {@code http://} peer URLs may be called - true only when AT-TLS terminates TLS below the app. */
+    private final boolean allowPlainHttp;
 
     public HttpReplicationTransport(
         SSLContext sslContext,
         RegistryCodec codec,
         boolean strictHostnameVerification,
+        boolean allowPlainHttp,
         int connectTimeoutMs,
         int readTimeoutMs,
         int maxConnectionsPerPeer,
@@ -73,6 +79,7 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
     ) {
         this.codec = codec;
         this.authorization = basicAuthorization(userid, password);
+        this.allowPlainHttp = allowPlainHttp;
 
         var socketFactory = SSLConnectionSocketFactoryBuilder.create()
             .setSslContext(sslContext)
@@ -112,6 +119,10 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
 
     @Override
     public ReplicationResponse send(String peerUrl, ReplicationBatch batch) throws ReplicationTransportException {
+        if (!allowPlainHttp && peerUrl.regionMatches(true, 0, "http://", 0, "http://".length())) {
+            throw new ReplicationTransportException("Refusing to replicate to " + peerUrl
+                + " over plain HTTP: enable server.attlsClient.enabled or use an https:// peer URL");
+        }
         String url = peerUrl.endsWith("/")
             ? peerUrl + "peerreplication/batch/"
             : peerUrl + "/peerreplication/batch/";

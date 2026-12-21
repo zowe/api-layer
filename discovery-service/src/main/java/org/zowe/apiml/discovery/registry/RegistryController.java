@@ -41,7 +41,6 @@ import java.util.Map;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class RegistryController {
 
-    private static final String REPLICATION_HEADER = "x-netflix-discovery-replication";
     private static final String EUREKA_ACCEPT = RegistryRepresentation.EUREKA_ACCEPT_HEADER;
 
     private final RegistryEndpoints endpoints;
@@ -126,28 +125,25 @@ public class RegistryController {
     @PostMapping("/apps/{appId}")
     public ResponseEntity<String> register(
         @PathVariable String appId,
-        @RequestBody String payload,
-        @Nullable @RequestHeader(value = REPLICATION_HEADER, required = false) String replication
+        @RequestBody String payload
     ) {
-        return toResponse(endpoints.register(appId, payload, RegistryEndpoints.isReplication(replication)));
+        return toResponse(endpoints.register(appId, payload));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}")
     public ResponseEntity<String> renew(
         @PathVariable String appId,
-        @PathVariable String instanceId,
-        @Nullable @RequestHeader(value = REPLICATION_HEADER, required = false) String replication
+        @PathVariable String instanceId
     ) {
-        return toResponse(endpoints.renew(appId, instanceId, RegistryEndpoints.isReplication(replication)));
+        return toResponse(endpoints.renew(appId, instanceId));
     }
 
     @DeleteMapping("/apps/{appId}/{instanceId}")
     public ResponseEntity<String> cancel(
         @PathVariable String appId,
-        @PathVariable String instanceId,
-        @Nullable @RequestHeader(value = REPLICATION_HEADER, required = false) String replication
+        @PathVariable String instanceId
     ) {
-        return toResponse(endpoints.cancel(appId, instanceId, RegistryEndpoints.isReplication(replication)));
+        return toResponse(endpoints.cancel(appId, instanceId));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}/status")
@@ -155,22 +151,18 @@ public class RegistryController {
         @PathVariable String appId,
         @PathVariable String instanceId,
         @RequestParam("value") String value,
-        @Nullable @RequestParam(value = "lastDirtyTimestamp", required = false) Long lastDirtyTimestamp,
-        @Nullable @RequestHeader(value = REPLICATION_HEADER, required = false) String replication
+        @Nullable @RequestParam(value = "lastDirtyTimestamp", required = false) Long lastDirtyTimestamp
     ) {
-        return toResponse(
-            endpoints.overrideStatus(appId, instanceId, value, RegistryEndpoints.isReplication(replication)));
+        return toResponse(endpoints.overrideStatus(appId, instanceId, value));
     }
 
     @DeleteMapping("/apps/{appId}/{instanceId}/status")
     public ResponseEntity<String> clearStatusOverride(
         @PathVariable String appId,
         @PathVariable String instanceId,
-        @Nullable @RequestParam(value = "value", required = false) String value,
-        @Nullable @RequestHeader(value = REPLICATION_HEADER, required = false) String replication
+        @Nullable @RequestParam(value = "value", required = false) String value
     ) {
-        return toResponse(
-            endpoints.clearStatusOverride(appId, instanceId, value, RegistryEndpoints.isReplication(replication)));
+        return toResponse(endpoints.clearStatusOverride(appId, instanceId, value));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}/metadata")

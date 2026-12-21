@@ -141,4 +141,24 @@ class ReplicationConfigurationPeerTest {
         assertEquals(List.of("https://discovery-service-2:10011/eureka"), config.peerUrls());
     }
 
+    @Test
+    @DisplayName("A plain HTTP peer URL is refused unless AT-TLS terminates TLS below the application")
+    void thenPlainHttpPeerIsRefusedWithoutAttls() {
+        ReplicationConfiguration config = configuration(
+            "http://discovery-service-2:10011/eureka", "discovery-service", 10011, null);
+
+        assertTrue(config.peerUrls().isEmpty(),
+            "plain HTTP replication would send the Discovery Service credentials and every registration in clear text");
+    }
+
+    @Test
+    @DisplayName("A plain HTTP peer URL is used when AT-TLS is enabled")
+    void thenPlainHttpPeerIsAllowedWithAttls() {
+        ReplicationConfiguration config = configuration(
+            "http://discovery-service-2:10011/eureka", "discovery-service", 10011, null);
+        ReflectionTestUtils.setField(config, "attlsClientEnabled", true);
+
+        assertEquals(List.of("http://discovery-service-2:10011/eureka"), config.peerUrls());
+    }
+
 }
