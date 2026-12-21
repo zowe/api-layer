@@ -91,7 +91,6 @@ instanceEnv:
     ZWE_configs_server_internal_enabled: true
     ZWE_configs_debug: false
     ZWE_configs_apiml_catalog_serviceId: apicatalog
-    ZWE_configs_storage_size: 100
     ZWE_zowe_verifyCertificates: true
     ZWE_components_gateway_server_ssl_enabled: true
     ZWE_configs_apiml_security_auth_jwt_customAuthHeader: customJwtHeader
