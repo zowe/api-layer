@@ -26,6 +26,13 @@ spring:
             attls: attlsServer,attlsClient
             debug-control: debug
     cloud:
+        discovery:
+            client:
+                # RegistryEurekaHealthIndicator supplies the registry-backed eureka component. The built-in
+                # indicator waits for Spring Cloud's registration event, which the in-JVM registry never
+                # publishes, so it would report UNKNOWN and drag the discoveryComposite component down.
+                health-indicator:
+                    enabled: false
         gateway:
             server:
                 webflux:
