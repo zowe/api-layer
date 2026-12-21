@@ -20,6 +20,10 @@ import org.springframework.context.annotation.FilterType;
 import org.zowe.apiml.enable.EnableApiDiscovery;
 import org.zowe.apiml.enable.config.EnableApiDiscoveryConfig;
 import org.zowe.apiml.enable.register.RegisterToApiLayer;
+import org.zowe.apiml.extension.ExtensionConfigReader;
+import org.zowe.apiml.extension.ExtensionsLoader;
+
+import static org.zowe.apiml.extension.ZoweRuntimeEnvironment.defaultEnv;
 
 @SpringBootApplication(exclude = {
     ReactiveOAuth2ClientAutoConfiguration.class,
@@ -49,11 +53,17 @@ public class ApimlApplication {
 
     public static void main(String[] args) {
         try {
-            SpringApplication.run(ApimlApplication.class, args);
+            createSpringApplication().run(args);
         } catch (Throwable t) {
             t.printStackTrace(); // NOSONAR
             System.exit(2);
         }
+    }
+
+    static SpringApplication createSpringApplication() {
+        SpringApplication app = new SpringApplication(ApimlApplication.class);
+        app.addListeners(new ExtensionsLoader(new ExtensionConfigReader(defaultEnv())));
+        return app;
     }
 
 }
