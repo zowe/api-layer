@@ -87,6 +87,181 @@ messages:
       reason: "The gateway could not complete the OpenID Connect login."
       action: "Start a new login attempt. If the problem persists, ask your administrator to check the API ML authentication logs using the request ID."
 
+    - key: org.zowe.apiml.gateway.mcp.issuerNotConfigured
+      number: ZWEAG725
+      type: WARNING
+      text: "Protected Resource Metadata cannot be provided for MCP-enabled service '%s' because the OIDC issuer is not configured."
+      reason: "The service is registered as MCP-enabled, but 'apiml.security.oidc.issuer' is not set on the Gateway."
+      action: "Configure 'components.gateway.apiml.security.oidc.issuer' (or 'components.apiml.apiml.security.oidc.issuer')."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme
+      number: ZWEAG726
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered with the authentication scheme '%s', which would forward the credentials of the caller to the service. Requests to the service are rejected."
+      reason: "An MCP-enabled service must never receive the client credentials. The 'bypass' scheme and a missing scheme forward the original credentials of the caller to the service."
+      action: "Configure the service with an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or remove the 'apiml.mcp.enabled' metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationSchemeRejected
+      number: ZWEAG727
+      type: ERROR
+      text: "The request to the MCP-enabled service '%s' was rejected because the service is registered with the authentication scheme '%s'."
+      reason: "An MCP-enabled service must never receive the client credentials, and the authentication scheme of the service does not replace them."
+      action: "Contact the administrator of the service to configure an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or to remove the 'apiml.mcp.enabled' metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.audienceNotConfigured
+      number: ZWEAG728
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered, but 'apiml.security.oidc.aud' is not configured. Access tokens are accepted without audience validation."
+      reason: "The API ML does not validate the audience of the access tokens, so a token issued for another resource can be accepted by the MCP-enabled service."
+      action: "Configure 'apiml.security.oidc.aud' with the audience of the access tokens issued for the MCP-enabled services."
+
+    - key: org.zowe.apiml.gateway.mcp.methodNotAllowed
+      number: ZWEAG729
+      type: DEBUG
+      text: "MCP request rejected: the method '%s' is not allowed by 'apiml.mcp.allowedMethods'."
+      reason: "The API Gateway only forwards MCP methods permitted by the allow-list configured on the Gateway."
+      action: "Use an allowed MCP method, or ask the administrator to add the method to 'apiml.mcp.allowedMethods'."
+
+    - key: org.zowe.apiml.gateway.mcp.responseNotInspected
+      number: ZWEAG730
+      type: WARNING
+      text: "MCP response of service '%s' exceeds the maximum response body size of %s bytes. The response is relayed unchanged without inspecting its list."
+      reason: "The API Gateway only inspects MCP responses that fit into 'apiml.mcp.maxResponseBodySize' so that large responses do not exhaust its memory."
+      action: "Increase 'apiml.mcp.maxResponseBodySize' if the list of the service must be inspected (the tool listing is recorded and, with 'apiml.mcp.authorization.enabled' on, the tools, resources and prompts of the caller are filtered)."
+
+    - key: org.zowe.apiml.gateway.mcp.authorizationDenied
+      number: ZWEAG731
+      type: INFO
+      text: "MCP %s '%s' of service '%s' denied for user '%s' (agent id: '%s')."
+      reason: "The SAF provider did not allow the user READ access to the MCP target, or the z/OS user id or target of the request could not be established."
+      action: "Grant the user READ access to the SAF profile of the target: '<resourceNamePrefix>MCP.<SERVICEID>.<TOOL>' for a tool, '<resourceNamePrefix>MCP.<SERVICEID>.RESOURCE.<URI>' for a resource and '<resourceNamePrefix>MCP.<SERVICEID>.PROMPT.<NAME>' for a prompt (by default prefixed with 'APIML.'), and verify that the configured SAF provider and the ZAAS user mapping provide the z/OS user id of the request."
+
+    - key: org.zowe.apiml.gateway.mcp.responseNotDecoded
+      number: ZWEAG732
+      type: WARNING
+      text: "MCP %s response of service '%s' could not be decoded and is answered with the JSON-RPC error -32603."
+      reason: "With 'apiml.mcp.authorization.enabled' on, the API Gateway must decode every MCP list response to remove targets the caller is not allowed to access. A response without the JSON-RPC 2.0 result of the request, or larger than 'apiml.mcp.maxResponseBodySize', must never be relayed unfiltered."
+      action: "Verify that the MCP server of the service answers the request with a JSON-RPC 2.0 result whose id matches the request and that fits into 'apiml.mcp.maxResponseBodySize', or turn 'apiml.mcp.authorization.enabled' off."
+
+    - key: org.zowe.apiml.gateway.mcp.invalidPath
+      number: ZWEAG733
+      type: WARNING
+      text: "The MCP endpoint path '%s' of MCP-enabled service '%s' is ignored because it does not start with '/%s/'."
+      reason: "The 'apiml.mcp.path' metadata must name the service's own Gateway URL path, starting with '/<serviceId>/' (case-insensitive)."
+      action: "Configure 'apiml.mcp.path' with a path under '/<serviceId>/', for example '/mcpserver/api/v1/mcp', or remove the metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.serviceNotFound
+      number: ZWEAG734
+      type: ERROR
+      text: "MCP-enabled service '%s' was not found."
+      reason: "The API Gateway returns the tools only of registered services with 'apiml.mcp.enabled' set to true."
+      action: "Verify that the service ID is correct and that the service is registered as MCP-enabled ('apiml.mcp.enabled=true')."
+
+    - key: org.zowe.apiml.gateway.mcp.limitExceeded
+      number: ZWEAG735
+      type: INFO
+      text: "MCP tool '%s' of service '%s' rejected for user '%s' (agent id: '%s'): the %s limit was exceeded."
+      reason: "The Gateway limits the workload of every MCP tool: 'apiml.mcp.limits.callsPerMinute' calls per minute for one user and agent, and 'apiml.mcp.limits.maxConcurrentCalls' calls of one tool in flight across all callers."
+      action: "Retry after the time given in the 'Retry-After' header, reduce the rate of the calls, or ask the administrator to raise 'apiml.mcp.limits.*' (a service may only lower the limits through the 'apiml.mcp.limits.tools.<tool>.*' metadata)."
+
+    - key: org.zowe.apiml.gateway.mcp.limitIgnored
+      number: ZWEAG736
+      type: WARNING
+      text: "The MCP workload limit '%s' of tool '%s' of service '%s' is ignored: %s."
+      reason: "A service may only lower the workload limits of its MCP tools through the 'apiml.mcp.limits.tools.<tool>.callsPerMinute' and 'apiml.mcp.limits.tools.<tool>.maxConcurrentCalls' metadata; a value above the Gateway limit or not a positive integer cannot be applied."
+      action: "Configure the metadata with a positive integer not above 'apiml.mcp.limits.callsPerMinute' (or 'apiml.mcp.limits.maxConcurrentCalls') of the Gateway, or remove the metadata."
+
+    - key: org.zowe.apiml.gateway.mcp.pinMismatch
+      number: ZWEAG737
+      type: WARNING
+      text: "MCP tool '%s' of service '%s': %s; the definition hash of the tool as listed is '%s'."
+      reason: "The Gateway pins the definition of every MCP tool (its name, title, description, input schema, output schema and annotations) from the pin file 'apiml.mcp.pinning.file' or, for a tool without a file pin, on first sight. A changed definition may be a tool-poisoning attempt."
+      action: "Verify the tool definition of the service and update its pin in 'apiml.mcp.pinning.file' to the reported definition hash, or remove the pin so that 'apiml.mcp.pinning.trustOnFirstUse' pins the tool again. With 'apiml.mcp.pinning.mode=enforce' the tool is hidden from 'tools/list' and cannot be called."
+
+    - key: org.zowe.apiml.gateway.mcp.definitionDenied
+      number: ZWEAG738
+      type: INFO
+      text: "MCP tool '%s' of service '%s' rejected for user '%s' (agent id: '%s'): %s."
+      reason: "With 'apiml.mcp.pinning.mode' set to 'enforce', the Gateway only lets a caller use a tool whose definition matches its pin and that the Gateway has seen in a 'tools/list' response."
+      action: "Verify the tool definition of the service and its pin in 'apiml.mcp.pinning.file', and make sure the client calls 'tools/list' before calling the tool."
+
+    - key: org.zowe.apiml.gateway.mcp.pinFileInvalid
+      number: ZWEAG739
+      type: ERROR
+      text: "The MCP tool pin file '%s' cannot be used: %s."
+      reason: "The Gateway reads 'apiml.mcp.pinning.file' at startup; the file must be a JSON object mapping service IDs to JSON objects mapping tool names to the SHA-256 hex digests of their definitions."
+      action: "Fix or remove 'apiml.mcp.pinning.file' and restart the Gateway. Until then every MCP tool counts as unpinned, so with 'apiml.mcp.pinning.mode=enforce' every tool is hidden from 'tools/list' and every 'tools/call' is denied."
+
+    - key: org.zowe.apiml.gateway.mcp.toolCallAudit
+      number: ZWEAG740
+      type: INFO
+      text: "MCP tool '%s' of service '%s' called for user '%s' (agent id: '%s'): decision '%s', reason '%s', arguments: %s"
+      reason: "With 'apiml.mcp.audit.arguments.enabled' set to true, the Gateway writes one audit line for every MCP 'tools/call' that reached a decision (allowed, or denied by SAF authorization, the pinning of the tool definitions, the policy or the workload limits). The arguments are logged with the values of sensitive keys masked, credentials in any value masked and long values truncated; the result of the call is never logged."
+      action: "No action required. Use the line to audit the MCP tool calls; change 'apiml.mcp.audit.arguments.redactKeys', '.maxValueLength' or '.maxLength' when more or less detail of the arguments is needed, or set 'apiml.mcp.audit.arguments.enabled' to false."
+
+    - key: org.zowe.apiml.gateway.mcp.policyInvalid
+      number: ZWEAG748
+      type: ERROR
+      text: "The MCP policy file '%s' cannot be used: %s."
+      reason: "When 'apiml.mcp.policy.enabled' is true, the Gateway reads the policy file 'apiml.mcp.policy.file' at startup: a YAML document with 'version: 1', an optional 'defaultEffect' of 'allow' or 'deny' and a list of rules, each with a unique 'id', an 'effect' of 'allow' or 'deny', optional 'match' globs for service, tool, method, user and agent and optional 'when' conditions on a JSON Pointer with one of equals, glob, prefix or absent."
+      action: "Fix or remove 'apiml.mcp.policy.file' and restart the Gateway. Until then every MCP request evaluated by the policy engine is denied."
+
+    - key: org.zowe.apiml.gateway.mcp.policyDenied
+      number: ZWEAG749
+      type: INFO
+      text: "MCP %s '%s' of service '%s' denied for user '%s' (agent id: '%s'): %s"
+      reason: "The embedded policy engine ('apiml.mcp.policy.enabled') denied the MCP request: a matching rule of 'apiml.mcp.policy.file' has the effect 'deny', no rule matched a policy whose 'defaultEffect' is 'deny', or the policy file could not be loaded and the engine fails closed."
+      action: "Ask the administrator of the Gateway to review the rule of 'apiml.mcp.policy.file' that denies the request, or to add an 'allow' rule for the user, the agent or the tool. The request is never forwarded to the service."
+
+    - key: org.zowe.apiml.gateway.mcp.toolNotFound
+      number: ZWEAG741
+      type: ERROR
+      text: "MCP tool '%s' of service '%s' was not found."
+      reason: "The pins endpoint only changes the pin of a tool the Gateway knows from a 'tools/list' response of an MCP-enabled service, or of a tool that has a pin."
+      action: "Verify that the service ID and the tool name are correct, that the service is registered as MCP-enabled ('apiml.mcp.enabled=true') and that a client called 'tools/list' of the service."
+
+    - key: org.zowe.apiml.gateway.mcp.pinHashMismatch
+      number: ZWEAG742
+      type: ERROR
+      text: "The definition hash '%s' does not match the current definition of MCP tool '%s' of service '%s'; the pin was not changed."
+      reason: "The pins endpoint only pins a hash that equals the definition the Gateway currently knows for the tool, so that a definition nobody reviewed cannot be approved."
+      action: "Read the current definition hash of the tool from 'GET /gateway/api/v1/mcp/pins' ('currentSha256') or from the tools endpoint ('definitionSha256'), review the definition and approve that hash."
+
+    - key: org.zowe.apiml.gateway.mcp.pinningDisabled
+      number: ZWEAG743
+      type: ERROR
+      text: "The pins of the MCP tool definitions cannot be changed because 'apiml.mcp.pinning.mode' is '%s'."
+      reason: "The pins endpoint changes pins only while the pinning of the MCP tool definitions is on ('warn' or 'enforce')."
+      action: "Set 'apiml.mcp.pinning.mode' to 'warn' or 'enforce' and restart the Gateway."
+
+    - key: org.zowe.apiml.gateway.mcp.pinsUserRequired
+      number: ZWEAG744
+      type: ERROR
+      text: "The pin of the MCP tool definition cannot be changed: the caller is not authenticated as a z/OS user."
+      reason: "Every change of a pin is attributed to a z/OS user; a caller authenticated only by a client certificate without a mapped user ID cannot change pins."
+      action: "Call the endpoint with a credential of a z/OS user that has UPDATE access to '<resourceNamePrefix>MCP.PINS'."
+
+    - key: org.zowe.apiml.gateway.mcp.pinApproved
+      number: ZWEAG745
+      type: INFO
+      text: "MCP tool '%s' of service '%s': pin approved by user '%s', definition hash '%s' (previous '%s')."
+      reason: "An administrator approved the definition hash of an MCP tool through the pins endpoint of the Gateway."
+      action: "No action required. The tool is pinned to the approved definition on this Gateway instance."
+
+    - key: org.zowe.apiml.gateway.mcp.pinRemoved
+      number: ZWEAG746
+      type: INFO
+      text: "MCP tool '%s' of service '%s': pin removed by user '%s' (previous definition hash '%s')."
+      reason: "An administrator removed the pin of an MCP tool through the pins endpoint of the Gateway."
+      action: "No action required. The tool is unpinned; with 'apiml.mcp.pinning.trustOnFirstUse' on, the Gateway pins the tool again when it lists it for the first time."
+
+    - key: org.zowe.apiml.gateway.mcp.pinFileWriteFailed
+      number: ZWEAG747
+      type: ERROR
+      text: "The MCP tool pin file '%s' could not be written: %s. The change is kept in memory only."
+      reason: "The pins endpoint rewrites 'apiml.mcp.pinning.file' atomically (a temporary file in the same directory and a rename). The directory of the file is not writable by the Gateway, or the file could not be read at startup and is never overwritten."
+      action: "Verify that the directory of 'apiml.mcp.pinning.file' exists and is writable by the Gateway and that the file was valid at startup; then change the pin again, or edit the pin file and restart the Gateway."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

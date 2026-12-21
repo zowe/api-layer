@@ -30,6 +30,12 @@ public class RequestCredentials {
 
     private final String requestURI;
 
+    /**
+     * {@code true} when the request is an MCP call whose Zowe JWT carries the actor claim; an
+     * internal field of the Gateway, never set from a request header.
+     */
+    private final boolean mcpRoute;
+
     public static class RequestCredentialsBuilder {
 
         RequestCredentialsBuilder addCookie(String key, String value) {

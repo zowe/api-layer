@@ -135,6 +135,32 @@ class OIDCAuthSourceServiceTest {
             assertEquals(SUB_USER, authSource.getDistributedId().get(0));
         }
 
+        @Test
+        void givenActor_whenGetJWT_thenTokenWithActorIsRequested() {
+            OIDCAuthSource authSource = mockValidAuthSource();
+            when(mapper.mapToMainframeUserId(any())).thenReturn(MF_USER);
+            String expectedToken = "jwt-token-with-actor";
+            when(tokenCreationService.createJwtTokenWithoutCredentials(MF_USER, "mcp-agent-client")).thenReturn(expectedToken);
+
+            String jwtResult = service.getJWT(authSource, "mcp-agent-client");
+
+            assertEquals(expectedToken, jwtResult);
+            verify(tokenCreationService, never()).createJwtTokenWithoutCredentials(MF_USER);
+        }
+
+        @Test
+        void givenBlankActor_whenGetJWT_thenTokenWithoutActorIsRequested() {
+            OIDCAuthSource authSource = mockValidAuthSource();
+            when(mapper.mapToMainframeUserId(any())).thenReturn(MF_USER);
+            String expectedToken = "jwt-token";
+            when(tokenCreationService.createJwtTokenWithoutCredentials(MF_USER)).thenReturn(expectedToken);
+
+            String jwtResult = service.getJWT(authSource, "  ");
+
+            assertEquals(expectedToken, jwtResult);
+            verify(tokenCreationService, never()).createJwtTokenWithoutCredentials(any(), any());
+        }
+
         @ParameterizedTest
         @CsvSource({
             "email,username@oidc.org",
