@@ -43,6 +43,8 @@ public class InMemoryRateLimiterFilterFactory extends AbstractGatewayFilterFacto
 
     private static final String CONNECTIONS_LIMIT_APPROACHED = "org.zowe.apiml.gateway.connectionsLimitApproached";
 
+    private static final String ANONYMOUS_LIMIT_APPROACHED = "org.zowe.apiml.gateway.anonymousLimitApproached";
+
     @InjectApimlLogger
     private ApimlLogger apimlLog = ApimlLogger.empty();
 
@@ -81,7 +83,7 @@ public class InMemoryRateLimiterFilterFactory extends AbstractGatewayFilterFacto
             .filter(resolvedKey -> !resolvedKey.isBlank())
             .defaultIfEmpty(KeyResolver.UNKNOWN_CLIENT_KEY)
             .flatMap(key -> isAllowed(serviceId, key)
-                .flatMap(response -> response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, key))
+                .flatMap(response -> response.isAllowed() ? chain.filter(exchange) : reject(exchange, serviceId, key, response))
             );
     }
 
@@ -103,16 +105,18 @@ public class InMemoryRateLimiterFilterFactory extends AbstractGatewayFilterFacto
             : rateLimiter.isAllowed(serviceId, key);
     }
 
-    private Mono<Void> reject(ServerWebExchange exchange, String serviceId, String callerId) {
-        RateLimitConfiguration configuration = rateLimiter.serviceConfiguration(serviceId);
+    private Mono<Void> reject(ServerWebExchange exchange, String serviceId, String callerId, RateLimiter.Response response) {
+        boolean aggregate = response instanceof InMemoryRateLimiter.AggregateRejection;
+        String messageKey = aggregate ? ANONYMOUS_LIMIT_APPROACHED : CONNECTIONS_LIMIT_APPROACHED;
+        RateLimitConfiguration configuration = aggregate ? rateLimiter.anonymousConfiguration() : rateLimiter.serviceConfiguration(serviceId);
         String caller = InMemoryRateLimiter.callerFingerprint(callerId);
         String capacity = String.valueOf(configuration.capacity());
         String tokens = String.valueOf(configuration.tokens());
         String refillDuration = String.valueOf(configuration.refillDuration());
 
-        apimlLog.log(CONNECTIONS_LIMIT_APPROACHED, serviceId, caller, capacity, tokens, refillDuration);
+        apimlLog.log(messageKey, serviceId, caller, capacity, tokens, refillDuration);
         exchange.getResponse().setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-        Message message = messageService.createMessage(CONNECTIONS_LIMIT_APPROACHED, serviceId, caller, capacity, tokens, refillDuration);
+        Message message = messageService.createMessage(messageKey, serviceId, caller, capacity, tokens, refillDuration);
         try {
             return exchange.getResponse().writeWith(Mono.just(exchange.getResponse().bufferFactory().wrap(mapper.writeValueAsBytes(message.mapToView()))));
         } catch (JsonProcessingException e) {

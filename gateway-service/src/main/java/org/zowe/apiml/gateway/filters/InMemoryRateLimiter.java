@@ -136,12 +136,16 @@ public class InMemoryRateLimiter implements RateLimiter<InMemoryRateLimiter.Conf
             // traffic that keeps the aggregate exhausted also drains the per-IP buckets of the other
             // clients, which stay rejected after the aggregate refills
             clientBucket.refund();
+            return Mono.just(new AggregateRejection(aggregateBucket.responseHeaders()));
         }
 
-        return Mono.just(new Response(
-            aggregateAllowed,
-            aggregateAllowed ? clientBucket.responseHeaders() : aggregateBucket.responseHeaders()
-        ));
+        return Mono.just(new Response(true, clientBucket.responseHeaders()));
+    }
+
+    static final class AggregateRejection extends Response {
+        private AggregateRejection(Map<String, String> headers) {
+            super(false, headers);
+        }
     }
 
     /**
