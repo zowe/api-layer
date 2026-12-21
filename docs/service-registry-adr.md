@@ -81,18 +81,19 @@ deprecated bridge because the Netflix types are no longer on the enabler's class
 
 ## Policy for `eureka.*` configuration property names
 
-**Kept unchanged.** `RegistryConfiguration` reads `eureka.server.*` and `eureka.instance.*` under their original
-names, and the new client reads `eureka.client.*`. This is a deliberate compatibility choice, not an oversight:
+The canonical names are `apiml.registry.*`: the Discovery Service reads `apiml.registry.server.*` and
+`apiml.registry.instance.*`, and the registry client reads `apiml.registry.client.*`. The older `eureka.server.*`,
+`eureka.instance.*` and `eureka.client.*` names — and the modulith's nested `apiml.<service>.eureka.instance.*`
+keys — remain accepted for at least one release as deprecated aliases.
 
-- The cutover is hard — there is no runtime toggle — so an existing deployment has to keep behaving as it does
-  today without anyone editing `zowe.yaml`.
-- `config/docker/*.yml`, the `*-package/` `start.sh` scripts and every customer's `zowe.yaml` carry `eureka.*`
-  blocks. Renaming them would turn a code change into a configuration migration for no functional gain.
-- Renaming to `apiml.registry.*` is a **separate, documented migration**, not part of this change. When it
-  happens both names must be read for at least one release, with `eureka.*` deprecated and warned about.
+`RegistryPropertyAliasesEnvironmentPostProcessor` maps a legacy key to its `apiml.registry.*` equivalent when the
+canonical key is not set, for both plain dotted keys and environment-variable forms (for example
+`EUREKA_INSTANCE_IPADDRESS`). Canonical `apiml.registry.*` values always win over a legacy alias, and one
+deprecation warning names the legacy properties in use. Repositories, start scripts and deployment configuration
+now use `apiml.registry.*`; deployments should migrate `zowe.yaml` before the aliases are removed.
 
-The consequence to be aware of: a property named `eureka.*` that no longer has any effect because the component
-it configured is gone. The audit below names each one.
+The scoped refresh deliberately does not apply to `eureka.*` names that no longer configure anything because the
+component they described is gone; the dependency audit below names the remaining test-scope and textual hits.
 
 ## Where `com.netflix` still appears, and why
 
@@ -124,23 +125,22 @@ live test-scope users, listed above.
 `gradle/coverage.gradle` and `gradle/license.gradle` include the three new modules so their code is measured and
 licensed like everything else.
 
-## Version semantics: knowingly half-migrated
+## Version semantics
 
-`/application/eurekaversion` still reports Eureka's `appsHashCode` **UP-count**, not the registry's own monotonic
-`Applications.version()`. This is deliberate and temporary.
+`/application/eurekaversion` reports the registry's monotonic `Applications.version()`. The integration startup
+check compares this value between APIML instances to decide whether their registries have converged, so every
+endpoint exposes the same monotonic sequence:
 
-The integration startup check compares the value *between* APIML instances to decide whether their registries
-have converged. At head every endpoint computes that UP-count from `Applications.appsHashCode()`:
-`RegistryVersionEndpoint` (Discovery Service) reads it from the local registry, `RegistryClientVersionEndpoint`
-(`apiml-registry-client-spring`) from the service's registry view, and the Caching Service and discoverable-client
-endpoints from their registry client's cache. No endpoint derives it from a Netflix client any more. Switching one
-side to the registry's monotonic `version()` while the others report the UP-count would make the comparison
-meaningless — and the failure mode is jobs hanging for three minutes and then failing with no explanation, not a
-test failure anybody can read.
+- `RegistryVersionEndpoint` (Discovery Service) reads the local registry's `Applications.version()`.
+- `RegistryClientVersionEndpoint` (`apiml-registry-client-spring`) reads the service's cached registry snapshot.
+- The Caching Service uses `RegistryClientVersionEndpoint` from the autoconfiguration; the discoverable client
+  exposes `ClientEurekaRegistryVersionEndpoint` from its registry client cache.
 
-The semantics are pinned by tests on **both** sides: `RegistryVersionEndpointTest` in `discovery-service` and
-`RegistryClientVersionEndpointTest` in `apiml-registry-client-spring`. **Phase 5 is where both sides switch in
-one commit.**
+`-1` is the pre-snapshot/unavailable sentinel (`null` applications/version, or the cache's initial version `0`);
+the startup checker treats it as not ready. `appsHashCode` remains part of the wire contract for cache-drift
+detection, but no `/application/eurekaversion` endpoint parses an UP-count from it any more. The semantics are
+pinned by `RegistryVersionEndpointTest`, `RegistryClientVersionEndpointTest` and
+`ClientEurekaRegistryVersionEndpointTest`.
 
 ## Phase plan
 
@@ -152,8 +152,8 @@ The commit messages on this branch refer to phases; this is the canonical list.
 | 1 | `apiml-registry`: model, codec, in-memory registry, policy | done |
 | 2 | `apiml-registry-client` + `-spring`: register, renew, fetch, cache | done |
 | 3 | Cut the Discovery Service over; cut the Gateway, ZAAS and API Catalog off the Netflix client | done |
-| 4 | Modulith cutover, packaging-facing configuration, documentation | this change |
-| 5 | Move the enablers and the remaining clients onto the registry client; switch `/application/eurekaversion` to the real version; rename `eureka.*` properties | **partly done**: the Java, Spring and Micronaut enablers, the Caching Service and the discoverable-client already register through the registry client; still open: the `/application/eurekaversion` semantics switch and the `eureka.*` → `apiml.registry.*` rename |
+| 4 | Modulith cutover, packaging-facing configuration, documentation | done (this change) |
+| 5 | Move the enablers and the remaining clients onto the registry client; switch `/application/eurekaversion` to the real version; rename `eureka.*` properties | **done**: the Java, Spring and Micronaut enablers, the Caching Service and the discoverable client register through the registry client; `/application/eurekaversion` reports `Applications.version()`; properties use `apiml.registry.*` with deprecated `eureka.*` aliases retained for one release |
 
 The Java enabler move is a breaking change in its public API (`getEurekaClient()` → `getRegistryClient()`, and the
 provider interfaces' signatures); the migration notes are on `ApiMediationClient.getRegistryClient()`.
@@ -165,8 +165,9 @@ provider interfaces' signatures); the migration notes are on `ApiMediationClient
 - `Applications.version()` exists and is monotonic, which the Eureka-based implementation never had.
 - Peer replication is a batch POST and a `PeerReplicator`, not the 17-class acceptor/executor/traffic-shaper trio.
 - The enabler migration is now the long pole, and the Java enabler's API change (`getEurekaClient()` →
-  `getRegistryClient()` and the provider interfaces) needs a release-note migration callout; the remaining
-  property rename and the version-semantics switch are the open Phase 5 items.
+  `getRegistryClient()` and the provider interfaces) needs a release-note migration callout; the Phase 5
+  property rename and version-semantics switch are complete, with legacy `eureka.*` property aliases deprecated
+  for one release.
 - **Any behaviour that depended on Eureka's client publishing Spring Cloud's `HeartbeatEvent` had to be found and
   re-established by hand.** Two components listened for it: `GatewayInstanceInitializer` (re-resolves the
   Gateway's address) and `RouteRefreshListener` (rebuilds the modulith's routes). The registry client publishes

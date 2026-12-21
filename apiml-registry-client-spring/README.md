@@ -40,7 +40,8 @@ drift. What this module guarantees is the *behaviour* around it:
 - A 404 on renewal means "re-register", and is retried on the next heartbeat rather than treated as fatal.
 - The registered status follows the application's aggregate health, and is only pushed when it *changes*: an
   unconditional status update on every heartbeat would make each renewal a write the peers have to replicate.
-- `/application/eurekaversion` reports the Eureka-compatible UP-count, not a version — see the ADR. It backs off
+- `/application/eurekaversion` reports the registry's monotonic `Applications.version()` from the cached view (with
+  `-1` before the first snapshot), matching the Discovery Service and the other clients. It backs off
   automatically for the three components that serve this endpoint from their own registry (the Discovery
   Service, the Caching Service, the discoverable client); two endpoints with the same id stop the application
   from starting, and the integration tests' `liteLibJarAll` classpath puts this autoconfiguration in front of
