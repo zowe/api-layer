@@ -249,7 +249,7 @@ public class CachingController {
     }
 
     private Optional<String> extractFromSslInfo(ServerWebExchange exchange) {
-        if (applicationInfo != null && applicationInfo.isModulith()) {
+        if (applicationInfo != null) {
             return Optional.ofNullable(exchange.getRequest().getSslInfo())
                 .map(SslInfo::getPeerCertificates)
                 .filter(certs -> certs.length > 0)

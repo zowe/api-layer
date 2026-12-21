@@ -16,7 +16,6 @@ import org.infinispan.spring.embedded.provider.SpringEmbeddedCacheManager;
 import org.springframework.boot.health.contributor.AbstractHealthIndicator;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.cache.CacheManager;
 import org.springframework.context.event.EventListener;
@@ -28,7 +27,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
 @Component
-@ConditionalOnProperty(name = "caching.storage.mode", havingValue = "infinispan")
 public class InfinispanHealthIndicator extends AbstractHealthIndicator {
 
     private final AtomicReference<CacheManager> cacheManager = new AtomicReference<>();

@@ -32,11 +32,11 @@ apiml:
                 verify: https://localhost:10013/zss/saf/verify
 caching:
     storage:
-        mode: inMemory
-
-infinispan:
-    embedded:
-        enabled: false
+        mode: infinispan
+        infinispan:
+            # Acceptance tests run a single instance with local caches; no JGroups cluster
+            # is started, so contexts boot fast and do not depend on cluster discovery.
+            standalone: true
 
 server:
     ssl:

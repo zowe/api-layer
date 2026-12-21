@@ -122,14 +122,14 @@ You can override ciphers that are used by the HTTPS servers in API ML services b
 You do not need to rebuild JAR files when you override the default values in shell scripts.
 :::
 
-The default value for each service can be found in the [application.yml](../gateway-service/src/main/resources/application.yml) file. The default configuration is packed in .jar files. On z/OS, you can override the default configuration in `<RUNTIME_DIR>/components/<APIML_COMPONENT>/bin/start.sh`.
+The default value for each service can be found in the [application.yml](../apiml/src/main/resources/application.yml) file. The default configuration is packed in .jar files. On z/OS, you can override the default configuration in `<RUNTIME_DIR>/components/<APIML_COMPONENT>/bin/start.sh`.
 Add the launch parameter of the shell script to set a cipher:
 
 ```
 -Dapiml.security.ciphers=<cipher-list>
 ```
 
-On localhost, you can override the default configuration in [config/local/gateway-service.yml](../config/local/gateway-service.yml) (including other YAML files for development purposes).
+On localhost, you can override the default configuration in [config/local/apiml-service.yml](../config/local/apiml-service.yml) (including other YAML files for development purposes).
  
 The following list shows the default ciphers. API ML services use the following cipher order:
 

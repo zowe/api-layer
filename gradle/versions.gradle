@@ -33,7 +33,6 @@ dependencyResolutionManagement {
             version('commonsLogging', '1.4.0')
             version('commonsText', '1.15.0')
             version('commonsIo', '2.22.0')
-            version('ehCache', '3.12.0')
             version('eureka', '2.0.6')
             version('fileupload', '1.6.0')
             version('freemarker', '2.3.35')
@@ -207,7 +206,6 @@ dependencyResolutionManagement {
             library('caffeine', 'com.github.ben-manes.caffeine', 'caffeine').versionRef('caffeine')
             library('checker_qual', 'org.checkerframework', 'checker-qual').versionRef('checkerQual')
             library('commons_io', 'commons-io', 'commons-io').versionRef('commonsIo')
-            library('eh_cache', 'org.ehcache', 'ehcache').versionRef('ehCache')
             library('eureka_jersey_client', 'com.netflix.eureka', 'eureka-client-jersey3').versionRef('eureka')
             library('eureka_core', 'com.netflix.eureka', 'eureka-core').versionRef('eureka')
             library('fileupload', 'commons-fileupload', 'commons-fileupload').versionRef('fileupload')
@@ -255,7 +253,6 @@ dependencyResolutionManagement {
             library('jxpath', 'commons-jxpath', 'commons-jxpath').versionRef('jxpath')
             library('kotlin_stdlib', 'org.jetbrains.kotlin', 'kotlin-stdlib').versionRef('kotlinStdlib')
             // version managed by spring-boot-dependencies
-            library('lettuce', 'io.lettuce', 'lettuce-core').withoutVersion()
             library('log4j_api', 'org.apache.logging.log4j', 'log4j-api').versionRef('log4j')
             library('log4j_to_slf4j', 'org.apache.logging.log4j', 'log4j-to-slf4j').versionRef('log4j')
             library('lombok', 'org.projectlombok', 'lombok').versionRef('lombok')

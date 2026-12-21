@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpHeaders;
 import org.apache.http.HttpResponse;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.conn.ssl.NoopHostnameVerifier;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -55,12 +56,12 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * The purpose of this test is a complex test of the Infinispan implementation in the modulith (apiml).
+ * The purpose of this test is a complex test of the Infinispan implementation in API ML.
  * The aim is to verify Infinispan is configured well because in the past there was a configuration that was not
  * stable. It was possible to establish a cluster and test the application but in case of an interruption it completely
  * stopped working. For example in case of a network or performance issue.
  *
- * The test starts two instances of the modulith (apiml) via start.sh and waits until Infinispan is connected
+ * The test starts two instances of API ML via start.sh and waits until Infinispan is connected
  * to each other. To verify it, the health endpoint is used (it checks only the caching part, other indicators are not
  * relevant for this test). When the cluster is stablished we simulate an issue by pausing one of the processes. After
  * disconnecting the status of service becomes down, so we resume the process (simulating solving an issue) and waiting
@@ -81,6 +82,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 class JGroupStabilityTest {
 
     private static final int[] BASE_PORTS = {17000, 27000};
+
+    // A paused service (kill -STOP) keeps its listening sockets open but never answers, so
+    // a health check without timeouts blocks forever. Awaitility only enforces its timeout
+    // between condition evaluations, so that blocked call hung the whole test until the CI
+    // job was cancelled. Bounded timeouts turn a non-answering node into a normal failed
+    // check that the existing awaitility windows can evaluate.
+    private static final int HEALTH_CONNECT_TIMEOUT_MS = 5_000;
+    private static final int HEALTH_SOCKET_TIMEOUT_MS = 30_000;
 
     private static ExecutorService executorService;
 
@@ -339,7 +348,15 @@ class JGroupStabilityTest {
             int basePort = BASE_PORTS[index];
             HttpGet request = new HttpGet("https://localhost:" + (basePort + 25) + "/application/health");
             request.addHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
-            try (CloseableHttpClient client = HttpClients.custom().setSSLContext(ignoreSslContext()).setSSLHostnameVerifier(new NoopHostnameVerifier()).build()) {
+            try (CloseableHttpClient client = HttpClients.custom()
+                .setDefaultRequestConfig(RequestConfig.custom()
+                    .setConnectTimeout(HEALTH_CONNECT_TIMEOUT_MS)
+                    .setConnectionRequestTimeout(HEALTH_CONNECT_TIMEOUT_MS)
+                    .setSocketTimeout(HEALTH_SOCKET_TIMEOUT_MS)
+                    .build())
+                .setSSLContext(ignoreSslContext())
+                .setSSLHostnameVerifier(new NoopHostnameVerifier())
+                .build()) {
                 final HttpResponse response = client.execute(request);
                 final String jsonResponse = EntityUtils.toString(response.getEntity());
                 log.trace("URI: {}, JsonResponse is {}", request.getURI().toString(), jsonResponse);

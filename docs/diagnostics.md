@@ -5,7 +5,7 @@ The issue is that they should not be opened to public.
 
 The default configuration exposes just few endpoints that are safe. For local development a profile `diag` is turned on to enable all of them. 
 
-See `config/local/gateway-service.yml` file and look for:
+See `config/local/apiml-service.yml` file and look for:
 
     spring.profiles.include: diag
 

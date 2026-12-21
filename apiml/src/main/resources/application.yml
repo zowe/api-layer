@@ -191,7 +191,7 @@ apiml:
         timeToLive: 10000
     routing:
         instanceIdHeader: false
-        ignoredServices: discovery,zaas,apicatalog,cachingservice # to disable routing to the Discovery and ZAAS service + local services on Modulith
+        ignoredServices: discovery,zaas,apicatalog,cachingservice # These services are handled locally.
     service:
         apimlId: apiml1
         corsEnabled: true
@@ -331,7 +331,6 @@ logging:
         javax.net.ssl: ERROR
         org.apache: WARN #org.apache.catalina, org.apache.coyote, org.apache.tomcat
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
-        org.ehcache: WARN
         org.springframework: WARN
         org.springframework.beans: WARN
         org.springframework.boot.autoconfigure.web: WARN

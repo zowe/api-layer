@@ -35,7 +35,7 @@ const version = process.argv[3];
 
 const OWNER = 'zowe';
 const REPO = 'zowe-install-packaging';
-const BRANCH_TO_MERGE = 'v3.x/rc';
+const BRANCH_TO_MERGE = 'v4.x/rc';
 const MANIFEST_PATH = 'manifest.json.template';
 const LOCAL_CLONE = fileURLToPath(new URL('../../zowe-install-packaging', import.meta.url));
 const PR_TITLE = 'Upgrade API ML components for Zowe RC';

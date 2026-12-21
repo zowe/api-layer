@@ -41,7 +41,6 @@ import static org.hamcrest.core.Is.is;
 @TestInstance(Lifecycle.PER_CLASS)
 class QueryTest implements TestWithStartedInstances {
 
-    private static final boolean IS_MODULITH_ENABLED = Boolean.getBoolean("environment.modulith");
     private static final String SCHEME = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration().getScheme();
     private static final String HOST = StringUtils.isBlank(ConfigReader.environmentConfiguration().getGatewayServiceConfiguration().getDvipaHost()) ? ConfigReader.environmentConfiguration().getGatewayServiceConfiguration().getHost() : ConfigReader.environmentConfiguration().getGatewayServiceConfiguration().getDvipaHost();
     private static final int PORT = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration().getPort();
@@ -202,11 +201,7 @@ class QueryTest implements TestWithStartedInstances {
     //@formatter:on
 
     private String pathOfAuthService(String url) {
-        if (IS_MODULITH_ENABLED) {
-            return url;
-        } else {
-            return url.replace("/gateway/", "/zaas/");
-        }
+        return url;
     }
 
 }

@@ -27,7 +27,6 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
@@ -40,7 +39,6 @@ import org.zowe.apiml.security.common.token.TokenNotValidException;
 
 import java.util.function.BiConsumer;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -62,7 +60,7 @@ class AuthExceptionHandlerTest {
 
     @BeforeEach
     void setup() {
-        authExceptionHandler = new AuthExceptionHandler(messageService, objectMapper, ApplicationInfo.builder().isModulith(false).build());
+        authExceptionHandler = new AuthExceptionHandler(messageService, objectMapper);
         httpServletRequest = new MockHttpServletRequest();
         httpServletRequest.setRequestURI("URI");
 
@@ -204,13 +202,13 @@ class AuthExceptionHandlerTest {
     }
 
     @Test
-    void testAuthenticationFailure_whenOccurUnexpectedException() {
-        assertThrows(ServletException.class, () -> {
-            authExceptionHandler.handleException(
-                httpServletRequest.getRequestURI(),
-                function, addHeader,
-                new RuntimeException("unexpectedException"));
-        });
+    void testAuthenticationFailure_whenOccurUnexpectedException() throws ServletException {
+        authExceptionHandler.handleException(
+            httpServletRequest.getRequestURI(),
+            function, addHeader,
+            new RuntimeException("unexpectedException"));
+
+        verify(function).accept(any(), eq(HttpStatus.INTERNAL_SERVER_ERROR));
     }
 
     @Test

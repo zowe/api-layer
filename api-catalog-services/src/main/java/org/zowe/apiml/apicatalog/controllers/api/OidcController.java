@@ -12,8 +12,6 @@ package org.zowe.apiml.apicatalog.controllers.api;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +29,8 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Slf4j
 @Tag(name = "OIDC integration")
+@RestController
+@RequestMapping({"/apicatalog/oidc", "/apicatalog/api/v1/oidc"})
 public class OidcController {
 
     private AtomicReference<List<String>> oidcProviderCache = new AtomicReference<>();
@@ -46,16 +46,3 @@ public class OidcController {
 
 }
 
-@RestController
-@RequestMapping({"/apicatalog/oidc", "/apicatalog/api/v1/oidc"})
-@ConditionalOnBean(name = "modulithConfig")
-class OidcControllerModulith extends  OidcController {
-
-}
-
-@RestController
-@RequestMapping({"/apicatalog/oidc", "/apicatalog/api/v1/oidc"})
-@ConditionalOnMissingBean(name = "modulithConfig")
-class OidcControllerMicroservice extends  OidcController {
-
-}

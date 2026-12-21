@@ -51,6 +51,7 @@ class RequestInfoControllerTest {
         void whenRequest_thenReturnInfo() throws Exception {
             mockMvc.perform(get("/api/v1/request"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.remoteAddr", is("127.0.0.1")))
                 .andExpect(jsonPath("$.signed", is(false)))
                 .andExpect(jsonPath("$.certs", is(nullValue())))
                 .andExpect(jsonPath("$.headers", aMapWithSize(0)))

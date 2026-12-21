@@ -33,9 +33,6 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/**
- * Modulith counterpart of {@code org.zowe.apiml.gateway.acceptance.corsTests.CorsDisabledTest}.
- */
 @AcceptanceTest
 @TestPropertySource(properties = {
     "apiml.service.corsEnabled=false",

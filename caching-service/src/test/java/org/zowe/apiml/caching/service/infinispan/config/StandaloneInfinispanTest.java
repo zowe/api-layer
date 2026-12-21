@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -69,18 +68,18 @@ class StandaloneInfinispanTest {
         return config;
     }
 
-    private LazyCacheManager cacheManager(InfinispanConfig config, boolean modulith) {
-        return config.cacheManager(new DefaultResourceLoader(), ApplicationInfo.builder().isModulith(modulith).build());
+    private LazyCacheManager cacheManager(InfinispanConfig config) {
+        return config.cacheManager(new DefaultResourceLoader(), ApplicationInfo.builder().build());
     }
 
     @Nested
     class Startup {
 
         @ParameterizedTest
-        @CsvSource({"false,false", "false,true", "true,false", "true,true"})
-        void startsPersistentCachesWithoutTransportOrClusteredLocks(boolean modulith, boolean attls) throws IOException {
+        @CsvSource({"false", "true"})
+        void startsPersistentCachesWithoutTransportOrClusteredLocks(boolean attls) throws IOException {
             var config = configuration(attls);
-            try (var manager = cacheManager(config, modulith)) {
+            try (var manager = cacheManager(config)) {
                 var storage = config.storage(manager, new StaticListableBeanFactory().getBeanProvider(MeterRegistry.class));
                 storage.create("service", new KeyValue("key", "value"));
 
@@ -94,11 +93,9 @@ class StandaloneInfinispanTest {
                     assertEquals(CacheMode.LOCAL, cache.clustering().cacheMode());
                     assertFalse(cache.persistence().stores().isEmpty());
                 }
-                assertEquals(modulith, manager.cacheExists("invalidatedJwtTokens"));
-                if (modulith) {
-                    assertEquals(CacheMode.LOCAL, manager.getCacheConfiguration("invalidatedJwtTokens").clustering().cacheMode());
-                    assertTrue(manager.getCacheConfiguration("validatedJwtTokens").simpleCache());
-                }
+                assertTrue(manager.cacheExists("invalidatedJwtTokens"));
+                assertEquals(CacheMode.LOCAL, manager.getCacheConfiguration("invalidatedJwtTokens").clustering().cacheMode());
+                assertTrue(manager.getCacheConfiguration("validatedJwtTokens").simpleCache());
             }
         }
 
@@ -119,7 +116,7 @@ class StandaloneInfinispanTest {
             }
             var clustered = new ApplicationContextRunner()
                 .withUserConfiguration(InfinispanConfig.class)
-                .withBean(ApplicationInfo.class, () -> ApplicationInfo.builder().isModulith(true).build())
+                .withBean(ApplicationInfo.class, () -> ApplicationInfo.builder().build())
                 .withPropertyValues(
                     "caching.storage.mode=infinispan",
                     "caching.storage.infinispan.numSegments=16",
@@ -144,7 +141,7 @@ class StandaloneInfinispanTest {
                 });
 
                 var config = configuration(false);
-                try (var manager = cacheManager(config, true)) {
+                try (var manager = cacheManager(config)) {
                     var storage = config.storage(manager, new StaticListableBeanFactory().getBeanProvider(MeterRegistry.class));
                     assertEquals("clustered", storage.read("service", "key").getValue());
                     assertEquals(timestamp, storage.getAllMapItems("service", INVALID_USERS_KEY).get("user"));
@@ -162,31 +159,26 @@ class StandaloneInfinispanTest {
             }
         }
 
-        @ParameterizedTest
-        @ValueSource(booleans = {false, true})
-        void retainsCacheEntriesAndRevocationsAfterEvictionAndRestart(boolean modulith) throws IOException {
+        @Test
+        void retainsCacheEntriesAndRevocationsAfterEvictionAndRestart() throws IOException {
             var config = configuration(false);
             String timestamp = Long.toString(System.currentTimeMillis());
             var expectedRules = Map.of("user1", timestamp, "user2", timestamp, "user3", timestamp);
-            try (var manager = cacheManager(config, modulith)) {
+            try (var manager = cacheManager(config)) {
                 var storage = config.storage(manager, new StaticListableBeanFactory().getBeanProvider(MeterRegistry.class));
                 storage.create("service", new KeyValue("key", "value"));
                 expectedRules.forEach((user, value) -> storage.storeMapItem("service", INVALID_USERS_KEY, new KeyValue(user, value)));
                 assertEquals(expectedRules, storage.getMapItems("service", Map.of(INVALID_USERS_KEY, expectedRules.keySet())).get(INVALID_USERS_KEY));
                 manager.getCache(CACHE_ZOWE_INVALIDATED_TOKEN).put("service" + INVALID_USERS_KEY, Map.of("legacyUser", timestamp));
-                if (modulith) {
-                    manager.getCache("invalidatedJwtTokens").put("jwt", true);
-                }
+                manager.getCache("invalidatedJwtTokens").put("jwt", true);
             }
 
-            try (var manager = cacheManager(config, modulith)) {
+            try (var manager = cacheManager(config)) {
                 var storage = config.storage(manager, new StaticListableBeanFactory().getBeanProvider(MeterRegistry.class));
                 assertEquals("value", storage.read("service", "key").getValue());
                 assertEquals(expectedRules, storage.getMapItems("service", Map.of(INVALID_USERS_KEY, expectedRules.keySet())).get(INVALID_USERS_KEY));
                 assertEquals(timestamp, storage.getAllLegacyMaps("service").get(INVALID_USERS_KEY).get("legacyUser"));
-                if (modulith) {
-                    assertEquals(true, manager.getCache("invalidatedJwtTokens").get("jwt"));
-                }
+                assertEquals(true, manager.getCache("invalidatedJwtTokens").get("jwt"));
                 storage.update("service", new KeyValue("key", "updated"));
                 assertEquals("updated", storage.delete("service", "key").getValue());
             }

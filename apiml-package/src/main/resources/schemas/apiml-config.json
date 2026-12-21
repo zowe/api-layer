@@ -722,9 +722,6 @@
                             "type": "string",
                             "description": "Type of storge in caching service.",
                             "enum": [
-                                "inMemory",
-                                "VSAM",
-                                "redis",
                                 "infinispan"
                             ],
                             "default": "infinispan"
@@ -839,34 +836,8 @@
                                     "default": "localhost[7600]"
                                 }
                             }
-                        },
-                        "vsam": {
-                            "type": "object",
-                            "deprecated": true,
-                            "description": "When storage is selected as VSAM",
-                            "properties": {
-                                "name": {
-                                    "type": "string",
-                                    "description": "The ZFile filename of created VSAM."
-                                },
-                                "keyLength": {
-                                    "type": "integer",
-                                    "description": "The VsamKey length",
-                                    "default": 128
-                                },
-                                "recordLength": {
-                                    "type": "integer",
-                                    "description": "The record length.",
-                                    "default": 4096
-                                },
-                                "encoding": {
-                                    "type": "string",
-                                    "description": "The character encoding.",
-                                    "default": "IBM-1047"
-                                }
-                            }
                         }
-                    }
+}
                 }
             }
         },

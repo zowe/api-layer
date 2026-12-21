@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
+import org.zowe.apiml.apicatalog.config.CatalogTestMessageConfig;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -29,11 +30,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
-@WebFluxTest(controllers = ApiDocControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = ApiDocController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 @ContextConfiguration(classes = {
-    ApiDocControllerMicroservice.class,
+    ApiDocController.class,
     CatalogApiDocControllerExceptionHandler.class,
-    BeanConfig.class
+    BeanConfig.class,
+    CatalogTestMessageConfig.class
 })
 @TestInstance(TestInstance.Lifecycle. PER_CLASS)
 class ApiDocControllerServiceNotFoundTest {
@@ -52,7 +54,7 @@ class ApiDocControllerServiceNotFoundTest {
 
     @Test
     void getApiDocForServiceDown() {
-        webTestClient.get().uri("/apicatalog/apidoc/service1/v1").exchange()
+        webTestClient.get().uri("/apicatalog/api/v1/apidoc/service1/v1").exchange()
             .expectStatus().isNotFound()
             .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC706E')].messageContent")
                 .value(List.class, contents -> assertThat(contents).contains("Service not located, API Documentation not retrieved, The service is running."));

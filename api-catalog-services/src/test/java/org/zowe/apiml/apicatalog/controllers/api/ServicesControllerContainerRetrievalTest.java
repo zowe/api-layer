@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
+import org.zowe.apiml.apicatalog.config.CatalogTestMessageConfig;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -30,11 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    ServicesControllerMicroservice.class,
+    ServicesController.class,
     ApiCatalogControllerExceptionHandler.class,
-    BeanConfig.class
+    BeanConfig.class,
+    CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = ServicesControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = ServicesController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ServicesControllerContainerRetrievalTest {
 
@@ -55,7 +57,7 @@ class ServicesControllerContainerRetrievalTest {
 
     @Test
     void getContainers() {
-        webTestClient.get().uri("/apicatalog/containers").exchange()
+        webTestClient.get().uri("/apicatalog/api/v1/containers").exchange()
             .expectStatus().is5xxServerError()
             .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC104E')].messageContent")
                 .value(List.class, contents -> assertThat(contents).contains("Could not retrieve container statuses, java.lang.NullPointerException"));

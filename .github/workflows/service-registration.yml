@@ -85,12 +85,12 @@ jobs:
                     cd otel
                     sh/start_containers.sh
 
-            -   name: Run startup check for modulith (OpenTelemetry ${{ matrix.otel.protocol }})
+            -   name: Run startup check for API ML (OpenTelemetry ${{ matrix.otel.protocol }})
                 env:
                     ZWE_configs_telemetry_exporter_protocol: ${{ matrix.otel.protocol }}
                     ZWE_configs_telemetry_exporter_endpoint: ${{ matrix.otel.endpoint }}
                 run: >
-                    ./gradlew runStartUpCheckWithOpenTelemetry --info --scan -Denvironment.startServices=true -Denvironment.modulith=true -Denvironment.config=-modulith
+                    ./gradlew runStartUpCheckWithOpenTelemetry --info --scan -Denvironment.startServices=true
 
             -   name: Validate telemetry data and stop containers
                 if: always()

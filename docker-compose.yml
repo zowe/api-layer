@@ -1,4 +1,4 @@
-# Docker compose for API ML modulith
+# Docker compose for API ML
 version: '3.8'
 
 services:

@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.zaas.controllers;
 
+import org.zowe.apiml.zaas.zaas.ZaasExceptionHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jose4j.jwk.JsonWebKey;
 import org.jose4j.jwk.JsonWebKeySet;
@@ -46,7 +47,6 @@ import org.zowe.apiml.zaas.security.service.token.OIDCTokenProvider;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 import org.zowe.apiml.zaas.security.webfinger.WebFingerProvider;
 import org.zowe.apiml.zaas.security.webfinger.WebFingerResponse;
-import org.zowe.apiml.zaas.zaas.ZaasExceptionHandler;
 
 import java.io.IOException;
 import java.math.BigInteger;

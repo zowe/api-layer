@@ -9,7 +9,7 @@ on:
                 default: false
                 required: false
             service:
-                description: 'Enter a service name for which to create an image. The name must match a directory in /containers. E.g. gateway-service or discovery-service. If skipped, images will be created for all services.'
+                description: 'Enter a service name for which to create an image. The name must match a directory in /containers (apiml-service). If skipped, images will be created for all services.'
                 type: string
                 default: 'all'
                 required: false
@@ -38,6 +38,9 @@ on:
 
 env:
     IMAGE_BASE_DIR: ./containers
+    # The apiml container directory is containers/apiml-service, but the image is published
+    # as ompzowe/apiml (docker-prepare adds the ompzowe/ prefix to image-name).
+    IMAGE_NAME: apiml
     SNAPSHOT_POSTFIX: "-SNAPSHOT"
     JOB_ID: ${{ github.run_id }}-${{ github.run_number }}
 
@@ -46,7 +49,7 @@ jobs:
     create-image-all-services-amd64:
         strategy:
             matrix:
-                service: [ discovery-service, api-catalog-services, caching-service, gateway-service, zaas-service, apiml-service ]
+                service: [ apiml-service ]
                 os: [ ubuntu, ubi ]
         runs-on: ubuntu-latest
         if: ${{ inputs.service == 'all' }}
@@ -67,7 +70,7 @@ jobs:
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ matrix.service }}
-                    image-name: ${{ matrix.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
                     cpu-arch: amd64
                     # Used only for UBI
@@ -96,7 +99,7 @@ jobs:
         strategy:
             max-parallel: 1
             matrix:
-                service: [ discovery-service, api-catalog-services, caching-service, gateway-service, zaas-service, apiml-service ]
+                service: [ apiml-service ]
                 os: [ ubuntu, ubi ]
         runs-on: ubuntu-latest
         if: ${{ inputs.service == 'all' }}
@@ -117,7 +120,7 @@ jobs:
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ matrix.service }}
-                    image-name: ${{ matrix.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
                     cpu-arch: s390x
                     # Used only for UBI
@@ -156,7 +159,7 @@ jobs:
             - create-image-all-services-s390x
         strategy:
             matrix:
-                service: [ discovery-service, api-catalog-services, caching-service, gateway-service, zaas-service, apiml-service ]
+                service: [ apiml-service ]
                 os: [ ubuntu, ubi ]
         runs-on: ubuntu-latest
         if: ${{ inputs.service == 'all' }}
@@ -177,7 +180,7 @@ jobs:
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ matrix.service }}
-                    image-name: ${{ matrix.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
 
             -   uses: zowe-actions/shared-actions/docker-manifest@be9a557203e3b69aa263dd985c6149a34b1c773b # main
@@ -222,7 +225,7 @@ jobs:
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ inputs.service }}
-                    image-name: ${{ inputs.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
                     cpu-arch: ${{ matrix.arch }}
                     # Used only for UBI
@@ -288,7 +291,7 @@ jobs:
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ inputs.service }}
-                    image-name: ${{ inputs.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
 
             -   uses: zowe-actions/shared-actions/docker-manifest@be9a557203e3b69aa263dd985c6149a34b1c773b # main

@@ -54,12 +54,10 @@ public class ApiDocV2Service extends AbstractApiDocService<Swagger, Path> {
         boolean hidden = swagger.getTag(HIDDEN_TAG) != null;
 
         /**
-         * When microservices are in place it is necessary to use path updates, it basically adds into the swagger
-         * routing. In case of modulith it is not wanted. The paths are the final one (REST calls does not use Gateway).
-         * One specific case is microservices and API Catalog. Even the api doc is downloaded locally it has to be
-         * handled by Gateway, so the routes should be added.
+         * Services are called through the Gateway, so the paths in the API doc have to be rewritten to the
+         * gateway routes unless the service is local or only bypass routes are defined.
          */
-        if (!isDefinedOnlyBypassRoutes(apiDocInfo) && !(apiDocInfo.isLocal() && applicationInfo.isModulith())) {
+        if (!isDefinedOnlyBypassRoutes(apiDocInfo) && !apiDocInfo.isLocal()) {
             updateSchemeHost(swagger, serviceId);
             updatePaths(swagger, serviceId, apiDocInfo, hidden);
         }

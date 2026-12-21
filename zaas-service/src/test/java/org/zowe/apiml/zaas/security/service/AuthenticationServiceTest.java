@@ -58,7 +58,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.product.constants.CoreService;
-import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.security.SecurityUtils;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.security.common.error.ServiceNotAccessibleException;
@@ -70,7 +69,10 @@ import org.zowe.apiml.security.common.util.JWTTestUtils;
 import org.zowe.apiml.security.common.util.JwtUtils;
 import org.zowe.apiml.util.CacheUtils;
 import org.zowe.apiml.util.EurekaUtils;
-import org.zowe.apiml.zaas.config.CacheConfig;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 
@@ -156,7 +158,6 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             applicationContext, authConfigurationProperties, jwtSecurityInitializer,
             zosmfService, eurekaClient, restTemplate, cacheManager, cacheUtils
         );
-        authService.afterPropertiesSet();
 
         scopes = new HashSet<>();
         scopes.add("Service1");
@@ -578,7 +579,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void givenNoInstancesAvailable_thenReturnFalse() {
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId())).thenReturn(null);
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId())).thenReturn(null);
             assertFalse(authService.invalidateJwtToken(JWT_TOKEN, true));
         }
 
@@ -606,7 +607,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             ApplicationInfoManager applicationInfoManager = mock(ApplicationInfoManager.class);
             InstanceInfo instanceInfo = mock(InstanceInfo.class);
             InstanceInfo instanceInfo2 = mock(InstanceInfo.class);
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId())).thenReturn(application);
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId())).thenReturn(application);
             when(eurekaClient.getApplicationInfoManager()).thenReturn(applicationInfoManager);
             when(applicationInfoManager.getInfo()).thenReturn(instanceInfo);
             when(instanceInfo.getInstanceId()).thenReturn("instanceId");
@@ -622,7 +623,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             headers.set(AUTHORIZATION, "Bearer " + token);
             HttpEntity<Void> requestEntity = new HttpEntity<>(headers);
             ResponseEntity<Void> responseEntity = ResponseEntity.ok().build();
-            when(restTemplate.exchange("http://localhost:0/zaas/api/v1/auth/invalidate",
+            when(restTemplate.exchange("http://localhost:0/gateway/api/v1/auth/invalidate",
                 DELETE,
                 requestEntity,
                 Void.class)).thenReturn(responseEntity);
@@ -759,8 +760,24 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
     @Nested
     @ExtendWith(SpringExtension.class)
-    @ContextConfiguration(classes = { CacheConfig.class, AuthenticationService.class, AuthConfigurationProperties.class })
+    @ContextConfiguration(classes = { GivenCacheJWTTest.TestCacheConfig.class, AuthenticationService.class, AuthConfigurationProperties.class })
     class GivenCacheJWTTest {
+
+        @Configuration
+        @EnableCaching
+        static class TestCacheConfig {
+
+            @Bean
+            CacheManager cacheManager() {
+                return new ConcurrentMapCacheManager();
+            }
+
+            @Bean
+            CacheUtils cacheUtils() {
+                return new CacheUtils();
+            }
+
+        }
 
         @MockitoBean
         private JwtSecurity jwtSecurity;
@@ -770,9 +787,6 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @MockitoBean
         private EurekaClient eurekaClient;
-
-        @MockitoBean
-        private GatewayClient gatewayClient;
 
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;
@@ -839,7 +853,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void whenNoServiceAvailable_thenReturnFailure() {
-            when(eurekaClient.getApplication("zaas")).thenReturn(null);
+            when(eurekaClient.getApplication("gateway")).thenReturn(null);
             assertFalse(authService.distributeInvalidate("instanceId"));
         }
 
@@ -848,7 +862,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             Application application = mock(Application.class);
             when(application.getByInstanceId("instanceId")).thenReturn(null);
 
-            when(eurekaClient.getApplication("zaas")).thenReturn(application);
+            when(eurekaClient.getApplication("gateway")).thenReturn(application);
             assertFalse(authService.distributeInvalidate("instanceId"));
         }
 
@@ -859,7 +873,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
             Application application = mock(Application.class);
             when(application.getByInstanceId("instanceId")).thenReturn(instanceInfo);
-            when(eurekaClient.getApplication("zaas")).thenReturn(application);
+            when(eurekaClient.getApplication("gateway")).thenReturn(application);
 
             List<Object> elementsInCache = new ArrayList<>();
             elementsInCache.add("a");
@@ -869,12 +883,12 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             authService.distributeInvalidate(instanceInfo.getInstanceId());
 
             verify(restTemplate, times(1))
-                .exchange(EurekaUtils.getUrl(instanceInfo) + "/zaas/api/v1/auth/invalidate",
+                .exchange(EurekaUtils.getUrl(instanceInfo) + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("a"),
                     Void.class);
             verify(restTemplate, times(1))
-                .exchange(EurekaUtils.getUrl(instanceInfo) + "/zaas/api/v1/auth/invalidate",
+                .exchange(EurekaUtils.getUrl(instanceInfo) + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("b"),
                     Void.class);
@@ -890,7 +904,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             InstanceInfo myInstance = mock(InstanceInfo.class);
             InstanceInfo otherInstance = mock(InstanceInfo.class);
 
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId()))
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(application);
 
             when(eurekaClient.getApplicationInfoManager())
@@ -923,7 +937,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             InstanceInfo myInstance = mock(InstanceInfo.class);
             InstanceInfo otherInstance = mock(InstanceInfo.class);
 
-            when(eurekaClient.getApplication(CoreService.ZAAS.getServiceId()))
+            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(application);
 
             when(eurekaClient.getApplicationInfoManager())

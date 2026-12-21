@@ -11,12 +11,14 @@
 package org.zowe.apiml.acceptance;
 
 import org.infinispan.configuration.cache.CacheMode;
+import org.infinispan.spring.embedded.provider.SpringEmbeddedCacheManager;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.CacheManager;
 import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.caching.service.infinispan.config.LazyCacheManager;
 
@@ -25,12 +27,15 @@ import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 @AcceptanceTest
 @TestPropertySource(properties = {
     "caching.storage.mode=infinispan",
+    "caching.storage.infinispan.standalone=false",
     "caching.storage.infinispan.initialHosts=localhost[7800]",
     "infinispan.embedded.enabled=true",
     "jgroups.bind.port=7800",
@@ -41,6 +46,16 @@ class InfinispanCacheConfigurationTest {
 
     @Autowired
     private LazyCacheManager cacheManager;
+
+    @Autowired
+    private CacheManager springCacheManager;
+
+    @Test
+    void givenApiml_whenContextStarts_thenDefaultSpringCacheManagerIsBackedByInfinispan() {
+        // Spring Cloud also registers a dedicated cache manager for load balancing.
+        var embedded = assertInstanceOf(SpringEmbeddedCacheManager.class, springCacheManager);
+        assertSame(cacheManager, embedded.getNativeCacheManager());
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"zoweCache", "zoweInvalidatedTokenCache", "zoweInvalidatedTokenItemCache", "invalidatedJwtTokens"})

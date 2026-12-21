@@ -13,7 +13,10 @@ env:
 jobs:
     InfinispanJGroupStabilityTest:
         runs-on: ubuntu-latest
-        timeout-minutes: 25
+        # Build takes ~3-4 min, then two parameterised cases of two instances each. A case
+        # can legitimately consume its full awaitility windows (~6.5 min each); 25 min sat
+        # right at that worst case, so a slow run was cancelled without any test signal.
+        timeout-minutes: 45
         env:
             EUREKA_INSTANCE_IPADDRESS: 127.0.0.1
 
@@ -26,7 +29,8 @@ jobs:
 
             -   name: Build with Gradle
                 run: >
-                    ./gradlew clean build -x test -x npmTest -x npmInstall -x npmBuild
+                    ./gradlew clean :apiml:build :liteLibJarAllJar :integration-tests:testClasses
+                    -x test -x check -x npmTest -x npmInstall -x npmBuild
 
             -   name: Run Infinispan JGroup Stability Tests
                 run: >
@@ -40,6 +44,7 @@ jobs:
                     name: InfinispanJGroupStabilityTests-${{ env.JOB_ID }}
                     path: |
                         */build/reports/**
+                        */build/test-results/**
                         results/**
 
             -   uses: ./.github/actions/teardown

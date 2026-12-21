@@ -36,5 +36,5 @@ COPY --chown=zowe:zowe component/LICENSE /licenses
 
 ##################################
 # start command
-EXPOSE 7558
+EXPOSE 10010 10011
 ENTRYPOINT [ "bin/start.sh" ]

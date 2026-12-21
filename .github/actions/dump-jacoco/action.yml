@@ -6,11 +6,10 @@ inputs:
         description: >
             Comma (or whitespace) separated list of services to collect the dump from. Only the services the job
             actually starts should be listed, dumping a service which is not running just waits for a connection
-            that never comes. Known services are gateway-service, zaas-service, discovery-service,
-            discoverable-client, api-catalog-services, mock-services, caching-service and apiml (modulith), each
-            optionally with an instance suffix, such as apiml-2. Defaults to every core service.
+            that never comes. Known services are discoverable-client, mock-services and apiml, each
+            optionally with an instance suffix, such as apiml-2. Defaults to apiml.
         required: false
-        default: "zaas-service,gateway-service,caching-service,discovery-service,api-catalog-services,apiml"
+        default: "apiml"
 
 runs:
     using: "composite"
@@ -22,13 +21,8 @@ runs:
             run: |
                 agent_port() {
                     case "$1" in
-                        gateway-service)      echo 6300 ;;
-                        zaas-service)         echo 6301 ;;
-                        discovery-service)    echo 6302 ;;
                         discoverable-client)  echo 6303 ;;
-                        api-catalog-services) echo 6304 ;;
                         mock-services)        echo 6305 ;;
-                        caching-service)      echo 6306 ;;
                         apiml)                echo 6310 ;;
                         *)                    return 1 ;;
                     esac

@@ -109,27 +109,6 @@ project(":apiml-package") {
 }
 
 // Packaging project; sonar does not apply
-project(":api-catalog-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
-project(":discovery-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
-project(":caching-service-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
 project(":apiml-common-lib-package") {
     sonar {
         skipProject = true
@@ -138,20 +117,6 @@ project(":apiml-common-lib-package") {
 
 // Packaging project; sonar does not apply
 project(":apiml-sample-extension-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project: sonar does not apply
-project(":gateway-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project: sonar does not apply
-project(":zaas-package") {
     sonar {
         skipProject = true
     }

@@ -30,7 +30,7 @@ import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.models.AccessTokenContainer;
 import org.zowe.apiml.security.common.error.AccessTokenTooManyScopesException;
 import org.zowe.apiml.security.common.token.QueryResponse;
-import org.zowe.apiml.zaas.cache.CachingServiceClient;
+import org.zowe.apiml.zaas.cache.CachingClient;
 import org.zowe.apiml.zaas.cache.CachingServiceClientException;
 import org.zowe.apiml.zaas.security.service.AuthenticationService;
 
@@ -60,7 +60,7 @@ import static org.zowe.apiml.zaas.security.service.token.ApimlAccessTokenProvide
 
 class ApimlAccessTokenProviderTest {
 
-    CachingServiceClient cachingServiceClient;
+    CachingClient cachingServiceClient;
     AuthenticationService as;
     ApimlAccessTokenProvider accessTokenProvider;
 
@@ -74,10 +74,10 @@ class ApimlAccessTokenProviderTest {
 
     @BeforeEach
     void setup() throws CachingServiceClientException, SecureTokenInitializationException {
-        cachingServiceClient = mock(CachingServiceClient.class);
+        cachingServiceClient = mock(CachingClient.class);
         as = mock(AuthenticationService.class);
-        when(cachingServiceClient.read(SALT_KEY)).thenReturn(new CachingServiceClient.KeyValue(SALT_KEY, new String(ApimlAccessTokenProvider.generateSalt())));
-        when(cachingServiceClient.read(CUTOVER_EPOCH_KEY)).thenReturn(new CachingServiceClient.KeyValue(CUTOVER_EPOCH_KEY, "1000"));
+        when(cachingServiceClient.read(SALT_KEY)).thenReturn(new CachingClient.KeyValue(SALT_KEY, new String(ApimlAccessTokenProvider.generateSalt())));
+        when(cachingServiceClient.read(CUTOVER_EPOCH_KEY)).thenReturn(new CachingClient.KeyValue(CUTOVER_EPOCH_KEY, "1000"));
         when(cachingServiceClient.supportsMapItemQuery()).thenReturn(true);
         accessTokenProvider = new ApimlAccessTokenProvider(cachingServiceClient, as, new ObjectMapper().registerModule(new JavaTimeModule()), Clock.systemUTC());
     }
@@ -146,7 +146,7 @@ class ApimlAccessTokenProviderTest {
 
         accessTokenProvider.invalidateToken(token);
 
-        ArgumentCaptor<CachingServiceClient.KeyValue> captor = ArgumentCaptor.forClass(CachingServiceClient.KeyValue.class);
+        ArgumentCaptor<CachingClient.KeyValue> captor = ArgumentCaptor.forClass(CachingClient.KeyValue.class);
         verify(cachingServiceClient).appendList(eq(INVALID_TOKENS_KEY), captor.capture());
         assertNotNull(captor.getValue().getTtlSeconds());
         assertTrue(captor.getValue().getTtlSeconds() > Duration.ofDays(9).toSeconds());
@@ -160,7 +160,7 @@ class ApimlAccessTokenProviderTest {
 
         accessTokenProvider.invalidateAllTokensForUser(userId, timestamp);
 
-        ArgumentCaptor<CachingServiceClient.KeyValue> captor = ArgumentCaptor.forClass(CachingServiceClient.KeyValue.class);
+        ArgumentCaptor<CachingClient.KeyValue> captor = ArgumentCaptor.forClass(CachingClient.KeyValue.class);
         verify(cachingServiceClient, times(1)).appendList(eq(INVALID_USERS_KEY), captor.capture());
         assertNotNull(captor.getValue().getTtlSeconds());
         assertTrue(captor.getValue().getTtlSeconds() > Duration.ofDays(PATRevocationStore.RULE_RETENTION_DAYS - 1).toSeconds());
@@ -337,7 +337,7 @@ class ApimlAccessTokenProviderTest {
         givenStore(store);
         doAnswer(answer -> {
             var mapkey = (String) answer.getArgument(0);
-            var keyValue = (CachingServiceClient.KeyValue) answer.getArgument(1);
+            var keyValue = (CachingClient.KeyValue) answer.getArgument(1);
             store.computeIfAbsent(mapkey, key -> new HashMap<>()).put(keyValue.getKey(), keyValue.getValue());
             return null;
         }).when(cachingServiceClient).appendList(any(), any());
@@ -592,16 +592,16 @@ class ApimlAccessTokenProviderTest {
         @Test
         void givenTwoNodesMintingAtOnce_thenTheyConvergeOnOneValue() {
             Map<String, String> store = new HashMap<>();
-            CachingServiceClient client = mock(CachingServiceClient.class);
+            CachingClient client = mock(CachingClient.class);
             when(client.read(anyString())).thenAnswer(invocation -> {
                 String key = invocation.getArgument(0);
                 if (!store.containsKey(key)) {
                     throw new CachingServiceClientException("no record");
                 }
-                return new CachingServiceClient.KeyValue(key, store.get(key));
+                return new CachingClient.KeyValue(key, store.get(key));
             });
             doAnswer(invocation -> {
-                CachingServiceClient.KeyValue kv = invocation.getArgument(0);
+                CachingClient.KeyValue kv = invocation.getArgument(0);
                 if (store.putIfAbsent(kv.getKey(), kv.getValue()) != null) {
                     CachingServiceClientException collision = mock(CachingServiceClientException.class);
                     when(collision.isKeyCollision()).thenReturn(true);
@@ -625,7 +625,7 @@ class ApimlAccessTokenProviderTest {
         void givenASpuriousAbsence_thenTheStoredValueIsNotOverwritten() {
             when(cachingServiceClient.read(CUTOVER_EPOCH_KEY))
                 .thenThrow(new CachingServiceClientException("looks absent"))
-                .thenReturn(new CachingServiceClient.KeyValue(CUTOVER_EPOCH_KEY, "777"));
+                .thenReturn(new CachingClient.KeyValue(CUTOVER_EPOCH_KEY, "777"));
             CachingServiceClientException collision = mock(CachingServiceClientException.class);
             when(collision.isKeyCollision()).thenReturn(true);
             doThrow(collision).when(cachingServiceClient).create(argThat(kv -> CUTOVER_EPOCH_KEY.equals(kv.getKey())));
@@ -657,7 +657,7 @@ class ApimlAccessTokenProviderTest {
         void givenResolutionFails_thenItIsRetriedOnceTheRetryIntervalHasPassed() {
             when(cachingServiceClient.read(CUTOVER_EPOCH_KEY))
                 .thenThrow(new CachingServiceClientException("boom"))
-                .thenReturn(new CachingServiceClient.KeyValue(CUTOVER_EPOCH_KEY, "1000"));
+                .thenReturn(new CachingClient.KeyValue(CUTOVER_EPOCH_KEY, "1000"));
             doThrow(new CachingServiceClientException("boom")).when(cachingServiceClient).create(argThat(kv -> CUTOVER_EPOCH_KEY.equals(kv.getKey())));
 
             assertTrue(accessTokenProvider.getCutoverEpoch().isEmpty());
@@ -854,7 +854,7 @@ class ApimlAccessTokenProviderTest {
             doAnswer(invocation -> {
                 refreshStarted.countDown();
                 releaseRefresh.await(10, TimeUnit.SECONDS);
-                return new CachingServiceClient.KeyValue(SALT_KEY, Base64.getEncoder().encodeToString(ApimlAccessTokenProvider.generateSalt()));
+                return new CachingClient.KeyValue(SALT_KEY, Base64.getEncoder().encodeToString(ApimlAccessTokenProvider.generateSalt()));
             }).when(cachingServiceClient).read(SALT_KEY);
 
             ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -882,7 +882,7 @@ class ApimlAccessTokenProviderTest {
             verify(cachingServiceClient, times(1)).read(SALT_KEY);
 
             expireTheLastAttempt();
-            doReturn(new CachingServiceClient.KeyValue(SALT_KEY, Base64.getEncoder().encodeToString(ApimlAccessTokenProvider.generateSalt())))
+            doReturn(new CachingClient.KeyValue(SALT_KEY, Base64.getEncoder().encodeToString(ApimlAccessTokenProvider.generateSalt())))
                 .when(cachingServiceClient).read(SALT_KEY);
             assertNotNull(accessTokenProvider.getSalt());
             verify(cachingServiceClient, times(2)).read(SALT_KEY);
@@ -962,13 +962,13 @@ class ApimlAccessTokenProviderTest {
         void testInitializeSalt_WhenOldFormat_ShouldMigrateToBase64() {
             String oldRawSalt = "legacy_raw_salt_€_!";
             String expectedBase64 = Base64.getEncoder().encodeToString(oldRawSalt.getBytes());
-            CachingServiceClient.KeyValue mockKeyValue = new CachingServiceClient.KeyValue(SALT_KEY, oldRawSalt);
+            CachingClient.KeyValue mockKeyValue = new CachingClient.KeyValue(SALT_KEY, oldRawSalt);
 
             when(cachingServiceClient.read(SALT_KEY)).thenReturn(mockKeyValue);
             String salt = accessTokenProvider.initializeSalt();
             assertEquals(expectedBase64, salt);
 
-            ArgumentCaptor<CachingServiceClient.KeyValue> argumentCaptor = ArgumentCaptor.forClass(CachingServiceClient.KeyValue.class);
+            ArgumentCaptor<CachingClient.KeyValue> argumentCaptor = ArgumentCaptor.forClass(CachingClient.KeyValue.class);
             verify(cachingServiceClient, times(1)).update(argumentCaptor.capture());
 
             assertEquals(SALT_KEY, argumentCaptor.getValue().getKey());
@@ -980,7 +980,7 @@ class ApimlAccessTokenProviderTest {
             byte[] originalBytes = "1234567890abcdef".getBytes();
             String validBase64Salt = Base64.getEncoder().encodeToString(originalBytes);
 
-            CachingServiceClient.KeyValue mockKeyValue = new CachingServiceClient.KeyValue(SALT_KEY, validBase64Salt);
+            CachingClient.KeyValue mockKeyValue = new CachingClient.KeyValue(SALT_KEY, validBase64Salt);
             when(cachingServiceClient.read(SALT_KEY)).thenReturn(mockKeyValue);
             String salt = accessTokenProvider.initializeSalt();
 
@@ -996,11 +996,11 @@ class ApimlAccessTokenProviderTest {
             CachingServiceClientException mockCollisionException = mock(CachingServiceClientException.class);
             when(mockCollisionException.isKeyCollision()).thenReturn(true);
 
-            doThrow(mockCollisionException).when(cachingServiceClient).create(any(CachingServiceClient.KeyValue.class));
+            doThrow(mockCollisionException).when(cachingServiceClient).create(any(CachingClient.KeyValue.class));
 
             assertThrows(CachingServiceClientException.class, () -> accessTokenProvider.initializeSalt());
 
-            verify(cachingServiceClient, times(1)).create(any(CachingServiceClient.KeyValue.class));
+            verify(cachingServiceClient, times(1)).create(any(CachingClient.KeyValue.class));
         }
 
         @Test
@@ -1010,11 +1010,11 @@ class ApimlAccessTokenProviderTest {
             CachingServiceClientException mockGenericException = mock(CachingServiceClientException.class);
             when(mockGenericException.isKeyCollision()).thenReturn(false);
 
-            doThrow(mockGenericException).when(cachingServiceClient).create(any(CachingServiceClient.KeyValue.class));
+            doThrow(mockGenericException).when(cachingServiceClient).create(any(CachingClient.KeyValue.class));
 
             assertThrows(CachingServiceClientException.class, () -> accessTokenProvider.initializeSalt());
 
-            verify(cachingServiceClient, times(1)).create(any(CachingServiceClient.KeyValue.class));
+            verify(cachingServiceClient, times(1)).create(any(CachingClient.KeyValue.class));
         }
 
         @Test
@@ -1030,7 +1030,7 @@ class ApimlAccessTokenProviderTest {
 
         @Test
         void givenNullOrEmptySaltInCache_whenInitializing_thenFallbackToGenerateNewSalt() throws CachingServiceClientException {
-            when(cachingServiceClient.read(SALT_KEY)).thenReturn(new CachingServiceClient.KeyValue(SALT_KEY, ""));
+            when(cachingServiceClient.read(SALT_KEY)).thenReturn(new CachingClient.KeyValue(SALT_KEY, ""));
 
             String resultSalt = accessTokenProvider.initializeSalt();
 

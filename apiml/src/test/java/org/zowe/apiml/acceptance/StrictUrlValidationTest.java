@@ -31,7 +31,7 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 /**
- * Modulith acceptance tests validating the {@code apiml.security.enableStrictUrlValidation} option. The two nested
+ * Acceptance tests validating the {@code apiml.security.enableStrictUrlValidation} option. The two nested
  * classes exercise the two states of the option, differentiated by {@link TestPropertySource}:
  * <ul>
  *     <li>{@link WhenStrictValidationEnabled} - the default, strict URL validation rejects requests containing
@@ -62,9 +62,9 @@ class StrictUrlValidationTest {
     );
 
     /**
-     * Internal base paths, which are strictly validated even when the option is disabled. In the modulith the
+     * Internal base paths, which are strictly validated even when the option is disabled. In API ML the
      * Gateway also fronts the API Catalog and Caching service, so this set is broader than in a standalone Gateway.
-     * Matches {@code BASE_PATHS_MODULITH} in {@code WebSecurity}.
+     * Matches {@code BASE_PATHS} in {@code WebSecurity}.
      */
     private static final List<String> INTERNAL_ENDPOINTS = List.of(
         "/gateway", "/application", "/images", "/v3/api-docs", "/apicatalog", "/cachingservice"

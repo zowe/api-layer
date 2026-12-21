@@ -18,7 +18,6 @@ import lombok.experimental.Delegate;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -73,7 +72,6 @@ import static org.zowe.apiml.security.common.filter.CategorizeCertsFilter.ATTR_N
  * </ul>
  *
  * <p>
- * This bean is only active when {@code modulithConfig} is present in the Spring context.
  * </p>
  *
  * @see ZaasSchemeTransform
@@ -83,7 +81,6 @@ import static org.zowe.apiml.security.common.filter.CategorizeCertsFilter.ATTR_N
 @Service
 @Slf4j
 @RequiredArgsConstructor
-@ConditionalOnBean(name = "modulithConfig")
 public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
 
     private static final ClientResponse.Headers EMPTY_HEADERS = new ErrorHeaders();

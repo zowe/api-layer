@@ -56,7 +56,6 @@ class ApimlHomepageControllerTest {
         when(applicationContext.getBean(JwtSecurity.class)).thenReturn(mock(JwtSecurity.class));
 
         ApplicationInfo applicationInfo = ApplicationInfo.builder()
-            .isModulith(false)
             .authServiceId(CoreService.ZAAS.getServiceId()).build();
 
         apimlHomepageController = new ApimlHomepageController(discoveryClient, versionService, applicationInfo, applicationContext);
