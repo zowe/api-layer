@@ -36,7 +36,8 @@ import java.text.ParseException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Stream;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntUnaryOperator;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.zowe.apiml.constants.ApimlConstants.X_INSTANCEID;
@@ -54,16 +55,27 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
     private final LoadBalancerCache cache;
     private final int expirationTime;
     private final Clock clock;
+    private final IntUnaryOperator indexPicker;
 
     public DeterministicLoadBalancer(ServiceInstanceListSupplier delegate,
                                      ReactiveLoadBalancer.Factory<ServiceInstance> loadBalancerClientFactory,
                                      LoadBalancerCache cache,
                                      int expirationTime,
                                      Clock clock) {
+        this(delegate, loadBalancerClientFactory, cache, expirationTime, clock, ThreadLocalRandom.current()::nextInt);
+    }
+
+    DeterministicLoadBalancer(ServiceInstanceListSupplier delegate,
+                              ReactiveLoadBalancer.Factory<ServiceInstance> loadBalancerClientFactory,
+                              LoadBalancerCache cache,
+                              int expirationTime,
+                              Clock clock,
+                              IntUnaryOperator indexPicker) {
         super(delegate, loadBalancerClientFactory);
         this.cache = cache;
         this.expirationTime = expirationTime;
         this.clock = clock;
+        this.indexPicker = indexPicker;
         log.debug("StickySessionLoadBalancer instantiated");
     }
 
@@ -239,17 +251,33 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
      * @return Flux with a list containing only one selected instance
      */
     private Flux<List<ServiceInstance>> chooseOne(String instanceId, String user, List<ServiceInstance> serviceInstances) {
-        Stream<ServiceInstance> stream = serviceInstances.stream();
-        if (instanceId != null) {
-            stream = stream.filter(instance -> instanceId.equals(instance.getInstanceId()));
-        }
-        ServiceInstance chosenInstance = stream.findAny().orElse(serviceInstances.get(0));
+        ServiceInstance chosenInstance = pickInstance(instanceId, serviceInstances);
         return cache.store(user, chosenInstance.getServiceId(), new LoadBalancerCacheRecord(chosenInstance.getInstanceId()))
             .onErrorResume(t -> {
                 log.debug("Cannot store the load balancer cache record for service {}: {}", chosenInstance.getServiceId(), t.getMessage());
                 return Mono.empty();
             })
             .thenMany(just(Collections.singletonList(chosenInstance)));
+    }
+
+    /**
+     * Returns the preferred instance if it is still available. Otherwise, a random instance is assigned so first-time
+     * and re-assigned sessions spread across the available instances instead of all landing on the first one.
+     *
+     * @param instanceId       The preferred instanceId, may be null
+     * @param serviceInstances The available serviceInstances, not empty
+     * @return the chosen instance
+     */
+    private ServiceInstance pickInstance(String instanceId, List<ServiceInstance> serviceInstances) {
+        if (instanceId != null) {
+            Optional<ServiceInstance> preferred = serviceInstances.stream()
+                .filter(instance -> instanceId.equals(instance.getInstanceId()))
+                .findFirst();
+            if (preferred.isPresent()) {
+                return preferred.get();
+            }
+        }
+        return serviceInstances.get(indexPicker.applyAsInt(serviceInstances.size()));
     }
 
     /**
