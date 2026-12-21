@@ -11,12 +11,13 @@
 package org.zowe.apiml.gateway.config;
 
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.health.contributor.AbstractHealthIndicator;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -24,7 +25,10 @@ import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 
+import java.util.Objects;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.springframework.boot.health.contributor.Status.DOWN;
 import static org.springframework.boot.health.contributor.Status.UP;
@@ -36,20 +40,44 @@ import static org.springframework.boot.health.contributor.Status.UP;
  */
 @Component
 @ConditionalOnMissingBean(name = "modulithConfig")
-public class GatewayHealthIndicator extends AbstractHealthIndicator {
+public class GatewayHealthIndicator extends AbstractHealthIndicator implements InitializingBean {
 
     protected final DiscoveryClient discoveryClient;
     private final String apiCatalogServiceId;
+
+    /**
+     * The Gateway does not know apiml.discovery.allPeersUrls (it is a Discovery Service / modulith property). The list
+     * of Discovery Service peers is available to it only as the Eureka client's default zone.
+     */
+    @Value("${eureka.client.serviceUrl.defaultZone:#{null}}")
+    private String discoveryServiceUrls;
+
     @InjectApimlLogger
     private final ApimlLogger apimlLog = ApimlLogger.empty();
 
-    private AtomicBoolean startedInformationPublished = new AtomicBoolean(false);
-    private AtomicBoolean applicationReady = new AtomicBoolean(false);
+    private final AtomicBoolean startedInformationPublished = new AtomicBoolean(false);
+    private final AtomicBoolean startedHaInformationPublished = new AtomicBoolean(false);
+    private final AtomicBoolean applicationReady = new AtomicBoolean(false);
+
+    private final AtomicInteger gatewayCount = new AtomicInteger(0);
+    private final AtomicInteger zaasCount = new AtomicInteger(0);
+    private final AtomicInteger discoveryCount = new AtomicInteger(0);
+
+    private int expectedInstanceCount;
 
     public GatewayHealthIndicator(DiscoveryClient discoveryClient,
                                   @Value("${apiml.catalog.serviceId:}") String apiCatalogServiceId) {
         this.discoveryClient = discoveryClient;
         this.apiCatalogServiceId = apiCatalogServiceId;
+    }
+
+    @Override
+    public void afterPropertiesSet() throws Exception {
+        this.expectedInstanceCount = Optional.ofNullable(discoveryServiceUrls)
+            .map(discoveryServicesList -> discoveryServicesList.split(","))
+            .filter(Objects::nonNull)
+            .map(i -> i.length)
+            .orElse(1);
     }
 
     @Override
@@ -62,8 +90,7 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator {
         var discoveryUp = !this.discoveryClient.getInstances(CoreService.DISCOVERY.getServiceId()).isEmpty();
         var zaasUp = !this.discoveryClient.getInstances(CoreService.ZAAS.getServiceId()).isEmpty();
 
-        var gatewayCount = this.discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()).size();
-        var zaasCount = this.discoveryClient.getInstances(CoreService.ZAAS.getServiceId()).size();
+        refreshInstanceCounts();
 
         builder.status(toStatus(discoveryUp))
             .withDetail(CoreService.DISCOVERY.getServiceId(), toStatus(discoveryUp).getCode())
@@ -75,9 +102,20 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator {
             builder.withDetail(CoreService.API_CATALOG.getServiceId(), toStatus(apiCatalogUp).getCode());
         }
 
-        if (discoveryUp && apiCatalogUp && zaasUp && applicationReady.get()) {
+        var fullyUp = discoveryUp && apiCatalogUp && zaasUp && applicationReady.get();
+        if (fullyUp) {
             onFullyUp();
         }
+        // check number of instances (non-modulith), the HA is complete only if this instance is fully up too
+        if (fullyUp && isFullyHaUp()) {
+            onFullyHaUp();
+        }
+    }
+
+    private void refreshInstanceCounts() {
+        gatewayCount.set(this.discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()).size());
+        discoveryCount.set(this.discoveryClient.getInstances(CoreService.DISCOVERY.getServiceId()).size());
+        zaasCount.set(this.discoveryClient.getInstances(CoreService.ZAAS.getServiceId()).size());
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -91,6 +129,22 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator {
         }
     }
 
+    private boolean isFullyHaUp() {
+        if (expectedInstanceCount > 1) {
+            refreshInstanceCounts();
+            return expectedInstanceCount == gatewayCount.get()
+                && expectedInstanceCount == zaasCount.get()
+                && expectedInstanceCount == discoveryCount.get();
+        }
+        return false;
+    }
+
+    private void onFullyHaUp() {
+        if (startedHaInformationPublished.compareAndSet(false, true)) {
+            apimlLog.log("org.zowe.apiml.common.mediationLayerStartedHA");
+        }
+    }
+
     boolean isStartedInformationPublished() {
         return startedInformationPublished.get();
     }
@@ -98,4 +152,5 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator {
     private Status toStatus(boolean up) {
         return up ? UP : DOWN;
     }
+
 }

@@ -36,6 +36,8 @@ import org.zowe.apiml.apicatalog.exceptions.ContainerStatusRetrievalException;
 import org.zowe.apiml.apicatalog.model.APIContainer;
 import org.zowe.apiml.apicatalog.model.APIService;
 import org.zowe.apiml.apicatalog.model.CustomStyleConfig;
+import org.zowe.apiml.apicatalog.exceptions.ApiDocUrlNotRegisteredException;
+import org.zowe.apiml.apicatalog.swagger.ApiDocErrorService;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 import org.zowe.apiml.apicatalog.swagger.ContainerService;
 import org.zowe.apiml.product.gateway.GatewayClient;
@@ -56,6 +58,7 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.BDDMockito.given;
@@ -66,6 +69,7 @@ import static org.zowe.apiml.constants.EurekaMetadataDefinition.CATALOG_ID;
 @ContextConfiguration(classes = {
     ServicesControllerMicroservice.class,
     ApiCatalogControllerExceptionHandler.class,
+    ApiDocErrorService.class,
     ContainerService.class,
     DefaultExceptionHandler.class,
     AuthExceptionHandler.class,
@@ -314,6 +318,79 @@ class ServicesControllerTests {
                 .verifyComplete();
 
             assertEquals(0L, elapsed.toSeconds());
+        }
+
+        @Nested
+        class AndTheApiDocCannotBeRetrieved {
+
+            @BeforeEach
+            void serviceIsRegistered() {
+                given(containerService.getService(serviceId)).willReturn(service);
+            }
+
+            @Test
+            void thenExplainWhyInsteadOfSwallowingTheCause() {
+                given(apiDocService.retrieveDefaultApiDoc(serviceId))
+                    .willReturn(Mono.error(new ApiDocUrlNotRegisteredException("Swagger URL validation failed")));
+
+                StepVerifier.create(underTest.getAPIServicesById(serviceId))
+                    .assertNext(response -> {
+                        assertEquals(HttpStatus.OK, response.getStatusCode());
+                        var apiDocError = response.getBody().getApiDocError();
+                        assertNotNull(apiDocError, "the user used to get a generic sentence and no way to tell why");
+                        assertEquals("ZWEAC110W", apiDocError.getMessageNumber());
+                        assertNotNull(apiDocError.getMessageAction());
+                        assertNotNull(apiDocError.getMessageInstanceId());
+                    })
+                    .verifyComplete();
+            }
+
+            @Test
+            void thenTheCauseOfTheExceptionIsNotSentToTheBrowser() {
+                var internalDetail = "https://internal-host.example.com:14080/apiDoc";
+                given(apiDocService.retrieveDefaultApiDoc(serviceId))
+                    .willReturn(Mono.error(new RuntimeException("Failed connecting to " + internalDetail)));
+
+                StepVerifier.create(underTest.getAPIServicesById(serviceId))
+                    .assertNext(response -> {
+                        var body = response.getBody();
+                        assertFalse(body.getApiDocErrorMessage().contains(internalDetail));
+                        assertFalse(body.getApiDocError().getMessageContent().contains(internalDetail));
+                    })
+                    .verifyComplete();
+            }
+
+            @Test
+            void thenStillReturnTheApiVersions() {
+                given(apiDocService.retrieveDefaultApiDoc(serviceId)).willReturn(Mono.error(new RuntimeException()));
+                given(apiDocService.retrieveApiVersions(serviceId)).willReturn(List.of("org.zowe v1", "org.zowe v2"));
+                given(apiDocService.retrieveDefaultApiVersion(serviceId)).willReturn("org.zowe v1");
+
+                StepVerifier.create(underTest.getAPIServicesById(serviceId))
+                    .assertNext(response -> {
+                        var body = response.getBody();
+                        // Without this the version selector disappears exactly when a user needs it, to try the
+                        // version whose document does load.
+                        assertEquals(List.of("org.zowe v1", "org.zowe v2"), body.getApiVersions());
+                        assertEquals("org.zowe v1", body.getDefaultApiVersion());
+                    })
+                    .verifyComplete();
+            }
+
+            @Test
+            void thenALookupFailureIsExplainedRatherThanRaisedAsAServerError() {
+                // retrieveDefaultApiDoc looks the instance up before it returns a Mono, so this one is thrown
+                // rather than signalled. It used to escape the whole chain.
+                given(apiDocService.retrieveDefaultApiDoc(serviceId)).willThrow(new RuntimeException("no instance"));
+
+                StepVerifier.create(underTest.getAPIServicesById(serviceId))
+                    .assertNext(response -> {
+                        assertEquals(HttpStatus.OK, response.getStatusCode());
+                        assertNotNull(response.getBody().getApiDocError());
+                    })
+                    .verifyComplete();
+            }
+
         }
     }
 
