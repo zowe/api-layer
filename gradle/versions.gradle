@@ -5,16 +5,16 @@ dependencyResolutionManagement {
             version('projectNode', '24.10.0')
             version('projectNpm', '10.9.0')
 
-            version('springBoot', '4.2.0')
+            version('springBoot', '4.2.1')
             // Jersey 3.1.x is Java 17-loadable (major 55). Only jersey-common:4.0.1 is Java 21 (major 65).
             // Pinned via resolutionStrategy.force in build.gradle -- see the comment there.
             version('jersey3', '3.1.12')
-            version('springCloudNetflix', '5.1.0')
-            version('springCloudCommons', '5.1.0')
+            version('springCloudNetflix', '5.1.1')
+            version('springCloudCommons', '5.1.1')
             version('springCloudCB', '5.1.0')
-            version('springCloudGateway', '5.1.0')
-            version('springCloud', '2025.1.5')
-            version('springFramework', '7.1.0')
+            version('springCloudGateway', '5.1.1')
+            version('springCloud', '2025.1.6')
+            version('springFramework', '7.1.1')
             version('springRetry', '2.0.13')
 
             version('modulith', '2.2.0')
@@ -85,12 +85,12 @@ dependencyResolutionManagement {
             version('mailapi', '1.6.8')
             version('netty', '4.2.22.Final')
             // netty reactor contains a bug: https://github.com/reactor/reactor-netty/issues/3559 > https://github.com/reactor/reactor-netty/pull/3581
-            version('nettyReactor', '1.4.0')
+            version('nettyReactor', '1.4.1')
             version('nimbusJoseJwt', '10.11.1')
             version('openApiDiff', '2.1.7')
             version('picocli', '4.7.7')
 
-            version('reactor', '3.9.0')
+            version('reactor', '3.9.1')
             // REST Assured 6.x is the Spring Framework 7 line (its spring-web-test-client declares
             // spring 7.0.1) and requires Groovy 5, which is what the SB 4.1 BOM already manages.
             // 5.5.7 is compiled against Spring 6 and Groovy 4 and fails on both.
@@ -328,7 +328,7 @@ dependencyResolutionManagement {
             plugin('micronaut_library', 'io.micronaut.library').versionRef('micronautPlugin')
 
             // Pure Java dependencies - do not use in Spring unless really necessary
-            version('logback', '1.6.8')
+            version('logback', '1.6.10')
             version('mockitoCore', '5.25.0')
             version('mockServer','5.15.0')
 
