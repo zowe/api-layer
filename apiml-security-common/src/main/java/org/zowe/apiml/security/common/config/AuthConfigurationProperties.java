@@ -41,25 +41,13 @@ public class AuthConfigurationProperties {
 
     private String gatewayOidcValidateEndpoint = "/gateway/api/v1/auth/oidc-token/validate";
 
-    private String zaasLoginEndpoint = "/zaas/api/v1/auth/login";
-    private String zaasLogoutEndpoint = "/zaas/api/v1/auth/logout";
-    private String zaasQueryEndpoint = "/zaas/api/v1/auth/query";
-    private String zaasTicketEndpoint = "/zaas/api/v1/auth/ticket";
-
     private String gatewayAccessTokenEndpoint = "/gateway/api/v1/auth/access-token/generate";
-    private String zaasAccessTokenEndpoint = "/zaas/api/v1/auth/access-token/generate";
 
     private String gatewayRevokeMultipleAccessTokens = "/gateway/auth/access-token/revoke/tokens";
-    private String zaasRevokeMultipleAccessTokens = "/zaas/api/v1/auth/access-token/revoke/tokens";
 
     private String gatewayEvictAccessTokensAndRules = "/gateway/auth/access-token/evict";
-    private String zaasEvictAccessTokensAndRules = "/zaas/api/v1/auth/access-token/evict";
 
     private String gatewayRefreshEndpoint = "/gateway/api/v1/auth/refresh";
-    private String zaasRefreshEndpoint = "/zaas/api/v1/auth/refresh";
-
-    private String serviceLoginEndpoint = "/auth/login";
-    private String serviceLogoutEndpoint = "/auth/logout";
 
     private AuthConfigurationProperties.TokenProperties tokenProperties;
     private AuthConfigurationProperties.CookieProperties cookieProperties;
