@@ -30,9 +30,10 @@ public class ZaasClientImpl implements ZaasClient, Closeable {
 
     private final TokenService tokens;
     private final PassTicketService passTickets;
-    private final CloseableHttpClient httpClientWithoutCert;
-    private final CloseableHttpClient httpClient;
     private final boolean ownsClients;
+
+    protected final CloseableHttpClient httpClientWithoutCert;
+    protected final CloseableHttpClient httpClient;
 
     public ZaasClientImpl(ConfigProperties configProperties) throws ZaasConfigurationException {
         if (!configProperties.isHttpOnly() && (configProperties.getKeyStorePath() == null)) {
@@ -210,4 +211,5 @@ public class ZaasClientImpl implements ZaasClient, Closeable {
         }
         return tokens.validateOidc(token);
     }
+
 }
