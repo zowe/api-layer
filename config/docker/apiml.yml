@@ -47,7 +47,7 @@ spring:
     profiles:
         include: diag
 
-eureka:
+apiml.registry:
     client:
         instanceInfoReplicationIntervalSeconds: 30
         registryFetchIntervalSeconds: 30

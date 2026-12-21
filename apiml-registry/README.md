@@ -40,8 +40,9 @@ This module owns the bytes on the wire, and they are frozen. See
 ## Configuration
 
 None. This module reads no properties; the service that embeds it configures it through `RegistrySettings`.
-`discovery-service` binds those from `eureka.server.*` and `eureka.instance.*`, keeping the original property
-names on purpose — see the ADR's policy section.
+`discovery-service` binds those from `apiml.registry.server.*` and `apiml.registry.instance.*`; the legacy
+`eureka.server.*` and `eureka.instance.*` property names remain accepted as deprecated aliases for at least one
+release — see the ADR's policy section.
 
 ## Tests
 

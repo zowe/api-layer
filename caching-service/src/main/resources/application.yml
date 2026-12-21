@@ -17,7 +17,7 @@ logging:
         com.netflix.discovery.DiscoveryClient: OFF
         com.netflix.discovery.shared.transport.decorator.RedirectingEurekaHttpClient: OFF
 
-eureka:
+apiml.registry:
     client:
         instanceInfoReplicationIntervalSeconds: 30
         registryFetchIntervalSeconds: 30
@@ -236,7 +236,7 @@ apiml:
     service:
         scheme: http
 
-eureka:
+apiml.registry:
     instance:
         nonSecurePortEnabled: true
         securePortEnabled: false

@@ -8,7 +8,7 @@ dependencies {
     implementation libs.slf4j.api
 
     // Optional: when actuator is present the instance status follows Spring Boot health, which is what
-    // eureka.client.healthcheck.enabled asked Eureka to do.
+    // apiml.registry.client.healthcheck.enabled asked Eureka to do.
     compileOnly libs.spring.boot.starter.actuator
     // Only for the reactive health contributors' Mono return type; the code never subscribes off the
     // registration thread. compileOnly because a servlet service must not gain a reactor dependency.

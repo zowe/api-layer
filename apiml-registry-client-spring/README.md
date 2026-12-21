@@ -14,8 +14,8 @@ The Discovery Service and the modulith do not: they *are* the registry, and use 
 | `RegistryClientAutoConfiguration` | The beans, and the conditions under which they exist |
 | `RegistryClientLifecycle` | The one thread: registers, renews, refreshes, unregisters on shutdown |
 | `RegistryDiscoveryClient`, `CachedRegistryReactiveDiscoveryClient` | Spring Cloud's blocking and reactive `DiscoveryClient` views |
-| `RegistryFetchProperties` | `eureka.client.*` |
-| `RegistryInstanceProperties`, `RegistryInstanceDefaults` | `eureka.instance.*`, and the defaults Netflix filled in invisibly |
+| `RegistryFetchProperties` | `apiml.registry.client.*` |
+| `RegistryInstanceProperties`, `RegistryInstanceDefaults` | `apiml.registry.instance.*`, and the defaults Netflix filled in invisibly |
 | `RegistryClientVersionEndpoint` | `/application/eurekaversion`, backed by this service's registry view |
 | `HealthStatusSource` | Maps the application's aggregate health onto the registered status |
 | `RegistryCacheRefreshedEvent` | This module's own "the view changed" event |
@@ -33,7 +33,7 @@ drift. What this module guarantees is the *behaviour* around it:
 
 - Registration is attempted at the end of startup (last phase) and withdrawn at the first phase of shutdown, so
   a service is only advertised once it can serve, and is withdrawn before its dependencies are torn down.
-- The lease is renewed at `eureka.instance.leaseRenewalIntervalInSeconds` — the interval the registry is told to
+- The lease is renewed at `apiml.registry.instance.leaseRenewalIntervalInSeconds` — the interval the registry is told to
   expect — **not** at `instanceInfoReplicationIntervalSeconds`, which is how often the client checks whether its
   own instance info changed. Using the latter leaves an instance registered, evicted, and unseen for a full
   replication cycle.
@@ -48,10 +48,11 @@ drift. What this module guarantees is the *behaviour* around it:
 
 ## Configuration
 
-The `eureka.*` prefixes are kept deliberately, so an existing `zowe.yaml` needs no edit. Renaming them is a
-separate, documented migration — see the ADR's policy section.
+The `apiml.registry.*` prefixes are the current configuration names. The legacy `eureka.*` prefixes are
+accepted as deprecated aliases for at least one release, so existing `zowe.yaml` files need no edit — see the
+ADR's policy section.
 
-`eureka.client.*` (`RegistryFetchProperties`), defaults in brackets:
+`apiml.registry.client.*` (`RegistryFetchProperties`), defaults in brackets:
 
 | Property | Meaning |
 |---|---|
@@ -66,14 +67,14 @@ separate, documented migration — see the ADR's policy section.
 | `serviceUrl.defaultZone` | **Required** when the client registers or fetches; the service fails to start without it, by design |
 | `healthcheck.enabled` | Feeds the application's aggregate health into the registered status |
 
-| `eureka.instance.*` (`RegistryInstanceProperties`) carries the registration itself: `appname` (defaulted from
+| `apiml.registry.instance.*` (`RegistryInstanceProperties`) carries the registration itself: `appname` (defaulted from
 `spring.application.name`), `hostname` and `ipAddress` (resolved from the network interfaces when unset),
 `virtualHostName`/`secureVirtualHostName`, `leaseRenewalIntervalInSeconds`, `leaseExpirationDurationInSeconds`,
 `securePortEnabled`, status/home/health URLs and `metadataMap`.
 
 Two properties are deliberately **not** read, because Spring Cloud never bound them either:
-`eureka.instance.port` (only `non-secure-port` exists — the API Catalog's `application.yml` sets the former to
-this day and it has always been ignored) and `eureka.instance.dataCenterInfo`.
+`apiml.registry.instance.port` (only `non-secure-port` exists — the API Catalog's `application.yml` sets the former to
+this day and it has always been ignored) and `apiml.registry.instance.dataCenterInfo`.
 
 ## Tests
 

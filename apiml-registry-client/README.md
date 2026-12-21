@@ -13,7 +13,7 @@ drives it in production is in `apiml-registry-client-spring`.
 | Type | Content |
 |---|---|
 | `RegistryTransport` | What the client needs from a registry: fetch applications, fetch delta, register, renew, cancel, update status |
-| `HttpRegistryTransport` | The HTTP implementation, against `eureka.client.serviceUrl` |
+| `HttpRegistryTransport` | The HTTP implementation, against `apiml.registry.client.serviceUrl` |
 | `LocalRegistryTransport` | The in-JVM implementation, for a process that *is* the registry (the modulith) |
 | `RegistryClient` | Register, renew, cancel, refresh, and the self-registration record |
 | `RegistryCache` | The last known view, and the failures since it was last refreshed |

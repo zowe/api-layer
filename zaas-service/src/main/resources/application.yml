@@ -16,7 +16,7 @@ apiml:
         hostname: localhost  # Hostname that is advertised in Eureka. Contains the actual hostname of the instance.
                              # Default is valid only for localhost
         port: 10023  # Default port name for ZAAS
-        # The apiml.service.ipAddress was replaced by eureka.instance.ipAddress. Because the value must remain unset (null) to allow eureka fallback
+        # The apiml.service.ipAddress was replaced by apiml.registry.instance.ipAddress. Because the value must remain unset (null) to allow the registry's fallback
         # its native ip address discovery the field cannot just reference a value from another due to spring limitation in processing properties from yml file.
         scheme: https  # "https" or "http"
         preferIpAddress: false
@@ -148,7 +148,7 @@ management:
     endpoint:
         health:
             showDetails: always
-eureka:
+apiml.registry:
     instance:
         instanceId: ${apiml.service.hostname}:${apiml.service.id}:${apiml.service.port}
         hostname: ${apiml.service.hostname}
@@ -296,7 +296,7 @@ apiml:
         scheme: http
         nonSecurePortEnabled: true
         securePortEnabled: false
-eureka:
+apiml.registry:
     instance:
         securePortEnabled: false
         metadata-map:
