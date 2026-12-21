@@ -65,7 +65,11 @@ dependencies {
     implementation libs.spring.retry
     implementation libs.spring.boot.starter.webmvc
     implementation libs.swagger2.parser
-    implementation libs.swagger3.parser
+    implementation(libs.swagger3.parser) {
+        // springdoc brings swagger-core-jakarta (same classes, built for jakarta.xml.bind). The legacy
+        // swagger-core would shadow it and fail on the missing javax.xml.bind when API docs are generated.
+        exclude group: "io.swagger.core.v3", module: "swagger-core"
+    }
     implementation libs.bundles.jaxb
     implementation libs.spring.cloud.starter.eureka.client
     implementation libs.spring.boot.jackson2
