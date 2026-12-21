@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`id-federation map command integration tests should print the successful creation message from team config profile and other sources 1`] = `
 "'idf_RACF_TST2.jcl' was created. Review and submit this JCL on the system TST2.
