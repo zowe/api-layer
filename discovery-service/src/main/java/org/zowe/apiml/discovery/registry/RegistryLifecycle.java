@@ -13,8 +13,11 @@ package org.zowe.apiml.discovery.registry;
 import jakarta.annotation.Nonnull;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.cloud.commons.util.InetUtils;
+import org.springframework.cloud.commons.util.InetUtilsProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -50,6 +53,7 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
     private final ServiceRegistry registry;
     private final StaticServicesRegistrationService staticServicesRegistrationService;
     private final ServiceStartupEventHandler startupEventHandler;
+    private final ObjectProvider<InetUtils> inetUtilsProvider;
 
     @Value("${apiml.service.id:discovery}")
     private String serviceId;
@@ -129,7 +133,7 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
             .instanceId(hostname + ":" + serviceId + ":" + port)
             .appName(serviceId.toUpperCase())
             .hostName(hostname)
-            .ipAddr(configuredIpAddress)
+            .ipAddr(resolveIpAddress())
             .port(new PortInfo(port, !sslEnabled))
             .securePort(new PortInfo(sslEnabled ? port : 0, sslEnabled))
             .vipAddress(serviceId)
@@ -145,6 +149,31 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
 
         registry.register(self, RegistrationKind.SELF);
         log.debug("Discovery Service registered itself as {}", self.instanceId());
+    }
+
+    /**
+     * Resolves the address the Discovery Service advertises in its own registration.
+     * <p>
+     * {@code eureka.instance.ipAddress} is deliberately left unset in the default configuration so Eureka could
+     * discover the address from the network interfaces; the replacement client does that through
+     * {@code RegistryInstanceDefaults}, but this path bypasses the client and builds its own instance. Falling
+     * back to the first non-loopback address (the same rule the client uses) keeps an explicit
+     * {@code eureka.instance.ipAddress} override authoritative while ensuring the registration is never
+     * rejected for a blank {@code ipAddr}.
+     */
+    String resolveIpAddress() {
+        if (configuredIpAddress != null && !configuredIpAddress.isBlank()) {
+            return configuredIpAddress;
+        }
+
+        InetUtils inetUtils = inetUtilsProvider.getIfAvailable(() -> new InetUtils(new InetUtilsProperties()));
+        String resolved = inetUtils.findFirstNonLoopbackHostInfo().getIpAddress();
+        if (resolved == null || resolved.isBlank()) {
+            // InetUtils already falls back to the loopback address, but the registry rejects a blank ipAddr,
+            // so never pass one through even if that ever changes.
+            return "127.0.0.1";
+        }
+        return resolved;
     }
 
     /**
