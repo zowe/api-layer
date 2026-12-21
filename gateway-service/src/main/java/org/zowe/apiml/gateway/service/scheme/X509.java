@@ -16,6 +16,7 @@ import org.springframework.cloud.gateway.route.RouteDefinition;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -34,6 +35,9 @@ public class X509 implements SchemeHandler {
         x509filter.setName("X509FilterFactory");
         Map<String,String> m = new HashMap<>();
         m.put("headers", auth.getHeaders());
+        if (McpServiceMetadata.isMcpEnabled(serviceInstance)) {
+            m.put("stripClientCredentials", "true");
+        }
         x509filter.setArgs(m);
         routeDefinition.getFilters().add(x509filter);
     }

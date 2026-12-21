@@ -24,11 +24,13 @@ import org.zowe.apiml.apicatalog.config.ApiLayerServices;
 import org.zowe.apiml.apicatalog.model.APIContainer;
 import org.zowe.apiml.apicatalog.model.APIService;
 import org.zowe.apiml.apicatalog.model.CustomStyleConfig;
+import org.zowe.apiml.apicatalog.model.McpInfo;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.config.ApiInfo;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.message.log.ApimlLogger;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 import org.zowe.apiml.product.routing.RoutedServices;
 import org.zowe.apiml.product.routing.ServiceType;
@@ -235,7 +237,14 @@ public class ContainerService {
             .sso(isSso(serviceInstance))
             .apis(apiInfoById)
             .instanceId(serviceInstance.getInstanceId())
+            .mcp(createMcpInfo(serviceInstance))
             .build();
+    }
+
+    private static McpInfo createMcpInfo(ServiceInstance serviceInstance) {
+        boolean enabled = McpServiceMetadata.isMcpEnabled(serviceInstance);
+        String path = enabled ? McpServiceMetadata.getMcpPath(serviceInstance) : null;
+        return new McpInfo(enabled, path);
     }
 
     /**

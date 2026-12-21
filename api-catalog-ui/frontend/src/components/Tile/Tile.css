@@ -69,6 +69,19 @@ h6.MuiTypography-root.MuiTypography-subtitle1 {
     font-weight: 700;
 }
 
+#grid-tile-mcp {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background-color: #e4002b;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 16px;
+    text-transform: uppercase;
+}
+
 .tile {
     text-align: left;
 }

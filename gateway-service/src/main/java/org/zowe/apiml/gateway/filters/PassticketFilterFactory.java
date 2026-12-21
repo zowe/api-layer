@@ -23,6 +23,8 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpRequestUserId;
 import org.zowe.apiml.gateway.service.InstanceInfoService;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
@@ -77,6 +79,9 @@ public class PassticketFilterFactory extends AbstractAuthSchemeFactory<Passticke
             Optional.ofNullable(response).map(TicketResponse::getUserId).ifPresent(otelContext::userId);
             Optional.ofNullable(response).map(TicketResponse::getDistributedIds).ifPresent(otelContext::distributedIds);
             Optional.ofNullable(response).map(TicketResponse::getAuthSourceType).ifPresent(otelContext::authSourceType);
+            String agentId = Optional.ofNullable(response).map(TicketResponse::getAgentId).orElse(null);
+            McpAgentIdentity.record(exchange, agentId);
+            McpRequestUserId.record(exchange, response.getUserId());
 
             request = cleanHeadersOnAuthSuccess(exchange);
 

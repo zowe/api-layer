@@ -170,6 +170,63 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.catalog.hide.serviceInfo false
 }
 
+mcp_discovery_settings() {
+    local prefix="$1"
+    MCP_DISCOVERY_SETTINGS=(
+        "${prefix}_mcp_discovery_certificate_keyAlias=mcpuser"
+        "${prefix}_mcp_discovery_certificate_keystore=/brand/mcp.keystore.p12"
+        "${prefix}_mcp_discovery_certificate_keystorePassword=mcpsecret"
+        "${prefix}_mcp_discovery_certificate_keystoreType=PKCS12"
+        "${prefix}_mcp_discovery_enabled=true"
+        "${prefix}_mcp_discovery_refreshInterval=5m"
+    )
+}
+
+assert_mcp_discovery_settings() {
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keyAlias mcpuser
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystore /brand/mcp.keystore.p12
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystorePassword mcpsecret
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystoreType PKCS12
+    assert_mapping_argument apiml.catalog.mcp.discovery.enabled true
+    assert_mapping_argument apiml.catalog.mcp.discovery.refreshInterval 5m
+}
+
+@test "apiml-start: Catalog MCP discovery mappings use the api-catalog component settings" {
+    mcp_discovery_settings ZWE_components_api_catalog_apiml_catalog
+    capture_mapping_arguments "${MCP_DISCOVERY_SETTINGS[@]}"
+    assert_mcp_discovery_settings
+}
+
+@test "apiml-start: Catalog MCP discovery mappings fall back to APIML settings" {
+    mcp_discovery_settings ZWE_configs_apiml_catalog
+    capture_mapping_arguments "${MCP_DISCOVERY_SETTINGS[@]}"
+    assert_mcp_discovery_settings
+}
+
+@test "apiml-start: Catalog MCP discovery component mappings override APIML settings" {
+    mcp_discovery_settings ZWE_components_api_catalog_apiml_catalog
+    capture_mapping_arguments "${MCP_DISCOVERY_SETTINGS[@]}" \
+        ZWE_configs_apiml_catalog_mcp_discovery_enabled=false \
+        ZWE_configs_apiml_catalog_mcp_discovery_refreshInterval=30m \
+        ZWE_configs_apiml_catalog_mcp_discovery_certificate_keyAlias=fallbackalias
+    assert_mapping_argument apiml.catalog.mcp.discovery.enabled true
+    assert_mapping_argument apiml.catalog.mcp.discovery.refreshInterval 5m
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keyAlias mcpuser
+}
+
+@test "apiml-start: Catalog MCP discovery mappings retain defaults when unset" {
+    capture_mapping_arguments \
+        ZWE_configs_certificate_keystore_file=/brand/catalog.p12 \
+        ZWE_configs_certificate_keystore_password=catalogsecret \
+        ZWE_configs_certificate_keystore_type=PKCS12
+    assert_mapping_argument apiml.catalog.mcp.discovery.enabled false
+    assert_mapping_argument apiml.catalog.mcp.discovery.refreshInterval 10m
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystore /brand/catalog.p12
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystorePassword catalogsecret
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keystoreType PKCS12
+    assert_mapping_argument apiml.catalog.mcp.discovery.certificate.keyAlias ''
+}
+
 @test "apiml-start: registry mappings use Gateway component settings" {
     capture_mapping_arguments \
         ZWE_components_gateway_apiml_gateway_registry_maxSimultaneousRequests=73 \
@@ -573,4 +630,70 @@ assert_catalog_settings() {
         ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds= \
         ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=1800
     assert_mapping_argument apiml.security.auth.tokenProperties.expirationInSeconds 1800
+}
+
+@test "apiml-start: MCP mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_allowedMethods=tools/list,tools/call \
+        ZWE_components_gateway_apiml_mcp_maxRequestBodySize=2048
+    assert_mapping_argument apiml.mcp.allowedMethods tools/list,tools/call
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 2048
+}
+
+@test "apiml-start: MCP mappings fall back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_allowedMethods=tools/list \
+        ZWE_configs_apiml_mcp_maxRequestBodySize=4096
+    assert_mapping_argument apiml.mcp.allowedMethods tools/list
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 4096
+}
+
+@test "apiml-start: Gateway MCP mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_allowedMethods=tools/list \
+        ZWE_components_gateway_apiml_mcp_maxRequestBodySize=2048 \
+        ZWE_configs_apiml_mcp_allowedMethods=tools/call \
+        ZWE_configs_apiml_mcp_maxRequestBodySize=4096
+    assert_mapping_argument apiml.mcp.allowedMethods tools/list
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 2048
+}
+
+@test "apiml-start: MCP mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.allowedMethods ''
+    assert_mapping_argument apiml.mcp.maxRequestBodySize 1048576
+}
+
+@test "apiml-start: MCP response size mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_maxResponseBodySize=65536
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 65536
+}
+
+@test "apiml-start: MCP response size mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_maxResponseBodySize=131072
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 131072
+}
+
+@test "apiml-start: MCP response size mapping retains the default when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.maxResponseBodySize 10485760
+}
+
+@test "apiml-start: MCP authorization mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_mcp_authorization_enabled=true
+    assert_mapping_argument apiml.mcp.authorization.enabled true
+}
+
+@test "apiml-start: MCP authorization mapping falls back to the APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_mcp_authorization_enabled=true
+    assert_mapping_argument apiml.mcp.authorization.enabled true
+}
+
+@test "apiml-start: MCP authorization mapping is disabled by default" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.mcp.authorization.enabled false
 }
