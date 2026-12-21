@@ -64,7 +64,6 @@ import org.springframework.security.web.server.util.matcher.PathPatternParserSer
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.gateway.config.oidc.ClientConfiguration;
 import org.zowe.apiml.gateway.service.BasicAuthProvider;
 import org.zowe.apiml.gateway.service.TokenProvider;
@@ -801,111 +800,55 @@ class WebSecurityTest {
         @Mock
         private StrictServerWebExchangeFirewall nonRoutingFirewall;
         private WebSecurity.ApimlStrictServerWebExchangeFirewall apimlStrictServerWebExchangeFirewall;
-        private final ApplicationInfo applicationInfo = ApplicationInfo.builder().build();
 
         @BeforeEach
         void setUp() {
             apimlStrictServerWebExchangeFirewall = new WebSecurity.ApimlStrictServerWebExchangeFirewall(nonRoutingFirewall);
             ReflectionTestUtils.setField(apimlStrictServerWebExchangeFirewall, "gatewayPort", GATEWAY_PORT);
-            ReflectionTestUtils.setField(apimlStrictServerWebExchangeFirewall, "applicationInfo", applicationInfo);
         }
 
-        @Nested
-        class Modulith {
+        @ParameterizedTest(name = "givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(port={0}, path={1})")
+        @CsvSource({
+            "10010,/",
+            "10010,/gateway",
+            "10010,/gateway/api/v1/anyUrl",
+            "10010,/images",
+            "10010,/images/homepage/picture.gif",
+            "10010,/application",
+            "10010,/application/health",
+            "10010,/v3/api-docs",
+            "10010,/v3/api-docs/apicatalog",
+            "10010,/apicatalog",
+            "10010,/apicatalog/index.html",
+            "10010,/cachingservice",
+            "10010,/cachingservice/map",
+            "10011,/",
+            "10011,/application",
+            "10011,/eureka"
+        })
+        void givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(int port, String path) {
+            var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
+            var exchange = MockServerWebExchange.from(request);
 
-            @BeforeEach
-            void setUp() {
-                applicationInfo.setModulith(true);
-            }
+            apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
 
-            @ParameterizedTest(name = "givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(port={0}, path={1})")
-            @CsvSource({
-                "10010,/",
-                "10010,/gateway",
-                "10010,/gateway/api/v1/anyUrl",
-                "10010,/images",
-                "10010,/images/homepage/picture.gif",
-                "10010,/application",
-                "10010,/application/health",
-                "10010,/v3/api-docs",
-                "10010,/v3/api-docs/apicatalog",
-                "10010,/apicatalog",
-                "10010,/apicatalog/index.html",
-                "10010,/cachingservice",
-                "10010,/cachingservice/map",
-                "10011,/",
-                "10011,/application",
-                "10011,/eureka"
-            })
-            void givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(int port, String path) {
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
-                var exchange = MockServerWebExchange.from(request);
-
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
-
-                verify(nonRoutingFirewall).getFirewalledExchange(any());
-            }
-
-            @ParameterizedTest(name = "givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(port={0}, path={1})")
-            @CsvSource({
-                "10010,/service/api/v1",
-                "10010,/v3/a/strange/service"
-            })
-            void givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(int port, String path) {
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
-                var exchange = MockServerWebExchange.from(request);
-
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
-
-                verify(nonRoutingFirewall, never()).getFirewalledExchange(any());
-            }
-
+            verify(nonRoutingFirewall).getFirewalledExchange(any());
         }
 
-        @Nested
-        class Microservices {
+        @ParameterizedTest(name = "givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(port={0}, path={1})")
+        @CsvSource({
+            "10010,/service/api/v1",
+            "10010,/v3/a/strange/service"
+        })
+        void givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(int port, String path) {
+            var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(port)).build();
+            var exchange = MockServerWebExchange.from(request);
 
-            @BeforeEach
-            void setUp() {
-                applicationInfo.setModulith(false);
-            }
+            apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
 
-            @ParameterizedTest(name = "givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne({0})")
-            @CsvSource({
-                "/",
-                "/gateway",
-                "/gateway/api/v1/anyUrl",
-                "/images",
-                "/images/homepage/picture.gif",
-                "/application",
-                "/application/health",
-                "/v3/api-docs"
-            })
-            void givenLocalEndpointPath_whenFirewallCheck_thenDecideToUseStrictOne(String path) {
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(12345)).build();
-                var exchange = MockServerWebExchange.from(request);
-
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
-
-                verify(nonRoutingFirewall).getFirewalledExchange(any());
-            }
-
-            @ParameterizedTest(name = "givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne({0})")
-            @CsvSource({
-                "10010,/service/api/v1",
-                "10010,/v3/a/strange/service"
-            })
-            void givenSouthBoundServicePath_whenFirewallCheck_thenDecideToUseCustomizedOne(String path) {
-                var request = MockServerHttpRequest.get(path).localAddress(new InetSocketAddress(54321)).build();
-                var exchange = MockServerWebExchange.from(request);
-
-                apimlStrictServerWebExchangeFirewall.getFirewalledExchange(exchange);
-
-                verify(nonRoutingFirewall, never()).getFirewalledExchange(any());
-            }
-
+            verify(nonRoutingFirewall, never()).getFirewalledExchange(any());
         }
 
-    }
+}
 
 }

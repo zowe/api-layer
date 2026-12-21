@@ -58,7 +58,6 @@ import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestTemplate;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.product.constants.CoreService;
-import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.security.SecurityUtils;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.security.common.error.ServiceNotAccessibleException;
@@ -70,7 +69,10 @@ import org.zowe.apiml.security.common.util.JWTTestUtils;
 import org.zowe.apiml.security.common.util.JwtUtils;
 import org.zowe.apiml.registry.SelfRegistration;
 import org.zowe.apiml.util.CacheUtils;
-import org.zowe.apiml.zaas.config.CacheConfig;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 
@@ -157,7 +159,6 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             applicationContext, authConfigurationProperties, jwtSecurityInitializer,
             zosmfService, discoveryClient, selfRegistration, restTemplate, cacheManager, cacheUtils
         );
-        authService.afterPropertiesSet();
 
         scopes = new HashSet<>();
         scopes.add("Service1");
@@ -563,7 +564,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
     }
 
     private ServiceInstance createInstanceInfo(String instanceId, String hostName, int port, boolean isSecureEnabled) {
-        return new DefaultServiceInstance(instanceId, CoreService.ZAAS.getServiceId(), hostName, port, isSecureEnabled);
+        return new DefaultServiceInstance(instanceId, CoreService.GATEWAY.getServiceId(), hostName, port, isSecureEnabled);
     }
 
     @Nested
@@ -574,7 +575,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void givenNoInstancesAvailable_thenReturnFalse() {
-            when(discoveryClient.getInstances(CoreService.ZAAS.getServiceId())).thenReturn(List.of());
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId())).thenReturn(List.of());
             assertFalse(authService.invalidateJwtToken(JWT_TOKEN, true));
         }
 
@@ -599,7 +600,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         @Test
         void givenTokenWasAlreadyInvalidateOnAnotherInstance_thenReturnInvalidatedTrue() {
             var peer = createInstanceInfo("insncId2", "localhost", 10023, false);
-            when(discoveryClient.getInstances(CoreService.ZAAS.getServiceId())).thenReturn(List.of(peer));
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId())).thenReturn(List.of(peer));
             when(selfRegistration.instanceId()).thenReturn("instanceId");
 
             stubJWTSecurityForSign();
@@ -609,7 +610,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             headers.set(AUTHORIZATION, "Bearer " + token);
             HttpEntity<Void> requestEntity = new HttpEntity<>(headers);
             ResponseEntity<Void> responseEntity = ResponseEntity.ok().build();
-            when(restTemplate.exchange("http://localhost:10023/zaas/api/v1/auth/invalidate",
+            when(restTemplate.exchange("http://localhost:10023/gateway/api/v1/auth/invalidate",
                 DELETE,
                 requestEntity,
                 Void.class)).thenReturn(responseEntity);
@@ -746,8 +747,24 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
     @Nested
     @ExtendWith(SpringExtension.class)
-    @ContextConfiguration(classes = { CacheConfig.class, AuthenticationService.class, AuthConfigurationProperties.class })
+    @ContextConfiguration(classes = { GivenCacheJWTTest.TestCacheConfig.class, AuthenticationService.class, AuthConfigurationProperties.class })
     class GivenCacheJWTTest {
+
+        @Configuration
+        @EnableCaching
+        static class TestCacheConfig {
+
+            @Bean
+            CacheManager cacheManager() {
+                return new ConcurrentMapCacheManager();
+            }
+
+            @Bean
+            CacheUtils cacheUtils() {
+                return new CacheUtils();
+            }
+
+        }
 
         @MockitoBean
         private JwtSecurity jwtSecurity;
@@ -760,9 +777,6 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @MockitoBean
         private SelfRegistration selfRegistration;
-
-        @MockitoBean
-        private GatewayClient gatewayClient;
 
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;
@@ -829,13 +843,13 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void whenNoServiceAvailable_thenReturnFailure() {
-            when(discoveryClient.getInstances("zaas")).thenReturn(List.of());
+            when(discoveryClient.getInstances("gateway")).thenReturn(List.of());
             assertFalse(authService.distributeInvalidate("instanceId"));
         }
 
         @Test
         void whenNoInstanceAvailable_thenReturnFailure() {
-            when(discoveryClient.getInstances("zaas"))
+            when(discoveryClient.getInstances("gateway"))
                 .thenReturn(List.of(createInstanceInfo("anotherInstance", "host", 1433, true)));
 
             assertFalse(authService.distributeInvalidate("instanceId"));
@@ -846,7 +860,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
             ServiceInstance instanceInfo = createInstanceInfo("instanceId", "host", 1433, true);
 
-            when(discoveryClient.getInstances("zaas")).thenReturn(List.of(instanceInfo));
+            when(discoveryClient.getInstances("gateway")).thenReturn(List.of(instanceInfo));
 
             List<Object> elementsInCache = new ArrayList<>();
             elementsInCache.add("a");
@@ -856,12 +870,12 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             authService.distributeInvalidate(instanceInfo.getInstanceId());
 
             verify(restTemplate, times(1))
-                .exchange(instanceInfo.getUri() + "/zaas/api/v1/auth/invalidate",
+                .exchange(instanceInfo.getUri() + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("a"),
                     Void.class);
             verify(restTemplate, times(1))
-                .exchange(instanceInfo.getUri() + "/zaas/api/v1/auth/invalidate",
+                .exchange(instanceInfo.getUri() + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("b"),
                     Void.class);
@@ -874,7 +888,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             var myInstance = createInstanceInfo("myInstance", "localhost", 1433, true);
             var otherInstance = createInstanceInfo("otherInstance", "localhost", 1434, true);
 
-            when(discoveryClient.getInstances(CoreService.ZAAS.getServiceId()))
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(List.of(myInstance, otherInstance));
 
             when(selfRegistration.instanceId())
@@ -895,7 +909,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             var myInstance = createInstanceInfo("myInstance", "localhost", 1433, true);
             var otherInstance = createInstanceInfo("otherInstance", "localhost", 1434, true);
 
-            when(discoveryClient.getInstances(CoreService.ZAAS.getServiceId()))
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(List.of(myInstance, otherInstance));
 
             when(selfRegistration.instanceId())

@@ -15,7 +15,6 @@ import jakarta.servlet.ServletException;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
@@ -25,7 +24,6 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.reactive.resource.NoResourceFoundException;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.MessageService;
@@ -42,15 +40,10 @@ import java.util.function.BiConsumer;
 @Component
 public class AuthExceptionHandler extends AbstractExceptionHandler {
 
-    private ApplicationInfo applicationInfo;
-
-    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     public AuthExceptionHandler(
         MessageService messageService,
-        ObjectMapper objectMapper,
-        @Autowired(required = false) ApplicationInfo applicationInfo) {
+        ObjectMapper objectMapper) {
             super(messageService, objectMapper);
-            this.applicationInfo = applicationInfo == null ? ApplicationInfo.builder().isModulith(false).build() : applicationInfo;
     }
 
     @AllArgsConstructor
@@ -121,10 +114,6 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
     private <E extends Exception> ExceptionHandler<E> resolveHandler(E ex) {
         Class<?> exClass = ex.getClass();
         while (exClass != null) {
-            if (!applicationInfo.isModulith() && exClass == RuntimeException.class) {
-                return null;
-            }
-
             ExceptionHandler<E> handler = (ExceptionHandler<E>) exceptionHandlers.get(exClass);
             if (handler != null) {
                 return handler;
@@ -157,10 +146,6 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
         if (handler != null) {
             handler.handle(ex, ctx);
             return;
-        }
-
-        if (!applicationInfo.isModulith()) {
-            throw new ServletException(ex);
         }
 
         handleUnknownHandler(requestUri, function, ex);

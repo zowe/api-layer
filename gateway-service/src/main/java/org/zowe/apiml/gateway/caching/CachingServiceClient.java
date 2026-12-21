@@ -41,7 +41,7 @@ public interface CachingServiceClient {
 
         /**
          * Binds a caching service response. The creator has to be explicit because Jackson 3 no longer
-         * populates final fields by default; see {@code CachingServiceClient.KeyValue} in the zaas
+         * populates final fields by default; see {@code CachingClient.KeyValue} in the zaas
          * service for the failure that a no-argument-only constructor causes.
          *
          * @param key   the cache key

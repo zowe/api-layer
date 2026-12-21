@@ -133,7 +133,6 @@ logging:
         org.apache: WARN #org.apache.catalina, org.apache.coyote, org.apache.tomcat
         org.apache.http.conn.ssl.DefaultHostnameVerifier: DEBUG #logs only SSLException
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
-        org.ehcache: WARN
         org.springframework: WARN
         org.springframework.boot.web.embedded.tomcat.TomcatWebServer: INFO
         org.springframework.context.support.[PostProcessorRegistrationDelegate$BeanPostProcessorChecker]: ERROR
@@ -170,7 +169,6 @@ logging:
         org.apache.http: DEBUG
         org.apache.tomcat.util.net.jsse.JSSESupport: INFO
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
-        org.ehcache: INFO
         org.springframework: INFO
         org.springframework.context.support.[PostProcessorRegistrationDelegate$BeanPostProcessorChecker]: DEBUG
         org.springframework.security.config.annotation.web.builders.WebSecurity: ERROR

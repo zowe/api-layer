@@ -12,13 +12,13 @@ package org.zowe.apiml.util.requests;
 
 import com.jayway.jsonpath.ReadContext;
 import io.restassured.RestAssured;
-import io.restassured.config.RestAssuredConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.client.utils.URIBuilder;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.util.config.ConfigReader;
 import org.zowe.apiml.util.config.Credentials;
 import org.zowe.apiml.util.config.GatewayServiceConfiguration;
+import org.zowe.apiml.util.config.ItSslConfigFactory;
 import org.zowe.apiml.util.config.SslContext;
 
 import java.net.URI;
@@ -26,8 +26,10 @@ import java.net.URISyntaxException;
 
 import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.apache.http.HttpStatus.SC_NO_CONTENT;
 import static org.apache.http.HttpStatus.SC_OK;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsNot.not;
@@ -35,6 +37,7 @@ import static org.zowe.apiml.util.SecurityUtils.*;
 
 @Slf4j
 public class GatewayRequests {
+    private static final int SHUTDOWN_TIMEOUT_SECONDS = 60;
     private static final GatewayServiceConfiguration gatewayServiceConfiguration = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration();
     private static final Credentials credentials = ConfigReader.environmentConfiguration().getCredentials();
     private static final AuthConfigurationProperties authConfigurationProperties = new AuthConfigurationProperties();
@@ -64,17 +67,24 @@ public class GatewayRequests {
         log.info("GatewayRequests#shutdown Instance: {}", instance);
 
         try {
+            if (SslContext.tlsWithoutCert == null) {
+                // Not every caller (e.g. GatewayChaoticTest) initializes the SSL contexts itself
+                SslContext.prepareSslAuthentication(ItSslConfigFactory.integrationTests());
+            }
+
             given()
-                .config(RestAssuredConfig.newConfig())
+                .config(SslContext.tlsWithoutCert)
                 .contentType(JSON)
                 .auth().basic(credentials.getUser(), credentials.getPassword())
             .when()
                 .post(getGatewayUriWithPath(Endpoints.SHUTDOWN))
             .then()
-                .statusCode(is(SC_OK));
+                .statusCode(SC_OK);
         } catch (Exception e) {
-            log.info("GatewayRequests#shutdown", e);
+            throw new IllegalStateException("Failed to shut down gateway " + instance, e);
         }
+
+        await().atMost(SHUTDOWN_TIMEOUT_SECONDS, SECONDS).until(() -> !isUp());
     }
 
     public boolean isUp() {

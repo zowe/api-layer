@@ -15,13 +15,12 @@ import org.springframework.cache.CacheManager;
 import org.springframework.cache.support.NoOpCache;
 import org.zowe.apiml.cache.CompositeKey;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Set;
-import java.util.Spliterator;
+import java.util.Map;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
-import java.util.stream.StreamSupport;
 
 /**
  * This utils offer base operation with cache, which can be shared to multiple codes.
@@ -32,9 +31,9 @@ public class CacheUtils {
      * This method evict a part of cache by condition on key if method use composite keys. It cannot be used on cache
      * with just one parameter.
      *
-     * Method iterate over all keys in cache and evict just a part (if keyPredicate return true). It requires to use
-     * ehCache and {@link CompositeKey}. If there is no way how to filter the entries in the cache, it will remove all
-     * of them (different provider than EhCache, different type of keys).
+     * Method iterate over all keys in cache and evict just a part (if keyPredicate return true). It requires a cache
+     * provider whose native cache is a {@link Map} (e.g. Infinispan) and {@link CompositeKey}. If there is no way how
+     * to filter the entries in the cache, it will remove all of them (other provider, different type of keys).
      *
      * If entry is not stored as CompositeKey (ie. just one argumentm different keyGenerator) it will be removed allways,
      * without any test. If cache contains other entries witch CompositeKey, they will be checked and removed only in
@@ -65,15 +64,10 @@ public class CacheUtils {
         final Cache cache = cacheManager.getCache(cacheName);
         if (cache == null) throw new IllegalArgumentException("Unknown cache " + cacheName);
         final Object nativeCache = cache.getNativeCache();
-        if (nativeCache instanceof javax.cache.Cache) {
-            Spliterator<javax.cache.Cache.Entry<Object, Object>> spliterator = ((javax.cache.Cache<Object, Object>) nativeCache).spliterator();
-            Set<Object> keysToRemove = StreamSupport.stream(spliterator, true)
-                    // if the key matches the predicate then evict the record or
-                    // if the key is not compositeKey (unknown for evict) evict record (as failover)
-                .filter(e -> !(e.getKey() instanceof CompositeKey key) || keyPredicate.test(key))
-                    .map(javax.cache.Cache.Entry::getKey)
-                    .collect(Collectors.toSet());
-            ((javax.cache.Cache<Object, Object>) nativeCache).removeAll(keysToRemove);
+        if (nativeCache instanceof Map<?, ?> map) {
+            // if the key matches the predicate then evict the record or
+            // if the key is not compositeKey (unknown for evict) evict record (as failover)
+            map.keySet().removeIf(key -> !(key instanceof CompositeKey compositeKey) || keyPredicate.test(compositeKey));
         } else {
             // in case of using different cache manager, evict all records for sure
             cache.clear();
@@ -81,22 +75,22 @@ public class CacheUtils {
     }
 
     /**
-     * This method read all stored records in the cache. It supports only EhCache, for other cache managers it throws
-     * an exception.
+     * This method read all stored records in the cache. It supports caches whose native cache is a {@link Map}
+     * (e.g. Infinispan) and {@link NoOpCache}, for other cache managers it throws an exception.
      *
      * @param cacheManager manager collecting the cache
      * @param cacheName name of cache
      * @param <T> type of stored elements
      * @return collection with all stored records
      */
+    @SuppressWarnings("unchecked")
     public <T> List<T> getAllRecords(CacheManager cacheManager, String cacheName) {
         final Cache cache = cacheManager.getCache(cacheName);
         if (cache == null) throw new IllegalArgumentException("Unknown cache " + cacheName);
 
         final Object nativeCache = cache.getNativeCache();
-        if (nativeCache instanceof javax.cache.Cache) {
-            Spliterator<javax.cache.Cache.Entry<Object, T>> spliterator = ((javax.cache.Cache<Object, T>) nativeCache).spliterator();
-            return StreamSupport.stream(spliterator, true).map(javax.cache.Cache.Entry::getValue).toList();
+        if (nativeCache instanceof Map<?, ?> map) {
+            return new ArrayList<>((Collection<T>) map.values());
         } else if (nativeCache instanceof NoOpCache) {
             return Collections.emptyList();
         } else {

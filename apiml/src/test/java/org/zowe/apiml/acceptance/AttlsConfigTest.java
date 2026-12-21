@@ -171,7 +171,7 @@ class AttlsConfigTest {
             "server.ssl.keyStore="
         }
     )
-    @ActiveProfiles({"test", "attlsServer", "attlsClient", "ApimlModulithAcceptanceTest"})
+    @ActiveProfiles({"test", "attlsServer", "attlsClient", "ApimlAcceptanceTest"})
     @DirtiesContext
     @SpringBootTest(
         classes = {

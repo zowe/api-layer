@@ -4,9 +4,9 @@ The API Mediation Layer can run on a z/OS system or on your local machine (Mac/L
 
 The default settings for running on local machine are stored in the [/config/local/](../config/local) directory.
 
-`npm` is used to launch services. For Java command line, check `package.json` in root folder.
+`npm` is used to launch API ML. For Java command line, check `package.json` in root folder.
 
-To start each server individually with default settings for running on your local machine, run the following statements.
+To start API ML with default settings for running on your local machine, run the following statement.
 
 ### Build first!
 
@@ -14,15 +14,15 @@ To start each server individually with default settings for running on your loca
 ./gradlew build
 ```
 
-### Gateway Service
+### API ML
 
 ```shell
-npm run gateway-service-thin
+npm run apiml-service
 ```
 
 #### HTTPS
 
-By default, the Gateway runs in encrypted mode (HTTPS) for northbound traffic using signed certificates in Java keystore.
+By default, API ML runs in encrypted mode (HTTPS) for northbound traffic using signed certificates in Java keystore.
 
 To override this and run the Gateway without TLS encryption, add the following two arguments to java command:
     
@@ -33,7 +33,7 @@ Do not use these certificates in other environments. More details can be found a
 
 #### Redirecting HTTP sent to the HTTPS port
 
-For the Gateway or API ML modulith, `apiml.security.httpRedirect.enabled` is `true` by default.
+For API ML, `apiml.security.httpRedirect.enabled` is `true` by default.
 It replaces Tomcat's plaintext-on-TLS error response with a `308 Permanent Redirect`.
 Set `apiml.service.externalUrl` to an absolute HTTPS URL with a hostname, for example
 `https://gateway.example:7554/landing?source=http`. The redirect uses that configured
@@ -44,7 +44,7 @@ Set the property to `false` to turn the redirect off. It applies only when nativ
 It does not enable TLS on a plain HTTP connector or change AT-TLS processing.
 Tomcat still rejects plaintext before application authentication or routing.
 All TLS connectors sharing Tomcat's class loader use the same redirect destination,
-including the modulith's Discovery connector. Configure one canonical destination
+including the Discovery connector. Configure one canonical destination
 for the process; this setting is not a redirect destination per connector.
 
 This uses Tomcat's existing HTTP detection and error-response delivery. It does not
@@ -70,31 +70,11 @@ first on a request owns it. The request's local address - the port the gateway
 received the request on, which the firewall selection and instance detection
 rely on - is never replaced by a forwarded `by` parameter.
 
-### Discovery Service
-
-**Note:** If you want to run the Discovery Service using IntelliJ Run Dashboard, you need to add `https` in the `Active profiles` field in `Edit Configuration`. 
-
-```shell
-npm run discovery-service-thin
-```
-
-### API Catalog
-
-```shell
-npm run api-catalog-service-thin
-```
-
-### Caching API
-
-```shell
-npm run caching-service
-```
-
 #### Standalone Infinispan
 
 For a fresh single-instance API ML installation, Infinispan can retain persistent
 caches without starting JGroups discovery, cluster listeners, or replication. In `config/local/apiml-service.yml`
-(or `config/local/caching-service.yml` for the separate caching service), set:
+set:
 
 ```yaml
 caching:
@@ -105,7 +85,7 @@ caching:
 ```
 
 The equivalent JVM option is `-Dcaching.storage.infinispan.standalone=true`.
-For a packaged modulith deployment, configure:
+For a packaged API ML deployment, configure:
 
 ```yaml
 components:
@@ -116,11 +96,6 @@ components:
                 standalone: true
 ```
 
-The separate caching service exposes the same setting under
-`components.caching-service.storage.infinispan.standalone`. As with other caching
-settings, an explicit `components.caching-service` setting takes precedence over
-the modulith's `components.apiml` setting.
-
 `standalone` defaults to `false`, preserving clustered operation. When enabled,
 `initialHosts` and JGroups settings are ignored. Cache persistence, eviction,
 expiration, and personal access token revocation storage remain enabled. The
@@ -130,7 +105,7 @@ check. If the cache manager exists but is not initialized, health reports
 in the existing per-instance workspace directory and survive normal standalone restarts.
 
 Startup rejects `standalone: true` when the exported Zowe configuration identifies
-multiple enabled instances of the running component (`apiml` or `caching-service`).
+multiple enabled instances of the running component (`apiml`).
 The check counts instance IDs, including instances on the same host, and respects
 per-instance `enabled: false` overrides. If several instances are declared but their
 enabled flags cannot be resolved from the exported configuration, startup logs a
@@ -236,98 +211,6 @@ To turn on SSL/TLS protocol debugging:
 
 If your editor of choice happens to be Idea and you want to use its 'Run Dashboard' refer to [Intellij Idea Setup](ide-setup.md#intellij-idea-setup).
 
-### Running multiple instances of Eureka locally
+### Running multiple instances of API ML locally
 
- To run multiple instances of Eureka from your local environment follow these steps:
-
- 1.  Open the _hosts_ file located inside `C:\Windows\System32\drivers\etc` directory as Administrator and add one or more virtual ip – hostname entries to allow discovery peers on your laptop.
-
-     *Example:*
-         ```
-         127.0.0.2       localhost1
-         127.0.0.3       localhost2
-         ```
-
-     * On Mac, this can be done by editing `/etc/hosts` file as the root:
-
-             `sudo nano /etc/hosts`
-
-         Add:
-            ```
-             127.0.0.2 localhost2
-             127.0.0.3 localhost3
-            ```
-       
-         Activate:
-         
-             `dscacheutil -flushcache; sudo killall -HUP mDNSResponder`
-
-         Add virtual local network adapter on Mac:
-
-             ```
-             sudo ifconfig lo0 alias 127.0.0.2
-             sudo ifconfig lo0 alias 127.0.0.3
-             ```
-         
-         It can be removed issuing: `ifconfig lo0 -alias 127.0.0.2`
-
- 2.  Modify the [discovery-service.yml](../config/local/discovery-service.yml) and change the values of _discoveryLocations_, _hostname_, _ipAddress_ and _port_ as in the example below:
-
-     *Example:*
-
-     ```yaml
-     environment:
-         cacheRefreshDelayInMillis: 10000
-         discoveryLocations: http://eureka:password@discoveryInstance1:10022/eureka,http://eureka:password@discoveryInstance2:10033/eureka
-         dsIpAddress: 0.0.0.0
-         eurekaPassword: password
-         eurekaUserName: eureka
-         hostname: discoveryInstance1
-         initialCacheRefreshDelayInMillis: 10000
-         ipAddress: 127.0.0.2
-         port: 10022
-         preferIpAddress: false
-         registryServiceInitialDelayInSeconds: 10
-         registryServiceRetryDelayInSeconds: 5
-         truststore: keystore/local/localhost_truststore.jks
-         truststorePassword: trustword
-         truststoreType: JKS
-         updateThresholdInMillis: 10000
-
-     spring:
-         output:
-             ansi:
-                 enabled: always
-     ``` 
-
- 3.  Run the _DiscoveryServiceApplication_ and once it's up, modify the *.yml* file again changing _hostname_, _ipAddress_ and _port_ with the values chosen for the other peer.
-
-     * Without IntelliJ IDEA, you can run `npm run api-layer-multi` to run all the services from JARs. This task starts two Discovery Services with other API Mediation Layer services using configuration file in [config/local-multi](/config/local-multi/).
-
- 4. Run _DiscoveryServiceApplication_ again.
-
- 5.  Go to 127.0.0.**x**:**yyyyy** check the multiple instances registered with each other. If this was successful, the **registered-replicas** and **available-replicas** fields will contain the URL(s) of the other instance(s) of Eureka that you've created in the previous steps.
-
- **Note:** This configuration will work when the _preferIpAddress_ parameter is set to _false_. If you set it to _true_, you need to modify the value of _discoveryLocations:_ to use IP address instead of hostname, otherwise Eureka won't be able to find the services registered and as consequence the **available-replicas** will be empty.
-  
-   *Example:*
-        ```
-        discoveryLocations: http://eureka:password@127.0.0.2:10022/eureka,http://eureka:password@127.0.0.3:10033/eureka
-        ```
-   instead of 
-       ```
-       discoveryLocations: http://eureka:password@discoveryInstance1:10022/eureka,http://eureka:password@discoveryInstance2:10033/eureka
-       ```
-
-### Ports Used
-
-   This is a list of default ports used by the project for development:
-
-|        SERVICE         |  PORT |
-|:----------------------:|:-----:|
-|  Gateway               | 10010 |
-|  Discovery Service     | 10011 |
-|  Discoverable client   | 10012 |
-|  Mock Services         | 10013 |
-|  API Catalog           | 10014 |
-|  EnablerJavaSampleApp  | 10016 |
+Multiple API ML instances can run locally by reusing the `config/local/` configuration, for example `config/local/apiml-service.yml` and `config/local/apiml-service-2.yml`. Each instance needs its own hostname, ports and workspace directory, and all instances must share the same discovery peer list (`apiml.discovery.allPeersUrls`) and Infinispan cluster settings (`caching.storage.infinispan.initialHosts`).

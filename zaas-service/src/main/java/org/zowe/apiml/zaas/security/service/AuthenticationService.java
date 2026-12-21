@@ -15,7 +15,6 @@ import com.nimbusds.jose.JWSVerifier;
 import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.proc.BadJWTException;
 import com.nimbusds.jwt.proc.ExpiredJWTException;
-import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.NonNull;
@@ -28,7 +27,6 @@ import org.jose4j.jwt.JwtClaims;
 import org.jose4j.jwt.NumericDate;
 import org.jose4j.lang.JoseException;
 import org.jose4j.lang.UncheckedJoseException;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cloud.client.ServiceInstance;
@@ -50,7 +48,6 @@ import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 import org.zowe.apiml.security.common.token.*;
 import org.zowe.apiml.registry.SelfRegistration;
 import org.zowe.apiml.util.CacheUtils;
-import org.zowe.apiml.zaas.controllers.AuthController;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 
@@ -70,7 +67,6 @@ import static org.zowe.apiml.zaas.security.service.zosmf.ZosmfService.TokenType.
 @Service
 @RequiredArgsConstructor
 @Scope(proxyMode = ScopedProxyMode.TARGET_CLASS)
-@ConditionalOnMissingBean(name = "modulithConfig")
 public class AuthenticationService {
 
     public static final String LTPA_CLAIM_NAME = "ltpa";
@@ -89,14 +85,8 @@ public class AuthenticationService {
     private final RestTemplate restTemplate;
     private final CacheManager cacheManager;
     private final CacheUtils cacheUtils;
-    private boolean isModulithMode;
     private final AtomicReference<Cache> validatedJwtTokensCache = new AtomicReference<>();
     private final AtomicReference<Cache> invalidatedJwtTokensCache = new AtomicReference<>();
-
-    @PostConstruct
-    public void afterPropertiesSet() {
-        isModulithMode = applicationContext.containsBean("modulithConfig");
-    }
 
     private Cache getCacheLazy(AtomicReference<Cache> holder, String cacheName) {
         return holder.updateAndGet(prev ->
@@ -196,11 +186,7 @@ public class AuthenticationService {
             return Boolean.TRUE;
         }
 
-        // In the modulith one process is the Gateway and ZAAS both, so the authentication services to notify
-        // are the Gateway's instances.
-        var peers = discoveryClient.getInstances(isModulithMode
-            ? CoreService.GATEWAY.getServiceId()
-            : CoreService.ZAAS.getServiceId());
+        var peers = discoveryClient.getInstances(CoreService.GATEWAY.getServiceId());
 
         return doInvalidateAndUpdateCaches(jwtToken, distribute, peers);
     }
@@ -285,7 +271,7 @@ public class AuthenticationService {
      * @return the URL
      */
     protected String getInvalidateUrl(ServiceInstance instance) {
-        return instance.getUri() + AuthController.CONTROLLER_PATH + "/invalidate";
+        return instance.getUri() + "/gateway/api/v1/auth/invalidate";
     }
 
     private boolean invalidateTokenOnAnotherInstance(String jwtToken, List<ServiceInstance> peers) {
@@ -461,17 +447,16 @@ public class AuthenticationService {
     }
 
     /**
-     * This method get all invalidated JWT token in the cache and distributes them to instance of ZAAS with name
-     * in argument toInstanceId. If instance cannot be find it return false. A notification can throw an runtime
-     * exception. In all other cases all invalidated token are distributed and method returns true.
-     * <p>
-     * Node: This method should not be used in modulith-mode
+     * This method get all invalidated JWT token in the cache and distributes them to the instance (of the gateway,
+     * which serves the ZAAS endpoints in API ML) with the name in argument toInstanceId. If the instance
+     * cannot be found it returns false. A notification can throw a runtime exception. In all other cases all
+     * invalidated tokens are distributed and the method returns true.
      *
-     * @param toInstanceId instanceId of ZAAS where invalidated JWT token should be sent
+     * @param toInstanceId instanceId of the instance where invalidated JWT token should be sent
      * @return true if all token were sent, otherwise false
      */
     public boolean distributeInvalidate(String toInstanceId) {
-        var target = discoveryClient.getInstances(CoreService.ZAAS.getServiceId()).stream()
+        var target = discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()).stream()
             .filter(instance -> StringUtils.equals(toInstanceId, instance.getInstanceId()))
             .findFirst();
 

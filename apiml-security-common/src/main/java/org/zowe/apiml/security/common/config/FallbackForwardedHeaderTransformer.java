@@ -46,7 +46,7 @@ import java.util.List;
  * headers.
  *
  * <p>The request's local address is left untouched on the fallback path: apiml
- * reads the port of the local address to tell listeners apart (modulith firewall
+ * reads the port of the local address to tell listeners apart (API ML firewall
  * selection, OTel instance detection), and that port must remain the one the
  * gateway actually received the request on - a forwarded {@code by} value never
  * overrides it. The naming is taken from the same {@code ServerProperties} Boot

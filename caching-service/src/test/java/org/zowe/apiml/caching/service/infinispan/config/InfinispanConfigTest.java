@@ -318,7 +318,7 @@ class InfinispanConfigTest {
                 var resourceLoader = mock(ResourceLoader.class);
 
                 assertThrows(InfinispanConfigException.class,
-                    () -> config.cacheManager(resourceLoader, ApplicationInfo.builder().isModulith(true).build()));
+                    () -> config.cacheManager(resourceLoader, ApplicationInfo.builder().build()));
                 verifyNoInteractions(resourceLoader);
             } finally {
                 previous.forEach((key, value) -> {

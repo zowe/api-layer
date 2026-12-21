@@ -75,7 +75,7 @@ public class GatewayHealthIndicator extends AbstractHealthIndicator {
 
         catalogAvailable.set(anyCatalogIsAvailable && !discoveryClient.getInstances(apiCatalogServiceId).isEmpty());
 
-        // Keeping for backwards compatibility, in modulith the amount of gateways is the amount of authentication services available
+        // For backward compatibility, report the gateway count as the number of authentication services.
         var gatewayCount = discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()).size();
         var zaasCount = gatewayCount;
 

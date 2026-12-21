@@ -86,11 +86,6 @@ jobs:
                     name: ReleaseAutomated-${{ github.run_number }}
                     path: |
                         results/**
-                        gateway-service/build/**
-                        discovery-service/build/**
-                        caching-service/build/**
-                        api-catalog-services/build/**
-                        zaas-service/build/**
 
                         /home/runner/.npm/logs/**
 

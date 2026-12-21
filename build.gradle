@@ -247,17 +247,7 @@ ext.javaLibraries = [
 ext.servicesToPublish = [
     'apiml',
     'apiml-package',
-    'apiml-common-lib-package',
-    'api-catalog-services',
-    'api-catalog-package',
-    'caching-service',
-    'caching-service-package',
-    'discovery-service',
-    'discovery-package',
-    'zaas-service',
-    'zaas-package',
-    'gateway-service',
-    'gateway-package'
+    'apiml-common-lib-package'
 ]
 ext.projectsToPublish = ext.servicesToPublish + ext.javaLibraries
 
@@ -278,15 +268,10 @@ task 'buildEnablers' {
     }
 }
 
-task buildCore(dependsOn: [':discovery-service:build', ':api-catalog-services:build', ':api-catalog-ui:build',
-                           ':discoverable-client:build', ':zaas-client:build', ':apiml-sample-extension:build', ':gateway-service:build']) {
+task buildCore(dependsOn: [':apiml:build', ':api-catalog-ui:build',
+                           ':discoverable-client:build', ':zaas-client:build', ':apiml-sample-extension:build']) {
     description "Build core components"
     group "build"
-}
-
-task runAllIntegrationTests(dependsOn: ":integration-tests:runAllIntegrationTests") {
-    description "Run all integration tests"
-    group "Integration tests"
 }
 
 task environmentCheck(dependsOn: ":integration-tests:environmentCheck") {
@@ -301,11 +286,6 @@ task runCITests(dependsOn: [":integration-tests:runCITests"]) {
 
 task runStartUpCheck(dependsOn: [":integration-tests:runStartUpCheck"]) {
     description "Run Startup check"
-    group "Integration tests"
-}
-
-task runContainerTests(dependsOn: [":integration-tests:runContainerTests"]) {
-    description "Run Integration Test Without MF Dependencies"
     group "Integration tests"
 }
 
@@ -352,11 +332,6 @@ task nodejsClean(type: Delete) {
 }
 
 
-task runBaseTests(dependsOn: ":integration-tests:runBaseTests") {
-    description "Run base tests"
-    group "Integration tests"
-}
-
 task runZosmfAuthTest(dependsOn: ":integration-tests:runZosmfAuthTest") {
     description "Run zOSMF dependant authentication tests only"
     group "Integration tests"
@@ -366,16 +341,8 @@ task runZaasTest(dependsOn: ":integration-tests:runZaasTest") {
     group "Integration tests"
 }
 
-task runCachingServiceTests(dependsOn: ":integration-tests:runCachingServiceTests") {
-    description "Run caching service tests"
-    group "Integration tests"
-}
 task runInfinispanJGroupStabilityTest(dependsOn: ":integration-tests:runInfinispanJGroupStabilityTest") {
     description "Run JGroup stability tests for caching service with infinispan storage option"
-    group "Integration tests"
-}
-task runInfinispanServiceTests(dependsOn: ":integration-tests:runInfinispanServiceTests") {
-    description "Run tests for caching service with infinispan storage option"
     group "Integration tests"
 }
 task runModulithInfinispanServiceTests(dependsOn: ":integration-tests:runModulithInfinispanServiceTests") {

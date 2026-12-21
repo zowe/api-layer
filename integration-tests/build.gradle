@@ -140,6 +140,7 @@ task runLocalIntegrationTests(type: Test) {
             'AdditionalLocalTest',
             'HATest',
             'ChaoticHATest',
+            'FederationTest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
             'InfinispanJGroupStabilityTest'
@@ -148,46 +149,7 @@ task runLocalIntegrationTests(type: Test) {
     outputs.upToDateWhen { false }
 }
 
-task runAllIntegrationTestsNormal(type: Test) {
-    group "Integration tests"
-    description "Run all integration tests normal"
-    systemProperties System.properties
-    useJUnitPlatform {
-        excludeTags(
-            'StartupCheck',
-            'EnvironmentCheck',
-            'AdditionalLocalTest',
-            'NotForMainframeTest',
-            'zOSMFAuthTest',
-            'SAFAuthTest',
-            'HATest',
-            'ChaoticHATest',
-            'OidcOauth2Test',
-            'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
-        )
-
-    }
-}
-
-task runAllIntegrationTests(type: Test) {
-    group "Integration tests"
-    description "Run all integration tests"
-
-    dependsOn startUpCheck, runAllIntegrationTestsNormal
-    tasks.findByName('runAllIntegrationTestsNormal').mustRunAfter 'startUpCheck'
-    String itags = System.getProperty("includeTags") ?
-        System.getProperty("includeTags") : 'zOSMFAuthTest'
-    systemProperties System.properties
-    useJUnitPlatform {
-        includeTags(
-            itags
-        )
-    }
-    outputs.upToDateWhen { false }
-}
-
-task runAllIntegrationTestsForZoweNonHaTestingOnZos(type: Test) {
+task runAllIntegrationTestsForZoweModulithNonHaTestingOnZos(type: Test) {
     // This task is intended to run on z/OS systems with some limitations:
     // Only 1 Gateway (Non-HA mode)
     // z/OSMF Authentication provider only
@@ -211,16 +173,18 @@ task runAllIntegrationTestsForZoweNonHaTestingOnZos(type: Test) {
             'DiscoverableClientDependentTest',
             'HATest',
             'ChaoticHATest',
+            'FederationTest',
             'OidcOauth2Test',
+            'MultipleRegistrationsTest',
             'NodeEnablerTest',
             'PythonEnablerTest',
-            'MultipleRegistrationsTest',
             'NotForMainframeTest',
             'ApiCatalogStandaloneTest',
             'SAFProviderTest',
             'GatewayProxyTest',
             'GatewayCentralRegistry',
             'SafIdTokenTest',
+            'ZaasTest', // These tests require ZAAS as a separate service with its own port and specific paths that are not part of the public API
             'InfinispanJGroupStabilityTest',
             'DiscoveryBasicAuthTest',
             'zOSMFEncodingTest'
@@ -235,7 +199,7 @@ task runAllIntegrationTestsForZoweNonHaTestingOnZos(type: Test) {
     outputs.upToDateWhen { false }
 }
 
-task runAllIntegrationTestsForZoweHaTestingOnZos(type: Test) {
+task runAllIntegrationTestsForZoweModulithHaTestingOnZos(type: Test) {
     // This task is intended to run on z/OS systems with some limitations:
     // More than 1 Gateway (HA mode)
     // z/OSMF Authentication provider only
@@ -259,110 +223,6 @@ task runAllIntegrationTestsForZoweHaTestingOnZos(type: Test) {
             'TestsNotMeantForZowe',
             'DiscoverableClientDependentTest',
             'OidcOauth2Test',
-            'NodeEnablerTest',
-            'PythonEnablerTest',
-            'MultipleRegistrationsTest',
-            'NotForMainframeTest',
-            'ApiCatalogStandaloneTest',
-            'SAFProviderTest',
-            'GatewayProxyTest',
-            'GatewayCentralRegistry',
-            'SafIdTokenTest',
-            'ChaoticHATest',
-            'RateLimitTest',
-            'GraphQLTest',
-            'InfinispanJGroupStabilityTest',
-            'DiscoveryBasicAuthTest',
-            'zOSMFEncodingTest'
-        )
-    }
-
-    debugOptions {
-        port = 5005
-        suspend = true
-        server = true
-    }
-
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
-}
-
-task runAllIntegrationTestsForZoweModulithNonHaTestingOnZos(type: Test) {
-    // This task is intended to run on z/OS systems with some limitations:
-    // Only 1 Gateway (Non-HA mode)
-    // z/OSMF Authentication provider only
-    // No support for SAF ID Tokens
-
-    group "Integration tests"
-    description "Run all integration tests for Zowe Non-HA testing on z/OS with modulith mode (limited)"
-
-    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : ""
-    systemProperty "environment.config", targetSystem
-    systemProperty "environment.zos.target", "true"
-    systemProperty "environment.modulith", "true"
-    systemProperties System.properties
-    systemProperties.remove('java.endorsed.dirs')
-
-    useJUnitPlatform {
-        excludeTags(
-            'StartupCheck',
-            'EnvironmentCheck',
-            'AdditionalLocalTest',
-            'TestsNotMeantForZowe',
-            'DiscoverableClientDependentTest',
-            'HATest',
-            'ChaoticHATest',
-            'OidcOauth2Test',
-            'MultipleRegistrationsTest',
-            'NodeEnablerTest',
-            'PythonEnablerTest',
-            'NotForMainframeTest',
-            'ApiCatalogStandaloneTest',
-            'SAFProviderTest',
-            'GatewayProxyTest',
-            'GatewayCentralRegistry',
-            'SafIdTokenTest',
-            'ZaasTest', // These tests require ZAAS as a separate service with its own port and specific paths that are not part of the public API
-            'NonModulithTest',
-            'InfinispanJGroupStabilityTest',
-            'DiscoveryBasicAuthTest',
-            'zOSMFEncodingTest'
-        )
-    }
-
-    debugOptions {
-        port = 5005
-        suspend = true
-        server = true
-    }
-    outputs.upToDateWhen { false }
-}
-
-task runAllIntegrationTestsForZoweModulithHaTestingOnZos(type: Test) {
-    // This task is intended to run on z/OS systems with some limitations:
-    // More than 1 Gateway (HA mode)
-    // z/OSMF Authentication provider only
-    // No support for SAF ID Tokens
-
-    group "Integration tests"
-    description "Run all integration tests for Zowe HA testing on z/OS with modulith mode (limited)"
-
-    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : ""
-    systemProperty "environment.config", targetSystem
-    systemProperty "environment.zos.target", "true"
-    systemProperty "environment.ha", true
-    systemProperty "environment.modulith", true
-    systemProperties System.properties
-    systemProperties.remove('java.endorsed.dirs')
-
-    useJUnitPlatform {
-        excludeTags(
-            'StartupCheck',
-            'EnvironmentCheck',
-            'AdditionalLocalTest',
-            'TestsNotMeantForZowe',
-            'DiscoverableClientDependentTest',
-            'OidcOauth2Test',
             'MultipleRegistrationsTest',
             'NodeEnablerTest',
             'PythonEnablerTest',
@@ -373,10 +233,10 @@ task runAllIntegrationTestsForZoweModulithHaTestingOnZos(type: Test) {
             'GatewayCentralRegistry',
             'SafIdTokenTest',
             'ChaoticHATest',
+            'FederationTest',
             'GraphQLTest',
             'GraphQLTest',
             'ZaasTest', // These tests require ZAAS as a separate service with its own port and specific paths that are not part of the public API
-            'NonModulithTest',
             'InfinispanJGroupStabilityTest',
             'RateLimitTest',
             'DiscoveryBasicAuthTest',
@@ -392,32 +252,6 @@ task runAllIntegrationTestsForZoweModulithHaTestingOnZos(type: Test) {
 
     outputs.upToDateWhen { false }
     outputs.cacheIf { false }
-}
-
-task runAllIntegrationTestsForZoweTesting(type: Test) {
-    group "Integration tests"
-    description "Run all integration tests for Zowe testing"
-
-    systemProperties System.properties
-
-    useJUnitPlatform {
-        excludeTags(
-            'StartupCheck',
-            'EnvironmentCheck',
-            'AdditionalLocalTest',
-            'TestsNotMeantForZowe',
-            'NodeEnablerTest',
-            'PythonEnablerTest',
-            'DiscoverableClientDependentTest',
-            'HATest',
-            'ChaoticHATest',
-            'OidcOauth2Test',
-            'MultipleRegistrationsTest',
-            'NotForMainframeTest',
-            'InfinispanJGroupStabilityTest'
-        )
-    }
-    outputs.upToDateWhen { false }
 }
 
 task runCITests(type: Test) {
@@ -444,6 +278,7 @@ task runCITests(type: Test) {
             'DeterministicLbHaTest',
             'StickySessionLbHaTest',
             'ChaoticHATest',
+            'FederationTest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
             'InfinispanJGroupStabilityTest'
@@ -456,9 +291,8 @@ task runContainerModulithTests(type: Test) {
     description "Run only tests without long tests"
 
     outputs.cacheIf { false }
-    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : "-docker-modulith"
+    def targetSystem = System.getenv("ZOS_TARGET_SYS") ? "-" + System.getenv("ZOS_TARGET_SYS") : "-docker"
     systemProperty "environment.config", targetSystem
-    systemProperty "environment.modulith", "true"
 
     systemProperties System.properties
     useJUnitPlatform {
@@ -476,6 +310,7 @@ task runContainerModulithTests(type: Test) {
             'PythonEnablerTest',
             'HATest',
             'ChaoticHATest',
+            'FederationTest',
             'InfinispanStorageTest',
             'OidcOauth2Test',
             'GatewayProxyTest',
@@ -483,43 +318,6 @@ task runContainerModulithTests(type: Test) {
             'GatewayCentralRegistry',
             'ZaasTest',
             'ApiCatalogStandaloneTest',
-            'NonModulithTest',
-            'InfinispanJGroupStabilityTest',
-            'DiscoveryBasicAuthTest'
-        )
-    }
-}
-
-task runContainerTests(type: Test) {
-    group "Integration tests"
-    description "Run only tests without long tests. These tests run in Github Actions CITests workflow"
-
-    outputs.cacheIf { false }
-    def envConfig = System.getenv("ENV_CONFIG") ? System.getenv("ENV_CONFIG") : "docker"
-    systemProperty "environment.config", "-$envConfig"
-
-    systemProperties System.properties
-    useJUnitPlatform {
-        excludeTags(
-            'StartupCheck',
-            'EnvironmentCheck',
-            'SlowTests',
-            'AdditionalLocalTest',
-            'MainframeDependentTests',
-            'SAFAuthTest',
-            'AttlsTest',
-            'RegistrationTest',
-            'ServiceIdPrefixReplacerTest',
-            'NodeEnablerTest',
-            'PythonEnablerTest',
-            'HATest',
-            'ChaoticHATest',
-            'InfinispanStorageTest',
-            'OidcOauth2Test',
-            'GatewayProxyTest',
-            'GatewayServiceRouting',
-            'GatewayCentralRegistry',
-            'ZaasTest',
             'InfinispanJGroupStabilityTest',
             'DiscoveryBasicAuthTest'
         )
@@ -538,42 +336,6 @@ task runContainerSAFProviderTests(type: Test) {
     useJUnitPlatform {
         includeTags(
             'SAFProviderTest'
-        )
-    }
-}
-
-task runBaseTests(type: Test) {
-    group "integration tests"
-    description "Run base tests"
-
-    outputs.cacheIf { false }
-
-    systemProperties System.getProperties()
-    useJUnitPlatform {
-        includeTags(
-            'CatalogTest',
-            'GatewayTest',
-            'DiscoveryServiceTest',
-            'WebsocketTest',
-            'GeneralAuthenticationTest',
-            'DiscoverableClientDependentTest',
-            'CachingServiceTest'
-        )
-        excludeTags(
-            'MainframeDependentTests',
-            'RegistrationTest',
-            'ServiceIdPrefixReplacerTest',
-            'NodeEnablerTest',
-            'PythonEnablerTest',
-            'HATest',
-            'ChaoticHATest',
-            'InfinispanStorageTest',
-            'OidcOauth2Test',
-            'GatewayProxyTest',
-            'GatewayServiceRouting',
-            'GatewayCentralRegistry',
-            'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
         )
     }
 }
@@ -684,39 +446,6 @@ task runZaasTest(type: Test) {
     }
 }
 
-task runCachingServiceTests(type: Test) {
-    group "integration tests"
-    description "Run Caching service tests only"
-
-    outputs.cacheIf { false }
-
-    systemProperties System.getProperties()
-    useJUnitPlatform {
-        includeTags(
-            'CachingServiceTest'
-        )
-        excludeTags(
-            'InfinispanStorageTest',
-            'InfinispanJGroupStabilityTest'
-        )
-    }
-}
-
-task runInfinispanServiceTests(type: Test) {
-    group "integration tests"
-    description "Run Caching service with infinispan storage tests"
-
-    outputs.cacheIf { false }
-
-    systemProperties System.getProperties()
-    useJUnitPlatform {
-        includeTags(
-            'CachingServiceTest',
-            'InfinispanStorageTest'
-        )
-    }
-}
-
 task runInfinispanJGroupStabilityTest(type: Test) {
     group "integration tests"
     description "Run Caching service with infinispan storage for testing JGroup stability"
@@ -733,8 +462,7 @@ task runInfinispanJGroupStabilityTest(type: Test) {
 
 task runModulithInfinispanServiceTests(type: Test) {
     group "integration tests"
-    description "Run APIML(modulith) with infinispan storage tests"
-    systemProperty "environment.modulith", "true"
+    description "Run API ML tests with Infinispan storage"
 
     outputs.cacheIf { false }
 
@@ -745,7 +473,6 @@ task runModulithInfinispanServiceTests(type: Test) {
             'InfinispanStorageTest'
         )
         excludeTags(
-            'NonModulithTest',
             'InfinispanJGroupStabilityTest'
         )
     }
@@ -797,6 +524,20 @@ task runStickySessionLbHaTests(type: Test) {
         )
     }
 
+}
+
+task runModulithFederationTests(type: Test) {
+    group "Integration tests"
+    description "Run tests verifying routing between federated API ML nodes (X-Forward-To domains)"
+
+    outputs.cacheIf { false }
+
+    systemProperties System.getProperties()
+    useJUnitPlatform {
+        includeTags(
+            'FederationTest'
+        )
+    }
 }
 
 task runChaoticHATests(type: Test) {

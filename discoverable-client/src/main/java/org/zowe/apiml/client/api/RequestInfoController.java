@@ -61,6 +61,7 @@ public class RequestInfoController {
     public RequestInfo getRequestInfo(HttpServletRequest httpServletRequest) throws CertificateEncodingException, IOException {
         RequestInfo out = new RequestInfo();
 
+        out.remoteAddr = httpServletRequest.getRemoteAddr();
         setCerts(httpServletRequest, out);
         setHeaders(httpServletRequest, out);
         setCookie(httpServletRequest, out);
@@ -126,6 +127,9 @@ public class RequestInfoController {
     @Schema(description = "Request info detail")
     @Getter
     public class RequestInfo {
+
+        @Schema(description = "Remote address of the request")
+        private String remoteAddr;
 
         @Schema(description = "Any certificate sign the request")
         private boolean signed;

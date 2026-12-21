@@ -19,7 +19,6 @@ import org.springframework.context.annotation.FilterType;
 import org.zowe.apiml.enable.EnableApiDiscovery;
 import org.zowe.apiml.enable.config.EnableApiDiscoveryConfig;
 import org.zowe.apiml.enable.register.RegisterToApiLayer;
-import org.zowe.apiml.gateway.config.GatewayHealthIndicator;
 
 @SpringBootApplication(exclude = {
     ReactiveOAuth2ClientAutoConfiguration.class,
@@ -35,8 +34,7 @@ import org.zowe.apiml.gateway.config.GatewayHealthIndicator;
             type = FilterType.ASSIGNABLE_TYPE,
             classes = {
                 EnableApiDiscoveryConfig.class,
-                RegisterToApiLayer.class,
-                GatewayHealthIndicator.class
+                RegisterToApiLayer.class
             }
         ),
         @ComponentScan.Filter(

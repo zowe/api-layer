@@ -27,7 +27,7 @@ import java.util.List;
  * the existing reactive adapter then serves both to Gateway route construction.
  */
 @TestConfiguration
-@Profile("ApimlModulithAcceptanceTest")
+@Profile("ApimlAcceptanceTest")
 public class TestConfig {
 
     @Bean

@@ -26,13 +26,10 @@ import java.net.URI;
 import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
 import static org.hamcrest.core.Is.is;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.zowe.apiml.security.SecurityUtils.readPassword;
 
 @GeneralAuthenticationTest
 class ApiCatalogLoginIntegrationTest implements TestWithStartedInstances {
-
-    private static final boolean IS_MODULITH_ENABLED = Boolean.parseBoolean(System.getProperty("environment.modulith"));
 
     private static final String API_PREFIX = "/api/v1";
     private static final String GATEWAY_SERVICE_ID = "/gateway";
@@ -52,12 +49,7 @@ class ApiCatalogLoginIntegrationTest implements TestWithStartedInstances {
     }
 
     @Nested
-    class Modulith {
-
-        @BeforeEach
-        void checkIfModulithIsAvailable() {
-            assumeTrue(IS_MODULITH_ENABLED, "Test expected to run on modulith mode");
-        }
+    class LoginRedirect {
 
         //@formatter:off
         @Test

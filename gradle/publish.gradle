@@ -25,17 +25,7 @@ ext.javaLibraries = [
 ext.servicesToPublish = [
     'apiml',
     'apiml-package',
-    'apiml-common-lib-package',
-    'api-catalog-services',
-    'api-catalog-package',
-    'caching-service',
-    'caching-service-package',
-    'discovery-service',
-    'discovery-package',
-    'zaas-service',
-    'zaas-package',
-    'gateway-service',
-    'gateway-package'
+    'apiml-common-lib-package'
 ]
 
 ext.zoweComponentsToPublish = ext.servicesToPublish + ext.javaLibraries

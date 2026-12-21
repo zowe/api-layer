@@ -25,21 +25,12 @@
 
 const APIML_BINARY_COMPONENTS = [
     'org.zowe.apiml.apiml-package',
-    'org.zowe.apiml.api-catalog-package',
-    'org.zowe.apiml.discovery-package',
-    'org.zowe.apiml.gateway-package',
-    'org.zowe.apiml.zaas-package',
-    'org.zowe.apiml.caching-service-package',
     'org.zowe.apiml.apiml-common-lib-package',
     'org.zowe.apiml.sdk.apiml-sample-extension-package',
 ];
 
 const APIML_IMAGES = [
-    {key: 'api-catalog', image: 'ompzowe/api-catalog-services'},
-    {key: 'gateway', image: 'ompzowe/gateway-service'},
-    {key: 'discovery', image: 'ompzowe/discovery-service'},
-    {key: 'caching', image: 'ompzowe/caching-service'},
-    {key: 'zaas', image: 'ompzowe/zaas-service'},
+    {key: 'apiml', image: 'ompzowe/apiml'},
 ];
 
 const SOURCE_COMPONENT_GROUP = 'Zowe API Mediation Layer';

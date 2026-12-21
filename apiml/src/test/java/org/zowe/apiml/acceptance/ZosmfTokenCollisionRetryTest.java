@@ -18,7 +18,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.CacheManager;
 import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.gateway.MockService;
@@ -41,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
  * token flagged as already invalidated.
  * <p>
  * Test will fail if {@code @EnableRetry} is not in Spring context, for example, if it's removed from
- * {@code ModulithConfig}.
+ * {@code ApimlConfig}.
  */
 @TestPropertySource(properties = "apiml.security.auth.zosmf.jwtAutoconfiguration=jwt")
 class ZosmfTokenCollisionRetryTest extends AcceptanceTestWithMockServices {
@@ -64,7 +63,6 @@ class ZosmfTokenCollisionRetryTest extends AcceptanceTestWithMockServices {
     private String jwtAfterRetry;
 
     @Autowired
-    @Qualifier("cacheManager")
     private CacheManager cacheManager;
 
     /**

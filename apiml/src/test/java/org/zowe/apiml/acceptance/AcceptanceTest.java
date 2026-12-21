@@ -19,7 +19,6 @@ import org.springframework.context.annotation.FilterType;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.zowe.apiml.ApimlApplication;
-import org.zowe.apiml.gateway.config.GatewayHealthIndicator;
 import org.zowe.apiml.product.config.ServerAddressPropertiesUpdater;
 
 import java.lang.annotation.ElementType;
@@ -35,14 +34,6 @@ import java.lang.annotation.Target;
         @ComponentScan.Filter(
             type = FilterType.REGEX,
             pattern = ".*Application"
-        ),
-        @ComponentScan.Filter(
-            type = FilterType.ASSIGNABLE_TYPE,
-            classes = org.zowe.apiml.GatewayHealthIndicator.class
-        ),
-        @ComponentScan.Filter(
-            type = FilterType.ASSIGNABLE_TYPE,
-            value = GatewayHealthIndicator.class
         )
     }
 )
@@ -58,7 +49,7 @@ import java.lang.annotation.Target;
     }
 )
 @Execution(ExecutionMode.SAME_THREAD)
-@ActiveProfiles({"ApimlModulithAcceptanceTest", "test" })
+@ActiveProfiles({"ApimlAcceptanceTest", "test" })
 @AutoConfigureWebTestClient
 @DirtiesContext
 public @interface AcceptanceTest {

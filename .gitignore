@@ -42,11 +42,6 @@ dist
 eggs
 parts
 bin
-!gateway-package/src/main/resources/bin
-!api-catalog-package/src/main/resources/bin
-!discovery-package/src/main/resources/bin
-!caching-service-package/src/main/resources/bin
-!zaas-package/src/main/resources/bin
 !apiml-package/src/main/resources/bin
 var
 sdist
@@ -101,11 +96,6 @@ gateway-service/**/*.index
 .ehcache-diskstore.lock
 gateway-service/jwt*.tmp
 
-# zowe-api-dev
-.api-dev
-.zowe-api-dev
-user-zowe-api*.json
-lastJob.json
 invalidated*.data
 invalidated*.index
 
@@ -143,4 +133,5 @@ zaas-client/src/test/resources/localhost.truststore.p12
 common-service-core/src/test/resources/jwt-public-key.pub
 
 # Runtime state written by a locally started Caching Service (StandaloneStateTracker's marker, caches).
+# Infinispan data directory written when a test/run starts from the repo root.
 apiml/caching-service/

@@ -2,7 +2,7 @@ name: PR Checker
 
 on:
     pull_request:
-        branches: [ v2.x.x, v3.x.x ]
+        branches: [ v2.x.x, v3.x.x, v4.x.x ]
         types: [opened, reopened, edited]
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
 
                     gh pr edit "$PR" --add-label 'invalid' \
                         || echo "::warning::Could not add the 'invalid' label (the workflow token is read-only, as for pull requests from forks)"
-                    gh pr comment "$PR" --body 'It looks like PR title does not contain one of the required prefixes: `fix:`, `feat:`, `docs:`, `refactor:`, `chore:`. Please add one of the prefixes based on the type of your changes by following our [contributing guidelines](https://github.com/zowe/api-layer/blob/v3.x.x/CONTRIBUTING.md#type)' \
+                    gh pr comment "$PR" --body 'It looks like PR title does not contain one of the required prefixes: `fix:`, `feat:`, `docs:`, `refactor:`, `chore:`. Please add one of the prefixes based on the type of your changes by following our [contributing guidelines](https://github.com/zowe/api-layer/blob/v4.x.x/CONTRIBUTING.md#type)' \
                         || echo "::warning::Could not post the comment (the workflow token is read-only, as for pull requests from forks)"
 
                     exit 1

@@ -6,6 +6,7 @@ spring:
 caching:
     storage:
         infinispan:
+            standalone: true
             initialHosts: localhost[7600]
 
 infinispan.embedded.enabled: false

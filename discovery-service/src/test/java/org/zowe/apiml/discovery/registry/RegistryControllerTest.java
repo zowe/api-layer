@@ -20,7 +20,6 @@ import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
 import org.zowe.apiml.registry.RegistrationKind;
 import org.zowe.apiml.registry.RegistrySettings;
-import org.zowe.apiml.registry.model.DataCenterInfo;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;

@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
+import org.zowe.apiml.apicatalog.config.CatalogTestMessageConfig;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -30,11 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    ApiDocControllerMicroservice.class,
+    ApiDocController.class,
     CatalogApiDocControllerExceptionHandler.class,
-    BeanConfig.class
+    BeanConfig.class,
+    CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = ApiDocControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = ApiDocController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ApiDocControllerApiDocNotFoundTest {
 
@@ -55,7 +57,7 @@ class ApiDocControllerApiDocNotFoundTest {
 
     @Test
     void getApiDocAndFailThenThrowApiDocNotFoundException() {
-        webTestClient.get().uri("/apicatalog/apidoc/service2/v1").exchange()
+        webTestClient.get().uri("/apicatalog/api/v1/apidoc/service2/v1").exchange()
             .expectStatus().isNotFound()
             .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC103E')].messageContent")
                 .value(List.class, contents -> assertThat(contents).contains("API Documentation not retrieved, Really bad stuff happened"));

@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
+import org.zowe.apiml.apicatalog.config.CatalogTestMessageConfig;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -63,19 +64,20 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doReturn;
 import static org.zowe.apiml.constants.EurekaMetadataDefinition.CATALOG_ID;
 
-@WebFluxTest(controllers = ServicesControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = ServicesController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 @ContextConfiguration(classes = {
-    ServicesControllerMicroservice.class,
+    ServicesController.class,
     ApiCatalogControllerExceptionHandler.class,
     ContainerService.class,
     DefaultExceptionHandler.class,
     AuthExceptionHandler.class,
     ServicesControllerTests.Context.class,
-    BeanConfig.class
+    BeanConfig.class,
+    CatalogTestMessageConfig.class
 })
 class ServicesControllerTests {
 
-    private final String pathToContainers = "/apicatalog/containers";
+    private final String pathToContainers = "/apicatalog/api/v1/containers";
 
     @Autowired
     private WebTestClient webTestClient;
@@ -272,7 +274,7 @@ class ServicesControllerTests {
         void thenReturnNotFound() {
             given(discoveryClient.getServices()).willReturn(Collections.emptyList());
 
-            String pathToServices = "/apicatalog/services";
+            String pathToServices = "/apicatalog/api/v1/services";
             webTestClient.get().uri(pathToServices + "/" + serviceId).exchange()
                 .expectStatus().isNotFound();
         }
