@@ -27,7 +27,7 @@ jobs:
             - name: Set up Node
               uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
               with:
-                  node-version: '24.22.1'
+                  node-version: '24.24.0'
 
             - name: Checkout repository
               uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -40,5 +40,4 @@ jobs:
                   git config --global user.name "Zowe Robot"
                   cd scripts/release_docs
                   npm install
-                  npm install -g conventional-changelog-cli
                   node index.js ${{ secrets.ZOWE_ROBOT_TOKEN }} ${{ github.event.inputs.version }} ${{ github.event.inputs.release_date }} ${{ github.event.inputs.amount_of_versions }} ${{ github.ref_name }}

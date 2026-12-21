@@ -19,6 +19,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.jgroups.Event;
 import org.jgroups.stack.IpAddress;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -27,11 +28,23 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 import java.net.BindException;
 import java.net.ConnectException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.security.KeyStore;
+import java.security.cert.X509Certificate;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.verify;
 
@@ -45,6 +58,10 @@ class ApimlSslKeyExchangeTest {
     };
 
     private static final IpAddress INVALID_ADDRESS = new IpAddress();
+
+    private static final String KEYSTORE_FILE = "../keystore/service/service.keystore.p12";
+    private static final String TRUSTSTORE_FILE = "../keystore/service/service.truststore.p12";
+    private static final String KEYRING = TestKeyringUrlStreamHandlerProvider.PROTOCOL + "://ZWESVUSR/";
 
     @Mock
     private Appender<ILoggingEvent> mockedAppender;
@@ -67,6 +84,24 @@ class ApimlSslKeyExchangeTest {
     }
 
     private ApimlSslKeyExchange createApimlSslKeyExchange() throws Exception {
+        return createApimlSslKeyExchange(KEYSTORE_FILE, TRUSTSTORE_FILE);
+    }
+
+    /**
+     * Creates a key exchange with the stores configured but not initialized (nothing loaded yet).
+     */
+    private static ApimlSslKeyExchange newKeyExchange(String keystore, String truststore) {
+        var instance = new ApimlSslKeyExchange();
+        instance.setKeystoreName(keystore);
+        instance.setKeystorePassword("password");
+        instance.setKeystoreType("PKCS12");
+        instance.setTruststoreName(truststore);
+        instance.setTruststorePassword("password");
+        instance.setTruststoreType("PKCS12");
+        return instance;
+    }
+
+    private ApimlSslKeyExchange createApimlSslKeyExchange(String keystore, String truststore) throws Exception {
         var instance = new ApimlSslKeyExchange() {
             @Override
             public Object down(Event evt) {
@@ -75,10 +110,10 @@ class ApimlSslKeyExchangeTest {
         };
 
         instance.setPortRange(0);
-        instance.setKeystoreName("../keystore/service/service.keystore.p12");
+        instance.setKeystoreName(keystore);
         instance.setKeystorePassword("password");
         instance.setKeystoreType("PKCS12");
-        instance.setTruststoreName("../keystore/service/service.truststore.p12");
+        instance.setTruststoreName(truststore);
         instance.setTruststorePassword("password");
         instance.setTruststoreType("PKCS12");
 
@@ -152,6 +187,89 @@ class ApimlSslKeyExchangeTest {
         assertTrue(logMessage.contains("Cannot create socket to remote address"), "Unexpected message: " + logMessage);
         assertTrue(containsAny(logMessage, acceptedInvalidAddressMessages), "Unexpected message: " + logMessage);
         assertTrue(containsAny(logMessage, "BindException:", "ConnectException:", "java.net.NoRouteToHostException"), "Unexpected message: " + logMessage);
+    }
+
+    @Test
+    void givenFileAndNoTruststore_whenLoadKeyrings_thenLeaveLoadingToJGroups() throws Exception {
+        var keyExchange = newKeyExchange(KEYSTORE_FILE, null);
+
+        keyExchange.loadKeyrings();
+
+        assertNull(keyExchange.getKeystore());
+        assertNull(keyExchange.getTruststore());
+    }
+
+    @Nested
+    class GivenKeyring {
+
+        @Test
+        void whenHandshake_thenUseCertificatesFromKeyring() throws Exception {
+            var keyExchange = createApimlSslKeyExchange(KEYRING + "service.keystore", KEYRING + "service.truststore");
+
+            try (var serverSocket = (SSLServerSocket) keyExchange.getServerSSLContext().getServerSocketFactory()
+                .createServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+                var accepted = CompletableFuture.runAsync(() -> {
+                    try (var socket = (SSLSocket) serverSocket.accept()) {
+                        socket.startHandshake();
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                });
+                try (var client = (SSLSocket) keyExchange.getClientSSLContext().getSocketFactory()
+                    .createSocket(InetAddress.getLoopbackAddress(), serverSocket.getLocalPort())) {
+                    client.startHandshake();
+                    var presented = (X509Certificate) client.getSession().getPeerCertificates()[0];
+                    assertTrue(presented.getSubjectX500Principal().getName().contains("CN=Zowe Service"),
+                        "Unexpected certificate: " + presented.getSubjectX500Principal());
+                }
+                accepted.get(10, TimeUnit.SECONDS);
+            }
+        }
+
+        @Test
+        void whenKeyStoresAlreadySet_thenKeepThem() throws Exception {
+            var keyExchange = newKeyExchange(KEYRING + "service.keystore", KEYRING + "service.truststore");
+            var keyStore = KeyStore.getInstance("PKCS12");
+            var trustStore = KeyStore.getInstance("PKCS12");
+            keyExchange.setKeystore(keyStore);
+            keyExchange.setTruststore(trustStore);
+
+            keyExchange.loadKeyrings();
+
+            assertSame(keyStore, keyExchange.getKeystore());
+            assertSame(trustStore, keyExchange.getTruststore());
+        }
+
+        @Test
+        void whenNoTruststore_thenUseKeyringAsTrustStore() throws Exception {
+            var keyExchange = newKeyExchange(KEYRING + "service.keystore", null);
+
+            keyExchange.loadKeyrings();
+
+            assertTrue(keyExchange.getKeystore().isKeyEntry("localhost"));
+            assertSame(keyExchange.getKeystore(), keyExchange.getTruststore());
+        }
+
+        @Test
+        void whenOnlyTruststoreIsKeyring_thenLoadOnlyTrustStore() throws Exception {
+            var keyExchange = newKeyExchange(KEYSTORE_FILE, KEYRING + "service.truststore");
+
+            keyExchange.loadKeyrings();
+
+            assertNull(keyExchange.getKeystore());
+            assertTrue(keyExchange.getTruststore().size() > 0);
+        }
+
+        @Test
+        void whenNoPassword_thenLoadKeyring() throws Exception {
+            var keyExchange = newKeyExchange(KEYSTORE_FILE, KEYRING + "service.truststore");
+            keyExchange.setTruststorePassword(null);
+
+            keyExchange.loadKeyrings();
+
+            assertNotNull(keyExchange.getTruststore());
+        }
+
     }
 
 }

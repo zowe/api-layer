@@ -13,6 +13,7 @@ package org.zowe.apiml.zaas.security.login.dummy;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.test.context.TestComponent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -22,7 +23,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
-import org.springframework.stereotype.Component;
 import org.zowe.apiml.zaas.ZaasServiceAvailableEvent;
 import org.zowe.apiml.zaas.security.service.AuthenticationService;
 import org.zowe.apiml.security.common.login.LoginRequest;
@@ -35,7 +35,7 @@ import static org.zowe.apiml.security.SecurityUtils.readPassword;
  * <p>
  * Allows ZAAS to run without mainframe (z/OSMF service)
  */
-@Component
+@TestComponent
 @ConditionalOnProperty(value = "apiml.security.auth.provider", havingValue = "dummy")
 public class DummyAuthenticationProvider extends DaoAuthenticationProvider {
     private static final String DUMMY_PROVIDER = "Dummy provider";

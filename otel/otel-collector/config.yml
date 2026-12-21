@@ -56,10 +56,8 @@ processors:
     filter/keep_specific_metrics:
         error_mode: ignore
         metrics:
-            include:
-                match_type: strict
-                metric_names:
-                    - jvm.cpu.count
+            metric:
+                - 'name != "jvm.cpu.count"'
 
     # Every metric is converted to test.metric:
     #  - The name reflects this is purely artificial metrics for testing

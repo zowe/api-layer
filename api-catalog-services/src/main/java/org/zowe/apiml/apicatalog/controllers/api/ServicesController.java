@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.*;
 import org.zowe.apiml.apicatalog.exceptions.ContainerStatusRetrievalException;
 import org.zowe.apiml.apicatalog.model.APIContainer;
 import org.zowe.apiml.apicatalog.model.APIService;
+import org.zowe.apiml.apicatalog.swagger.ApiDocErrorService;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 import org.zowe.apiml.apicatalog.swagger.ContainerService;
 import org.zowe.apiml.message.log.ApimlLogger;
@@ -47,6 +48,7 @@ public class ServicesController {
 
     private final ContainerService containerService;
     private final ApiDocService apiDocService;
+    private final ApiDocErrorService apiDocErrorService;
 
     @InjectApimlLogger
     private final ApimlLogger apimlLog = ApimlLogger.empty();
@@ -121,27 +123,21 @@ public class ServicesController {
 
         return Flux.fromIterable(containerById.getServices())
             .map(s -> {
-                try {
-                    s.setApiVersions(apiDocService.retrieveApiVersions(s.getServiceId()));
-                    s.setDefaultApiVersion(apiDocService.retrieveDefaultApiVersion(s.getServiceId()));
-                } catch (Exception e) {
-                    log.debug("An error occurred when trying to fetch ApiDoc for service: {}, processing can continue but this service will not be able to display any Api Documentation.\nError:", s.getServiceId(), e);
-                    s.setApiDocErrorMessage("Failed to fetch API documentation: " + e.getMessage());
-                }
+                setApiVersions(s);
                 return s;
             })
             .log()
             .flatMap(s ->
-                Mono.zip(Mono.just(s), apiDocService.retrieveDefaultApiDoc(s.getServiceId())
+                Mono.zip(Mono.just(s), Mono.defer(() -> apiDocService.retrieveDefaultApiDoc(s.getServiceId()))
                     .onErrorResume(Exception.class, e -> {
-                        log.debug("An error occurred when trying to fetch ApiDoc for service: {}, processing can continue but this service will not be able to display any Api Documentation.\nError:", s.getServiceId(), e);
-                        s.setApiDocErrorMessage("Failed to fetch API documentation: " + e.getMessage());
+                        apiDocErrorService.describeOn(s, e);
                         return Mono.empty();
                     })
                 )
             )
             .map(x -> {
                 x.getT1().setApiDoc(x.getT2());
+                apiDocErrorService.clear(x.getT1().getServiceId());
                 return x;
             })
             .then(Mono.just(containerById))
@@ -177,28 +173,57 @@ public class ServicesController {
             return Mono.just(new ResponseEntity<>(HttpStatus.NOT_FOUND));
         }
         log.debug("Getting service api doc by id {}", id);
-        return apiDocService.retrieveDefaultApiDoc(id)
-            .onErrorResume(e -> {
-                log.debug("Cannot download api doc", e);
-                return Mono.empty();
-            })
+        // Mono.defer so that a failure raised while looking the service up, rather than while fetching over the
+        // network, is also an error of this chain and so is explained to the user instead of becoming a 500.
+        return Mono.defer(() -> apiDocService.retrieveDefaultApiDoc(id))
             .map(apiDoc -> {
                 log.debug("API doc was retrieved");
                 service.setApiDoc(apiDoc);
-                List<String> apiVersions = apiDocService.retrieveApiVersions(id);
-                service.setApiVersions(apiVersions);
-                log.debug("Got API versions: {}", apiVersions != null ? apiVersions.size() : 0);
-                String defaultApiVersion = apiDocService.retrieveDefaultApiVersion(id);
-                log.debug("Default API version: {}", defaultApiVersion);
-                service.setDefaultApiVersion(defaultApiVersion);
+                apiDocErrorService.clear(id);
                 return service;
             })
+            .onErrorResume(e -> {
+                apiDocErrorService.describeOn(service, e);
+                return Mono.just(service);
+            })
             .switchIfEmpty(Mono.just(service))
-            .map(s -> new ResponseEntity<>(s, HttpStatus.OK))
+            // The versions come from the registration metadata, not from the document, so they are still available
+            // when the document is not. Setting them here keeps the version selector working on a service whose
+            // API doc failed to load, which is exactly when a user needs to try another version.
+            .map(s -> {
+                setApiVersions(s);
+                return new ResponseEntity<>(s, HttpStatus.OK);
+            })
             .onErrorMap(Exception.class, e -> {
                 apimlLog.log("org.zowe.apiml.apicatalog.serviceCouldNotBeRetrieved", e.getMessage());
                 return new ContainerStatusRetrievalException(e);
             });
+    }
+
+    /**
+     * Sets the API versions a service declared in its registration metadata.
+     * <p>
+     * A failure here is not fatal to the response: the service is still shown, without a version selector. Where the
+     * API doc could not be retrieved either, the explanation already recorded for that is kept, because it is the
+     * one that names the actual problem.
+     *
+     * @param service the service to annotate
+     */
+    private void setApiVersions(APIService service) {
+        try {
+            List<String> apiVersions = apiDocService.retrieveApiVersions(service.getServiceId());
+            service.setApiVersions(apiVersions);
+            log.debug("Got API versions: {}", apiVersions != null ? apiVersions.size() : 0);
+            String defaultApiVersion = apiDocService.retrieveDefaultApiVersion(service.getServiceId());
+            log.debug("Default API version: {}", defaultApiVersion);
+            service.setDefaultApiVersion(defaultApiVersion);
+        } catch (Exception e) {
+            if (service.getApiDocError() == null) {
+                apiDocErrorService.describeOn(service, e);
+            } else {
+                log.debug("Could not retrieve the API versions of service '{}'", service.getServiceId(), e);
+            }
+        }
     }
 
     /**
@@ -223,8 +248,9 @@ public class ServicesController {
 @ConditionalOnBean(name = "modulithConfig")
 class ServicesControllerModulith extends ServicesController {
 
-    public ServicesControllerModulith(ContainerService containerService, ApiDocService apiDocService) {
-        super(containerService, apiDocService);
+    public ServicesControllerModulith(ContainerService containerService, ApiDocService apiDocService,
+                                      ApiDocErrorService apiDocErrorService) {
+        super(containerService, apiDocService, apiDocErrorService);
     }
 
 }
@@ -234,8 +260,9 @@ class ServicesControllerModulith extends ServicesController {
 @ConditionalOnMissingBean(name = "modulithConfig")
 class ServicesControllerMicroservice extends ServicesController {
 
-    public ServicesControllerMicroservice(ContainerService containerService, ApiDocService apiDocService) {
-        super(containerService, apiDocService);
+    public ServicesControllerMicroservice(ContainerService containerService, ApiDocService apiDocService,
+                                          ApiDocErrorService apiDocErrorService) {
+        super(containerService, apiDocService, apiDocErrorService);
     }
 
 }
