@@ -65,11 +65,7 @@ public class CallerIdentityResolverApi implements CallerIdentityResolver {
             return null;
         }
         updateServiceId(authSource, serviceId);
-        if (!authSourceService.isValid(authSource.get())) {
-            return null;
-        }
-        AuthSource.Parsed parsed = authSourceService.parse(authSource.get());
-        return (parsed == null) ? null : parsed.getUserId();
+        return authSourceService.resolveUserId(authSource.get());
     }
 
     /**

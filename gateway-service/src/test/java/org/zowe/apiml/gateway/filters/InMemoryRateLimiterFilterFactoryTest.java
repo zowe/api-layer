@@ -91,10 +91,10 @@ class InMemoryRateLimiterFilterFactoryTest {
      * Factory wired the way the gateway wires it - the log and the response body are produced from
      * the real message definitions, so a mismatch between the arguments and the message text fails.
      */
-    private InMemoryRateLimiterFilterFactory filterFactoryWithRealMessages() {
+    private InMemoryRateLimiterFilterFactory filterFactoryWithRealMessages(InMemoryRateLimiter limiter) {
         YamlMessageService yamlMessageService = new YamlMessageService("/gateway-log-messages.yml");
         InMemoryRateLimiterFilterFactory factory =
-            new InMemoryRateLimiterFilterFactory(rateLimiter, keyResolver, new ObjectMapper(), yamlMessageService);
+            new InMemoryRateLimiterFilterFactory(limiter, keyResolver, new ObjectMapper(), yamlMessageService);
         ReflectionTestUtils.setField(factory, "apimlLog", ApimlLogger.of(InMemoryRateLimiterFilterFactory.class, yamlMessageService));
         return factory;
     }
@@ -288,7 +288,7 @@ class InMemoryRateLimiterFilterFactoryTest {
             var exchange = exchange("/serviceA/api");
             when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just(CALLER));
             when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(false, Map.of())));
-            var filter = filterFactoryWithRealMessages().apply(config(SERVICE_ID, 10, 5, 2));
+            var filter = filterFactoryWithRealMessages(rateLimiter).apply(config(SERVICE_ID, 10, 5, 2));
 
             List<String> logMessages = logMessagesOfFilterFactory(() ->
                 StepVerifier.create(filter.filter(exchange, chain)).expectComplete().verify()
@@ -312,6 +312,47 @@ class InMemoryRateLimiterFilterFactoryTest {
             assertTrue(messageContent.contains("burst of 10 request(s)"), body);
             assertTrue(messageContent.contains("refills 5 request(s) per 2 minute(s)"), body);
             assertFalse(messageContent.contains(CALLER), "The caller key must never reach the client: " + body);
+        }
+
+        @Test
+        void freshClientRejectedBySharedLimitSeesTheAggregatePolicyInResponseAndLog() throws JsonProcessingException {
+            var limiter = new InMemoryRateLimiter();
+            limiter.anonymousCapacity = 3;
+            limiter.anonymousTokens = 2;
+            limiter.anonymousRefillDuration = 7;
+            var filter = filterFactoryWithRealMessages(limiter).apply(config(SERVICE_ID, 10, 5, 1));
+            for (int i = 1; i <= 3; i++) {
+                var admitted = exchange("/serviceA/api");
+                when(keyResolver.resolve(admitted, SERVICE_ID)).thenReturn(Mono.just("ip:192.0.2." + i));
+                filter.filter(admitted, chain).block();
+                verify(chain).filter(admitted);
+            }
+
+            var fresh = exchange("/serviceA/api");
+            when(keyResolver.resolve(fresh, SERVICE_ID)).thenReturn(Mono.just("ip:192.0.2.4"));
+            var logs = logMessagesOfFilterFactory(() -> filter.filter(fresh, chain).block());
+            assertEquals(HttpStatus.TOO_MANY_REQUESTS, fresh.getResponse().getStatusCode());
+            verify(chain, never()).filter(fresh);
+            String body = ((MockServerHttpResponse) fresh.getResponse()).getBodyAsString().block();
+            var message = new ObjectMapper().readTree(body).path("messages").path(0);
+            assertAll(
+                () -> assertAggregatePolicy(message.path("messageContent").asText()),
+                () -> assertTrue(describesSharedLimit(message.path("messageReason").asText()), body),
+                () -> assertAggregatePolicy(String.join(" ", logs))
+            );
+        }
+
+        private boolean describesSharedLimit(String text) {
+            return text.matches("(?is).*(aggregate|shared|combined|all (anonymous|unauthenticated)).*");
+        }
+
+        private void assertAggregatePolicy(String text) {
+            assertAll(
+                () -> assertTrue(describesSharedLimit(text), text),
+                () -> assertTrue(text.contains(SERVICE_ID), text),
+                () -> assertTrue(text.contains("burst of 3 request"), text),
+                () -> assertTrue(text.contains("refills 2 request(s) per 7 minute"), text)
+            );
         }
 
         @Test

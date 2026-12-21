@@ -21,8 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -179,6 +184,35 @@ class InMemoryRateLimiterTest {
 
     @Nested
     class UnauthenticatedPolicy {
+
+        @Test
+        void concurrentClientsCanUseExactlyTheSharedAllowance() throws Exception {
+            int clients = 12;
+            rateLimiter.anonymousCapacity = 4;
+            rateLimiter.anonymousTokens = 4;
+            var start = new CyclicBarrier(clients);
+            var pool = Executors.newFixedThreadPool(clients);
+            try {
+                List<Future<Boolean>> results = new ArrayList<>();
+                for (int i = 1; i <= clients; i++) {
+                    String client = "ip:192.0.2." + i;
+                    results.add(pool.submit(() -> {
+                        start.await(10, TimeUnit.SECONDS);
+                        return isAllowedAnonymous(SERVICE, client);
+                    }));
+                }
+                int admitted = 0;
+                for (var result : results) {
+                    if (result.get(10, TimeUnit.SECONDS)) {
+                        admitted++;
+                    }
+                }
+                assertEquals(4, admitted);
+                assertFalse(isAllowedAnonymous(SERVICE, "ip:192.0.2.99"));
+            } finally {
+                pool.shutdownNow();
+            }
+        }
 
         private static final String CLIENT_A = "ip:198.51.100.1";
         private static final String CLIENT_B = "ip:198.51.100.2";

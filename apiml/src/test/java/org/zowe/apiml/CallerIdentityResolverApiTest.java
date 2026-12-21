@@ -48,6 +48,7 @@ class CallerIdentityResolverApiTest {
     @BeforeEach
     void setUp() {
         authSourceService = mock(AuthSourceService.class);
+        when(authSourceService.resolveUserId(any())).thenCallRealMethod();
         resolver = new CallerIdentityResolverApi(authSourceService);
     }
 
