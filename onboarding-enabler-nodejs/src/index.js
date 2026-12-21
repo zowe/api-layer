@@ -9,7 +9,7 @@
  */
 
 import Eureka from './EurekaClient.js';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import * as fs from 'fs';
 
 let certFile = null;

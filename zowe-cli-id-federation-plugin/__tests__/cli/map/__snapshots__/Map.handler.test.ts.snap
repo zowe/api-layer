@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`map handler unit tests should accept options and return successful message 1`] = `" 'idf_RACF.jcl' was created. Review and submit this JCL."`;
 

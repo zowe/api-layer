@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`Mapper createJcl unit test creates with mustache template 1`] = `
 "//IDF JOB (account1),CLASS=A,MSGCLASS=X
