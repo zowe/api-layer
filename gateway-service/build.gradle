@@ -81,7 +81,7 @@ dependencies {
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.security.oauth2.client
     implementation libs.spring.boot.starter.thymeleaf
-    // Do not exclude jakarta.xml.bind-api: swagger-core 3.0 needs it for annotation introspection.
+    // Do not exclude jakarta.xml.bind-api: swagger-core-jakarta needs it for annotation introspection.
     implementation libs.spring.doc.webflux
     implementation libs.netty.reactor.http
     implementation libs.google.gson
@@ -95,7 +95,11 @@ dependencies {
     implementation libs.opentelemetry.spring.boot.starter
 
     implementation libs.swagger2.parser
-    implementation libs.swagger3.parser
+    implementation(libs.swagger3.parser) {
+        // springdoc brings swagger-core-jakarta (same classes, built for jakarta.xml.bind). The legacy
+        // swagger-core would shadow it and fail on the missing javax.xml.bind when API docs are generated.
+        exclude group: "io.swagger.core.v3", module: "swagger-core"
+    }
     implementation libs.bundles.jaxb
 
     testImplementation libs.spring.boot.starter.test
