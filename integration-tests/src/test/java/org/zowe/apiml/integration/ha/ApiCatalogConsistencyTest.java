@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.util.TestWithStartedInstances;
+import org.zowe.apiml.util.categories.DiscoverableClientDependentTest;
 import org.zowe.apiml.util.categories.HATest;
 import org.zowe.apiml.util.config.ApiCatalogServiceConfiguration;
 import org.zowe.apiml.util.config.ConfigReader;
@@ -33,7 +34,7 @@ import static org.apache.http.HttpStatus.SC_OK;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
-import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.zowe.apiml.util.SecurityUtils.COOKIE_NAME;
@@ -81,7 +82,7 @@ class ApiCatalogConsistencyTest implements TestWithStartedInstances {
             }
 
             Set<String> expected = containerIdsPerNode.get(0);
-            assertThat(expected, hasItems(API_MEDIATION_LAYER_TILE, DISCOVERABLE_CLIENT_TILE));
+            assertThat(expected, hasItem(API_MEDIATION_LAYER_TILE));
             for (Set<String> containerIds : containerIdsPerNode) {
                 assertThat("All API Catalog instances must list the same containers", containerIds, is(expected));
             }
@@ -104,10 +105,12 @@ class ApiCatalogConsistencyTest implements TestWithStartedInstances {
         }
 
         @Test
+        @DiscoverableClientDependentTest
         void whenRequestingDiscoverableClientTile_thenEveryNodeServesItsServices() {
             assumeTrue(catalogHosts.size() > 1, "Test expected more than one API Catalog instance");
 
             for (String host : catalogHosts) {
+                getContainers(host).then().body("id", hasItem(DISCOVERABLE_CLIENT_TILE));
                 getContainers(host, "/" + DISCOVERABLE_CLIENT_TILE)
                     .statusCode(SC_OK)
                     .body("[0].id", is(DISCOVERABLE_CLIENT_TILE))

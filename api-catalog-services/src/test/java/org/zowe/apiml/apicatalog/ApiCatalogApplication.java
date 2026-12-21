@@ -24,10 +24,13 @@ import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.zowe.apiml.product.config.ServerAddressPropertiesUpdater;
+import org.zowe.apiml.product.discovery.StaticServicesRegistration;
 import org.zowe.apiml.product.logging.annotations.EnableApimlLogger;
 import org.zowe.apiml.product.monitoring.LatencyUtilsConfigInitializer;
 import org.zowe.apiml.security.common.config.WebClientConfig;
 import org.zowe.apiml.security.common.error.AuthExceptionHandler;
+
+import static org.mockito.Mockito.mock;
 
 @SpringBootApplication
 @EnableDiscoveryClient
@@ -65,8 +68,8 @@ public class ApiCatalogApplication {
     }
 
     @Bean
-    public org.zowe.apiml.product.discovery.StaticServicesRegistration staticServicesRegistration() {
-        return org.mockito.Mockito.mock(org.zowe.apiml.product.discovery.StaticServicesRegistration.class);
+    public StaticServicesRegistration staticServicesRegistration() {
+        return mock(StaticServicesRegistration.class);
     }
 
     public static void main(String[] args) {

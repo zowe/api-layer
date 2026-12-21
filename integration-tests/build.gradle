@@ -140,6 +140,7 @@ task runLocalIntegrationTests(type: Test) {
             'AdditionalLocalTest',
             'HATest',
             'ChaoticHATest',
+            'FederationTest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
             'InfinispanJGroupStabilityTest'
@@ -172,6 +173,7 @@ task runAllIntegrationTestsForZoweModulithNonHaTestingOnZos(type: Test) {
             'DiscoverableClientDependentTest',
             'HATest',
             'ChaoticHATest',
+            'FederationTest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
             'NodeEnablerTest',
@@ -231,6 +233,7 @@ task runAllIntegrationTestsForZoweModulithHaTestingOnZos(type: Test) {
             'GatewayCentralRegistry',
             'SafIdTokenTest',
             'ChaoticHATest',
+            'FederationTest',
             'GraphQLTest',
             'GraphQLTest',
             'ZaasTest', // These tests require ZAAS as a separate service with its own port and specific paths that are not part of the public API
@@ -275,6 +278,7 @@ task runCITests(type: Test) {
             'DeterministicLbHaTest',
             'StickySessionLbHaTest',
             'ChaoticHATest',
+            'FederationTest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
             'InfinispanJGroupStabilityTest'
@@ -306,6 +310,7 @@ task runContainerModulithTests(type: Test) {
             'PythonEnablerTest',
             'HATest',
             'ChaoticHATest',
+            'FederationTest',
             'InfinispanStorageTest',
             'OidcOauth2Test',
             'GatewayProxyTest',

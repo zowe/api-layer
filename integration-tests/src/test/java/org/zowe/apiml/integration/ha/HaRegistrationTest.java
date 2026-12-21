@@ -19,11 +19,15 @@ import org.zowe.apiml.util.config.RandomPorts;
 import org.zowe.apiml.util.requests.ha.HADiscoveryRequests;
 import org.zowe.apiml.util.service.VirtualService;
 
+import java.net.URISyntaxException;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.zowe.apiml.util.SecurityUtils.getConfiguredSslConfig;
 
@@ -76,7 +80,8 @@ class HaRegistrationTest implements TestWithStartedInstances {
 
             await()
                 .atMost(REPLICATION_TIMEOUT_SECONDS, SECONDS)
-                .until(() -> notRegisteredOnAnyNode(DEREGISTRATION_SERVICE_ID));
+                .ignoreExceptions()
+                .untilAsserted(() -> assertAbsentFromEveryRegistry(DEREGISTRATION_SERVICE_ID));
         }
     }
 
@@ -97,13 +102,14 @@ class HaRegistrationTest implements TestWithStartedInstances {
                 && haDiscoveryRequests.getAmountOfRegisteredInstancesForService(node, serviceId.toUpperCase()) == 1);
     }
 
-    /**
-     * The discovery helper reports zero instances when the node cannot be reached. Requiring the node to be
-     * UP as well makes sure that "gone" means "reachable and absent" rather than "unreachable".
-     */
-    private boolean notRegisteredOnAnyNode(String serviceId) {
-        return IntStream.range(0, haDiscoveryRequests.existing())
-            .allMatch(node -> haDiscoveryRequests.up(node)
-                && haDiscoveryRequests.getAmountOfRegisteredInstancesForService(node, serviceId.toUpperCase()) == 0);
+    private void assertAbsentFromEveryRegistry(String serviceId) throws URISyntaxException {
+        for (var node : haDiscoveryRequests.discoveryServices) {
+            List<Map<String, Object>> applications = node.getJsonEurekaApps().read("$.applications.application");
+            for (var application : applications) {
+                String name = (String) application.get("name");
+                assertNotNull(name);
+                assertFalse(serviceId.equalsIgnoreCase(name), serviceId + " is still registered");
+            }
+        }
     }
 }

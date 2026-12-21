@@ -21,12 +21,16 @@ import org.zowe.apiml.util.config.GatewayServiceConfiguration;
 import org.zowe.apiml.util.config.ItSslConfigFactory;
 import org.zowe.apiml.util.config.SslContext;
 
+import java.net.InetAddress;
+import java.util.Map;
+
 import static io.restassured.RestAssured.given;
 import static org.apache.http.HttpStatus.SC_NOT_FOUND;
 import static org.apache.http.HttpStatus.SC_OK;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.startsWith;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Verifies the federation routing between two API ML nodes sharing one Discovery service.
@@ -40,8 +44,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * The test covers the gaps left after the multi-service removal: two target domains, routing by the URL
  * prefix, an invalid target and client certificate identity at the destination. The requests are sent
  * to the first node so that the {@code apiml2} domain is served by the peer node. The endpoints on the
- * discoverable client ({@code /api/v1/greeting} and {@code /api/v1/x509}) prove that the request really
- * reached the service through the peer node.
+ * discoverable client report the connecting gateway address and the forwarded certificate identity.
  */
 @Tag("FederationTest")
 class FederationTest implements TestWithStartedInstances {
@@ -50,14 +53,24 @@ class FederationTest implements TestWithStartedInstances {
     private static final String DOMAIN_ONE = "apiml1";
     private static final String DOMAIN_TWO = "apiml2";
     private static final String UNKNOWN_DOMAIN = "unknown-domain";
-    private static final String GREETING = "/discoverableclient/api/v1/greeting";
+    private static final String REQUEST_INFO = "/discoverableclient/api/v1/request";
     private static final String X509 = "/discoverableclient/api/v1/x509";
 
     private static final GatewayServiceConfiguration GATEWAY = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration();
     private static final String[] GATEWAY_HOSTS = GATEWAY.getHost().split(",");
 
+    private static Map<String, String> gatewayAddresses;
+
     @BeforeAll
     static void init() throws Exception {
+        assertTrue(GATEWAY_HOSTS.length > 1, "Federation requires two gateway hosts");
+        gatewayAddresses = Map.of(
+            DOMAIN_ONE, InetAddress.getByName(GATEWAY_HOSTS[0]).getHostAddress(),
+            DOMAIN_TWO, InetAddress.getByName(GATEWAY_HOSTS[1]).getHostAddress()
+        );
+        assertNotEquals(gatewayAddresses.get(DOMAIN_ONE), gatewayAddresses.get(DOMAIN_TWO),
+            "The discoverable client must be able to distinguish the gateways by address");
+
         RestAssured.useRelaxedHTTPSValidation();
         SslContext.prepareSslAuthentication(ItSslConfigFactory.integrationTests());
     }
@@ -74,27 +87,23 @@ class FederationTest implements TestWithStartedInstances {
 
             @Test
             void givenEitherDomain_thenRequestIsRoutedThroughThatDomain() {
-                assumeTrue(GATEWAY_HOSTS.length > 1, "Test expected more than one API ML node");
-
-                for (String domain : new String[]{DOMAIN_ONE, DOMAIN_TWO}) {
+                for (String domain : gatewayAddresses.keySet()) {
                     given()
                         .header(HEADER_X_FORWARD_TO, domain)
                     .when()
-                        .get(gatewayUrl(GREETING))
+                        .get(gatewayUrl(REQUEST_INFO))
                     .then()
                         .statusCode(SC_OK)
-                        .body("content", is("Hello, world!"));
+                        .body("remoteAddr", is(gatewayAddresses.get(domain)));
                 }
             }
 
             @Test
             void givenUnknownDomain_thenNotFound() {
-                assumeTrue(GATEWAY_HOSTS.length > 1, "Test expected more than one API ML node");
-
                 given()
                     .header(HEADER_X_FORWARD_TO, UNKNOWN_DOMAIN)
                 .when()
-                    .get(gatewayUrl(GREETING))
+                    .get(gatewayUrl(REQUEST_INFO))
                 .then()
                     .statusCode(SC_NOT_FOUND);
             }
@@ -105,25 +114,21 @@ class FederationTest implements TestWithStartedInstances {
 
             @Test
             void givenEitherDomainPrefix_thenRequestIsRoutedThroughThatDomain() {
-                assumeTrue(GATEWAY_HOSTS.length > 1, "Test expected more than one API ML node");
-
-                for (String domain : new String[]{DOMAIN_ONE, DOMAIN_TWO}) {
+                for (String domain : gatewayAddresses.keySet()) {
                     given()
                     .when()
-                        .get(gatewayUrl("/" + domain + GREETING))
+                        .get(gatewayUrl("/" + domain + REQUEST_INFO))
                     .then()
                         .statusCode(SC_OK)
-                        .body("content", is("Hello, world!"));
+                        .body("remoteAddr", is(gatewayAddresses.get(domain)));
                 }
             }
 
             @Test
             void givenUnknownDomainPrefix_thenNotFound() {
-                assumeTrue(GATEWAY_HOSTS.length > 1, "Test expected more than one API ML node");
-
                 given()
                 .when()
-                    .get(gatewayUrl("/" + UNKNOWN_DOMAIN + GREETING))
+                    .get(gatewayUrl("/" + UNKNOWN_DOMAIN + REQUEST_INFO))
                 .then()
                     .statusCode(SC_NOT_FOUND);
             }
@@ -134,8 +139,6 @@ class FederationTest implements TestWithStartedInstances {
 
             @Test
             void givenRequestRoutedToPeerDomain_thenIdentityOfClientIsPreserved() {
-                assumeTrue(GATEWAY_HOSTS.length > 1, "Test expected more than one API ML node");
-
                 given()
                     .config(SslContext.clientCertValid)
                 .when()

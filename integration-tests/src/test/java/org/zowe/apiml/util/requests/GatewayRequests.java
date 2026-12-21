@@ -12,7 +12,6 @@ package org.zowe.apiml.util.requests;
 
 import com.jayway.jsonpath.ReadContext;
 import io.restassured.RestAssured;
-import io.restassured.response.Response;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.http.client.utils.URIBuilder;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
@@ -27,8 +26,10 @@ import java.net.URISyntaxException;
 
 import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.apache.http.HttpStatus.SC_NO_CONTENT;
 import static org.apache.http.HttpStatus.SC_OK;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.core.Is.is;
 import static org.hamcrest.core.IsNot.not;
@@ -36,6 +37,7 @@ import static org.zowe.apiml.util.SecurityUtils.*;
 
 @Slf4j
 public class GatewayRequests {
+    private static final int SHUTDOWN_TIMEOUT_SECONDS = 60;
     private static final GatewayServiceConfiguration gatewayServiceConfiguration = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration();
     private static final Credentials credentials = ConfigReader.environmentConfiguration().getCredentials();
     private static final AuthConfigurationProperties authConfigurationProperties = new AuthConfigurationProperties();
@@ -70,21 +72,19 @@ public class GatewayRequests {
                 SslContext.prepareSslAuthentication(ItSslConfigFactory.integrationTests());
             }
 
-            Response response = given()
+            given()
                 .config(SslContext.tlsWithoutCert)
                 .contentType(JSON)
                 .auth().basic(credentials.getUser(), credentials.getPassword())
             .when()
                 .post(getGatewayUriWithPath(Endpoints.SHUTDOWN))
             .then()
-                .extract().response();
-
-            if (response.statusCode() != SC_OK) {
-                log.error("GatewayRequests#shutdown Instance {} responded with status {}: {}", instance, response.statusCode(), response.asString());
-            }
+                .statusCode(SC_OK);
         } catch (Exception e) {
-            log.error("GatewayRequests#shutdown Failed to shut down instance {}", instance, e);
+            throw new IllegalStateException("Failed to shut down gateway " + instance, e);
         }
+
+        await().atMost(SHUTDOWN_TIMEOUT_SECONDS, SECONDS).until(() -> !isUp());
     }
 
     public boolean isUp() {
