@@ -78,7 +78,7 @@ class RegistryLifecycleTest {
     }
 
     @Test
-    @DisplayName("self-registration succeeds when eureka.instance.ipAddress is unset and resolves a non-blank IP")
+    @DisplayName("self-registration succeeds when apiml.registry.instance.ipAddress is unset and resolves a non-blank IP")
     void registrationSucceedsWithResolvedIpAddressWhenIpAddressIsUnset() {
         lifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
 
@@ -90,7 +90,7 @@ class RegistryLifecycleTest {
     }
 
     @Test
-    @DisplayName("a blank eureka.instance.ipAddress falls back to the resolved address")
+    @DisplayName("a blank apiml.registry.instance.ipAddress falls back to the resolved address")
     void registrationFallsBackWhenConfiguredIpAddressIsBlank() {
         ReflectionTestUtils.setField(lifecycle, "configuredIpAddress", "   ");
 
@@ -102,7 +102,7 @@ class RegistryLifecycleTest {
     }
 
     @Test
-    @DisplayName("an explicit eureka.instance.ipAddress override is kept and no lookup is performed")
+    @DisplayName("an explicit apiml.registry.instance.ipAddress override is kept and no lookup is performed")
     void explicitIpAddressOverrideIsKept() {
         ReflectionTestUtils.setField(lifecycle, "configuredIpAddress", "192.168.10.20");
 

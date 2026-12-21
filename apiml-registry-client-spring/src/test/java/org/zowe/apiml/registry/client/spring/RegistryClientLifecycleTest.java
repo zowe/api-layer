@@ -134,7 +134,7 @@ class RegistryClientLifecycleTest {
     class GivenAnUnhealthyService {
 
         /**
-         * The reason {@code eureka.client.healthcheck.enabled} exists: a process that is running but cannot
+         * The reason {@code apiml.registry.client.healthcheck.enabled} exists: a process that is running but cannot
          * serve must not be advertised as available. It stays out of the routing table rather than accepting
          * requests it will fail.
          */

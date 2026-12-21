@@ -68,16 +68,16 @@ public class ReplicationConfiguration {
     @Value("${apiml.discovery.maxPeerRetries:10}")
     private int maxPeerRetries;
 
-    @Value("${eureka.server.maxElementsInPeerReplicationPool:250}")
+    @Value("${apiml.registry.server.maxElementsInPeerReplicationPool:250}")
     private int maxBatchSize;
 
-    @Value("${eureka.server.peerNodeConnectTimeoutMs:1000}")
+    @Value("${apiml.registry.server.peerNodeConnectTimeoutMs:1000}")
     private int peerConnectTimeoutMs;
 
-    @Value("${eureka.server.peerNodeReadTimeoutMs:30000}")
+    @Value("${apiml.registry.server.peerNodeReadTimeoutMs:30000}")
     private int peerReadTimeoutMs;
 
-    @Value("${eureka.server.peerNodeTotalConnectionsPerHost:10}")
+    @Value("${apiml.registry.server.peerNodeTotalConnectionsPerHost:10}")
     private int connectionsPerPeer;
 
     @Value("${apiml.security.ssl.nonStrictVerifySslCertificatesOfServices:false}")

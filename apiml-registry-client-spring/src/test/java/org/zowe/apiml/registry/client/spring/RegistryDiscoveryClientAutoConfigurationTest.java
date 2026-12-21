@@ -58,11 +58,11 @@ class RegistryDiscoveryClientAutoConfigurationTest {
             RegistryClientAutoConfiguration.class))
         .withPropertyValues(
             "spring.application.name=gateway",
-            "eureka.client.serviceUrl.defaultZone=https://localhost:10011/eureka/",
-            "eureka.instance.appname=gateway",
-            "eureka.instance.hostname=localhost",
-            "eureka.instance.securePort=10010",
-            "eureka.instance.securePortEnabled=true");
+            "apiml.registry.client.serviceUrl.defaultZone=https://localhost:10011/eureka/",
+            "apiml.registry.instance.appname=gateway",
+            "apiml.registry.instance.hostname=localhost",
+            "apiml.registry.instance.securePort=10010",
+            "apiml.registry.instance.securePortEnabled=true");
 
     private static ServiceInstance instance(String service, int port, InstanceStatus status) {
         return ServiceInstance.builder()
@@ -170,7 +170,7 @@ class RegistryDiscoveryClientAutoConfigurationTest {
     @Test
     @DisplayName("an application that neither registers nor fetches still starts")
     void canBeTurnedOff() {
-        runner.withPropertyValues("eureka.client.enabled=false")
+        runner.withPropertyValues("apiml.registry.client.enabled=false")
             .run(context -> {
                 assertThat(context).hasNotFailed();
                 assertThat(context).doesNotHaveBean(ReactiveDiscoveryClient.class);

@@ -19,11 +19,11 @@ import java.util.Map;
 /**
  * How this service describes itself when it registers.
  * <p>
- * Bound from {@code eureka.instance.*}. The prefix is kept on purpose. These properties are not an internal
- * detail - they are set by Zowe's {@code zowe.yaml}, by each service's {@code application.yml}, by z/OS start
- * procedures and by site overrides, and every onboarded extender's configuration too. Renaming them would be a
- * migration for every existing installation, which is a separate decision from replacing the implementation
- * behind them. Phase 5 can introduce an {@code apiml.registry.instance.*} alias with the old prefix deprecated.
+ * Bound from {@code apiml.registry.instance.*}. The legacy {@code eureka.instance.*} prefix is accepted as a
+ * deprecated alias by {@code RegistryPropertyAliasesEnvironmentPostProcessor}, so existing deployments keep
+ * working. These properties are not an internal detail - they are set by Zowe's {@code zowe.yaml}, by each
+ * service's {@code application.yml}, by z/OS start procedures and by site overrides, and every onboarded
+ * extender's configuration too.
  * <p>
  * The field set and the defaults mirror Netflix's {@code EurekaInstanceConfigBean}, including its quirks:
  * {@code metadataMap} is declared {@code Map<String, String>} at the same nesting depth so Spring's relaxed
@@ -32,13 +32,13 @@ import java.util.Map;
  * difference, so this is checked rather than asserted.
  * <p>
  * Two Netflix properties are deliberately absent, because {@code EurekaInstanceConfigBean} has no setter for
- * them and so they never bound in the first place: {@code eureka.instance.port} (only
- * {@code non-secure-port} exists) and {@code eureka.instance.dataCenterInfo}. The API Catalog's
- * {@code application.yml} sets {@code eureka.instance.port} to this day; it has always been ignored, and
- * honouring it now would change which port the Catalog advertises.
+ * them and so they never bound in the first place: {@code apiml.registry.instance.port} (only
+ * {@code non-secure-port} exists) and {@code apiml.registry.instance.dataCenterInfo}. The API Catalog's
+ * {@code application.yml} sets {@code apiml.registry.instance.port} to this day; it has always been ignored,
+ * and honouring it now would change which port the Catalog advertises.
  */
 @Data
-@ConfigurationProperties("eureka.instance")
+@ConfigurationProperties("apiml.registry.instance")
 public class RegistryInstanceProperties {
 
     static final String UNKNOWN = "unknown";
@@ -153,7 +153,7 @@ public class RegistryInstanceProperties {
      * that belongs in its own commit.
      * <p>
      * The prefix is only correct for a genuinely relative path. The API Catalog sets
-     * {@code eureka.instance.statusPageUrlPath} to a complete URL
+     * {@code apiml.registry.instance.statusPageUrlPath} to a complete URL
      * ({@code ${apiml.service.scheme}://${apiml.service.hostname}:${apiml.service.port}/apicatalog/application/info}),
      * which is the only value in the shipped configuration that takes this branch, and prefixing it produced
      * {@code http://localhost:80https://localhost:10014/apicatalog/application/info}. That is not a URL any

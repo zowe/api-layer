@@ -37,9 +37,9 @@ import java.util.List;
  * displace an autoconfigured registry, no reflection into private Eureka state, no static
  * {@code EurekaServerContextHolder}.
  * <p>
- * The {@code eureka.*} property names are read unchanged on purpose. The cutover is a hard one - there is no
- * runtime toggle - so an existing deployment must keep behaving as it does today without anyone editing
- * configuration. Renaming these to {@code apiml.registry.*} is a later, separate, documented migration.
+ * The properties are read from {@code apiml.registry.*}; the legacy {@code eureka.server.*} and
+ * {@code eureka.instance.*} names are still accepted as deprecated aliases by
+ * {@code RegistryPropertyAliasesEnvironmentPostProcessor}.
  */
 @Configuration
 @Slf4j
@@ -48,22 +48,22 @@ public class RegistryConfiguration {
     @Value("${apiml.discovery.serviceIdPrefixReplacer:#{null}}")
     private String serviceIdPrefixReplacer;
 
-    @Value("${eureka.server.enableSelfPreservation:true}")
+    @Value("${apiml.registry.server.enableSelfPreservation:true}")
     private boolean selfPreservationEnabled;
 
-    @Value("${eureka.server.renewalPercentThreshold:0.85}")
+    @Value("${apiml.registry.server.renewalPercentThreshold:0.85}")
     private double renewalPercentThreshold;
 
-    @Value("${eureka.server.expectedClientRenewalIntervalSeconds:30}")
+    @Value("${apiml.registry.server.expectedClientRenewalIntervalSeconds:30}")
     private int expectedClientRenewalIntervalSeconds;
 
-    @Value("${eureka.server.retentionTimeInMSInDeltaQueue:180000}")
+    @Value("${apiml.registry.server.retentionTimeInMSInDeltaQueue:180000}")
     private long deltaRetentionMs;
 
-    @Value("${eureka.instance.leaseExpirationDurationInSeconds:90}")
+    @Value("${apiml.registry.instance.leaseExpirationDurationInSeconds:90}")
     private int defaultLeaseDurationSecs;
 
-    @Value("${eureka.instance.leaseRenewalIntervalInSeconds:30}")
+    @Value("${apiml.registry.instance.leaseRenewalIntervalInSeconds:30}")
     private int defaultRenewalIntervalSecs;
 
     /**

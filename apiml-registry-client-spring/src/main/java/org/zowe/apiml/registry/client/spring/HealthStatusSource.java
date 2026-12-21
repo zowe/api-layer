@@ -31,7 +31,7 @@ import java.util.Set;
 /**
  * Turns Spring Boot's aggregated health into a registered instance status.
  * <p>
- * This is what {@code eureka.client.healthcheck.enabled: true} asked for: a service that is running but
+ * This is what {@code apiml.registry.client.healthcheck.enabled: true} asked for: a service that is running but
  * unhealthy is registered {@code DOWN} and drops out of the routing table, rather than accepting traffic it
  * cannot serve. Replaces {@code ApimlHealthCheckHandler}, which was itself a copy of Spring Cloud's
  * {@code EurekaHealthCheckHandler} carried for a Spring Boot upgrade years ago.

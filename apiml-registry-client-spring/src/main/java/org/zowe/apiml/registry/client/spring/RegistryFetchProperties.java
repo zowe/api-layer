@@ -22,13 +22,13 @@ import java.util.Map;
 /**
  * How this service talks to the Discovery Service.
  * <p>
- * Bound from {@code eureka.client.*}; see {@link RegistryInstanceProperties} for why the prefix stayed. Only
- * the properties APIML actually sets are carried over - Eureka's client had upwards of forty, most of them
- * describing AWS regions, availability zones, DNS-based server discovery and backup registries that APIML has
- * never used.
+ * Bound from {@code apiml.registry.client.*}; the legacy {@code eureka.client.*} prefix is accepted as a
+ * deprecated alias by {@code RegistryPropertyAliasesEnvironmentPostProcessor}. Only the properties APIML
+ * actually sets are carried over - Eureka's client had upwards of forty, most of them describing AWS regions,
+ * availability zones, DNS-based server discovery and backup registries that APIML has never used.
  */
 @Data
-@ConfigurationProperties("eureka.client")
+@ConfigurationProperties("apiml.registry.client")
 public class RegistryFetchProperties {
 
     /** Turns the whole client off: no registration, no fetching, no beans doing background work. */

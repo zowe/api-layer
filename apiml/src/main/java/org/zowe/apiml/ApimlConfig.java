@@ -111,7 +111,7 @@ public class ApimlConfig {
     @Value("${apiml.service.hostname:localhost}")
     private String hostname;
 
-    @Value("${eureka.instance.ipaddress:#{null}}")
+    @Value("${apiml.registry.instance.ipaddress:#{null}}")
     private String ipAddress;
 
     @Value("${apiml.service.port:10010}")
@@ -135,8 +135,8 @@ public class ApimlConfig {
     /**
      * The Gateway's own registration, as the modulith builds it.
      * <p>
-     * The Gateway service registers itself from {@code eureka.instance.*}, but inside the modulith the instance
-     * properties live under {@code apiml.gateway.eureka.instance.*} and are assembled here. Without this bean an
+     * The Gateway service registers itself from {@code apiml.registry.instance.*}, but inside the modulith the instance
+     * properties live under {@code apiml.gateway.registry.instance.*} and are assembled here. Without this bean an
      * additional registration into another API ML would advertise the Gateway with empty metadata - no
      * {@code apiml.service.apimlId}, no catalog tile, no routes - because the Gateway's own factory reads the
      * properties that this application never sets.
@@ -314,7 +314,7 @@ public class ApimlConfig {
      * The Gateway, because in the modulith one process is the Gateway, the Discovery Service, ZAAS, the
      * Caching Service and the API Catalog at once, and the Gateway is the registration the others are reached
      * through. The registry client's own {@code SelfRegistration} is not available here - the client is
-     * disabled, see {@code eureka.client.enabled} in application.yml - so this supplies it.
+     * disabled, see {@code apiml.registry.client.enabled} in application.yml - so this supplies it.
      * <p>
      * Computed the same way as the registered instance rather than read from {@link #instances}, which is only
      * populated once the application is ready and would make this bean's value depend on startup order.

@@ -20,13 +20,17 @@ import org.springframework.cloud.commons.util.InetUtils;
 import org.springframework.cloud.commons.util.InetUtilsProperties;
 import org.springframework.cloud.netflix.eureka.EurekaInstanceConfigBean;
 import org.springframework.cloud.netflix.eureka.InstanceInfoFactory;
+import org.springframework.core.env.EnumerablePropertySource;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ClassPathResource;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -36,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The API Catalog's real configuration, as opposed to the {@code catalog-instance.yml} fixture.
  * <p>
  * {@code api-catalog-services/src/main/resources/application.yml} sets
- * {@code eureka.instance.statusPageUrlPath} to a complete URL:
+ * {@code apiml.registry.instance.statusPageUrlPath} to a complete URL:
  * <pre>
  * statusPageUrlPath: ${apiml.service.scheme}://${apiml.service.hostname}:${apiml.service.port}/apicatalog/application/info
  * </pre>
@@ -69,20 +73,37 @@ class RealApiCatalogConfigParityTest {
         return Binder.get(environment);
     }
 
+    private static RegistryInstanceProperties ours(String resource) throws IOException {
+        RegistryInstanceProperties properties = new RegistryInstanceProperties();
+        binderFor(resource).bind("apiml.registry.instance", Bindable.ofInstance(properties));
+        RegistryInstanceDefaults.apply(properties, "apicatalog", new InetUtils(new InetUtilsProperties()));
+        return properties;
+    }
+
+    /** Translates the fixture's canonical properties back to the legacy prefix for the Netflix reference only. */
     private static EurekaInstanceConfigBean netflix(String resource) throws IOException {
+        StandardEnvironment environment = new StandardEnvironment();
+        new YamlPropertySourceLoader().load(resource, new ClassPathResource(resource)).forEach(source -> {
+            Map<String, Object> translated = new LinkedHashMap<>();
+            if (source instanceof EnumerablePropertySource<?> enumerable) {
+                for (String name : enumerable.getPropertyNames()) {
+                    Object value = enumerable.getProperty(name);
+                    if (name.startsWith("apiml.registry.")) {
+                        translated.put("eureka." + name.substring("apiml.registry.".length()), value);
+                    } else {
+                        translated.put(name, value);
+                    }
+                }
+            }
+            environment.getPropertySources()
+                .addLast(new MapPropertySource("eurekaReference-" + source.getName(), translated));
+        });
         EurekaInstanceConfigBean bean = new EurekaInstanceConfigBean(new InetUtils(new InetUtilsProperties()));
-        binderFor(resource).bind("eureka.instance", Bindable.ofInstance(bean));
+        Binder.get(environment).bind("eureka.instance", Bindable.ofInstance(bean));
         bean.setAppname("apicatalog");
         bean.setVirtualHostName("apicatalog");
         bean.setSecureVirtualHostName("apicatalog");
         return bean;
-    }
-
-    private static RegistryInstanceProperties ours(String resource) throws IOException {
-        RegistryInstanceProperties properties = new RegistryInstanceProperties();
-        binderFor(resource).bind("eureka.instance", Bindable.ofInstance(properties));
-        RegistryInstanceDefaults.apply(properties, "apicatalog", new InetUtils(new InetUtilsProperties()));
-        return properties;
     }
 
     @Test

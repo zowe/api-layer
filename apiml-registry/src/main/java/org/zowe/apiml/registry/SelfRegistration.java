@@ -17,7 +17,7 @@ package org.zowe.apiml.registry;
  * broadcasting to peers, mostly - needs the identity and nothing else, and asking for the whole client just to
  * read one field is what made those call sites impossible to run outside a fully wired Eureka context.
  * <p>
- * Two implementations: the standalone services build one from {@code eureka.instance.*}, and the modulith
+ * Two implementations: the standalone services build one from {@code apiml.registry.instance.*}, and the modulith
  * supplies its Gateway registration, since inside the modulith one process is several services at once.
  */
 public interface SelfRegistration {

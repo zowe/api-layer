@@ -22,13 +22,17 @@ import org.springframework.cloud.commons.util.InetUtils;
 import org.springframework.cloud.commons.util.InetUtilsProperties;
 import org.springframework.cloud.netflix.eureka.EurekaInstanceConfigBean;
 import org.springframework.cloud.netflix.eureka.InstanceInfoFactory;
+import org.springframework.core.env.EnumerablePropertySource;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ClassPathResource;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,10 +43,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Proves that replacing the Eureka client did not change how a service describes itself.
  * <p>
- * The {@code eureka.instance.*} properties are a configuration contract with every existing installation and
- * every onboarded service, so this test binds real service configuration into Netflix's
- * {@code EurekaInstanceConfigBean} and into {@link RegistryInstanceProperties}, builds a registration from
- * each, and compares them field by field. Reasoning about Spring's relaxed binding - particularly what it does
+ * The {@code apiml.registry.instance.*} properties (and their deprecated {@code eureka.instance.*} aliases) are a
+ * configuration contract with every existing installation and every onboarded service, so this test binds real
+ * service configuration into Netflix's {@code EurekaInstanceConfigBean} and into
+ * {@link RegistryInstanceProperties}, builds a registration from each, and compares them field by field. The
+ * fixtures use the new prefix, translated back to {@code eureka.instance} only for the Netflix reference bean. Reasoning about Spring's relaxed binding - particularly what it does
  * to a YAML list nested inside a {@code Map<String, String>} - is not good enough here; a difference in one
  * metadata key is the difference between the API Catalog showing a service's documentation and not.
  * <p>
@@ -60,21 +65,42 @@ class RegistryInstancePropertiesContractTest {
         return Binder.get(environment);
     }
 
-    private static EurekaInstanceConfigBean netflixConfig(Binder binder) {
-        EurekaInstanceConfigBean bean = new EurekaInstanceConfigBean(new InetUtils(new InetUtilsProperties()));
-        binder.bind("eureka.instance", org.springframework.boot.context.properties.bind.Bindable.ofInstance(bean));
+    private static PropertySource<?> toEurekaReference(PropertySource<?> source) {
+        Map<String, Object> translated = new LinkedHashMap<>();
+        if (source instanceof EnumerablePropertySource<?> enumerable) {
+            for (String name : enumerable.getPropertyNames()) {
+                Object value = enumerable.getProperty(name);
+                if (name.startsWith("apiml.registry.")) {
+                    translated.put("eureka." + name.substring("apiml.registry.".length()), value);
+                } else {
+                    translated.put(name, value);
+                }
+            }
+        }
+        return new MapPropertySource("eurekaReference-" + source.getName(), translated);
+    }
+
+    /** Binds the fixture's canonical names for the replacement client. */
+    private static RegistryInstanceProperties ourConfig(Binder binder) {
+        RegistryInstanceProperties bean = new RegistryInstanceProperties();
+        binder.bind("apiml.registry.instance", org.springframework.boot.context.properties.bind.Bindable.ofInstance(bean));
         return bean;
     }
 
-    private static RegistryInstanceProperties ourConfig(Binder binder) {
-        RegistryInstanceProperties bean = new RegistryInstanceProperties();
-        binder.bind("eureka.instance", org.springframework.boot.context.properties.bind.Bindable.ofInstance(bean));
+    /** Netflix still reads the legacy prefix, so translate the fixture back only for the reference bean. */
+    private static EurekaInstanceConfigBean netflixConfig(String resource) throws IOException {
+        StandardEnvironment environment = new StandardEnvironment();
+        new YamlPropertySourceLoader().load(resource, new ClassPathResource(resource))
+            .forEach(source -> environment.getPropertySources().addLast(toEurekaReference(source)));
+        EurekaInstanceConfigBean bean = new EurekaInstanceConfigBean(new InetUtils(new InetUtilsProperties()));
+        Binder.get(environment).bind("eureka.instance",
+            org.springframework.boot.context.properties.bind.Bindable.ofInstance(bean));
         return bean;
     }
 
     private static void assertRegistrationsMatch(String resource) throws IOException {
         Binder binder = binderFor(resource);
-        EurekaInstanceConfigBean netflix = netflixConfig(binder);
+        EurekaInstanceConfigBean netflix = netflixConfig(resource);
         RegistryInstanceProperties ours = ourConfig(binder);
 
         // The appname is supplied by Spring Cloud from spring.application.name rather than bound; the
@@ -154,7 +180,7 @@ class RegistryInstancePropertiesContractTest {
     class GivenTheApiCatalogConfiguration {
 
         /**
-         * {@code eureka.instance.port} has no setter on {@code EurekaInstanceConfigBean}, so it has never
+         * {@code apiml.registry.instance.port} has no setter on {@code EurekaInstanceConfigBean}, so it has never
          * bound to anything. Honouring it now would change the port the Catalog advertises, which is why
          * {@link RegistryInstanceProperties} does not have the property either.
          */
@@ -162,7 +188,7 @@ class RegistryInstancePropertiesContractTest {
         void thenTheDeadPortPropertyStaysDead() throws IOException {
             RegistryInstanceProperties ours = ourConfig(binderFor("catalog-instance.yml"));
 
-            assertEquals(80, ours.getNonSecurePort(), "eureka.instance.port must not bind, as before");
+            assertEquals(80, ours.getNonSecurePort(), "apiml.registry.instance.port must not bind, as before");
             assertEquals(10014, ours.getSecurePort());
         }
 
@@ -302,7 +328,8 @@ class RegistryInstancePropertiesContractTest {
         void thenTheDefaultZoneIsSplitIntoUrls() throws IOException {
             RegistryFetchProperties config = new RegistryFetchProperties();
             binderFor("catalog-instance.yml")
-                .bind("eureka.client", org.springframework.boot.context.properties.bind.Bindable.ofInstance(config));
+                .bind("apiml.registry.client",
+                    org.springframework.boot.context.properties.bind.Bindable.ofInstance(config));
 
             assertEquals(
                 List.of("https://localhost:10011/eureka/", "https://localhost:10021/eureka/"),
@@ -313,7 +340,8 @@ class RegistryInstancePropertiesContractTest {
         void thenApimlDefaultsAreCarriedOver() throws IOException {
             RegistryFetchProperties config = new RegistryFetchProperties();
             binderFor("zaas-instance.yml")
-                .bind("eureka.client", org.springframework.boot.context.properties.bind.Bindable.ofInstance(config));
+                .bind("apiml.registry.client",
+                    org.springframework.boot.context.properties.bind.Bindable.ofInstance(config));
 
             assertTrue(config.isFetchRegistry());
             assertTrue(config.isRegisterWithEureka());
@@ -333,7 +361,7 @@ class RegistryInstancePropertiesContractTest {
      * The ports a service advertises when its configuration does not spell them out.
      * <p>
      * Spring Cloud's {@code EurekaClientAutoConfiguration} set both from {@code server.port} on the instance
-     * config bean, and Spring then bound {@code eureka.instance.*} over the top. So a service that configured a
+     * config bean, and Spring then bound {@code apiml.registry.instance.*} over the top. So a service that configured a
      * port kept it, and a service that did not still registered the port it actually listens on. ZAAS is the
      * only API ML service in the second group - its YAML says the ports are computed in code - and dropping the
      * derivation registered it on 80 and 443 while it listened on 10023.
@@ -359,10 +387,10 @@ class RegistryInstancePropertiesContractTest {
                     java.util.Map.of("server.port", String.valueOf(serverPort))));
 
             // The order the autoconfiguration uses: the ports come from server.port first, then the configured
-            // eureka.instance.* values are bound over them, so a configured port always wins.
+            // apiml.registry.instance.* values are bound over them, so a configured port always wins.
             RegistryInstanceProperties config = new RegistryInstanceProperties();
             RegistryInstanceDefaults.applyPorts(config, environment);
-            Binder.get(environment).bind("eureka.instance",
+            Binder.get(environment).bind("apiml.registry.instance",
                 org.springframework.boot.context.properties.bind.Bindable.ofInstance(config));
             // null InetUtils: these assertions are about the ports, not the host, and the fixtures set one
             RegistryInstanceDefaults.apply(config, applicationName, null);
@@ -398,7 +426,7 @@ class RegistryInstancePropertiesContractTest {
         @Test
         @DisplayName("The API Catalog keeps the port it configured")
         void thenAnExplicitSecurePortStillWins() throws IOException {
-            // The Catalog sets eureka.instance.securePort: ${apiml.service.port}, so binding must beat the
+            // The Catalog sets apiml.registry.instance.securePort: ${apiml.service.port}, so binding must beat the
             // server.port default - exactly as it did when Netflix's bean was bound after its construction.
             RegistryInstanceProperties config = asRegistered("catalog-instance.yml", "apicatalog", 19999);
 

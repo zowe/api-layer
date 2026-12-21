@@ -19,8 +19,8 @@ import org.springframework.core.env.Environment;
  * <p>
  * Netflix did this in {@code EurekaInstanceConfigBean}'s constructor and in Spring Cloud's
  * {@code EurekaClientAutoConfiguration}, which is why the defaults were invisible: a service that never set
- * {@code eureka.instance.hostname} still registered a host name and an IP address, resolved from the network
- * interfaces. Reproduced here, in one place both the autoconfiguration and its tests can call.
+ * {@code apiml.registry.instance.hostname} still registered a host name and an IP address, resolved from the
+ * network interfaces. Reproduced here, in one place both the autoconfiguration and its tests can call.
  */
 public final class RegistryInstanceDefaults {
 
@@ -29,7 +29,7 @@ public final class RegistryInstanceDefaults {
 
     /**
      * @param applicationName {@code spring.application.name}, which is where the service id comes from when
-     *                        {@code eureka.instance.appname} is not set - as it never is in API ML
+     *                        {@code apiml.registry.instance.appname} is not set - as it never is in API ML
      * @param inetUtils       resolves the local host name and address; null skips that defaulting, for tests
      *                        that must not depend on the machine they run on
      */
@@ -59,10 +59,12 @@ public final class RegistryInstanceDefaults {
     }
 
     /**
-     * The ports this service advertises, applied <em>before</em> {@code eureka.instance.*} is bound over them.
+     * The ports this service advertises, applied <em>before</em> {@code apiml.registry.instance.*} is bound over
+     * them.
      * <p>
      * This is the order {@code EurekaClientAutoConfiguration} used: it set both ports from {@code server.port}
-     * on the instance config bean, and Spring bound the configured {@code eureka.instance.*} values afterwards.
+     * on the instance config bean, and Spring bound the configured {@code apiml.registry.instance.*} values
+     * afterwards.
      * So an explicit port always won, and a service that never configured one still registered the port it
      * actually listens on. That is why several services' YAML says the ports are computed in code - ZAAS's says
      * exactly that - and why the field defaults of 80 and 443 are not what Netflix ever put on the wire.
@@ -94,9 +96,9 @@ public final class RegistryInstanceDefaults {
         // Read through the Binder rather than the environment: a service writes securePortEnabled and another
         // writes secure-port-enabled, and only the Binder resolves both without depending on Spring Boot having
         // attached its relaxed property source. Read here rather than from the config because at this point
-        // eureka.instance.* has not been bound yet.
+        // apiml.registry.instance.* has not been bound yet.
         boolean securePortEnabled = Binder.get(environment)
-            .bind("eureka.instance.secure-port-enabled", Boolean.class)
+            .bind("apiml.registry.instance.secure-port-enabled", Boolean.class)
             .orElse(false);
         if (securePortEnabled) {
             config.setSecurePort(serverPort);

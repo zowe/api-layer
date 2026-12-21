@@ -49,14 +49,17 @@ import java.util.List;
  * {@code apiml-registry-client-spring} - no annotation, no starter - and keeps consuming Spring Cloud's
  * {@code DiscoveryClient}, so route building, load balancing and the API Catalog are untouched.
  * <p>
- * Turn it off with {@code eureka.client.enabled: false}, or leave a service neither registering nor fetching
- * - {@code registerWithEureka: false} and {@code fetchRegistry: false} - and no client is built at all. The
- * modulith is the second case: the registry is a bean in the same JVM there, so it supplies its own
+ * Turn it off with {@code apiml.registry.client.enabled: false}, or leave a service neither registering nor
+ * fetching - {@code registerWithEureka: false} and {@code fetchRegistry: false} - and no client is built at all.
+ * The modulith is the second case: the registry is a bean in the same JVM there, so it supplies its own
  * {@code DiscoveryClient} over the registry directly rather than have a client poll its own port over HTTP.
+ * <p>
+ * The legacy {@code eureka.client.*} prefix keeps working as a deprecated alias through
+ * {@code RegistryPropertyAliasesEnvironmentPostProcessor}.
  */
 @Slf4j
 @AutoConfiguration
-@ConditionalOnProperty(prefix = "eureka.client", name = "enabled", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "apiml.registry.client", name = "enabled", matchIfMissing = true)
 @EnableConfigurationProperties(RegistryFetchProperties.class)
 @AutoConfigureBefore({
     SimpleDiscoveryClientAutoConfiguration.class,
@@ -68,7 +71,7 @@ public class RegistryClientAutoConfiguration {
      * How this service describes itself.
      * <p>
      * Declared here rather than through {@code @EnableConfigurationProperties} so the ports can be set before
-     * {@code eureka.instance.*} is bound over them, which is the order Spring Cloud used and the only reason a
+     * {@code apiml.registry.instance.*} is bound over them, which is the order Spring Cloud used and the only reason a
      * service that does not configure a port still registers the one it listens on. See
      * {@link RegistryInstanceDefaults#applyPorts} - ZAAS is the service that depends on it, and it registered
      * itself on 80 and 443 without it.
@@ -127,7 +130,7 @@ public class RegistryClientAutoConfiguration {
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnExpression(
-        "${eureka.client.registerWithEureka:true} or ${eureka.client.fetchRegistry:true}")
+        "${apiml.registry.client.registerWithEureka:true} or ${apiml.registry.client.fetchRegistry:true}")
     static class ActiveClientConfiguration {
 
         /**
@@ -149,8 +152,8 @@ public class RegistryClientAutoConfiguration {
         ) {
             List<String> urls = clientConfig.discoveryServiceUrls();
             if (urls.isEmpty()) {
-                throw new IllegalStateException("eureka.client.serviceUrl.defaultZone is not set, so this service "
-                    + "has no Discovery Service to register with");
+                throw new IllegalStateException("apiml.registry.client.serviceUrl.defaultZone is not set, so this " +
+                    "service has no Discovery Service to register with");
             }
             return new HttpRegistryTransport(
                 urls,
@@ -262,12 +265,12 @@ public class RegistryClientAutoConfiguration {
     }
 
     /**
-     * Present only when actuator is on the classpath and {@code eureka.client.healthcheck.enabled} is on,
-     * which is how every API ML service is configured.
+     * Present only when actuator is on the classpath and {@code apiml.registry.client.healthcheck.enabled} is
+     * on, which is how every API ML service is configured.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(org.springframework.boot.health.actuate.endpoint.StatusAggregator.class)
-    @ConditionalOnProperty(prefix = "eureka.client.healthcheck", name = "enabled", havingValue = "true")
+    @ConditionalOnProperty(prefix = "apiml.registry.client.healthcheck", name = "enabled", havingValue = "true")
     static class HealthCheckConfiguration {
 
         @Bean

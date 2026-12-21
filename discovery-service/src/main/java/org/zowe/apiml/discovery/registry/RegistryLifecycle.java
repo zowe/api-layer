@@ -67,7 +67,7 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
     @Value("${server.ssl.enabled:true}")
     private boolean sslEnabled;
 
-    @Value("${eureka.instance.ipAddress:#{null}}")
+    @Value("${apiml.registry.instance.ipAddress:#{null}}")
     private String configuredIpAddress;
 
     /**
@@ -77,10 +77,10 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
      * self-preservation threshold before any real client has registered; too high a value suspends eviction
      * indefinitely on a small deployment.
      */
-    @Value("${eureka.server.defaultOpenForTrafficCount:1}")
+    @Value("${apiml.registry.server.defaultOpenForTrafficCount:1}")
     private int expectedClientsSendingRenews;
 
-    @Value("${eureka.server.evictionIntervalTimerInMs:60000}")
+    @Value("${apiml.registry.server.evictionIntervalTimerInMs:60000}")
     private long evictionIntervalMs;
 
     private final AtomicBoolean startUpInfoPublished = new AtomicBoolean(false);
@@ -154,11 +154,11 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
     /**
      * Resolves the address the Discovery Service advertises in its own registration.
      * <p>
-     * {@code eureka.instance.ipAddress} is deliberately left unset in the default configuration so Eureka could
+     * {@code apiml.registry.instance.ipAddress} is deliberately left unset in the default configuration so Eureka could
      * discover the address from the network interfaces; the replacement client does that through
      * {@code RegistryInstanceDefaults}, but this path bypasses the client and builds its own instance. Falling
      * back to the first non-loopback address (the same rule the client uses) keeps an explicit
-     * {@code eureka.instance.ipAddress} override authoritative while ensuring the registration is never
+     * {@code apiml.registry.instance.ipAddress} override authoritative while ensuring the registration is never
      * rejected for a blank {@code ipAddr}.
      */
     String resolveIpAddress() {
@@ -182,7 +182,7 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
      * The slack passed to {@code evict} compensates for this task not firing exactly on schedule - a long GC
      * pause or a busy scheduler would otherwise make leases look older than they are and evict healthy services.
      */
-    @Scheduled(fixedDelayString = "${eureka.server.evictionIntervalTimerInMs:60000}")
+    @Scheduled(fixedDelayString = "${apiml.registry.server.evictionIntervalTimerInMs:60000}")
     public void evictExpiredLeases() {
         if (!registry.evictionAllowed()) {
             log.debug("Lease expiration is currently disabled by self-preservation");

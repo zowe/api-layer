@@ -54,7 +54,7 @@ public class ConnectionsConfig {
 
     private static final ApimlLogger apimlLog = ApimlLogger.of(ConnectionsConfig.class, YamlMessageServiceInstance.getInstance());
 
-    @Value("${eureka.client.serviceUrl.defaultZone}")
+    @Value("${apiml.registry.client.serviceUrl.defaultZone}")
     private String eurekaServerUrl;
 
     @Value("${apiml.discovery.userid:#{null}}")

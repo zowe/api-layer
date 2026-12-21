@@ -18,13 +18,13 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Component
-@ConfigurationProperties("apiml.gateway.eureka.instance")
+@ConfigurationProperties("apiml.gateway.registry.instance")
 @Data
 public class GatewayEurekaInstanceConfigBean {
 
     /**
-     * Gets the metadata name/value pairs associated with this instance. The legacy property prefix is retained
-     * because it is part of the deployment configuration contract.
+     * Gets the metadata name/value pairs associated with this instance. This information
+     * is sent to the registry and can be used by other instances.
      */
     private Map<String, String> metadataMap = new HashMap<>();
 

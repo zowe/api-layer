@@ -22,7 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * {@code EurekaBasicAuthEnvironmentPostProcessor} injects credentials into
- * {@code eureka.client.serviceUrl.defaultZone}. The Eureka client tolerated that; Apache HttpClient 5 does not, and
+ * {@code apiml.registry.client.serviceUrl.defaultZone} (legacy alias {@code eureka.client.serviceUrl.defaultZone}).
+ * The Eureka client tolerated that; Apache HttpClient 5 does not, and
  * refusing the URL cost every registration and renewal in the jobs that set {@code apiml.discovery.userid} and
  * {@code apiml.discovery.password}.
  */

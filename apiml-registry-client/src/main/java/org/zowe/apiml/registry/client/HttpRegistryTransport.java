@@ -146,8 +146,9 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
      * Takes any credentials out of a configured Discovery Service URL, returning the URL as it may be called.
      * <p>
      * {@code EurekaBasicAuthEnvironmentPostProcessor} injects {@code userid:password@} into
-     * {@code eureka.client.serviceUrl.defaultZone} whenever {@code apiml.discovery.userid} and
-     * {@code apiml.discovery.password} are set, so that Eureka clients authenticate. The legacy client accepts such
+     * {@code apiml.registry.client.serviceUrl.defaultZone} (or its deprecated legacy alias
+     * {@code eureka.client.serviceUrl.defaultZone}) whenever {@code apiml.discovery.userid} and
+     * {@code apiml.discovery.password} are set, so that registry clients authenticate. The legacy client accepts such
      * a URL, so the injection went unnoticed; this transport calls the registry with Apache HttpClient 5, which
      * refuses a request URI whose authority carries a userinfo component:
      * <pre>

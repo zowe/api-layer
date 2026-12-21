@@ -7,13 +7,12 @@ logging:
         org.zowe.apiml: DEBUG
         redisratelimiter: DEBUG
 
-eureka:
-    server:
-        max-threads-for-peer-replication: 2
-    instance:
-        ipaddress: 127.0.0.1
-
 apiml:
+    registry:
+        server:
+            max-threads-for-peer-replication: 2
+        instance:
+            ipaddress: 127.0.0.1
     discovery:
         allPeersUrls: https://${apiml.service.hostname}:${apiml.service.port}/eureka/
     service:

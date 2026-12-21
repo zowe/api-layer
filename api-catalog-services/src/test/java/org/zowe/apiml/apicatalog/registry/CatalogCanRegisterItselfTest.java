@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The Catalog registers itself with the Discovery Service and looks other services up through Spring Cloud's
  * DiscoveryClient. Both used to arrive with the Eureka starter. When that starter was dropped, the Catalog was left
  * with neither, and nothing in the build noticed - it still compiled, still started, and still declared its
- * {@code eureka.instance.*} registration settings, it just never appeared in the registry.
+ * {@code apiml.registry.instance.*} registration settings, it just never appeared in the registry.
  *
  * <p>That is invisible in a local run, where the Catalog is picked up from the static definitions, and fatal in the
  * containerised integration tests, where the static definitions do not load. There the startup check waits eight

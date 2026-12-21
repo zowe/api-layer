@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * A status a service reports about itself must not become an operator override.
  * <p>
- * {@code eureka.client.healthcheck.enabled} makes a service advertise {@code UP} when its health indicators pass
+ * {@code apiml.registry.client.healthcheck.enabled} makes a service advertise {@code UP} when its health indicators pass
  * and {@code DOWN} when they do not. That change travels as a re-registration, so the stored instance's own
  * {@code status} moves while {@code overriddenStatus} stays {@code UNKNOWN}.
  * <p>

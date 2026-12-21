@@ -43,7 +43,7 @@ public class RegistryClientLifecycle implements SmartLifecycle {
     private final RegistryInstanceProperties instanceConfig;
     private final ApplicationEventPublisher publisher;
 
-    /** Null when {@code eureka.client.healthcheck.enabled} is off, or actuator is not on the classpath. */
+    /** Null when {@code apiml.registry.client.healthcheck.enabled} is off, or actuator is not on the classpath. */
     private final HealthStatusSource healthStatusSource;
 
     /** Passed as the heartbeat's value; consumers use it to tell one refresh from the next. */
