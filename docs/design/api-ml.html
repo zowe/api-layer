@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Zowe · API Mediation Layer</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            background: #f4f7fb;
+            color: #142841;
+            font:
+                15px/1.5 -apple-system,
+                BlinkMacSystemFont,
+                'Segoe UI',
+                sans-serif;
+        }
+        main,
+        header > div,
+        footer {
+            width: min(1140px, 91%);
+            margin: auto;
+        }
+        header {
+            background: white;
+            border-bottom: 1px solid #dce3ed;
+        }
+        header > div,
+        .row,
+        nav,
+        .brand,
+        button,
+        a,
+        .search,
+        summary {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        header > div {
+            height: 74px;
+            gap: 5%;
+        }
+        .brand {
+            font-weight: 650;
+            font-size: 18px;
+            letter-spacing: -0.4px;
+            color: #102852;
+        }
+        nav {
+            height: 100%;
+            gap: 28px;
+        }
+        nav a {
+            height: 100%;
+            color: #52657e;
+            font-weight: 550;
+            border-bottom: 3px solid transparent;
+            padding-top: 3px;
+        }
+        nav .active {
+            color: #145bd0;
+            border-color: currentColor;
+        }
+        a,
+        button {
+            cursor: pointer;
+            text-decoration: none;
+            color: #155bc7;
+        }
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+        button,
+        .btn,
+        select,
+        input {
+            background: white;
+            border: 1px solid #ced9e7;
+            border-radius: 7px;
+            padding: 10px 16px;
+            font-weight: 550;
+            font-size: 14px;
+        }
+        button:hover,
+        .btn:hover {
+            background: #edf5ff;
+        }
+        button:disabled {
+            opacity: 0.55;
+            cursor: default;
+        }
+        a:hover {
+            color: #003c94;
+        }
+        .end {
+            margin-left: auto;
+        }
+        svg {
+            flex: none;
+        }
+        .primary {
+            background: #155bc7;
+            color: white;
+            border-color: transparent;
+        }
+        .primary:hover {
+            background: #004397;
+            color: white;
+        }
+        main {
+            padding: 42px 0;
+            min-height: calc(100vh - 153px);
+        }
+        h1,
+        h2,
+        h3,
+        p {
+            margin: 0;
+        }
+        h1 {
+            font-size: 35px;
+            line-height: 1.2;
+            letter-spacing: -1px;
+        }
+        h2 {
+            font-size: 21px;
+            letter-spacing: -0.5px;
+        }
+        h3 {
+            font-size: 16px;
+        }
+        p,
+        small,
+        .muted,
+        footer {
+            color: #596d85;
+        }
+        p {
+            margin-top: 7px;
+        }
+        small {
+            font-size: 13px;
+        }
+        .hero {
+            background: #102f60;
+            color: white;
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            padding: 54px;
+            isolation: isolate;
+        }
+        .hero h1 {
+            font-size: 48px;
+            letter-spacing: -1.6px;
+        }
+        .hero p {
+            color: #deecff;
+            font-size: 18px;
+            max-width: 440px;
+            margin: 12px 0 28px;
+        }
+        .hero .btn {
+            width: fit-content;
+            padding: 13px 20px;
+            gap: 24px;
+            color: #104ba8;
+            border: 0;
+            font-size: 16px;
+        }
+        .hero::after {
+            content: '';
+            position: absolute;
+            z-index: -1;
+            width: 46%;
+            aspect-ratio: 1;
+            right: -15%;
+            top: 20%;
+            border-radius: 50%;
+            border: 1px solid #a1deff40;
+            box-shadow:
+                0 0 0 64px #102f60,
+                0 0 0 65px #a1deff30,
+                0 0 0 138px #102f60,
+                0 0 0 139px #a1deff20;
+        }
+        .label,
+        th {
+            font-size: 12px;
+            font-weight: 650;
+            letter-spacing: 1.2px;
+            text-transform: uppercase;
+        }
+        .section {
+            margin: 34px 0 15px;
+        }
+        .panel {
+            background: white;
+            border: 1px solid #dae3ef;
+            border-radius: 12px;
+            box-shadow: 0 2px 4px #12325a04;
+            overflow: hidden;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+        }
+        .grid > .panel {
+            padding: 26px 30px;
+        }
+        .grid {
+            gap: 22px;
+        }
+        .line {
+            padding: 17px 0;
+            border-top: 1px solid #e6ecf3;
+        }
+        .line:last-child {
+            padding-bottom: 0;
+        }
+        .grid h2 {
+            margin-bottom: 20px;
+        }
+        .tile {
+            background: #ecf3ff;
+            color: #185bcc;
+            display: grid;
+            place-items: center;
+            width: 39px;
+            height: 39px;
+            border-radius: 9px;
+            flex: none;
+        }
+        .status {
+            color: #087356;
+            font-size: 14px;
+            font-weight: 550;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .status:before {
+            content: '';
+            width: 8px;
+            height: 8px;
+            border-radius: 100%;
+            background: #13a37d;
+        }
+        .warn {
+            color: #995100;
+        }
+        .warn:before {
+            background: #db820a;
+        }
+        footer {
+            border-top: 1px solid #dae3ef;
+            padding: 20px 0;
+            font-size: 13px;
+        }
+        footer button {
+            padding: 5px 10px;
+            font-size: 13px;
+            background: transparent;
+        }
+        .tools {
+            margin: 26px 0 18px;
+            flex-wrap: wrap;
+        }
+        .search {
+            position: relative;
+            flex: 1;
+            color: #637890;
+            min-width: 210px;
+        }
+        .search svg {
+            position: absolute;
+            left: 14px;
+        }
+        input {
+            width: 100%;
+            padding-left: 44px;
+            font-weight: 400;
+        }
+        input,
+        select {
+            height: 45px;
+            color: #233952;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+        th {
+            background: #f9fbfe;
+            color: #566984;
+            letter-spacing: 0.7px;
+        }
+        td,
+        th {
+            padding: 15px 20px;
+            border-bottom: 1px solid #e4ebf3;
+        }
+        tbody tr {
+            cursor: pointer;
+        }
+        tbody tr:hover,
+        summary:hover {
+            background: #f3f8ff;
+        }
+        td a {
+            font-weight: 600;
+        }
+        td small {
+            display: block;
+            margin-top: 3px;
+        }
+        code,
+        pre {
+            font:
+                14px/1.6 ui-monospace,
+                Menlo,
+                monospace;
+            overflow-wrap: anywhere;
+        }
+        pre {
+            white-space: pre-wrap;
+            background: #112542;
+            color: #dcf4ff;
+            padding: 18px;
+            border-radius: 7px;
+        }
+        .crumb {
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .meta {
+            margin-top: 20px;
+            gap: 24px;
+            flex-wrap: wrap;
+        }
+        .meta span {
+            color: #50637b;
+            font-size: 14px;
+        }
+        .meta code {
+            color: #102852;
+            margin-left: 6px;
+        }
+        .detail {
+            display: grid;
+            grid-template-columns: 235px 1fr;
+            gap: 24px;
+            margin-top: 30px;
+        }
+        .side {
+            align-self: start;
+            padding: 12px;
+            position: sticky;
+            top: 14px;
+        }
+        .side a,
+        .side .label {
+            padding: 11px;
+            color: #445974;
+            font-size: 14px;
+        }
+        .side .active {
+            background: #e8f1ff;
+            color: #1255be;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+        .operations {
+            min-width: 0;
+        }
+        .operations h3 {
+            margin: 22px 0 10px;
+        }
+        summary {
+            padding: 18px;
+            cursor: pointer;
+            list-style: none;
+        }
+        summary::-webkit-details-marker {
+            display: none;
+        }
+        details + details {
+            border-top: 1px solid #dae3ef;
+        }
+        .method {
+            background: #e5efff;
+            color: #1558bc;
+            font-size: 12px;
+            font-weight: 700;
+            width: 58px;
+            text-align: center;
+            padding: 5px;
+            border-radius: 5px;
+        }
+        .post {
+            color: #006651;
+            background: #d9f7ef;
+        }
+        details[open] summary svg {
+            transform: rotate(180deg);
+        }
+        .body {
+            padding: 0 20px 20px;
+        }
+        .notice {
+            padding: 14px 18px;
+            background: #fff3dc;
+            color: #774000;
+            border-radius: 8px;
+            margin: 16px 0;
+        }
+        dialog {
+            border: none;
+            border-radius: 14px;
+            width: min(430px, 94%);
+            padding: 32px;
+            color: inherit;
+        }
+        dialog::backdrop {
+            background: #071d40a6;
+        }
+        dialog p {
+            margin: 14px 0 24px;
+        }
+        .empty {
+            padding: 40px;
+            text-align: center;
+        }
+        .wrap {
+            flex-wrap: wrap;
+        }
+        @media (max-width: 980px) {
+            .hero::after {
+                right: -24%;
+            }
+            .grid,
+            .detail {
+                grid-template-columns: 1fr;
+            }
+            .side {
+                display: flex;
+                position: static;
+                overflow: auto;
+                white-space: nowrap;
+            }
+            .side .label {
+                display: none;
+            }
+        }
+        @media (max-width: 720px) {
+            header > div {
+                height: auto;
+                flex-wrap: wrap;
+                padding-top: 14px;
+            }
+            .brand {
+                font-size: 15px;
+                gap: 6px;
+            }
+            nav {
+                order: 3;
+                width: 100%;
+                height: 48px;
+            }
+            .hero {
+                padding: 30px 24px;
+            }
+            .hero h1 {
+                font-size: 37px;
+            }
+            .hero p {
+                max-width: none;
+                font-size: 16px;
+            }
+            .hero::after {
+                display: none;
+            }
+            main {
+                padding: 24px 0;
+            }
+            .grid > .panel {
+                padding: 20px;
+            }
+            td,
+            th {
+                padding: 12px 9px;
+            }
+            td:nth-child(3),
+            th:nth-child(3),
+            td:nth-child(4),
+            th:nth-child(4),
+            summary small {
+                display: none;
+            }
+            .tools .search {
+                flex-basis: 100%;
+            }
+            .meta {
+                gap: 10px;
+            }
+            summary {
+                padding: 13px;
+                gap: 8px;
+            }
+            summary code {
+                font-size: 12px;
+            }
+            .end {
+                flex-shrink: 0;
+            }
+            header button {
+                padding: 7px;
+            }
+            header > div {
+                row-gap: 6px;
+            }
+            .brand {
+                flex: 1;
+                min-width: 145px;
+                line-height: 1.2;
+            }
+            .line {
+                flex-wrap: wrap;
+            }
+            .section {
+                flex-wrap: wrap;
+            }
+            footer.row {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+            footer button.end {
+                margin: 0;
+            }
+        }
+    </style>
+    <style>
+        .management {
+            position: relative;
+        }
+        #actions {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 6px);
+            z-index: 2;
+            width: min(290px, 88vw);
+            padding: 6px;
+            box-shadow: 0 10px 30px #102f6020;
+        }
+        #actions button {
+            display: block;
+            width: 100%;
+            text-align: left;
+            border: none;
+            padding: 12px;
+        }
+        #actions small {
+            display: block;
+            font-weight: 400;
+            margin-top: 3px;
+        }
+        dialog.admin {
+            width: min(576px, 94%);
+            max-height: 92dvh;
+        }
+        .admin input,
+        .admin select {
+            padding: 9px 12px;
+            width: 100%;
+            margin-top: 5px;
+            font-weight: 400;
+        }
+        .admin label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 16px 0;
+        }
+        .admin small {
+            display: block;
+            margin-top: 5px;
+            font-weight: 400;
+        }
+        .admin p {
+            margin: 8px 0 20px;
+        }
+        .admin .controls {
+            border-top: 1px solid #dce3ed;
+            margin-top: 24px;
+            padding-top: 18px;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .admin .label {
+            color: #155bc7;
+            margin-bottom: 8px;
+        }
+        .admin progress {
+            width: 100%;
+            accent-color: #155bc7;
+        }
+        .admin pre {
+            max-height: 35vh;
+            overflow: auto;
+            font-size: 13px;
+        }
+        .admin .notice {
+            font-size: 14px;
+        }
+        .admin h2:focus {
+            outline: none;
+        }
+        @media (max-width: 540px) {
+            dialog.admin {
+                padding: 20px;
+            }
+            .admin .controls button {
+                padding: 9px 11px;
+            }
+        }
+    </style>
+    <link rel="stylesheet" href="preview.css" />
+    <header>
+        <div>
+            <a class="brand" href="#home"
+                ><svg width="35" height="36" viewBox="0 0 36 36">
+                    <path fill="#145bc8" d="M1 10 18 1 35 10 18 19ZM1 18l5-3 12 6 12-6 5 3-17 9Z" />
+                    <path fill="#00a99f" d="m1 26 5-3 12 6 12-6 5 3-17 9Z" /></svg
+                >Zowe API Mediation Layer</a
+            >
+            <nav><a href="#home">Overview</a><a href="#catalog">API Catalog</a></nav>
+            <button class="end" id="prefs" onclick="preferences()">Preview settings</button
+            ><button id="account"></button>
+        </div>
+    </header>
+    <main></main>
+    <footer class="row">
+        Design preview · No live requests<button class="end" onclick="preferences()">Preview settings</button>
+    </footer>
+    <dialog><h2></h2></dialog>
+    <div id="toast" role="status"></div>
+    <script src="libraries.js"></script>
+    <script>
+        const $ = (s) => document.querySelector(s),
+            main = $('main'),
+            modal = $('dialog');
+        const paths = {
+            arrow: 'M4 12h16m-7-7 7 7-7 7',
+            back: 'M20 12H4m7-7-7 7 7 7',
+            down: 'm6 9 6 6 6-6',
+            search: 'M20 20l-5-5 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0',
+            shield: 'M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6',
+            server: 'M3 3h18v7H3zM3 14h18v7H3zM7 6v1m0 10v1',
+            right: 'm9 6 6 6-6 6',
+            layers: 'm2 7 10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+        };
+        const icon = (k) =>
+            '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+            paths[k] +
+            '"/></svg>';
+        let signed = false,
+            ready = true,
+            query = '',
+            statusFilter = 'All statuses',
+            sso = false,
+            target = 'catalog';
+        const data = [
+            [
+                'API Catalog',
+                'apicatalog',
+                true,
+                true,
+                [['Catalog', 'GET', '/services', 'List registered services']],
+            ],
+            [
+                'API Gateway',
+                'gateway',
+                true,
+                true,
+                [
+                    ['Security', 'GET', '/auth/keys/public', 'Get the public key'],
+                    ['Security', 'POST', '/auth/login', 'Sign in'],
+                    ['Security', 'POST', '/auth/logout', 'Sign out'],
+                    ['Security', 'POST', '/auth/verify', 'Verify authentication'],
+                    ['Services', 'GET', '/services', 'List services'],
+                    ['Services', 'GET', '/services/{serviceId}', 'Get service information'],
+                    ['Diagnostic', 'GET', '/version', 'Get version information'],
+                ],
+            ],
+            [
+                'Caching Service',
+                'cachingservice',
+                true,
+                true,
+                [['Cache', 'GET', '/cache/{key}', 'Read a cached value']],
+            ],
+            [
+                'Discoverable Client',
+                'discoverableclient',
+                false,
+                true,
+                [['Sample', 'GET', '/greeting', 'Get a greeting']],
+            ],
+            ['Mock z/OSMF', 'mockzosmf', false, false, []],
+            [
+                'Redirect Client',
+                'redirectclient',
+                false,
+                true,
+                [['Redirect', 'GET', '/redirect', 'Get redirect details']],
+            ],
+        ];
+        data.push(['GraphQL Explorer', 'graphql', true, true, []], ['Jobs Service', 'jobs', true, null, []]);
+        const badge = (ok, label) =>
+            ok === null
+                ? '<span class="status unknown">Unknown</span>'
+                : `<span class="status ${ok ? '' : 'warn'}">${label || (ok ? 'Running' : 'Unavailable')}</span>`;
+        const search = (id, ph) =>
+            `<label class="search">${icon('search')}<input type="search" id="${id}" placeholder="${ph}" aria-label="${ph}"></label>`;
+        function home() {
+            main.innerHTML = `<section class="hero"><h1>API Catalog</h1><p>Find services registered with API ML, explore endpoints, and try requests on z/OS.</p><a class="btn" href="#catalog">${signed ? 'Open API Catalog' : 'Sign in to API Catalog'} ${icon('arrow')}</a></section>
+${ready ? '' : '<div class="notice" role="status">Authentication is not ready. Sign-in may fail. Check the authentication service or try again later.</div>'}
+<div class="row section"><h2>System overview</h2><small class="end">Snapshot at page load</small></div>
+<div class="grid"><section class="panel"><h2>Service status</h2>
+<div class="row line"><span class="tile">${icon('shield')}</span>Authentication<span class="end">${badge(ready, ready ? 'Ready' : 'Not ready')}</span></div>
+<div class="row line"><span class="tile">${icon('server')}</span>API ML instances<strong class="end">2</strong></div></section>
+<section class="panel"><h2>Build information</h2>${['API ML', 'Zowe'].map((x, i) => `<div class="row line"><span class="tile">${icon('layers')}</span>${x}<code class="end">${i ? '3.5.0' : '3.5.2'} <span class="muted">#${i ? 218 : 427}</span></code></div>`).join('')}</section></div>`;
+        }
+        function catalog() {
+            main.innerHTML = `<div class="row wrap"><h1>API Catalog</h1><div class="management end"><button id="manage" aria-expanded="false" aria-controls="actions">Manage APIs ${icon('down')}</button>
+<div class="panel" id="actions" hidden><button id="onboard">Onboard new API<small>Configure a service and its routes</small></button>
+<button id="refresh">Refresh static APIs<small>Reload static service definitions</small></button></div></div></div><p>Choose a service to explore its endpoints.</p>
+<div class="tools row">${search('q', 'Search by service name or ID')}<select aria-label="Service status"><option>All statuses</option><option>Running</option><option>Unavailable</option><option>Unknown</option></select><label class="row"><input style="width:16px;height:16px" type="checkbox"> SSO only</label></div><div id="results"></div>`;
+            setupManagement();
+            if (options.failure === 'catalog' || options.failure === 'empty') {
+                $('.tools').remove();
+                $('#results').innerHTML =
+                    options.failure === 'empty'
+                        ? '<div class="panel empty"><h2>No services registered</h2><p>Use Manage APIs to onboard your first service.</p></div>'
+                        : problem('catalog');
+                return;
+            }
+            $('#q').value = query;
+            $('select').value = statusFilter;
+            $('[type=checkbox]').checked = sso;
+            function list() {
+                query = $('#q').value;
+                statusFilter = $('select').value;
+                sso = $('[type=checkbox]').checked;
+                let rows = services().filter(
+                    ([name, id, s, r]) =>
+                        (name + ' ' + id).toLowerCase().includes(query.trim().toLowerCase()) &&
+                        (!sso || s) &&
+                        (statusFilter === 'All statuses' ||
+                            r === { Running: true, Unavailable: false, Unknown: null }[statusFilter]),
+                );
+                $('#results').innerHTML =
+                    `<div class="row" style="margin-bottom:12px"><small aria-live="polite">${rows.length} of ${services().length} services</small>${query || sso || statusFilter !== 'All statuses' ? '<button onclick="resetFilters()">Clear filters</button>' : ''}</div><div class="panel">${rows.length ? `<table><thead><tr><th>Service</th><th>Status</th><th>SSO</th><th>API version</th><th></th></tr></thead><tbody>${rows.map(([n, id, s, r]) => `<tr onclick="location.hash='${id}'"><td><a href="#${id}">${n}</a><small>${id}</small></td><td>${badge(r)}</td><td>${s ? 'Supported' : '—'}</td><td>${id === 'graphql' ? 'GraphQL' : id === 'gateway' ? '1.0.0 · 2.0.0' : r ? '1.0.0' : '—'}</td><td>${icon('right')}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No services match these filters.</div>'}</div>`;
+            }
+            $('.tools').oninput = list;
+            list();
+        }
+        function resetFilters() {
+            query = '';
+            sso = false;
+            statusFilter = 'All statuses';
+            catalog();
+        }
+        function setupManagement() {
+            const toggle = $('#manage'),
+                panel = $('#actions');
+            toggle.onclick = () => {
+                panel.hidden = !panel.hidden;
+                toggle.setAttribute('aria-expanded', String(!panel.hidden));
+            };
+            function choose(action) {
+                toggle.click();
+                toggle.focus();
+                modal.className = 'admin';
+                action();
+                modal.showModal();
+            }
+            $('#onboard').onclick = () => choose(onboard);
+            $('#refresh').onclick = () => choose(refreshOptions);
+        }
+        document.addEventListener('click', (e) => {
+            if ($('#actions')?.hidden === false && !e.target.closest('.management')) $('#manage').click();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && $('#actions')?.hidden === false) {
+                $('#manage').click();
+                $('#manage').focus();
+            }
+        });
+        document.addEventListener('focusin', (e) => {
+            if ($('#actions')?.hidden === false && !e.target.closest('.management')) $('#manage').click();
+        });
+        modal.setAttribute('aria-labelledby', 'dialogTitle');
+        modal.querySelector('h2').id = 'dialogTitle';
+        let refreshTimer;
+        modal.addEventListener('close', () => {
+            if (!modal.open) clearTimeout(refreshTimer);
+            if (!modal.open) modal.className = '';
+        });
+        function showAdminStep(title, content, next, submit, back, step = '') {
+            modal.innerHTML = `<form>
+        ${step ? '<div class="label">' + step + '</div>' : ''}
+        <h2 tabindex="-1" id="dialogTitle">${title}</h2>
+        ${content}
+        <div class="row controls">
+        ${submit ? '<button type="button" id="cancel">Cancel</button>' : ''}
+        ${back ? '<button type="button" id="previous">Back</button>' : ''}
+        <button class="primary end" id="next">${next}</button></div></form>`;
+            if (back) $('#previous').onclick = back;
+            if (submit) $('#cancel').onclick = () => modal.close();
+            $('dialog form').onsubmit = (e) => {
+                e.preventDefault();
+                if (submit) submit();
+                else modal.close();
+            };
+            modal.scrollTop = 0;
+            $('#dialogTitle').focus();
+        }
+        const drafts = new Map();
+        function refreshOptions() {
+            showAdminStep(
+                'Refresh static APIs',
+                `<p>Check static definitions and reload them in the demo. This does not contact a server.</p>
+        <h3>Definitions to check</h3><pre>staticclient.yml\nmock-services.yml${Array.from(drafts.keys(), (id) => '\n' + id + '.yml').join('')}</pre>
+        <label>Preview scenario<select id="scenarioChoice"><option>Valid definitions</option><option>Invalid gateway path</option><option>Refresh with warnings</option><option>Connection lost</option></select></label>`,
+                'Start refresh',
+                () => runRefresh($('#scenarioChoice').selectedIndex),
+            );
+        }
+        function runRefresh(scenario) {
+            const fail = scenario === 1;
+            showAdminStep(
+                'Refreshing static APIs',
+                '<p role="status">Checking definitions…</p><progress aria-label="Refresh progress" value="1" max="3"></progress>',
+                'Cancel',
+            );
+            const indicator = $('dialog progress');
+            refreshTimer = setTimeout(() => {
+                if (!indicator.isConnected || !modal.open) return;
+                $('dialog progress').value = 2;
+                $('dialog [role=status]').textContent = 'Validating gateway routes…';
+                refreshTimer = setTimeout(() => {
+                    if (!indicator.isConnected || !modal.open) return;
+                    const count = drafts.size + 2;
+                    if (scenario > 1) {
+                        const warning = scenario === 2;
+                        if (warning) applyDrafts();
+                        showAdminStep(
+                            warning ? 'Refresh completed with warnings' : 'Connection lost',
+                            warning
+                                ? '<p>Definitions reloaded. The optional documentation URL for Mock z/OSMF is missing.</p>'
+                                : '<p role="alert">The server did not confirm the refresh. Check connectivity before retrying.</p>',
+                            warning ? 'Done' : 'Retry',
+                            warning ? null : () => runRefresh(0),
+                        );
+                        return;
+                    }
+                    if (!fail) applyDrafts();
+                    showAdminStep(
+                        fail ? 'Refresh stopped' : 'Refresh complete',
+                        fail
+                            ? `<p>1 of ${count} definitions has an error. No changes were applied.</p>
+                 <div class="notice"><strong>mock-services.yml</strong><br>routes[0].gatewayUrl contains “api/latest”. Use a numbered version such as “api/v1”.</div>
+                 <p>Retry with the corrected sample definition.</p>`
+                            : `<p role="status">${badge(true, 'All ' + count + ' definitions reloaded')}</p><pre>staticclient.yml\nmock-services.yml${Array.from(drafts.keys(), (id) => '\n' + id + '.yml').join('')}</pre><small>Simulation complete. Only the demo catalog was updated.</small>`,
+                        fail ? 'Fix sample and retry' : 'Done',
+                        fail ? () => runRefresh(false) : null,
+                    );
+                    if (fail) $('#cancel').textContent = 'Close';
+                }, 850);
+            }, 650);
+        }
+    </script>
+    <script src="explore.js"></script>
+    <script src="onboard.js"></script>
+    <script src="preview.js"></script>
+</html>

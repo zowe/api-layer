@@ -1,0 +1,252 @@
+[hidden] {
+    display: none !important;
+}
+:focus-visible {
+    outline: 3px solid #3585ea;
+    outline-offset: 3px;
+}
+#prefs {
+    background: #f3f7fd;
+    border: 0;
+    color: #465f80;
+}
+header > div {
+    gap: 22px;
+}
+header #account {
+    white-space: nowrap;
+}
+.enterprise .hero,
+.enterprise header {
+    background: #183952;
+}
+.enterprise header a {
+    color: white;
+}
+.enterprise .hero:after {
+    display: none;
+}
+.unknown {
+    color: #597086;
+}
+.unknown:before {
+    background: #91a1b6;
+}
+.bar {
+    margin: 16px 0;
+}
+.box {
+    padding: 24px;
+    margin-top: 18px;
+}
+.tabs {
+    gap: 5px;
+    border-bottom: 1px solid #cdd9e7;
+    margin: 15px 0 22px;
+}
+.tabs button {
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    color: #4e6179;
+    padding: 12px;
+}
+.tabs button[aria-pressed='true'] {
+    border-color: #155bc7;
+    color: #1258bf;
+}
+.tabs button:hover {
+    background: #e8f1ff;
+}
+#toast:not(:empty) {
+    position: fixed;
+    bottom: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 12px 22px;
+    background: #102f60;
+    color: white;
+    border-radius: 8px;
+    z-index: 5;
+}
+#issue,
+#authError {
+    color: #a53624;
+}
+.request label,
+.graph label {
+    display: block;
+    font-weight: 600;
+    margin: 16px 0;
+}
+.request input,
+.request select,
+textarea {
+    display: block;
+    width: 100%;
+    margin-top: 7px;
+    padding: 12px;
+}
+textarea {
+    background: white;
+    border: 1px solid #c8d6e8;
+    border-radius: 7px;
+    resize: vertical;
+    font:
+        14px/1.5 Menlo,
+        monospace;
+    color: #173054;
+}
+.graph {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.graph pre {
+    min-height: 265px;
+    max-height: 435px;
+    overflow: auto;
+}
+.graph > div,
+.grid > *,
+.detail > *,
+.row > * {
+    min-width: 0;
+}
+.admin input[type='file'] {
+    padding: 6px;
+}
+.admin .row select {
+    flex: 1;
+}
+.admin label,
+.admin small,
+.admin p,
+td,
+.side a,
+summary,
+h1,
+.history {
+    overflow-wrap: anywhere;
+}
+.admin #remove {
+    margin-top: 8px;
+}
+.history {
+    margin: 7px 0;
+    width: 100%;
+    text-align: left;
+}
+.side {
+    max-height: 75vh;
+    overflow: auto;
+}
+.body .try {
+    margin: 6px 0;
+}
+#results {
+    margin-top: 18px;
+}
+@media (max-width: 980px) {
+    header > div {
+        flex-wrap: wrap;
+        height: auto;
+        padding: 12px 0;
+        gap: 12px;
+    }
+    nav {
+        order: 4;
+        height: 36px;
+        width: 100%;
+    }
+    .side {
+        max-width: 100%;
+    }
+    .side a {
+        flex: none;
+    }
+    .graph {
+        grid-template-columns: 1fr;
+    }
+    .grid .panel {
+        min-width: 0;
+    }
+}
+@media (max-width: 720px) {
+    #prefs {
+        order: 3;
+        margin: 0;
+        padding: 5px 8px;
+        font-size: 12px;
+    }
+    header > div {
+        gap: 8px;
+    }
+    nav {
+        width: auto;
+        margin-left: auto;
+        gap: 12px;
+        font-size: 13px;
+    }
+    .management {
+        margin-left: 0;
+        width: 100%;
+    }
+    #actions {
+        left: 0;
+        right: auto;
+    }
+    .operations .end {
+        margin-left: 0;
+    }
+    .operations summary .end {
+        margin-left: auto;
+    }
+    .operations .method {
+        flex: none;
+    }
+    .tabs button {
+        padding: 9px 5px;
+        font-size: 13px;
+    }
+    .tabs {
+        gap: 3px;
+    }
+    table {
+        table-layout: fixed;
+    }
+    td:last-child,
+    th:last-child {
+        width: 26px;
+        padding: 0;
+    }
+    td:nth-child(2),
+    th:nth-child(2) {
+        width: 124px;
+    }
+    .row select {
+        max-width: 100%;
+    }
+    .side {
+        width: 100%;
+    }
+    .detail {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .admin .controls {
+        gap: 5px;
+    }
+    .admin .controls button {
+        font-size: 13px;
+        padding: 8px;
+    }
+    .hero .btn {
+        font-size: 14px;
+        gap: 9px;
+    }
+    .hero h1 {
+        font-size: 32px;
+    }
+    .hero {
+        padding: 25px 20px;
+    }
+}
