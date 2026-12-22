@@ -773,10 +773,10 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         private ZosmfService zosmfService;
 
         @MockitoBean
-        private DiscoveryClient discoveryClient;
+        private DiscoveryClient mockDiscoveryClient;
 
         @MockitoBean
-        private SelfRegistration selfRegistration;
+        private SelfRegistration mockSelfRegistration;
 
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;

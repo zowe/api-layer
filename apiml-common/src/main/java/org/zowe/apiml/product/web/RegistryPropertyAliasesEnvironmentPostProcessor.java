@@ -21,7 +21,6 @@ import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -70,36 +69,53 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
 
         List<LegacyProperty> legacyProperties = new ArrayList<>();
         Set<String> canonicalNames = new HashSet<>();
-
         for (PropertySource<?> source : environment.getPropertySources()) {
-            if (!(source instanceof EnumerablePropertySource<?> enumerable)) {
-                continue;
-            }
-            for (String name : enumerable.getPropertyNames()) {
-                Optional<String> target = toCanonicalName(name);
-                if (target.isPresent()) {
-                    Object value = enumerable.getProperty(name);
-                    if (value != null) {
-                        legacyProperties.add(new LegacyProperty(
-                            name, target.get(), value, isEnvironmentVariableStyle(name)));
-                    }
-                } else {
-                    canonicalNames.add(normalize(canonicalPath(name)));
-                }
+            if (source instanceof EnumerablePropertySource<?> enumerable) {
+                collectProperties(enumerable, legacyProperties, canonicalNames);
             }
         }
 
+        addAliasSources(environment, legacyProperties, canonicalNames);
+
+        Set<String> deprecatedNames = new LinkedHashSet<>();
+        legacyProperties.forEach(legacyProperty -> deprecatedNames.add(legacyProperty.legacyName()));
+        if (!deprecatedNames.isEmpty()) {
+            log.warn("Deprecated Eureka configuration properties are in use: {}. Use the equivalent "
+                + "apiml.registry.* properties instead; the legacy eureka.* names are deprecated and will be "
+                + "removed in a future release.", deprecatedNames);
+        }
+    }
+
+    /** Sorts every property of one source into legacy properties (with a value) and canonical names. */
+    private static void collectProperties(EnumerablePropertySource<?> source, List<LegacyProperty> legacyProperties,
+                                          Set<String> canonicalNames) {
+        for (String name : source.getPropertyNames()) {
+            Optional<String> target = toCanonicalName(name);
+            if (target.isEmpty()) {
+                canonicalNames.add(normalize(canonicalPath(name)));
+                continue;
+            }
+            Object value = source.getProperty(name);
+            if (value != null) {
+                legacyProperties.add(new LegacyProperty(name, target.get(), value, isEnvironmentVariableStyle(name)));
+            }
+        }
+    }
+
+    /**
+     * Registers an alias for every legacy property whose canonical name is not configured. Property sources were
+     * iterated in precedence order, so the first legacy value for a canonical name wins.
+     */
+    private static void addAliasSources(ConfigurableEnvironment environment, List<LegacyProperty> legacyProperties,
+                                        Set<String> canonicalNames) {
         Map<String, Object> dottedAliases = new LinkedHashMap<>();
         Map<String, Object> environmentAliases = new LinkedHashMap<>();
         Set<String> aliasedTargets = new HashSet<>();
-        Set<String> deprecatedNames = new LinkedHashSet<>();
         for (LegacyProperty legacyProperty : legacyProperties) {
-            deprecatedNames.add(legacyProperty.legacyName());
-            if (canonicalNames.contains(normalize(legacyProperty.canonicalName()))
-                || !aliasedTargets.add(normalize(legacyProperty.canonicalName()))) {
+            String normalizedTarget = normalize(legacyProperty.canonicalName());
+            if (canonicalNames.contains(normalizedTarget) || !aliasedTargets.add(normalizedTarget)) {
                 continue;
             }
-            // Property sources are iterated in precedence order, so the first legacy value wins.
             if (legacyProperty.environmentVariableStyle()) {
                 environmentAliases.putIfAbsent(toEnvironmentVariableName(legacyProperty.canonicalName()),
                     legacyProperty.value());
@@ -117,12 +133,6 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
             // so map keys and dashed property names bind the same way as a directly configured env variable.
             environment.getPropertySources()
                 .addLast(new SystemEnvironmentPropertySource(PROPERTY_SOURCE_NAME_ENVIRONMENT, environmentAliases));
-        }
-
-        if (!deprecatedNames.isEmpty()) {
-            log.warn("Deprecated Eureka configuration properties are in use: {}. Use the equivalent "
-                + "apiml.registry.* properties instead; the legacy eureka.* names are deprecated and will be "
-                + "removed in a future release.", deprecatedNames);
         }
     }
 
@@ -163,8 +173,9 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
     }
 
     private static boolean isEnvironmentVariableStyle(String propertyName) {
-        return propertyName.indexOf('.') < 0
-            && propertyName.indexOf('_') > 0
+        // The pattern already rules out a leading underscore, so "contains" is enough here.
+        return !propertyName.contains(".")
+            && propertyName.contains("_")
             && ENVIRONMENT_VARIABLE_NAME.matcher(propertyName).matches();
     }
 
@@ -195,11 +206,8 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
      */
     private static final class RelaxedMapPropertySource extends MapPropertySource {
 
-        private final Map<String, String> normalizedKeys = new HashMap<>();
-
         private RelaxedMapPropertySource(String name, Map<String, Object> source) {
             super(name, source);
-            source.keySet().forEach(key -> normalizedKeys.putIfAbsent(normalize(key), key));
         }
 
         @Override
@@ -208,8 +216,14 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
             if (direct != null) {
                 return direct;
             }
-            String key = normalizedKeys.get(normalize(name));
-            return key == null ? null : super.getProperty(key);
+            // The alias map holds only the handful of legacy properties in use, so a scan is cheap - and keeps
+            // this class free of extra state, so PropertySource's name-based equality stays correct.
+            String normalizedName = normalize(name);
+            return getSource().entrySet().stream()
+                .filter(entry -> normalize(entry.getKey()).equals(normalizedName))
+                .map(Map.Entry::getValue)
+                .findFirst()
+                .orElse(null);
         }
 
         @Override

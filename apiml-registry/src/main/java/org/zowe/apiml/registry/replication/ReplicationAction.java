@@ -18,18 +18,29 @@ package org.zowe.apiml.registry.replication;
  */
 public enum ReplicationAction {
 
-    Heartbeat,
-    Register,
-    Cancel,
-    StatusUpdate,
-    DeleteStatusOverride;
+    HEARTBEAT("Heartbeat"),
+    REGISTER("Register"),
+    CANCEL("Cancel"),
+    STATUS_UPDATE("StatusUpdate"),
+    DELETE_STATUS_OVERRIDE("DeleteStatusOverride");
+
+    private final String wireName;
+
+    ReplicationAction(String wireName) {
+        this.wireName = wireName;
+    }
+
+    /** The spelling on the wire (Eureka's replication action name) - not the Java constant name. */
+    public String wireName() {
+        return wireName;
+    }
 
     public static ReplicationAction fromWire(String value) {
         if (value == null) {
             return null;
         }
         for (ReplicationAction action : values()) {
-            if (action.name().equalsIgnoreCase(value.trim())) {
+            if (action.wireName().equalsIgnoreCase(value.trim())) {
                 return action;
             }
         }
@@ -38,7 +49,7 @@ public enum ReplicationAction {
 
     /** Only a registration carries the whole instance; the rest identify it and let the peer look it up. */
     public boolean carriesInstance() {
-        return this == Register;
+        return this == REGISTER;
     }
 
 }

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -123,7 +124,7 @@ class PeerReplicationTest {
 
         peer.flush();
         assertEquals(1, transport.sent.size());
-        assertEquals(ReplicationAction.Register, transport.sent.get(0).items().get(0).action());
+        assertEquals(ReplicationAction.REGISTER, transport.sent.get(0).items().get(0).action());
     }
 
     @Test
@@ -211,7 +212,7 @@ class PeerReplicationTest {
         registry.cancel("GATEWAY", "localhost:gateway:10010", false);
         peer.flush();
 
-        assertEquals(ReplicationAction.Cancel, transport.sent.get(0).items().get(0).action());
+        assertEquals(ReplicationAction.CANCEL, transport.sent.get(0).items().get(0).action());
     }
 
     @Test
@@ -272,7 +273,7 @@ class PeerReplicationTest {
         registry.clearStatusOverride("GATEWAY", "localhost:gateway:10010", InstanceStatus.UP, false);
         peer.flush();
 
-        assertEquals(ReplicationAction.DeleteStatusOverride, transport.sent.get(0).items().get(0).action(),
+        assertEquals(ReplicationAction.DELETE_STATUS_OVERRIDE, transport.sent.get(0).items().get(0).action(),
             "sending StatusUpdate here pins the restored status as a permanent override on the peer");
     }
 
@@ -288,7 +289,7 @@ class PeerReplicationTest {
         peer.flush();
 
         ReplicationItem item = transport.sent.get(0).items().get(0);
-        assertEquals(ReplicationAction.Register, item.action());
+        assertEquals(ReplicationAction.REGISTER, item.action());
         assertEquals("https://example.org", item.instance().metadata().get("apiml.externalUrl"));
     }
 
@@ -302,7 +303,7 @@ class PeerReplicationTest {
         peer.flush();
 
         ReplicationBatch sent = transport.sent.get(0);
-        assertEquals(List.of(ReplicationAction.Cancel, ReplicationAction.Register),
+        assertEquals(List.of(ReplicationAction.CANCEL, ReplicationAction.REGISTER),
             sent.items().stream().map(ReplicationItem::action).toList(),
             "the newer registration must be last, otherwise the peer ends up with the instance cancelled");
     }
@@ -319,7 +320,7 @@ class PeerReplicationTest {
         peer.flush();
 
         ReplicationBatch sent = transport.sent.get(transport.sent.size() - 1);
-        assertEquals(List.of(ReplicationAction.Register, ReplicationAction.Cancel),
+        assertEquals(List.of(ReplicationAction.REGISTER, ReplicationAction.CANCEL),
             sent.items().stream().map(ReplicationItem::action).toList());
     }
 
@@ -496,8 +497,8 @@ class PeerReplicationTest {
 
         peer.flush();
         ReplicationBatch followUp = transport.sent.get(transport.sent.size() - 1);
-        assertEquals(ReplicationAction.Register, followUp.items().get(0).action());
-        assertTrue(followUp.items().get(0).instance() != null,
+        assertEquals(ReplicationAction.REGISTER, followUp.items().get(0).action());
+        assertNotNull(followUp.items().get(0).instance(),
             "the follow-up has to carry the instance body, which is the whole point");
     }
 

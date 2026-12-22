@@ -74,7 +74,8 @@ class HttpRegistryTransportCredentialsTest {
 
         try (var transport = new HttpRegistryTransport(
             List.of("https://eureka:password@discovery-service:10011/eureka/"),
-            sslContext, new RegistryCodec(), true, 1000, 1000, "someone-else", "secret")) {
+            sslContext, new RegistryCodec(), true, 1000, 1000,
+            new HttpRegistryTransport.Credentials("someone-else", "secret"))) {
 
             assertThat(transport.serviceUrls()).containsExactly("https://discovery-service:10011/eureka/");
             assertThat(transport.basicAuthHeader()).isEqualTo("Basic " + Base64.getEncoder()

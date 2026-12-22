@@ -141,12 +141,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public void register(ServiceInstance instance, RegistrationKind kind) {
-        ServiceInstance incoming = validateRegistration(instance);
-        if (kind.subjectToInterceptors()) {
-            for (RegistrationInterceptor interceptor : interceptors) {
-                incoming = interceptor.intercept(incoming);
-            }
-        }
+        ServiceInstance incoming = applyInterceptors(validateRegistration(instance), kind);
 
         long now = clock.getAsLong();
         String appName = key(incoming.appName());
@@ -163,38 +158,12 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             // fresh copy is kept and the arrival still counts as a sign of life, so its lease is renewed.
             if (existing != null
                 && existing.instance().lastDirtyTimestamp() > incoming.lastDirtyTimestamp()) {
-                Lease lease = existing.kind().permanentLease()
-                    ? Lease.permanent(now)
-                    : leaseFor(existing.instance(), now, existing, existing.kind());
-                ServiceInstance kept = existing.instance().toBuilder().lease(lease).build();
-                instances.put(incoming.instanceId(), new Entry(kept, lease, existing.kind()));
-                renewals.increment(now);
-                publish(new RegistryEvent.InstanceRenewed(appName, incoming.instanceId(), kind.fromPeer()));
+                keepFresherCopy(instances, existing, appName, kind, now);
                 return;
             }
 
-            // A brand-new dynamic or replicated instance raises the expected renewal rate. A static one must not,
-            // or its silence would drag the observed rate below the threshold and suspend eviction for everyone.
-            // An existing id whose registration kind changes has to move the counter with it, or a STATIC ->
-            // DYNAMIC change leaves an expected renewal nobody sends and a DYNAMIC -> STATIC one removes one that
-            // is still being sent - inflating or disabling eviction for everyone.
-            boolean wasCounted = existing != null && existing.kind().countsTowardsRenewThreshold();
-            boolean willCount = kind.countsTowardsRenewThreshold();
-            if (existing == null) {
-                if (willCount && expectedClientsSendingRenews > 0) {
-                    expectedClientsSendingRenews++;
-                }
-            } else if (wasCounted != willCount && expectedClientsSendingRenews > 0) {
-                expectedClientsSendingRenews += willCount ? 1 : -1;
-            }
-
-            // An override carried in on the registration seeds the map, but never displaces one already set - an
-            // operator's decision outlives a service restart.
-            InstanceStatus carried = incoming.overriddenStatus();
-            if (carried != null && carried != InstanceStatus.UNKNOWN) {
-                statusOverrides.putIfAbsent(incoming.instanceId(), carried);
-            }
-            InstanceStatus effectiveOverride = statusOverrides.get(incoming.instanceId());
+            adjustExpectedRenewals(existing, kind);
+            InstanceStatus effectiveOverride = seedStatusOverride(incoming);
 
             InstanceStatus resolved = statusPolicy.resolve(
                 incoming,
@@ -219,6 +188,66 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             recordChange(now, appName, stored.instanceId(), !kind.fromPeer());
             publish(new RegistryEvent.InstanceRegistered(stored, kind, kind.fromPeer()));
         }
+    }
+
+    private ServiceInstance applyInterceptors(ServiceInstance instance, RegistrationKind kind) {
+        ServiceInstance result = instance;
+        if (kind.subjectToInterceptors()) {
+            for (RegistrationInterceptor interceptor : interceptors) {
+                result = interceptor.intercept(result);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Handles a stale registration: the copy already held is kept, and only its lease is renewed. Caller holds
+     * {@code lock}.
+     */
+    private void keepFresherCopy(Map<String, Entry> instances, Entry existing, String appName,
+                                 RegistrationKind kind, long now) {
+        Lease lease = existing.kind().permanentLease()
+            ? Lease.permanent(now)
+            : leaseFor(existing.instance(), now, existing, existing.kind());
+        ServiceInstance kept = existing.instance().toBuilder().lease(lease).build();
+        instances.put(kept.instanceId(), new Entry(kept, lease, existing.kind()));
+        renewals.increment(now);
+        publish(new RegistryEvent.InstanceRenewed(appName, kept.instanceId(), kind.fromPeer()));
+    }
+
+    /**
+     * A brand-new dynamic or replicated instance raises the expected renewal rate. A static one must not, or its
+     * silence would drag the observed rate below the threshold and suspend eviction for everyone. An existing id
+     * whose registration kind changes has to move the counter with it, or a STATIC -> DYNAMIC change leaves an
+     * expected renewal nobody sends and a DYNAMIC -> STATIC one removes one that is still being sent - inflating
+     * or disabling eviction for everyone. Caller holds {@code lock}.
+     */
+    private void adjustExpectedRenewals(Entry existing, RegistrationKind kind) {
+        if (expectedClientsSendingRenews <= 0) {
+            return;
+        }
+        boolean willCount = kind.countsTowardsRenewThreshold();
+        if (existing == null) {
+            if (willCount) {
+                expectedClientsSendingRenews++;
+            }
+        } else if (existing.kind().countsTowardsRenewThreshold() != willCount) {
+            expectedClientsSendingRenews += willCount ? 1 : -1;
+        }
+    }
+
+    /**
+     * An override carried in on the registration seeds the map, but never displaces one already set - an
+     * operator's decision outlives a service restart.
+     *
+     * @return the override in effect for the instance after seeding, or null when there is none
+     */
+    private InstanceStatus seedStatusOverride(ServiceInstance incoming) {
+        InstanceStatus carried = incoming.overriddenStatus();
+        if (carried != null && carried != InstanceStatus.UNKNOWN) {
+            statusOverrides.putIfAbsent(incoming.instanceId(), carried);
+        }
+        return statusOverrides.get(incoming.instanceId());
     }
 
     /**

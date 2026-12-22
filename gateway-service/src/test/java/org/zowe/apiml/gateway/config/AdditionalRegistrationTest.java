@@ -81,7 +81,7 @@ class AdditionalRegistrationTest {
         void thenItIsMarkedAdditional() {
             var additional = GatewayRegistrationConfig.forAdditionalRegistration(primary, registration);
 
-            assertThat(additional.metadata().get("apiml.registrationType")).isEqualTo("additional");
+            assertThat(additional.metadata()).containsEntry("apiml.registrationType", "additional");
         }
 
         @Test
@@ -89,17 +89,17 @@ class AdditionalRegistrationTest {
         void thenRoutesAreReplaced() {
             var additional = GatewayRegistrationConfig.forAdditionalRegistration(primary, registration);
 
-            assertThat(additional.metadata().get("apiml.routes.0.gatewayUrl")).isEqualTo("/");
-            assertThat(additional.metadata().get("apiml.routes.0.serviceUrl")).isEqualTo("/");
+            assertThat(additional.metadata()).containsEntry("apiml.routes.0.gatewayUrl", "/");
+            assertThat(additional.metadata()).containsEntry("apiml.routes.0.serviceUrl", "/");
             // Everything that is not a route is carried over
-            assertThat(additional.metadata().get("apiml.service.title")).isEqualTo("API Gateway");
+            assertThat(additional.metadata()).containsEntry("apiml.service.title", "API Gateway");
         }
 
         @Test
         void thenTheRoutesOfThePrimaryAreLeftAlone() {
             GatewayRegistrationConfig.forAdditionalRegistration(primary, registration);
 
-            assertThat(primary.metadata().get("apiml.routes.0.gatewayUrl")).isEqualTo("/api/v1");
+            assertThat(primary.metadata()).containsEntry("apiml.routes.0.gatewayUrl", "/api/v1");
         }
 
         @Test
@@ -109,7 +109,7 @@ class AdditionalRegistrationTest {
 
             var additional = GatewayRegistrationConfig.forAdditionalRegistration(primary, noRoutes);
 
-            assertThat(additional.metadata().get("apiml.routes.0.gatewayUrl")).isEqualTo("/api/v1");
+            assertThat(additional.metadata()).containsEntry("apiml.routes.0.gatewayUrl", "/api/v1");
         }
 
     }
@@ -172,7 +172,8 @@ class AdditionalRegistrationTest {
             var lifecycles = new ArrayList<org.zowe.apiml.registry.client.spring.RegistryClientLifecycle>();
             for (RecordingTransport transport : transports) {
                 lifecycles.add(GatewayRegistrationConfig.newAdditionalRegistration(
-                    transport, primary, registration, config, instanceConfig, gatewayRegistry, event -> { }, null));
+                    transport, GatewayRegistrationConfig.forAdditionalRegistration(primary, registration), config,
+                    instanceConfig, gatewayRegistry, event -> { }, null));
             }
             return new GatewayRegistrationConfig.AdditionalRegistrations(lifecycles);
         }

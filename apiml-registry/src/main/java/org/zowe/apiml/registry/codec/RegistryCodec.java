@@ -45,6 +45,7 @@ public final class RegistryCodec {
     private static final String FIELD_OVERRIDDEN_STATUS = "overriddenStatus";
     private static final String FIELD_STATUS = "status";
     private static final String FIELD_INSTANCE_INFO = "instanceInfo";
+    private static final String FIELD_VERSION = "version";
 
     private final JsonFactory jsonFactory = new JsonFactory();
     private final WireParsers parsers = new WireParsers();
@@ -83,7 +84,7 @@ public final class RegistryCodec {
     public void writeInstanceFields(com.fasterxml.jackson.core.JsonGenerator generator, ServiceInstance instance)
         throws IOException {
 
-        WireWriter writer = new WireWriter.Json(generator);
+        WireWriter writer = new JsonWireWriter(generator);
         writeInstanceFields(writer, instance, WireFormat.JSON_FULL);
     }
 
@@ -128,9 +129,9 @@ public final class RegistryCodec {
             writeInstanceFields(writer, item.instance(), WireFormat.JSON_FULL);
             writer.endObject(FIELD_INSTANCE_INFO);
         }
-        writer.optionalString("action", item.action() == null ? null : item.action().name());
+        writer.optionalString("action", item.action() == null ? null : item.action().wireName());
         if (item.version() != null) {
-            writer.number("version", item.version());
+            writer.number(FIELD_VERSION, item.version());
         }
     }
 
@@ -166,7 +167,7 @@ public final class RegistryCodec {
                 node.string(FIELD_STATUS),
                 node.string(FIELD_OVERRIDDEN_STATUS),
                 instance == null ? null : WireMapper.toInstance(instance),
-                node.child("version") == null ? null : node.number(0L, "version")
+                node.child(FIELD_VERSION) == null ? null : node.number(0L, FIELD_VERSION)
             ));
         }
         return new ReplicationBatch(items);
@@ -390,8 +391,8 @@ public final class RegistryCodec {
 
     private WireWriter newWriter(WireFormat format) throws IOException {
         return format.syntax() == WireFormat.Syntax.JSON
-            ? new WireWriter.Json(jsonFactory)
-            : new WireWriter.Xml();
+            ? new JsonWireWriter(jsonFactory)
+            : new XmlWireWriter();
     }
 
 }

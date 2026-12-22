@@ -118,14 +118,16 @@ class ServiceDefinitionProcessorTest {
             // is what the integration tests actually hit - "Temporary failure in name resolution" for hosts whose
             // containers were still starting - and it used to drop every instance in the file, permanently,
             // because the parse runs once at startup and nothing retries it.
-            String unresolvableHostYaml = "services:\n" +
-                "    - serviceId: casamplerestapiservice\n" +
-                "      instanceBaseUrls:\n" +
-                "        - https://unresolvable-host.invalid:10019/casamplerestapiservice/\n" +
-                "      homePageRelativeUrl: api/v1/pets\n" +
-                "      routes:\n" +
-                "        - gatewayUrl: api/v1\n" +
-                "          serviceRelativeUrl: api/v1\n";
+            String unresolvableHostYaml = """
+                services:
+                    - serviceId: casamplerestapiservice
+                      instanceBaseUrls:
+                        - https://unresolvable-host.invalid:10019/casamplerestapiservice/
+                      homePageRelativeUrl: api/v1/pets
+                      routes:
+                        - gatewayUrl: api/v1
+                          serviceRelativeUrl: api/v1
+                """;
 
             StaticRegistrationResult result = processServicesData(unresolvableHostYaml);
 

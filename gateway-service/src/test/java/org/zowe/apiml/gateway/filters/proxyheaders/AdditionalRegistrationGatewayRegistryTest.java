@@ -49,7 +49,7 @@ public class AdditionalRegistrationGatewayRegistryTest {
     private final String GW1_IP_ADDRESS = "2.2.2.2";
     private final String GW1_HOSTNAME = "gw1-hostname";
 
-    private final ServiceInstance GW1_INSTANCE = gateway(GW1_INSTANCE_ID, GW1_HOSTNAME, GW1_IP_ADDRESS);
+    private final ServiceInstance gw1Instance = gateway(GW1_INSTANCE_ID, GW1_HOSTNAME, GW1_IP_ADDRESS);
 
     // Gateway resolved to multiple ip addresses
     private final String GW2_INSTANCE_ID = "gw2-instance-id";
@@ -57,7 +57,7 @@ public class AdditionalRegistrationGatewayRegistryTest {
     private final String GW2_IP_ADDRESS_FROM_DNS = "4.4.4.4";
     private final String GW2_HOSTNAME = "gw2-hostname";
 
-    private final ServiceInstance GW2_INSTANCE = gateway(GW2_INSTANCE_ID, GW2_HOSTNAME, GW2_IP_ADDRESS);
+    private final ServiceInstance gw2Instance = gateway(GW2_INSTANCE_ID, GW2_HOSTNAME, GW2_IP_ADDRESS);
 
     private static ServiceInstance gateway(String instanceId, String hostname, String ipAddress) {
         return ServiceInstance.builder()
@@ -97,7 +97,7 @@ public class AdditionalRegistrationGatewayRegistryTest {
     @Test
     @DisplayName("Then subscribing to a client means a refresh reaches the registry")
     void listenerIsSubscribedToTheClient() {
-        var client = new RegistryClient(new FixedTransport(viewOf(GW1_INSTANCE).applications()));
+        var client = new RegistryClient(new FixedTransport(viewOf(gw1Instance).applications()));
 
         gatewayRegistry.watch(client);
         client.refresh();
@@ -107,7 +107,7 @@ public class AdditionalRegistrationGatewayRegistryTest {
 
     @Test
     void whenGateway_thenAddIpToRegistry() {
-        gatewayRegistry.onRefresh(viewOf(GW1_INSTANCE));
+        gatewayRegistry.onRefresh(viewOf(gw1Instance));
 
         assertThat(gatewayRegistry.knownAdditionalGateways.asMap().size(), is(1));
         assertThat(gatewayRegistry.knownAdditionalGateways.asMap().get(GW1_INSTANCE_ID), is(List.of(GW1_IP_ADDRESS)));
@@ -126,7 +126,7 @@ public class AdditionalRegistrationGatewayRegistryTest {
             inetAddressMocked.when(() -> InetAddress.getAllByName(GW2_IP_ADDRESS)).thenReturn(resolvedGw2IpAddress);
             inetAddressMocked.when(() -> InetAddress.getAllByName(GW2_HOSTNAME)).thenReturn(resolvedGw2Hostname);
 
-            gatewayRegistry.onRefresh(viewOf(GW2_INSTANCE));
+            gatewayRegistry.onRefresh(viewOf(gw2Instance));
         }
 
         assertThat(gatewayRegistry.knownAdditionalGateways.asMap().size(), is(1));
@@ -146,7 +146,7 @@ public class AdditionalRegistrationGatewayRegistryTest {
             inetAddressMocked.when(() -> InetAddress.getAllByName(GW2_IP_ADDRESS)).thenReturn(resolvedGw2IpAddress);
             inetAddressMocked.when(() -> InetAddress.getAllByName(GW2_HOSTNAME)).thenThrow(new UnknownHostException());
 
-            gatewayRegistry.onRefresh(viewOf(GW2_INSTANCE));
+            gatewayRegistry.onRefresh(viewOf(gw2Instance));
         }
 
         assertThat(gatewayRegistry.knownAdditionalGateways.asMap().size(), is(1));
@@ -159,7 +159,7 @@ public class AdditionalRegistrationGatewayRegistryTest {
 
     @Test
     void whenMultipleGateways_thenAddIpToRegistry() {
-        gatewayRegistry.onRefresh(viewOf(GW1_INSTANCE, GW2_INSTANCE));
+        gatewayRegistry.onRefresh(viewOf(gw1Instance, gw2Instance));
 
         assertThat(gatewayRegistry.knownAdditionalGateways.asMap().size(), is(2));
         assertThat(gatewayRegistry.knownAdditionalGateways.asMap().get(GW1_INSTANCE_ID), is(List.of(GW1_IP_ADDRESS)));

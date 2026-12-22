@@ -66,14 +66,22 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
     /** Whether {@code http://} peer URLs may be called - true only when AT-TLS terminates TLS below the app. */
     private final boolean allowPlainHttp;
 
+    /**
+     * Timeouts and pool size for the connections to the peers.
+     *
+     * @param connectTimeoutMs      connection establishment timeout
+     * @param readTimeoutMs         response timeout
+     * @param maxConnectionsPerPeer pooled connections per peer; the pool holds four times as many in total
+     */
+    public record ConnectionSettings(int connectTimeoutMs, int readTimeoutMs, int maxConnectionsPerPeer) {
+    }
+
     public HttpReplicationTransport(
         SSLContext sslContext,
         RegistryCodec codec,
         boolean strictHostnameVerification,
         boolean allowPlainHttp,
-        int connectTimeoutMs,
-        int readTimeoutMs,
-        int maxConnectionsPerPeer,
+        ConnectionSettings connection,
         String userid,
         String password
     ) {
@@ -90,16 +98,16 @@ public class HttpReplicationTransport implements ReplicationTransport, AutoClose
 
         var connectionManager = PoolingHttpClientConnectionManagerBuilder.create()
             .setSSLSocketFactory(socketFactory)
-            .setMaxConnPerRoute(maxConnectionsPerPeer)
-            .setMaxConnTotal(maxConnectionsPerPeer * 4)
+            .setMaxConnPerRoute(connection.maxConnectionsPerPeer())
+            .setMaxConnTotal(connection.maxConnectionsPerPeer() * 4)
             .build();
 
         this.client = HttpClients.custom()
             .setConnectionManager(connectionManager)
             .disableRedirectHandling()
             .setDefaultRequestConfig(RequestConfig.custom()
-                .setConnectTimeout(Timeout.ofMilliseconds(connectTimeoutMs))
-                .setResponseTimeout(Timeout.ofMilliseconds(readTimeoutMs))
+                .setConnectTimeout(Timeout.ofMilliseconds(connection.connectTimeoutMs()))
+                .setResponseTimeout(Timeout.ofMilliseconds(connection.readTimeoutMs()))
                 .build())
             .build();
     }

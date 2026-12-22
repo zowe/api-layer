@@ -23,7 +23,7 @@ import java.util.List;
  * never heard of this instance, send me the full registration". Losing that turns a transient partition into an
  * instance that is permanently missing from one node's registry.
  */
-public final class ReplicationResponse {
+public record ReplicationResponse(List<ReplicationResponse.Item> items) {
 
     /**
      * One verdict.
@@ -43,14 +43,8 @@ public final class ReplicationResponse {
 
     }
 
-    private final List<Item> items;
-
-    public ReplicationResponse(List<Item> items) {
-        this.items = Collections.unmodifiableList(new ArrayList<>(items));
-    }
-
-    public List<Item> items() {
-        return items;
+    public ReplicationResponse {
+        items = Collections.unmodifiableList(new ArrayList<>(items));
     }
 
     /** Whether the item at {@code index} needs the sender to follow up with a full registration. */

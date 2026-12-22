@@ -256,7 +256,7 @@ public class RegistryClientLifecycle implements SmartLifecycle {
     private String describeCache() {
         StringBuilder view = new StringBuilder();
         for (String serviceId : client.cache().serviceIds()) {
-            if (view.length() > 0) {
+            if (!view.isEmpty()) {
                 view.append(", ");
             }
             view.append(serviceId).append('=').append(client.cache().instances(serviceId).stream()

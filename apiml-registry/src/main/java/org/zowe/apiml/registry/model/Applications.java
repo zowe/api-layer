@@ -22,28 +22,10 @@ import java.util.TreeMap;
  * {@code appsHashCode} is not merely a cache key. Clients compare it to decide whether their view is stale.
  * Its format is therefore part of the contract - see {@link #computeHashCode}.
  */
-public final class Applications {
+public record Applications(List<Application> applications, Long version, String appsHashCode) {
 
-    private final List<Application> applications;
-    private final Long version;
-    private final String appsHashCode;
-
-    public Applications(List<Application> applications, Long version, String appsHashCode) {
-        this.applications = Collections.unmodifiableList(new ArrayList<>(applications));
-        this.version = version;
-        this.appsHashCode = appsHashCode;
-    }
-
-    public List<Application> applications() {
-        return applications;
-    }
-
-    public Long version() {
-        return version;
-    }
-
-    public String appsHashCode() {
-        return appsHashCode;
+    public Applications {
+        applications = Collections.unmodifiableList(new ArrayList<>(applications));
     }
 
     public boolean empty() {

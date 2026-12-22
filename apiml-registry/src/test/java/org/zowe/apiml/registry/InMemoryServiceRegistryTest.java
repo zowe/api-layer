@@ -463,8 +463,9 @@ class InMemoryServiceRegistryTest {
             };
             InMemoryServiceRegistry guarded = newRegistry(RegistrySettings.defaults(), List.of(denyList));
 
+            ServiceInstance gateway = instance("gateway", 10010);
             assertThrows(RegistrationRejectedException.class,
-                () -> guarded.register(instance("gateway", 10010), RegistrationKind.DYNAMIC));
+                () -> guarded.register(gateway, RegistrationKind.DYNAMIC));
             assertEquals(0, guarded.size());
         }
 
@@ -506,9 +507,9 @@ class InMemoryServiceRegistryTest {
             InMemoryServiceRegistry guarded = newRegistry(RegistrySettings.defaults(), List.of(denyList));
             guarded.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
 
+            Map<String, String> badMetadata = Map.of("apiml.externalUrl", "https://baddomain.net");
             assertThrows(RegistrationRejectedException.class, () -> guarded.updateMetadata(
-                "GATEWAY", "localhost:gateway:10010",
-                Map.of("apiml.externalUrl", "https://baddomain.net")));
+                "GATEWAY", "localhost:gateway:10010", badMetadata));
 
             ServiceInstance stored = guarded.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
             assertFalse(stored.metadata().containsKey("apiml.externalUrl"),
@@ -797,22 +798,22 @@ class InMemoryServiceRegistryTest {
         @Test
         @DisplayName("the refusal names the missing field, which is what the 400 response reports")
         void theRefusalNamesTheMissingField() {
+            ServiceInstance noHost = instance("junk", 10090).toBuilder().hostName(null).build();
             IllegalArgumentException missingHost = assertThrows(IllegalArgumentException.class,
-                () -> registry.register(instance("junk", 10090).toBuilder().hostName(null).build(),
-                    RegistrationKind.DYNAMIC));
+                () -> registry.register(noHost, RegistrationKind.DYNAMIC));
             assertTrue(missingHost.getMessage().contains("hostName"));
 
+            ServiceInstance noDataCenter = instance("junk", 10090).toBuilder().dataCenterInfo(null).build();
             IllegalArgumentException missingDataCenter = assertThrows(IllegalArgumentException.class,
-                () -> registry.register(instance("junk", 10090).toBuilder().dataCenterInfo(null).build(),
-                    RegistrationKind.DYNAMIC));
+                () -> registry.register(noDataCenter, RegistrationKind.DYNAMIC));
             assertTrue(missingDataCenter.getMessage().contains("dataCenterInfo"));
         }
 
         @Test
         void aRefusedRegistrationDoesNotPoisonTheNextValidOne() {
+            ServiceInstance noIpAddr = instance("gateway", 10090).toBuilder().ipAddr(null).build();
             assertThrows(IllegalArgumentException.class,
-                () -> registry.register(instance("gateway", 10090).toBuilder().ipAddr(null).build(),
-                    RegistrationKind.DYNAMIC));
+                () -> registry.register(noIpAddr, RegistrationKind.DYNAMIC));
 
             registry.register(instance("gateway", 10090), RegistrationKind.DYNAMIC);
 
@@ -822,9 +823,9 @@ class InMemoryServiceRegistryTest {
 
         @Test
         void interceptedKindsAreValidatedTooSoAReplicatedJunkItemIsRefused() {
+            ServiceInstance noHost = instance("junk", 10090).toBuilder().hostName(null).build();
             assertThrows(IllegalArgumentException.class,
-                () -> registry.register(instance("junk", 10090).toBuilder().hostName(null).build(),
-                    RegistrationKind.REPLICATED));
+                () -> registry.register(noHost, RegistrationKind.REPLICATED));
             assertEquals(0, registry.size());
         }
     }

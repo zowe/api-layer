@@ -101,7 +101,7 @@ final class WireMapper {
             try {
                 port = Integer.parseInt(value.trim());
             } catch (NumberFormatException e) {
-                port = defaultPort;
+                // Not a number - keep the default port.
             }
         }
         // A bare number carries no flag; treat a declared port as enabled, which is what the sender meant.

@@ -78,6 +78,24 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
      */
     private final AtomicInteger preferredUrl = new AtomicInteger();
 
+    /**
+     * Basic-auth credentials for the Discovery Service; credentials embedded in a service URL take precedence.
+     *
+     * @param userid   the user id, or null for none
+     * @param password the password, or null for an empty one
+     */
+    public record Credentials(String userid, String password) {
+
+        public static final Credentials NONE = new Credentials(null, null);
+
+        @Override
+        public String toString() {
+            // Never let the password reach a log line through an accidental toString().
+            return "Credentials[userid=" + userid + ", password=****]";
+        }
+
+    }
+
     /** The URLs as configured but without embedded credentials, and the header those credentials became. */
     List<String> serviceUrls() {
         return serviceUrls;
@@ -94,8 +112,7 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
         boolean strictHostnameVerification,
         int connectTimeoutMs,
         int readTimeoutMs,
-        String userid,
-        String password
+        Credentials credentials
     ) {
         if (serviceUrls == null || serviceUrls.isEmpty()) {
             throw new IllegalArgumentException("At least one Discovery Service URL is required");
@@ -113,16 +130,17 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
             }
         }
         var embedded = addresses.stream().filter(address -> address.userid() != null).findFirst().orElse(null);
-        var effectiveUserid = embedded == null ? userid : embedded.userid();
-        var effectivePassword = embedded == null ? password : embedded.password();
+        var configured = credentials == null ? Credentials.NONE : credentials;
+        var effectiveUserid = embedded == null ? configured.userid() : embedded.userid();
+        var effectivePassword = embedded == null ? configured.password() : embedded.password();
         this.codec = codec;
-        String credentials = null;
+        String authHeader = null;
         if (effectiveUserid != null && !effectiveUserid.isEmpty()) {
             String secret = effectivePassword == null ? "" : effectivePassword;
-            credentials = "Basic " + Base64.getEncoder().encodeToString(
+            authHeader = "Basic " + Base64.getEncoder().encodeToString(
                 (effectiveUserid + ":" + secret).getBytes(StandardCharsets.UTF_8));
         }
-        this.basicAuthHeader = credentials;
+        this.basicAuthHeader = authHeader;
 
         // Non-strict mode skips hostname matching only; the certificate chain is still checked by the trust
         // store in the SSLContext, exactly as HttpsFactory.getHostnameVerifier() decides it for the rest of

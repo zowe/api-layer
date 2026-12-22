@@ -15,22 +15,10 @@ import java.util.Collections;
 import java.util.List;
 
 /** All known instances of one service. */
-public final class Application {
+public record Application(String name, List<ServiceInstance> instances) {
 
-    private final String name;
-    private final List<ServiceInstance> instances;
-
-    public Application(String name, List<ServiceInstance> instances) {
-        this.name = name;
-        this.instances = Collections.unmodifiableList(new ArrayList<>(instances));
-    }
-
-    public String name() {
-        return name;
-    }
-
-    public List<ServiceInstance> instances() {
-        return instances;
+    public Application {
+        instances = Collections.unmodifiableList(new ArrayList<>(instances));
     }
 
     public int size() {

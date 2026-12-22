@@ -162,8 +162,7 @@ public class RegistryClientAutoConfiguration {
                 verifyCertificates && !nonStrictVerify,
                 clientConfig.getEurekaServerConnectTimeoutSeconds() * 1000,
                 clientConfig.getEurekaServerReadTimeoutSeconds() * 1000,
-                userid,
-                password
+                new HttpRegistryTransport.Credentials(userid, password)
             );
         }
 

@@ -57,7 +57,8 @@ class HttpReplicationTransportAuthTest {
     @DisplayName("A plain HTTP peer URL is refused when AT-TLS is not enabled")
     void thenPlainHttpPeerIsRefusedWithoutAttls() throws Exception {
         try (HttpReplicationTransport transport = new HttpReplicationTransport(
-            SSLContext.getDefault(), new RegistryCodec(), true, false, 1000, 1000, 1, "eureka", "password")) {
+            SSLContext.getDefault(), new RegistryCodec(), true, false,
+            new HttpReplicationTransport.ConnectionSettings(1000, 1000, 1), "eureka", "password")) {
 
             var failure = assertThrows(ReplicationTransportException.class,
                 () -> transport.send("http://discovery-service-2:10011/eureka", new ReplicationBatch(List.of())));

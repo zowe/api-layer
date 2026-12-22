@@ -48,48 +48,10 @@ public final class SelfInstanceFactory {
      *                          null registers the service as configured
      */
     public static ServiceInstance create(RegistryInstanceProperties config, long now, String advertisedBaseUrl) {
-        String hostname = config.resolvedHostname();
-        int port = config.getNonSecurePort();
-        int securePort = config.getSecurePort();
-
-        String homePageUrl = config.resolvedHomePageUrl();
-        String statusPageUrl = config.resolvedStatusPageUrl();
-        String healthCheckUrl = config.resolvedHealthCheckUrl();
-        String secureHealthCheckUrl = config.resolvedSecureHealthCheckUrl();
-        Map<String, String> metadata = config.getMetadataMap();
-
-        if (advertisedBaseUrl != null) {
-            URI advertised = URI.create(advertisedBaseUrl);
-            if (advertised.getScheme() == null || advertised.getHost() == null || advertised.getPort() < 0) {
-                // Checked rather than allowed through: "localhost:10010" parses as a URI with no host, and a
-                // registration with a null host is accepted by the registry and then unreachable by everyone.
-                throw new IllegalArgumentException(
-                    "apiml.service.externalUrl must be a full URL with scheme, host and port, but was: "
-                        + advertisedBaseUrl);
-            }
-            String base = trimTrailingSlash(advertisedBaseUrl);
-            hostname = advertised.getHost();
-            // Both ports become the advertised one. A reverse proxy terminating TLS on 443 and forwarding to
-            // 10010 makes the bound ports meaningless to a client.
-            port = advertised.getPort();
-            securePort = advertised.getPort();
-
-            metadata = rewriteBase(metadata, homePageUrl, base);
-            homePageUrl = base + orSlash(config.getHomePageUrlPath());
-            // A path that is already a complete URL must not be prefixed - see
-            // RegistryInstanceProperties.absoluteUrl, where the same mistake produced a double-scheme URL that
-            // the domain allow list rejected, refusing the whole registration.
-            statusPageUrl = config.getStatusPageUrlPath() == null ? null
-                : RegistryInstanceProperties.isAbsoluteUrl(config.getStatusPageUrlPath())
-                    ? config.getStatusPageUrlPath()
-                    : base + config.getStatusPageUrlPath();
-            healthCheckUrl = config.getHealthCheckUrlPath() == null || !config.isNonSecurePortEnabled()
-                ? null
-                : "http://" + hostname + ":" + port + config.getHealthCheckUrlPath();
-            secureHealthCheckUrl = config.getHealthCheckUrlPath() == null || !config.isSecurePortEnabled()
-                ? null
-                : "https://" + hostname + ":" + securePort + config.getHealthCheckUrlPath();
-        }
+        Endpoints endpoints = advertisedBaseUrl == null
+            ? configuredEndpoints(config)
+            : advertisedEndpoints(config, advertisedBaseUrl);
+        String hostname = endpoints.hostname();
 
         // Netflix registered a new instance as STARTING unless instanceEnabledOnit was set, so that peers and
         // the routing table learn about it before it can receive traffic. The lifecycle promotes it to UP once
@@ -108,12 +70,12 @@ public final class SelfInstanceFactory {
             .appGroupName(config.getAppGroupName())
             .hostName(hostname)
             .ipAddr(config.getIpAddress())
-            .port(new PortInfo(port, config.isNonSecurePortEnabled()))
-            .securePort(new PortInfo(securePort, config.isSecurePortEnabled()))
-            .homePageUrl(homePageUrl)
-            .statusPageUrl(statusPageUrl)
-            .healthCheckUrl(healthCheckUrl)
-            .secureHealthCheckUrl(secureHealthCheckUrl)
+            .port(new PortInfo(endpoints.port(), config.isNonSecurePortEnabled()))
+            .securePort(new PortInfo(endpoints.securePort(), config.isSecurePortEnabled()))
+            .homePageUrl(endpoints.homePageUrl())
+            .statusPageUrl(endpoints.statusPageUrl())
+            .healthCheckUrl(endpoints.healthCheckUrl())
+            .secureHealthCheckUrl(endpoints.secureHealthCheckUrl())
             .vipAddress(config.getVirtualHostName())
             .secureVipAddress(config.getSecureVirtualHostName())
             .dataCenterInfo(DataCenterInfo.MY_OWN)
@@ -122,10 +84,75 @@ public final class SelfInstanceFactory {
                 config.getLeaseRenewalIntervalInSeconds(),
                 config.getLeaseExpirationDurationInSeconds(),
                 now))
-            .metadata(metadata)
+            .metadata(endpoints.metadata())
             .lastUpdatedTimestamp(now)
             .lastDirtyTimestamp(now)
             .build();
+    }
+
+    /** Where the instance is reached and what its metadata says - either as configured or as advertised. */
+    private record Endpoints(String hostname, int port, int securePort, String homePageUrl, String statusPageUrl,
+                             String healthCheckUrl, String secureHealthCheckUrl, Map<String, String> metadata) {
+    }
+
+    private static Endpoints configuredEndpoints(RegistryInstanceProperties config) {
+        return new Endpoints(
+            config.resolvedHostname(),
+            config.getNonSecurePort(),
+            config.getSecurePort(),
+            config.resolvedHomePageUrl(),
+            config.resolvedStatusPageUrl(),
+            config.resolvedHealthCheckUrl(),
+            config.resolvedSecureHealthCheckUrl(),
+            config.getMetadataMap()
+        );
+    }
+
+    private static Endpoints advertisedEndpoints(RegistryInstanceProperties config, String advertisedBaseUrl) {
+        URI advertised = URI.create(advertisedBaseUrl);
+        if (advertised.getScheme() == null || advertised.getHost() == null || advertised.getPort() < 0) {
+            // Checked rather than allowed through: "localhost:10010" parses as a URI with no host, and a
+            // registration with a null host is accepted by the registry and then unreachable by everyone.
+            throw new IllegalArgumentException(
+                "apiml.service.externalUrl must be a full URL with scheme, host and port, but was: "
+                    + advertisedBaseUrl);
+        }
+        String base = trimTrailingSlash(advertisedBaseUrl);
+        String hostname = advertised.getHost();
+        // Both ports become the advertised one. A reverse proxy terminating TLS on 443 and forwarding to
+        // 10010 makes the bound ports meaningless to a client.
+        int port = advertised.getPort();
+
+        String healthCheckPath = config.getHealthCheckUrlPath();
+        String healthCheckUrl = healthCheckPath == null || !config.isNonSecurePortEnabled()
+            ? null
+            : "http://" + hostname + ":" + port + healthCheckPath;
+        String secureHealthCheckUrl = healthCheckPath == null || !config.isSecurePortEnabled()
+            ? null
+            : "https://" + hostname + ":" + port + healthCheckPath;
+
+        return new Endpoints(
+            hostname,
+            port,
+            port,
+            base + orSlash(config.getHomePageUrlPath()),
+            advertisedStatusPageUrl(config.getStatusPageUrlPath(), base),
+            healthCheckUrl,
+            secureHealthCheckUrl,
+            rewriteBase(config.getMetadataMap(), config.resolvedHomePageUrl(), base)
+        );
+    }
+
+    /**
+     * A path that is already a complete URL must not be prefixed - see
+     * RegistryInstanceProperties.absoluteUrl, where the same mistake produced a double-scheme URL that the
+     * domain allow list rejected, refusing the whole registration.
+     */
+    private static String advertisedStatusPageUrl(String statusPageUrlPath, String base) {
+        if (statusPageUrlPath == null) {
+            return null;
+        }
+        return RegistryInstanceProperties.isAbsoluteUrl(statusPageUrlPath) ? statusPageUrlPath : base + statusPageUrlPath;
     }
 
     /**

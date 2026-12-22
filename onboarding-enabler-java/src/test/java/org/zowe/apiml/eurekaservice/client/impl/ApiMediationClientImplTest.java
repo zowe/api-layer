@@ -133,23 +133,6 @@ class ApiMediationClientImplTest {
         }
     }
 
-    private ApiMediationClient registerWithRecordingTransport(ApiMediationServiceConfig config,
-                                                             DefaultCustomMetadataHelper metadataHelper) throws ServiceDefinitionException {
-        RecordingTransport transport = new RecordingTransport();
-        EurekaClientProvider clientProvider = mock(EurekaClientProvider.class);
-        when(clientProvider.client(any(), any())).thenAnswer(invocation ->
-            new RegistryClient(transport, invocation.getArgument(1, ServiceInstance.class)));
-
-        ApiMediationClient client = new ApiMediationClientImpl(
-            clientProvider,
-            new ApiMlEurekaClientConfigProvider(),
-            new EurekaInstanceConfigCreator(),
-            metadataHelper
-        );
-        client.register(config);
-        return client;
-    }
-
     @Test
     void startRegistryClient() throws ServiceDefinitionException {
         ApiMediationServiceConfig config = getValidConfiguration();

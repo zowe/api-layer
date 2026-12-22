@@ -193,7 +193,7 @@ public final class PeerNode {
         if (verdict.success()) {
             return 1;
         }
-        if (verdict.notFound() && sent.action() != ReplicationAction.Register) {
+        if (verdict.notFound() && sent.action() != ReplicationAction.REGISTER) {
             // The peer does not know this instance. Promote to a full registration so it learns about it.
             ServiceInstance instance = instanceLookup.apply(sent.appName(), sent.id());
             if (instance != null) {

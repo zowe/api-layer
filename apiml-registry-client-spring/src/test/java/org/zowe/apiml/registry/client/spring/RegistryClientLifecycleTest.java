@@ -18,7 +18,7 @@ import org.springframework.cloud.client.discovery.event.HeartbeatEvent;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.HealthContributor;
 import org.springframework.boot.health.contributor.HealthIndicator;
-import org.springframework.boot.health.actuate.endpoint.SimpleStatusAggregator;
+import org.springframework.boot.health.actuate.endpoint.StatusAggregator;
 import org.springframework.boot.health.contributor.Status;
 import org.springframework.context.ApplicationEvent;
 import org.springframework.context.ApplicationEventPublisher;
@@ -77,7 +77,7 @@ class RegistryClientLifecycleTest {
     private static HealthStatusSource health(Status status) {
         HealthIndicator indicator = () -> Health.status(status).build();
         return new HealthStatusSource(
-            new SimpleStatusAggregator(),
+            StatusAggregator.getDefault(),
             Map.<String, HealthContributor>of("test", indicator),
             Map.of());
     }

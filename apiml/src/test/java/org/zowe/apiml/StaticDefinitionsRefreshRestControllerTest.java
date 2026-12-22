@@ -45,7 +45,7 @@ public class StaticDefinitionsRefreshRestControllerTest {
     class GivenRegistry {
 
         @Test
-        void whenList_thenComplete() throws Exception {
+        void whenList_thenComplete() {
             when(service.getStaticInstances()).thenReturn(List.of(instance()));
 
             StepVerifier.create(controller.list())
@@ -70,7 +70,7 @@ public class StaticDefinitionsRefreshRestControllerTest {
         }
 
         @Test
-        void whenRefresh_thenComplete() throws Exception {
+        void whenRefresh_thenComplete() {
             var result = new StaticRegistrationResult();
             result.getInstances().add(instance());
             when(service.reloadServices()).thenReturn(result);

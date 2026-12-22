@@ -44,7 +44,7 @@ public record ReplicationItem(
 
     public static ReplicationItem register(ServiceInstance instance) {
         return new ReplicationItem(
-            ReplicationAction.Register,
+            ReplicationAction.REGISTER,
             instance.appName(),
             instance.instanceId(),
             instance.lastDirtyTimestamp(),
@@ -56,19 +56,19 @@ public record ReplicationItem(
     }
 
     public static ReplicationItem heartbeat(ServiceInstance instance) {
-        return identityOnly(ReplicationAction.Heartbeat, instance);
+        return identityOnly(ReplicationAction.HEARTBEAT, instance);
     }
 
     public static ReplicationItem cancel(ServiceInstance instance) {
-        return identityOnly(ReplicationAction.Cancel, instance);
+        return identityOnly(ReplicationAction.CANCEL, instance);
     }
 
     public static ReplicationItem statusUpdate(ServiceInstance instance) {
-        return identityOnly(ReplicationAction.StatusUpdate, instance);
+        return identityOnly(ReplicationAction.STATUS_UPDATE, instance);
     }
 
     public static ReplicationItem deleteStatusOverride(ServiceInstance instance) {
-        return identityOnly(ReplicationAction.DeleteStatusOverride, instance);
+        return identityOnly(ReplicationAction.DELETE_STATUS_OVERRIDE, instance);
     }
 
     private static ReplicationItem identityOnly(ReplicationAction action, ServiceInstance instance) {

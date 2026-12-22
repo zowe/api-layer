@@ -53,10 +53,6 @@ class StaticServicesRegistrationServiceTest {
     @Mock(strictness = Mock.Strictness.LENIENT)
     private ServiceRegistry mockRegistry;
 
-    @BeforeEach
-    void setUp() {
-    }
-
     @Nested
     class Loading {
 

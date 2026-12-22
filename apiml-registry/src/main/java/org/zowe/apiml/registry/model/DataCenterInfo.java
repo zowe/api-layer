@@ -23,19 +23,30 @@ package org.zowe.apiml.registry.model;
 public record DataCenterInfo(Name name) {
 
     public enum Name {
-        MyOwn,
-        Amazon,
-        Netflix
+        MY_OWN("MyOwn"),
+        AMAZON("Amazon"),
+        NETFLIX("Netflix");
+
+        private final String wireName;
+
+        Name(String wireName) {
+            this.wireName = wireName;
+        }
+
+        /** The spelling on the wire (Eureka's enum constant name) - not the Java constant name. */
+        public String wireName() {
+            return wireName;
+        }
     }
 
-    public static final DataCenterInfo MY_OWN = new DataCenterInfo(Name.MyOwn);
+    public static final DataCenterInfo MY_OWN = new DataCenterInfo(Name.MY_OWN);
 
     public static DataCenterInfo fromWire(String value) {
         if (value == null) {
             return MY_OWN;
         }
         for (Name candidate : Name.values()) {
-            if (candidate.name().equalsIgnoreCase(value.trim())) {
+            if (candidate.wireName().equalsIgnoreCase(value.trim())) {
                 return new DataCenterInfo(candidate);
             }
         }

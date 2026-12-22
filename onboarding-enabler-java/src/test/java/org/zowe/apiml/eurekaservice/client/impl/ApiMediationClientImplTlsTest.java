@@ -25,7 +25,6 @@ import org.zowe.apiml.eurekaservice.client.config.Ssl;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import java.io.FileInputStream;
-import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -126,7 +125,7 @@ class ApiMediationClientImplTlsTest {
     })
     void givenVerifySslCertificatesOfServices_whenRegister_thenTheTrustStoreIsLoadedAndRegistrationArrives(
         boolean verify, boolean nonStrict
-    ) throws IOException {
+    ) {
         // The certificate carries DNS:localhost only. With strict hostname verification the registry has to be
         // addressed by the name it was issued for; without it the address the socket connects to is irrelevant.
         String host = verify && !nonStrict ? "localhost" : "127.0.0.1";

@@ -25,6 +25,7 @@ import java.nio.file.Paths;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -109,8 +110,8 @@ class ReplicationWireContractTest {
     void onlyARegistrationCarriesTheInstanceBody() {
         ReplicationBatch decoded = codec.decodeReplicationBatch(read("replication-batch-request.json"));
 
-        assertEquals(ReplicationAction.Register, decoded.items().get(0).action());
-        assertTrue(decoded.items().get(0).instance() != null);
+        assertEquals(ReplicationAction.REGISTER, decoded.items().get(0).action());
+        assertNotNull(decoded.items().get(0).instance());
         for (int i = 1; i < decoded.items().size(); i++) {
             assertNull(decoded.items().get(i).instance(),
                 decoded.items().get(i).action() + " must travel as identity only");

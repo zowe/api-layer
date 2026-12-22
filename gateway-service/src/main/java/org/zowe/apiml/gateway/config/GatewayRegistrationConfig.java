@@ -43,7 +43,6 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import static org.zowe.apiml.constants.EurekaMetadataDefinition.REGISTRATION_TYPE;
 import static org.zowe.apiml.constants.EurekaMetadataDefinition.ROUTES;
@@ -134,19 +133,19 @@ public class GatewayRegistrationConfig {
                 verifyCertificates && !nonStrictVerify,
                 primaryConfig.getEurekaServerConnectTimeoutSeconds() * 1000,
                 primaryConfig.getEurekaServerReadTimeoutSeconds() * 1000,
-                userid,
-                password);
+                new HttpRegistryTransport.Credentials(userid, password));
 
             lifecycles.add(newAdditionalRegistration(
-                transport, advertised, registration, primaryConfig, instanceConfig, gatewayRegistry,
-                publisher, healthStatusSource.getIfAvailable()));
+                transport, forAdditionalRegistration(advertised, registration), primaryConfig, instanceConfig,
+                gatewayRegistry, publisher, healthStatusSource.getIfAvailable()));
         }
 
         return new AdditionalRegistrations(lifecycles);
     }
 
     /**
-     * One additional registration, transport already chosen.
+     * One additional registration, transport already chosen; {@code registeredInstance} is the result of
+     * {@link #forAdditionalRegistration}.
      * <p>
      * Separate from the bean method so it can be exercised without opening a connection pool: the bean's only
      * other job is turning configuration strings into URLs, which {@link #discoveryUrls} does and is tested on
@@ -154,15 +153,14 @@ public class GatewayRegistrationConfig {
      */
     static RegistryClientLifecycle newAdditionalRegistration(
         org.zowe.apiml.registry.client.RegistryTransport transport,
-        ServiceInstance selfServiceInstance,
-        AdditionalRegistration registration,
+        ServiceInstance registeredInstance,
         RegistryFetchProperties primaryConfig,
         RegistryInstanceProperties instanceConfig,
         AdditionalRegistrationGatewayRegistry gatewayRegistry,
         ApplicationEventPublisher publisher,
         HealthStatusSource healthStatusSource
     ) {
-        var client = new RegistryClient(transport, forAdditionalRegistration(selfServiceInstance, registration));
+        var client = new RegistryClient(transport, registeredInstance);
         gatewayRegistry.watch(client);
 
         var config = new RegistryFetchProperties();
@@ -196,7 +194,7 @@ public class GatewayRegistrationConfig {
             .map(String::trim)
             .filter(url -> !url.isEmpty())
             .map(url -> verifyCertificates ? url : EurekaServiceUrlUtils.addCredentials(url, userid, password))
-            .collect(Collectors.toList());
+            .toList();
     }
 
     /**

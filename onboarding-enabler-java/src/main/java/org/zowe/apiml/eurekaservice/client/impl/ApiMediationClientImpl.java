@@ -220,8 +220,9 @@ public class ApiMediationClientImpl implements ApiMediationClient {
             strictHostnameVerification,
             clientConfiguration.getEurekaServerConnectTimeoutSeconds() * 1000,
             clientConfiguration.getEurekaServerReadTimeoutSeconds() * 1000,
-            config.getDiscoveryUserid(),
-            config.getDiscoveryPassword() == null ? null : new String(config.getDiscoveryPassword())
+            new HttpRegistryTransport.Credentials(
+                config.getDiscoveryUserid(),
+                config.getDiscoveryPassword() == null ? null : new String(config.getDiscoveryPassword()))
         );
     }
 

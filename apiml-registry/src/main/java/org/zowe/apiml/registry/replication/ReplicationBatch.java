@@ -15,16 +15,10 @@ import java.util.Collections;
 import java.util.List;
 
 /** A batch of changes posted to a peer as {@code POST /eureka/peerreplication/batch/}. */
-public final class ReplicationBatch {
+public record ReplicationBatch(List<ReplicationItem> items) {
 
-    private final List<ReplicationItem> items;
-
-    public ReplicationBatch(List<ReplicationItem> items) {
-        this.items = Collections.unmodifiableList(new ArrayList<>(items));
-    }
-
-    public List<ReplicationItem> items() {
-        return items;
+    public ReplicationBatch {
+        items = Collections.unmodifiableList(new ArrayList<>(items));
     }
 
     public int size() {

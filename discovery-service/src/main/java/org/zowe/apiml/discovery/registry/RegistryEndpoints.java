@@ -329,7 +329,7 @@ public class RegistryEndpoints {
         }
         boolean applied;
         switch (action) {
-            case Register -> {
+            case REGISTER -> {
                 if (item.instance() == null) {
                     applied = false;
                 } else {
@@ -337,11 +337,11 @@ public class RegistryEndpoints {
                     applied = true;
                 }
             }
-            case Heartbeat -> applied = registry.renew(item.appName(), item.id(), true);
-            case Cancel -> applied = registry.cancel(item.appName(), item.id(), true);
-            case StatusUpdate -> applied = isStale(item) || registry.overrideStatus(
+            case HEARTBEAT -> applied = registry.renew(item.appName(), item.id(), true);
+            case CANCEL -> applied = registry.cancel(item.appName(), item.id(), true);
+            case STATUS_UPDATE -> applied = isStale(item) || registry.overrideStatus(
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
-            case DeleteStatusOverride -> applied = isStale(item) || registry.clearStatusOverride(
+            case DELETE_STATUS_OVERRIDE -> applied = isStale(item) || registry.clearStatusOverride(
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
             default -> applied = false;
         }

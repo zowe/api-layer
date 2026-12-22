@@ -18,6 +18,7 @@ import org.zowe.apiml.registry.model.ServiceInstance;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Fans local registry changes out to the peer nodes.
@@ -43,53 +44,50 @@ public final class PeerReplicator implements RegistryListener {
         return peers;
     }
 
-    /*
+    @Override
+    public void onRegistryEvent(RegistryEvent event) {
+        replicationItemFor(event).ifPresent(item -> broadcast(item.withVersion(registry.version())));
+    }
+
+    /**
+     * The item to replicate for a local event, or empty when the event must not travel to the peers. Events that
+     * arrived from a peer are never echoed back.
+     * <p>
      * if-else over instanceof patterns rather than a pattern switch: switch patterns are still a preview feature
      * on the Java 17 baseline this project targets.
      */
-    @Override
-    public void onRegistryEvent(RegistryEvent event) {
+    private Optional<ReplicationItem> replicationItemFor(RegistryEvent event) {
         if (event instanceof RegistryEvent.InstanceRegistered registered) {
-            if (!registered.fromPeer()) {
-                broadcast(ReplicationItem.register(registered.instance()).withVersion(registry.version()));
-            }
-        } else if (event instanceof RegistryEvent.InstanceRenewed renewed) {
-            if (!renewed.fromPeer()) {
-                lookup(renewed.appName(), renewed.instanceId())
-                    .ifPresent(instance -> broadcast(
-                        ReplicationItem.heartbeat(instance).withVersion(registry.version())));
-            }
-        } else if (event instanceof RegistryEvent.StatusChanged changed) {
-            if (!changed.fromPeer()) {
-                lookup(changed.appName(), changed.instanceId())
-                    .ifPresent(instance -> broadcast(
-                        ReplicationItem.statusUpdate(instance).withVersion(registry.version())));
-            }
-        } else if (event instanceof RegistryEvent.StatusOverrideCleared cleared) {
+            return registered.fromPeer() ? Optional.empty() : Optional.of(ReplicationItem.register(registered.instance()));
+        }
+        if (event instanceof RegistryEvent.InstanceRenewed renewed) {
+            return renewed.fromPeer() ? Optional.empty()
+                : lookup(renewed.appName(), renewed.instanceId()).map(ReplicationItem::heartbeat);
+        }
+        if (event instanceof RegistryEvent.StatusChanged changed) {
+            return changed.fromPeer() ? Optional.empty()
+                : lookup(changed.appName(), changed.instanceId()).map(ReplicationItem::statusUpdate);
+        }
+        if (event instanceof RegistryEvent.StatusOverrideCleared cleared) {
             // The peer has to remove its override, not receive the restored status as a new override: storing it
             // as an override masks the peer's own later genuine DOWN/OUT_OF_SERVICE reports and the nodes diverge.
-            if (!cleared.fromPeer()) {
-                lookup(cleared.appName(), cleared.instanceId())
-                    .ifPresent(instance -> broadcast(
-                        ReplicationItem.deleteStatusOverride(instance).withVersion(registry.version())));
-            }
-        } else if (event instanceof RegistryEvent.MetadataChanged changed) {
+            return cleared.fromPeer() ? Optional.empty()
+                : lookup(cleared.appName(), cleared.instanceId()).map(ReplicationItem::deleteStatusOverride);
+        }
+        if (event instanceof RegistryEvent.MetadataChanged changed) {
             // Metadata travels in the full registration only, so an update is replicated as one.
-            if (!changed.fromPeer()) {
-                lookup(changed.appName(), changed.instanceId())
-                    .ifPresent(instance -> broadcast(
-                        ReplicationItem.register(instance).withVersion(registry.version())));
-            }
-        } else if (event instanceof RegistryEvent.InstanceCancelled cancelled) {
+            return changed.fromPeer() ? Optional.empty()
+                : lookup(changed.appName(), changed.instanceId()).map(ReplicationItem::register);
+        }
+        if (event instanceof RegistryEvent.InstanceCancelled cancelled) {
             // Only an explicit cancellation is replicated, never an eviction. Eureka never replicated evictions:
             // each node expires instances on its own view of the heartbeats. Replicating one turns a degraded
             // replication link into an eviction war - this node stops seeing the peer's heartbeats, evicts a
             // service that is alive on the peer, and the peer in turn removes it here.
-            if (!cancelled.fromPeer() && !cancelled.expired()) {
-                broadcast(cancelTombstone(cancelled).withVersion(registry.version()));
-            }
+            return cancelled.fromPeer() || cancelled.expired() ? Optional.empty() : Optional.of(cancelTombstone(cancelled));
         }
         // RegistryAvailable needs no replication; peers learn about us from our own registration.
+        return Optional.empty();
     }
 
     /**
@@ -97,7 +95,7 @@ public final class PeerReplicator implements RegistryListener {
      */
     private ReplicationItem cancelTombstone(RegistryEvent.InstanceCancelled cancelled) {
         return new ReplicationItem(
-            ReplicationAction.Cancel,
+            ReplicationAction.CANCEL,
             cancelled.appName(),
             cancelled.instanceId(),
             null,
@@ -108,7 +106,7 @@ public final class PeerReplicator implements RegistryListener {
         );
     }
 
-    private java.util.Optional<ServiceInstance> lookup(String appName, String instanceId) {
+    private Optional<ServiceInstance> lookup(String appName, String instanceId) {
         return registry.instance(appName, instanceId);
     }
 

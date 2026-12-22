@@ -106,7 +106,8 @@ public class BasicInfoService {
         return appInstances.stream()
                 .map(instance -> new AbstractMap.SimpleEntry<>(instance, eurekaMetadataParser.parseApiInfo(instance.metadata())))
                 .flatMap(entry -> entry.getValue().stream()
-                        .map(apiInfo -> ApiInfoExtended.builder()
+                        // java:S3252 false positive: Lombok @SuperBuilder generates builder() on ApiInfoExtended itself
+                        .map(apiInfo -> ApiInfoExtended.builder() // NOSONAR
                                 .apiId(apiInfo.getApiId())
                                 .basePath(getBasePath(apiInfo, entry.getKey()))
                                 .gatewayUrl(apiInfo.getGatewayUrl())

@@ -111,9 +111,7 @@ public class ReplicationConfiguration {
             codec,
             !nonStrictVerify,
             attlsClientEnabled,
-            peerConnectTimeoutMs,
-            peerReadTimeoutMs,
-            connectionsPerPeer,
+            new HttpReplicationTransport.ConnectionSettings(peerConnectTimeoutMs, peerReadTimeoutMs, connectionsPerPeer),
             discoveryUserid,
             discoveryPassword
         );
