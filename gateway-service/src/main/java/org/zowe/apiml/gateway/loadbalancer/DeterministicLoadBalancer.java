@@ -36,7 +36,8 @@ import java.text.ParseException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Stream;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntUnaryOperator;
 
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
 import static org.zowe.apiml.constants.ApimlConstants.X_INSTANCEID;
@@ -54,16 +55,27 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
     private final LoadBalancerCache cache;
     private final int expirationTime;
     private final Clock clock;
+    private final IntUnaryOperator indexPicker;
 
     public DeterministicLoadBalancer(ServiceInstanceListSupplier delegate,
                                      ReactiveLoadBalancer.Factory<ServiceInstance> loadBalancerClientFactory,
                                      LoadBalancerCache cache,
                                      int expirationTime,
                                      Clock clock) {
+        this(delegate, loadBalancerClientFactory, cache, expirationTime, clock, ThreadLocalRandom.current()::nextInt);
+    }
+
+    DeterministicLoadBalancer(ServiceInstanceListSupplier delegate,
+                              ReactiveLoadBalancer.Factory<ServiceInstance> loadBalancerClientFactory,
+                              LoadBalancerCache cache,
+                              int expirationTime,
+                              Clock clock,
+                              IntUnaryOperator indexPicker) {
         super(delegate, loadBalancerClientFactory);
         this.cache = cache;
         this.expirationTime = expirationTime;
         this.clock = clock;
+        this.indexPicker = indexPicker;
         log.debug("StickySessionLoadBalancer instantiated");
     }
 
@@ -117,9 +129,12 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
 
                 log.debug("Obtain service instances for {} from the cache", serviceId);
                 return cache.retrieve(userId, serviceId)
-                    .onErrorResume(t -> Mono.empty())
+                    .onErrorResume(t -> {
+                        log.debug("Cannot retrieve the load balancer cache record for service {}: {}", serviceId, t.getMessage());
+                        return Mono.empty();
+                    })
                     .flatMapMany(cacheRecord -> filterInstances(userId, serviceId, cacheRecord, serviceInstances))
-                    .switchIfEmpty(Flux.just(serviceInstances));
+                    .switchIfEmpty(Flux.defer(() -> chooseOne(userId, serviceInstances)));
             })
             .doOnError(e -> log.debug("Error in determining service instances", e));
     }
@@ -157,14 +172,15 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
     }
 
     /**
-     * Filters the list of service instances to include only those with the specified instance ID.
-     * Optional operation, it verifies if the conditions are met to actually filter the list of instances.
+     * Resolves the instance for the request from the cached preference when usable. A cached preference that points
+     * to an available instance is returned as-is, without writing to the cache again. A new assignment is chosen and
+     * stored only when the record is missing, expired, or points to an instance that is no longer available.
      *
      * @param user             The user
      * @param serviceId        The serviceId
-     * @param cacheRecord           the cache record
+     * @param cacheRecord      the cache record
      * @param serviceInstances the list of service instances to filter
-     * @return the filtered list of service instances
+     * @return a list with the single selected service instance
      */
     private Flux<List<ServiceInstance>> filterInstances(
         String user,
@@ -172,12 +188,19 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
         LoadBalancerCacheRecord cacheRecord,
         List<ServiceInstance> serviceInstances
     ) {
-        if (isNotBlank(cacheRecord.getInstanceId())) {
+        String instanceId = cacheRecord.getInstanceId();
+        if (isNotBlank(instanceId)) {
             if (isTooOld(cacheRecord.getCreationTime())) {
                 return cache.delete(user, serviceId)
                     .thenMany(chooseOne(user, serviceInstances));
             }
-            return chooseOne(cacheRecord.getInstanceId(), user, serviceInstances);
+            Optional<ServiceInstance> cachedInstance = serviceInstances.stream()
+                .filter(instance -> instanceId.equals(instance.getInstanceId()))
+                .findFirst();
+            if (cachedInstance.isPresent()) {
+                log.debug("Using cached instance {} for user on service {}", instanceId, serviceId);
+                return just(Collections.singletonList(cachedInstance.get()));
+            }
         }
 
         return chooseOne(user, serviceInstances);
@@ -228,32 +251,21 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
 
 
     /**
-     * Selected the preferred instance if not null, if the preferred instance is not found or is null a new preference is created
+     * Assigns a random instance and stores the preference for the user. Used only when no usable cached preference
+     * exists, so cache writes happen on assignment rather than on every request.
      *
-     * @param instanceId       The preferred instanceId
      * @param user             The user
-     * @param serviceInstances The default serviceInstances available
+     * @param serviceInstances The available serviceInstances, not empty
      * @return Flux with a list containing only one selected instance
      */
-    private Flux<List<ServiceInstance>> chooseOne(String instanceId, String user, List<ServiceInstance> serviceInstances) {
-        Stream<ServiceInstance> stream = serviceInstances.stream();
-        if (instanceId != null) {
-            stream = stream.filter(instance -> instanceId.equals(instance.getInstanceId()));
-        }
-        ServiceInstance chosenInstance = stream.findAny().orElse(serviceInstances.get(0));
-        return cache.store(user, chosenInstance.getServiceId(), new LoadBalancerCacheRecord(chosenInstance.getInstanceId()))
-            .thenMany(just(Collections.singletonList(chosenInstance)));
-    }
-
-    /**
-     * Shortcut to create a new instance preference
-     *
-     * @param user
-     * @param serviceInstances
-     * @return
-     */
     private Flux<List<ServiceInstance>> chooseOne(String user, List<ServiceInstance> serviceInstances) {
-        return chooseOne(null, user, serviceInstances);
+        ServiceInstance chosenInstance = serviceInstances.get(indexPicker.applyAsInt(serviceInstances.size()));
+        return cache.store(user, chosenInstance.getServiceId(), new LoadBalancerCacheRecord(chosenInstance.getInstanceId()))
+            .onErrorResume(t -> {
+                log.debug("Cannot store the load balancer cache record for service {}: {}", chosenInstance.getServiceId(), t.getMessage());
+                return Mono.empty();
+            })
+            .thenMany(just(Collections.singletonList(chosenInstance)));
     }
 
     private boolean lbTypeIsAuthentication(ServiceInstance instance) {
