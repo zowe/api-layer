@@ -258,6 +258,63 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
+    CITestsRateLimit:
+        needs: [ResolveImageRefs, PublishJibContainers]
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+
+        steps:
+            -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+                with:
+                    ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+            -   uses: ./.github/actions/setup
+            -   uses: ./.github/actions/restore-certificates
+            -   uses: ./.github/actions/compose-integration-env
+                with:
+                    compose-file: docker/integration-tests/rate-limit/docker-compose.yml
+                    image-prefix: ${{ needs.ResolveImageRefs.outputs.registry }}
+                    image-tag: ${{ env.JOB_ID }}
+
+            -   name: Run Startup Check
+                if: always()
+                run: >
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
+                    -DcentralGateway.instances=0
+                    -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
+                env:
+                    ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+                    ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Run Rate Limit Tests
+                run: >
+                    ENV_CONFIG=docker ./gradlew :integration-tests:runRateLimitTests --info
+                    -Dgateway.bucketCapacity=4 -Ddiscoverableclient.instances=1 -Denvironment.config=-docker
+                    -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
+                    -Dtest.hostname=testrunner
+
+            -   uses: ./.github/actions/dump-jacoco
+                if: always()
+                with:
+                    services: apiml
+
+            -   name: Store results
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+                if: always()
+                with:
+                    name: CITestsRateLimit-${{ env.JOB_ID }}
+                    path: |
+                        integration-tests/build/test-results/runRateLimitTests/binary/**
+                        integration-tests/build/reports/**
+                        results/**
+
+            -   uses: ./.github/actions/compose-integration-env-teardown
+                if: always()
+                with:
+                    compose-file: docker/integration-tests/rate-limit/docker-compose.yml
+
+            -   uses: ./.github/actions/teardown
+
     CITestsSAFProviderHA:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest

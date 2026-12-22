@@ -91,10 +91,10 @@ class InMemoryRateLimiterFilterFactoryTest {
      * Factory wired the way the gateway wires it - the log and the response body are produced from
      * the real message definitions, so a mismatch between the arguments and the message text fails.
      */
-    private InMemoryRateLimiterFilterFactory filterFactoryWithRealMessages() {
+    private InMemoryRateLimiterFilterFactory filterFactoryWithRealMessages(InMemoryRateLimiter limiter) {
         YamlMessageService yamlMessageService = new YamlMessageService("/gateway-log-messages.yml");
         InMemoryRateLimiterFilterFactory factory =
-            new InMemoryRateLimiterFilterFactory(rateLimiter, keyResolver, new ObjectMapper(), yamlMessageService);
+            new InMemoryRateLimiterFilterFactory(limiter, keyResolver, new ObjectMapper(), yamlMessageService);
         ReflectionTestUtils.setField(factory, "apimlLog", ApimlLogger.of(InMemoryRateLimiterFilterFactory.class, yamlMessageService));
         return factory;
     }
@@ -130,7 +130,7 @@ class InMemoryRateLimiterFilterFactoryTest {
         @Test
         void givenServiceConfiguration_whenSeveralRequestsArrive_thenServiceIsConfiguredOnce() {
             var exchange = exchange("/serviceA/api");
-            when(keyResolver.resolve(any())).thenReturn(Mono.just(CALLER));
+            when(keyResolver.resolve(any(), anyString())).thenReturn(Mono.just(CALLER));
             when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
             var filter = filterFactory.apply(config(SERVICE_ID, 10, 5, 2));
 
@@ -156,7 +156,7 @@ class InMemoryRateLimiterFilterFactoryTest {
         @Test
         void givenAvailableTokens_whenRequestArrives_thenRequestIsForwarded() {
             var exchange = exchange("/serviceA/api");
-            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just(CALLER));
             when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
 
             StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
@@ -170,7 +170,7 @@ class InMemoryRateLimiterFilterFactoryTest {
         @Test
         void givenRouteWithoutServiceId_whenRequestArrives_thenGatewayUrlIdentifiesTheService() {
             var exchange = exchange("/discoverableclient/api");
-            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(keyResolver.resolve(exchange, "discoverableclient")).thenReturn(Mono.just(CALLER));
             when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
 
             StepVerifier.create(filterFactory.apply(config(null, 0, 0, 0)).filter(exchange, chain))
@@ -182,22 +182,67 @@ class InMemoryRateLimiterFilterFactoryTest {
         }
 
         @Test
-        void givenRequestWithoutCallerKey_whenRequestArrives_thenRequestIsForwardedWithoutLimiting() {
+        void givenRequestWithoutCallerKey_whenRequestArrives_thenAnonymousPolicyIsApplied() {
             var exchange = exchange("/serviceA/api");
-            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(""));
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just(""));
+            when(rateLimiter.isAllowedAnonymous(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
 
             StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
                 .expectComplete()
                 .verify();
 
             verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, times(1)).isAllowedAnonymous(SERVICE_ID, KeyResolver.UNKNOWN_CLIENT_KEY);
             verify(rateLimiter, never()).isAllowed(anyString(), anyString());
+        }
+
+        @Test
+        void givenRequestWithoutResolvedKeyAtAll_whenRequestArrives_thenAnonymousPolicyIsApplied() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.empty());
+            when(rateLimiter.isAllowedAnonymous(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, times(1)).isAllowedAnonymous(SERVICE_ID, KeyResolver.UNKNOWN_CLIENT_KEY);
+        }
+
+        @Test
+        void givenUnauthenticatedRequest_whenRequestArrives_thenPerIpAndAggregateBucketsAreConsumed() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just("ip:198.51.100.9"));
+            when(rateLimiter.isAllowedAnonymous(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(chain, times(1)).filter(exchange);
+            verify(rateLimiter, times(1)).isAllowedAnonymous(SERVICE_ID, "ip:198.51.100.9");
+            verify(rateLimiter, never()).isAllowed(anyString(), anyString());
+        }
+
+        @Test
+        void givenAuthenticatedRequest_whenRequestArrives_thenOnlyTheIdentityBucketIsConsumed() {
+            var exchange = exchange("/serviceA/api");
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just("user:USER"));
+            when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(true, Map.of())));
+
+            StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
+                .expectComplete()
+                .verify();
+
+            verify(rateLimiter, times(1)).isAllowed(SERVICE_ID, "user:USER");
+            verify(rateLimiter, never()).isAllowedAnonymous(anyString(), anyString());
         }
 
         @Test
         void givenRequestWithoutServiceInPath_whenRequestArrives_thenRequestIsForwarded() {
             var exchange = exchange("/");
-            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just(CALLER));
 
             StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
                 .expectComplete()
@@ -218,7 +263,7 @@ class InMemoryRateLimiterFilterFactoryTest {
             when(messageService.createMessage(anyString(), any(), any(), any(), any(), any())).thenReturn(message);
             when(message.mapToView()).thenReturn(new ApiMessageView());
             when(objectMapper.writeValueAsBytes(any())).thenReturn("Serialized Message".getBytes());
-            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just(CALLER));
             when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(false, Map.of())));
 
             StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))
@@ -241,9 +286,9 @@ class InMemoryRateLimiterFilterFactoryTest {
         @Test
         void givenExhaustedAllowance_whenRequestArrives_thenLogLineAndBodyDescribeTheEffectiveLimit() throws JsonProcessingException {
             var exchange = exchange("/serviceA/api");
-            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just(CALLER));
             when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(false, Map.of())));
-            var filter = filterFactoryWithRealMessages().apply(config(SERVICE_ID, 10, 5, 2));
+            var filter = filterFactoryWithRealMessages(rateLimiter).apply(config(SERVICE_ID, 10, 5, 2));
 
             List<String> logMessages = logMessagesOfFilterFactory(() ->
                 StepVerifier.create(filter.filter(exchange, chain)).expectComplete().verify()
@@ -270,12 +315,53 @@ class InMemoryRateLimiterFilterFactoryTest {
         }
 
         @Test
+        void freshClientRejectedBySharedLimitSeesTheAggregatePolicyInResponseAndLog() throws JsonProcessingException {
+            var limiter = new InMemoryRateLimiter();
+            limiter.anonymousCapacity = 3;
+            limiter.anonymousTokens = 2;
+            limiter.anonymousRefillDuration = 7;
+            var filter = filterFactoryWithRealMessages(limiter).apply(config(SERVICE_ID, 10, 5, 1));
+            for (int i = 1; i <= 3; i++) {
+                var admitted = exchange("/serviceA/api");
+                when(keyResolver.resolve(admitted, SERVICE_ID)).thenReturn(Mono.just("ip:192.0.2." + i));
+                filter.filter(admitted, chain).block();
+                verify(chain).filter(admitted);
+            }
+
+            var fresh = exchange("/serviceA/api");
+            when(keyResolver.resolve(fresh, SERVICE_ID)).thenReturn(Mono.just("ip:192.0.2.4"));
+            var logs = logMessagesOfFilterFactory(() -> filter.filter(fresh, chain).block());
+            assertEquals(HttpStatus.TOO_MANY_REQUESTS, fresh.getResponse().getStatusCode());
+            verify(chain, never()).filter(fresh);
+            String body = ((MockServerHttpResponse) fresh.getResponse()).getBodyAsString().block();
+            var message = new ObjectMapper().readTree(body).path("messages").path(0);
+            assertAll(
+                () -> assertAggregatePolicy(message.path("messageContent").asText()),
+                () -> assertTrue(describesSharedLimit(message.path("messageReason").asText()), body),
+                () -> assertAggregatePolicy(String.join(" ", logs))
+            );
+        }
+
+        private boolean describesSharedLimit(String text) {
+            return text.matches("(?is).*(aggregate|shared|combined|all (anonymous|unauthenticated)).*");
+        }
+
+        private void assertAggregatePolicy(String text) {
+            assertAll(
+                () -> assertTrue(describesSharedLimit(text), text),
+                () -> assertTrue(text.contains(SERVICE_ID), text),
+                () -> assertTrue(text.contains("burst of 3 request"), text),
+                () -> assertTrue(text.contains("refills 2 request(s) per 7 minute"), text)
+            );
+        }
+
+        @Test
         void givenUnserializableMessage_whenRequestIsRejected_thenErrorIsPropagated() throws JsonProcessingException {
             var exchange = exchange("/serviceA/api");
             when(messageService.createMessage(anyString(), any(), any(), any(), any(), any())).thenReturn(message);
             when(message.mapToView()).thenReturn(new ApiMessageView());
             when(objectMapper.writeValueAsBytes(any())).thenThrow(new JsonProcessingException("Mocked exception") {});
-            when(keyResolver.resolve(exchange)).thenReturn(Mono.just(CALLER));
+            when(keyResolver.resolve(exchange, SERVICE_ID)).thenReturn(Mono.just(CALLER));
             when(rateLimiter.isAllowed(anyString(), anyString())).thenReturn(Mono.just(new RateLimiter.Response(false, Map.of())));
 
             StepVerifier.create(filterFactory.apply(config(SERVICE_ID, 10, 5, 2)).filter(exchange, chain))

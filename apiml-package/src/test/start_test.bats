@@ -1168,3 +1168,49 @@ MOCK_JAVA
     assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
     ! grep -qE -- '^-Dloader\.path=,' "${TEST_TEMP_DIR}/java-arguments"
 }
+
+@test "apiml-start: anonymous rate limit defaults and no trusted proxies" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousCapacity 100
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousTokens 100
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousRefillDuration 1
+    assert_mapping_argument apiml.security.forwardHeader.trustedProxies ''
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: anonymous rate limit settings prefer components.apiml when both namespaces are set" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousCapacity=90 \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousTokens=20 \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousRefillDuration=3 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousCapacity=50 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousTokens=15 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousRefillDuration=7
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousCapacity 90
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousTokens 20
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousRefillDuration 3
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: anonymous rate limit settings fall back to the deprecated gateway settings with one warning each" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousCapacity=50 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousTokens=15 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousRefillDuration=7
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousCapacity 50
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousTokens 15
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousRefillDuration 7
+    assert_deprecation_warning_count 3
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousCapacity \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousCapacity \
+        components.apiml.apiml.gateway.rateLimiterAnonymousCapacity
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousTokens \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousTokens \
+        components.apiml.apiml.gateway.rateLimiterAnonymousTokens
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousRefillDuration \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousRefillDuration \
+        components.apiml.apiml.gateway.rateLimiterAnonymousRefillDuration
+}

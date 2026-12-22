@@ -148,3 +148,10 @@ messages:
       text: "Request rate limit exceeded for service '%s' and caller '%s'. The service allows a burst of %s request(s) and refills %s request(s) per %s minute(s); the allowance of the caller is exhausted."
       reason: "The caller reached the number of requests the service allows within the refill interval."
       action: "Wait for the refill interval before retrying the request, or increase the rate limit configured for the service."
+
+    - key: org.zowe.apiml.gateway.anonymousLimitApproached
+      number: ZWESG430
+      type: INFO
+      text: "Request rate limit exceeded for service '%s' and caller '%s'. The shared anonymous limit allows a burst of %s request(s) and refills %s request(s) per %s minute(s)."
+      reason: "Anonymous requests across all client IP addresses exhausted the shared allowance for this service."
+      action: "Wait for the shared allowance to refill or review the anonymous rate limit settings."
