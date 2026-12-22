@@ -149,7 +149,7 @@ describe('>>> Util Functions tests', () => {
         };
 
         global.fetch = () => Promise.resolve({ ok: false, status: 404 });
-        await expect(customUIStyle(uiConfig)).rejects.toThrow('Network response was not ok');
+        await expect(customUIStyle(uiConfig)).rejects.toThrow('Error fetching image path');
     });
 
     it('should return false when URL is invalid', async () => {
