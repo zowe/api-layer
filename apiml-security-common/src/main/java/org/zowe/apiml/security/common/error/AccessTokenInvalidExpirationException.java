@@ -14,7 +14,7 @@ import lombok.Getter;
 import org.springframework.security.core.AuthenticationException;
 
 /**
- * Exception thrown when the request body for Personal Access Token creation is not valid
+ * Exception thrown when the requested validity (expiration) of a Personal Access Token is zero or negative
  */
 @Getter
 public class AccessTokenInvalidExpirationException extends AuthenticationException {
