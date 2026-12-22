@@ -24,6 +24,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.gateway.filters.IdleBucketEviction;
 import org.zowe.apiml.gateway.filters.InMemoryRateLimiter;
 import org.zowe.apiml.gateway.filters.InMemoryRateLimiterFilterFactory;
 import org.zowe.apiml.gateway.filters.KeyResolver;
@@ -109,6 +110,25 @@ class RateLimiterServiceIsolationTest {
         assertTrue(gateway.isAllowed(SERVICE_D, CALLER), "Service D has its own allowance of the same caller");
         assertTrue(gateway.isAllowed(SERVICE_E, CALLER), "Service E has its own allowance of the same caller");
         assertFalse(gateway.isAllowed(SERVICE_A, CALLER), "Service A keeps rejecting the caller");
+    }
+
+    @Test
+    void givenServicesWithActiveAndIdleCallers_whenIdleBucketsAreReclaimed_thenTheActiveAllowancesAreUnchanged() {
+        gateway.enable(SERVICE_A, Map.of());
+        gateway.enable(SERVICE_C, Map.of());
+        assertTrue(gateway.isAllowed(SERVICE_A, CALLER));
+        assertTrue(gateway.isAllowed(SERVICE_A, ANOTHER_CALLER));
+        assertTrue(gateway.isAllowed(SERVICE_C, CALLER));
+
+        gateway.advance(Duration.ofMinutes(30));
+        assertTrue(gateway.isAllowed(SERVICE_A, CALLER));
+        gateway.advance(Duration.ofMinutes(40));
+
+        assertEquals(2, gateway.evictIdleBuckets(),
+            "Only the idle bucket of the other caller and the idle bucket of the other service are reclaimed; the caller active on service A keeps its bucket");
+        gateway.assertAllowance(SERVICE_A, CALLER, 5);
+        gateway.assertAllowance(SERVICE_A, ANOTHER_CALLER, 5);
+        gateway.assertAllowance(SERVICE_C, CALLER, 5);
     }
 
     @Test
@@ -521,6 +541,10 @@ class RateLimiterServiceIsolationTest {
 
         private void advance(Duration duration) {
             timeMeter.advance(duration);
+        }
+
+        private int evictIdleBuckets() {
+            return IdleBucketEviction.evictIdleBuckets(rateLimiter);
         }
 
     }
