@@ -570,8 +570,8 @@ assert_catalog_settings() {
 @test "apiml-start: Discovery APIML mappings override the Discovery component settings including explicit false" {
     capture_mapping_arguments \
         ZWE_components_discovery_apiml_discovery_serviceIdPrefixReplacer=component-replacer \
-        ZWE_components_discovery_apiml_security_domains_onlyWarn=false \
-        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=false \
+        ZWE_components_discovery_apiml_security_domains_onlyWarn=true \
+        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=true \
         ZWE_components_discovery_port=19553 \
         ZWE_configs_apiml_discovery_serviceIdPrefixReplacer=config-replacer \
         ZWE_configs_apiml_security_domains_onlyWarn=false \
