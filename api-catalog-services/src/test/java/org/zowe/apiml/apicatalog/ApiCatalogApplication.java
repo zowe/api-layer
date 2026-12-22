@@ -12,7 +12,6 @@ package org.zowe.apiml.apicatalog;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.springframework.boot.SpringApplication;
@@ -58,11 +57,6 @@ public class ApiCatalogApplication {
         messageService.loadMessages("/security-common-log-messages.yml");
         messageService.loadMessages("/apicatalog-log-messages.yml");
         return messageService;
-    }
-
-    @Bean
-    public ApplicationInfo applicationInfo() {
-        return ApplicationInfo.builder().authServiceId("gateway").build();
     }
 
     @Bean
