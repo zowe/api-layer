@@ -26,6 +26,16 @@
 # - ZWE_ALLOWED_DOMAINS
 
 # Optional variables:
+#
+# Precedence: ZWE_configs_* (components.apiml.*) wins, then a deprecated fallback, then the default.
+# Deprecated fallbacks are the legacy component namespaces ZWE_components_gateway_* (components.gateway.*),
+# ZWE_components_discovery_* (components.discovery.*), ZWE_components_caching_service_*
+# (components.caching-service.*), ZWE_components_api_catalog_* (components.api-catalog.*), and the
+# pre-schema paths ZWE_configs_storage_* (components.apiml.storage.*) and
+# ZWE_configs_internal_discovery_port (components.apiml.internal.discovery.port).
+# When a deprecated fallback supplies the value, one WARN line per key is printed to stderr (see
+# warn_deprecated_configuration_keys and the table it reads).
+#
 # - LAUNCH_COMPONENT
 # - CMMN_LB
 # - LIBPATH
@@ -35,7 +45,8 @@
 # - CMMN_LB
 # - LIBPATH
 # - LIBRARY_PATH
-# - ZWE_components_discovery_port - the port the discovery service will use
+# - ZWE_configs_apiml_internal_discovery_port - the port the discovery service will use (default: 7553)
+# - ZWE_configs_internal_discovery_port / ZWE_components_discovery_port - deprecated fallbacks for the internal discovery port
 # - ZWE_configs_apiml_connection_idleConnectionTimeoutSeconds
 # - ZWE_configs_apiml_connection_timeout
 # - ZWE_configs_apiml_connection_timeToLive
@@ -119,6 +130,8 @@
 # - ZWE_zowe_logDirectory
 # - ZWE_zowe_network_server_tls_attls
 # - ZWE_zowe_verifyCertificates - if we accept only verified certificates
+# - ZWE_configs_apiml_storage_* - apiml.storage.* settings (mode, maxQueryKeys, infinispan.*)
+# - ZWE_configs_storage_* / ZWE_components_caching_service_storage_* - deprecated fallbacks for apiml.storage.*
 # - ZWE_configs_storage_mode
 # - ZWE_configs_storage_infinispan_standalone
 # - ZWE_configs_jvm_* - Any environment variable with this prefix will be passed as a JVM parameter
