@@ -55,6 +55,14 @@ public class DefaultAuthSourceServiceTest {
         private final Parsed expectedParsedSource = new ParsedTokenAuthSource("user", new Date(111), new Date(222), Origin.ZOSMF);
 
         @Test
+        void givenActor_whenGetJWT_thenTheDelegateIsAskedWithTheSameActor() {
+            when(jwtAuthSourceService.getJWT(jwtAuthSource, "mcp-agent-client")).thenReturn("delegated-token");
+
+            assertEquals("delegated-token", serviceUnderTest.getJWT(jwtAuthSource, "mcp-agent-client"));
+            verify(jwtAuthSourceService, times(1)).getJWT(jwtAuthSource, "mcp-agent-client");
+        }
+
+        @Test
         void thenJwtAuthSourceIsPresent() {
             when(jwtAuthSourceService.getAuthSourceFromRequest(request)).thenReturn(Optional.of(jwtAuthSource));
 

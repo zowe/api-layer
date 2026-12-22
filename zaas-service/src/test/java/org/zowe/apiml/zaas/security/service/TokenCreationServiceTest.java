@@ -38,6 +38,8 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.zowe.apiml.zaas.security.service.zosmf.ZosmfService.TokenType.JWT;
 import static org.zowe.apiml.zaas.security.service.zosmf.ZosmfService.TokenType.LTPA;
@@ -118,6 +120,69 @@ class TokenCreationServiceTest {
         assertThrows(AuthenticationTokenException.class,
             () -> underTest.createJwtTokenWithoutCredentials(VALID_USER_ID)
         );
+    }
+
+    @Test
+    void givenZosmfIsUnavailableAndActor_whenTokenIsRequested_thenApiMlTokenWithActorIsCreated() {
+        when(providers.isZosfmUsed()).thenReturn(false);
+        when(authenticationService.createJwtToken(eq(VALID_USER_ID), any(), any(), eq("mcp-agent-client")))
+            .thenReturn(VALID_APIML_TOKEN);
+        when(authenticationService.createTokenAuthentication(VALID_USER_ID, VALID_APIML_TOKEN))
+            .thenReturn(new TokenAuthentication(VALID_APIML_TOKEN));
+
+        String jwtToken = underTest.createJwtTokenWithoutCredentials(VALID_USER_ID, "mcp-agent-client");
+
+        assertThat(jwtToken, is(VALID_APIML_TOKEN));
+        verify(authenticationService, never()).createJwtToken(eq(VALID_USER_ID), any(), any());
+    }
+
+    @Test
+    void givenZosmfIsUnavailableAndNoActor_whenTokenIsRequested_thenTokenWithoutActorIsCreated() {
+        when(providers.isZosfmUsed()).thenReturn(false);
+        when(authenticationService.createJwtToken(eq(VALID_USER_ID), any(), any())).thenReturn(VALID_APIML_TOKEN);
+        when(authenticationService.createTokenAuthentication(VALID_USER_ID, VALID_APIML_TOKEN))
+            .thenReturn(new TokenAuthentication(VALID_APIML_TOKEN));
+
+        String jwtToken = underTest.createJwtTokenWithoutCredentials(VALID_USER_ID, null);
+
+        assertThat(jwtToken, is(VALID_APIML_TOKEN));
+        verify(authenticationService, never()).createJwtToken(eq(VALID_USER_ID), any(), any(), any());
+    }
+
+    @Test
+    void givenZosmfIsAvailableAndActor_whenTokenIsRequested_thenZosmfTokenIsReturnedUnchanged() throws PassTicketException {
+        when(providers.isZosmfAvailable()).thenReturn(true);
+        when(providers.isZosfmUsed()).thenReturn(true);
+        when(passTicketService.generate(VALID_USER_ID, VALID_ZOSMF_APPLID)).thenReturn(PASSTICKET);
+        when(zosmfAuthenticationProvider.authenticate(any())).thenReturn(new TokenAuthentication(VALID_ZOSMF_TOKEN));
+
+        String jwtToken = underTest.createJwtTokenWithoutCredentials(VALID_USER_ID, "mcp-agent-client");
+
+        assertThat(jwtToken, is(VALID_ZOSMF_TOKEN));
+        verify(authenticationService, never()).createJwtToken(any(), any(), any(), any());
+    }
+
+    @Test
+    void givenTwoMintsForOneUser_whenActorDiffers_thenEachMintIsRequested() {
+        when(providers.isZosfmUsed()).thenReturn(false);
+        when(authenticationService.createJwtToken(eq(VALID_USER_ID), any(), any())).thenReturn(VALID_APIML_TOKEN);
+        String tokenAgentA = JWTTestUtils.createDummyAPIMLToken("agent-a");
+        String tokenAgentB = JWTTestUtils.createDummyAPIMLToken("agent-b");
+        when(authenticationService.createJwtToken(eq(VALID_USER_ID), any(), any(), eq("agent-a")))
+            .thenReturn(tokenAgentA);
+        when(authenticationService.createJwtToken(eq(VALID_USER_ID), any(), any(), eq("agent-b")))
+            .thenReturn(tokenAgentB);
+        when(authenticationService.createTokenAuthentication(eq(VALID_USER_ID), eq(VALID_APIML_TOKEN)))
+            .thenReturn(new TokenAuthentication(VALID_APIML_TOKEN));
+        when(authenticationService.createTokenAuthentication(eq(VALID_USER_ID), eq(tokenAgentA)))
+            .thenReturn(new TokenAuthentication(tokenAgentA));
+        when(authenticationService.createTokenAuthentication(eq(VALID_USER_ID), eq(tokenAgentB)))
+            .thenReturn(new TokenAuthentication(tokenAgentB));
+
+        assertThat(underTest.createJwtTokenWithoutCredentials(VALID_USER_ID), is(VALID_APIML_TOKEN));
+        assertThat(underTest.createJwtTokenWithoutCredentials(VALID_USER_ID, "agent-a"), is(tokenAgentA));
+        assertThat(underTest.createJwtTokenWithoutCredentials(VALID_USER_ID, "agent-b"), is(tokenAgentB));
+        assertThat(underTest.createJwtTokenWithoutCredentials(VALID_USER_ID), is(VALID_APIML_TOKEN));
     }
 
     @Test

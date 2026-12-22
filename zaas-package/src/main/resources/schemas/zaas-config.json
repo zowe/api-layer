@@ -68,6 +68,23 @@
                         }
                     }
                 },
+                "mcp": {
+                    "type": "object",
+                    "description": "Configuration of MCP-enabled services (Model Context Protocol).",
+                    "properties": {
+                        "delegation": {
+                            "type": "object",
+                            "description": "Delegation token of MCP calls: the Zowe JWT minted for a marked MCP call can carry the RFC 8693 actor claim of the agent acting on behalf of the user.",
+                            "properties": {
+                                "actorClaim": {
+                                    "type": "boolean",
+                                    "description": "When true, the Zowe JWT minted for a call marked by the Gateway as an MCP call carries 'act': {'sub': '<agentId>'} while 'sub' stays the mapped z/OS user, provided the validated credential carries an agent identity. The mark is honoured only over the Gateway client-certificate channel. When false, every minted token is unchanged.",
+                                    "default": false
+                                }
+                            }
+                        }
+                    }
+                },
                 "security": {
                     "type": "object",
                     "description": "Authentication and authorization options",

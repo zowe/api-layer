@@ -239,6 +239,18 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
     protected ServerHttpRequest cleanHeadersOnAuthSuccess(ServerWebExchange exchange) {
         OtelRequestContext.of(exchange).authenticationSuccess();
 
+        return removeClientCredentials(exchange);
+    }
+
+    /**
+     * Removes from the request all headers and cookies related to the authentication of the caller.
+     * The credentials established by the Gateway for the service are not touched, they are added
+     * by the authentication scheme after this method.
+     *
+     * @param exchange exchange of the user request resent to a service
+     * @return mutated request without the credentials of the caller
+     */
+    static ServerHttpRequest removeClientCredentials(ServerWebExchange exchange) {
         return exchange.getRequest().mutate().headers(headers -> {
             // get all current cookies
             List<HttpCookie> cookies = CookieUtil.readCookies(headers).toList();

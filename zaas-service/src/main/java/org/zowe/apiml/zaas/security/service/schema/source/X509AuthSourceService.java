@@ -12,6 +12,7 @@ package org.zowe.apiml.zaas.security.service.schema.source;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.zowe.apiml.zaas.security.mapping.AuthenticationMapper;
 import org.zowe.apiml.zaas.security.service.TokenCreationService;
@@ -146,6 +147,28 @@ public class X509AuthSourceService implements AuthSourceService {
             }
             try {
                 return tokenService.createJwtTokenWithoutCredentials(userId);
+            } catch (Exception e) {
+                log.debug("ZAAS failed to obtain token - authentication request to get token failed.", e.getLocalizedMessage());
+                throw new AuthSchemeException("org.zowe.apiml.zaas.security.token.authenticationFailed");
+            }
+        }
+        return null;
+    }
+
+    @Override
+    public String getJWT(AuthSource authSource, String actorId) {
+        if (StringUtils.isBlank(actorId)) {
+            return getJWT(authSource);
+        }
+        if (authSource instanceof X509AuthSource) {
+            log.debug("Get JWT token from X509 client certificate with an actor claim.");
+            String userId = mapper.mapToMainframeUserId(authSource);
+            if (userId == null) {
+                log.debug("It was not possible to map provided certificate to the mainframe identity.");
+                throw new AuthSchemeException("org.zowe.apiml.zaas.security.schema.x509.mappingFailed");
+            }
+            try {
+                return tokenService.createJwtTokenWithoutCredentials(userId, actorId);
             } catch (Exception e) {
                 log.debug("ZAAS failed to obtain token - authentication request to get token failed.", e.getLocalizedMessage());
                 throw new AuthSchemeException("org.zowe.apiml.zaas.security.token.authenticationFailed");
