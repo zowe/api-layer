@@ -341,7 +341,7 @@ class RateLimiterServiceIsolationTest {
             ReflectionTestUtils.setField(rateLimiter, "timeMeter", timeMeter);
 
             KeyResolver keyResolver = mock(KeyResolver.class);
-            when(keyResolver.resolve(any())).thenAnswer(invocation -> {
+            when(keyResolver.resolve(any(), any())).thenAnswer(invocation -> {
                 ServerWebExchange exchange = invocation.getArgument(0);
                 return Mono.just(Optional.ofNullable(exchange.getRequest().getHeaders().getFirst("X-Caller")).orElse(""));
             });

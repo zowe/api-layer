@@ -10,11 +10,7 @@
 
 package org.zowe.apiml;
 
-import jakarta.servlet.http.Cookie;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpUpgradeHandler;
 import lombok.RequiredArgsConstructor;
-import lombok.experimental.Delegate;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,17 +41,9 @@ import org.zowe.apiml.zaas.security.service.schema.source.PATAuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 import reactor.core.publisher.Mono;
 
-import java.io.ByteArrayInputStream;
-import java.security.cert.CertificateFactory;
-import java.security.cert.X509Certificate;
-import java.util.Arrays;
-import java.util.Base64;
-import java.util.Collections;
-import java.util.Enumeration;
 import java.util.Optional;
 
 import static org.zowe.apiml.security.SecurityUtils.COOKIE_AUTH_NAME;
-import static org.zowe.apiml.security.common.filter.CategorizeCertsFilter.ATTR_NAME_CLIENT_AUTH_X509_CERTIFICATE;
 
 /**
  * {@code ZaasSchemeTransformApi} is the internal implementation of {@link ZaasSchemeTransform}
@@ -290,85 +278,6 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
             otelRequestContext.authErrorType(e.getClass().getName());
             return createInvalidAuthenticationErrorMessage();
         }
-    }
-
-    @RequiredArgsConstructor
-    private static class RequestCredentialsHttpServletRequestAdapter implements HttpServletRequest {
-
-        private final RequestCredentials requestCredentials;
-
-        @Delegate(excludes = Exclude.class)
-        private HttpServletRequest request;
-
-        public String getServiceId() {
-            return requestCredentials.getServiceId();
-        }
-
-        @Override
-        public Cookie[] getCookies() {
-            return Optional.ofNullable(requestCredentials.getCookies())
-                .orElse(Collections.emptyMap())
-                .entrySet().stream()
-                .map(entry -> {
-                    var cookie = new Cookie(entry.getKey(), entry.getValue());
-                    cookie.setSecure(true);
-                    cookie.setHttpOnly(true);
-                    return cookie;
-                })
-                .toArray(Cookie[]::new);
-        }
-
-        @Override
-        public String getHeader(String name) {
-            return Optional.ofNullable(requestCredentials.getHeaders())
-                .map(h -> h.get(StringUtils.lowerCase(name)))
-                .map(a -> a.length > 0 ? a[0] : null)
-                .orElse(null);
-        }
-
-        @Override
-        public Enumeration<String> getHeaders(String name) {
-            return Collections.enumeration(
-                Optional.ofNullable(requestCredentials.getHeaders())
-                    .map(h -> h.get(name))
-                    .map(Arrays::asList)
-                    .orElse(Collections.emptyList())
-            );
-        }
-
-        @Override
-        public Object getAttribute(String name) {
-            if (ATTR_NAME_CLIENT_AUTH_X509_CERTIFICATE.equals(name)) {
-                try {
-                    var certBase64 = requestCredentials.getX509Certificate();
-                    if (StringUtils.isBlank(certBase64)) return null;
-
-                    byte[] certBytes = Base64.getDecoder().decode(certBase64);
-                    CertificateFactory cf = CertificateFactory.getInstance("X.509");
-                    X509Certificate cert = (X509Certificate) cf.generateCertificate(new ByteArrayInputStream(certBytes));
-                    return new X509Certificate[]{cert};
-                } catch (Exception e) {
-                    log.debug("Invalid certificate format in RequestCredentials", e);
-                    return null;
-                }
-            }
-            return null;
-        }
-
-        @Override
-        public String getRequestURI() {
-            return requestCredentials.getRequestURI();
-        }
-
-        @Override
-        public <T extends HttpUpgradeHandler> T upgrade(Class<T> handlerClass) {
-            throw new UnsupportedOperationException();
-        }
-
-        interface Exclude {
-            Enumeration<String> getHeaders(String name);
-        }
-
     }
 
 }
