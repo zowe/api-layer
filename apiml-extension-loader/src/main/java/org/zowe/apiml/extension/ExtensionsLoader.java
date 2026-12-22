@@ -40,32 +40,37 @@ public class ExtensionsLoader implements ApplicationListener<ApplicationContextI
 
     @Override
     public void onApplicationEvent(ApplicationContextInitializedEvent event) {
-        if (event.getApplicationContext() instanceof BeanDefinitionRegistry registry) {
-            ClassPathBeanDefinitionScanner scanner = new ClassPathBeanDefinitionScanner(new AnnotationConfigApplicationContext());
-
-            String[] extensionsBasePackages = configReader.getBasePackages();
-            log.info("Loading extensions defined in {} packages", Arrays.toString(extensionsBasePackages));
-            if (extensionsBasePackages.length > 0) {
-                try {
-                    if (excludeFilter != null) {
-                        scanner.addExcludeFilter(excludeFilter);
-                    }
-                    scanner.scan(extensionsBasePackages);
-
-                    String[] beanNames = scanner.getRegistry().getBeanDefinitionNames();
-                    for (String name : beanNames) {
-                        if (!registry.containsBeanDefinition(name)) {
-                            registry.registerBeanDefinition(name, scanner.getRegistry().getBeanDefinition(name));
-                        } else {
-                            log.info("Bean with name " + name + " is already registered in the context");
-                        }
-                    }
-                } catch (Exception e) {
-                    log.error("Failed loading extensions", e);
-                }
-            }
-        } else {
+        if (!(event.getApplicationContext() instanceof BeanDefinitionRegistry registry)) {
             log.error("Expected Spring context to be a BeanDefinitionRegistry. Extensions are not loaded");
+            return;
+        }
+
+        String[] extensionsBasePackages = configReader.getBasePackages();
+        log.info("Loading extensions defined in {} packages", Arrays.toString(extensionsBasePackages));
+        if (extensionsBasePackages.length == 0) {
+            return;
+        }
+
+        try {
+            scanAndRegisterExtensions(registry, extensionsBasePackages);
+        } catch (Exception e) {
+            log.error("Failed loading extensions", e);
+        }
+    }
+
+    private void scanAndRegisterExtensions(BeanDefinitionRegistry registry, String[] extensionsBasePackages) {
+        ClassPathBeanDefinitionScanner scanner = new ClassPathBeanDefinitionScanner(new AnnotationConfigApplicationContext());
+        if (excludeFilter != null) {
+            scanner.addExcludeFilter(excludeFilter);
+        }
+        scanner.scan(extensionsBasePackages);
+
+        for (String name : scanner.getRegistry().getBeanDefinitionNames()) {
+            if (registry.containsBeanDefinition(name)) {
+                log.info("Bean with name {} is already registered in the context", name);
+                continue;
+            }
+            registry.registerBeanDefinition(name, scanner.getRegistry().getBeanDefinition(name));
         }
     }
 
