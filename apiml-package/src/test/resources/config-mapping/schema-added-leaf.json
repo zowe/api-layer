@@ -1,0 +1,33 @@
+{
+    "$schema": "https://json-schema.org/draft/2019-09/schema",
+    "title": "Fixture schema with apiml.security.auth.provider plus an added leaf without a mapping",
+    "type": "object",
+    "properties": {
+        "apiml": {
+            "type": "object",
+            "properties": {
+                "security": {
+                    "type": "object",
+                    "properties": {
+                        "auth": {
+                            "type": "object",
+                            "properties": {
+                                "provider": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                },
+                "service": {
+                    "type": "object",
+                    "properties": {
+                        "extraLeaf": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
