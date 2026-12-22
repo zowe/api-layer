@@ -477,8 +477,8 @@ public class WebSecurityConfig {
      * The request is fulfilled by the filter chain only, there is no controller to handle it.
      * Order of custom filters:
      * - CategorizeCertsWebFilter - checks for forwarded client certificate and put it into a custom request attribute
+     * - BasicLoginFilter - attempts to log in a user using basic authentication, generates access token and stops the chain on success, reply with the token
      * - X509AuthFilter - attempts to log in a user using forwarded client certificate, generates access token and stops the chain on success, reply with the token
-     * - ShouldBeAlreadyAuthenticatedFilter - stops filter chain if none of the authentications was successful
      */
     @Bean
     SecurityWebFilterChain accessTokenFilter(ServerHttpSecurity http) {

@@ -22,7 +22,6 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.caching.service.infinispan.exception.InfinispanConfigException;
-import org.zowe.apiml.config.ApplicationInfo;
 
 import java.io.File;
 import java.lang.reflect.Field;
@@ -318,7 +317,7 @@ class InfinispanConfigTest {
                 var resourceLoader = mock(ResourceLoader.class);
 
                 assertThrows(InfinispanConfigException.class,
-                    () -> config.cacheManager(resourceLoader, ApplicationInfo.builder().build()));
+                    () -> config.cacheManager(resourceLoader));
                 verifyNoInteractions(resourceLoader);
             } finally {
                 previous.forEach((key, value) -> {

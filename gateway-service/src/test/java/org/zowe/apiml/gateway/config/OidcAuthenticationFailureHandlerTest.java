@@ -83,7 +83,7 @@ class OidcAuthenticationFailureHandlerTest {
         when(configuration.isConfigured()).thenReturn(true);
         var context = mock(ApplicationContext.class);
         when(context.getBean("gatewayExceptionHandler", GatewayExceptionHandler.class)).thenReturn(exceptionHandler);
-        webSecurity = new WebSecurity(configuration, null, null, context);
+        webSecurity = new WebSecurity(configuration, null, context);
         webSecurity.sameSite = "Lax";
         handler = webSecurity.oidcAuthenticationFailureHandler();
         registrations = new InMemoryReactiveClientRegistrationRepository(ClientRegistration.withRegistrationId("test")
