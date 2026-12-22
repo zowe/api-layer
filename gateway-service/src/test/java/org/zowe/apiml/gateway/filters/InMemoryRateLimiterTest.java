@@ -21,8 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,12 +52,19 @@ class InMemoryRateLimiterTest {
         limiter.capacity = DEFAULT_CAPACITY;
         limiter.tokens = DEFAULT_TOKENS;
         limiter.refillDuration = DEFAULT_REFILL_DURATION;
+        limiter.anonymousCapacity = 10;
+        limiter.anonymousTokens = 10;
+        limiter.anonymousRefillDuration = DEFAULT_REFILL_DURATION;
         limiter.timeMeter = timeMeter;
         return limiter;
     }
 
     private boolean isAllowed(String serviceId, String callerId) {
         return rateLimiter.isAllowed(serviceId, callerId).block().isAllowed();
+    }
+
+    private boolean isAllowedAnonymous(String serviceId, String callerId) {
+        return rateLimiter.isAllowedAnonymous(serviceId, callerId).block().isAllowed();
     }
 
     private void assertAllowance(String serviceId, String callerId, int expectedAllowed) {
@@ -166,6 +178,184 @@ class InMemoryRateLimiterTest {
             }
 
             assertFalse(isAllowed(SERVICE, CALLER));
+        }
+
+    }
+
+    @Nested
+    class UnauthenticatedPolicy {
+
+        @Test
+        void concurrentClientsCanUseExactlyTheSharedAllowance() throws Exception {
+            int clients = 12;
+            rateLimiter.anonymousCapacity = 4;
+            rateLimiter.anonymousTokens = 4;
+            var start = new CyclicBarrier(clients);
+            var pool = Executors.newFixedThreadPool(clients);
+            try {
+                List<Future<Boolean>> results = new ArrayList<>();
+                for (int i = 1; i <= clients; i++) {
+                    String client = "ip:192.0.2." + i;
+                    results.add(pool.submit(() -> {
+                        start.await(10, TimeUnit.SECONDS);
+                        return isAllowedAnonymous(SERVICE, client);
+                    }));
+                }
+                int admitted = 0;
+                for (var result : results) {
+                    if (result.get(10, TimeUnit.SECONDS)) {
+                        admitted++;
+                    }
+                }
+                assertEquals(4, admitted);
+                assertFalse(isAllowedAnonymous(SERVICE, "ip:192.0.2.99"));
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+
+        private static final String CLIENT_A = "ip:198.51.100.1";
+        private static final String CLIENT_B = "ip:198.51.100.2";
+
+        @Test
+        void givenUnauthenticatedRequest_whenAllowanceIsAvailable_thenItIsAllowedAndCountedInTheClientBucket() {
+            var response = rateLimiter.isAllowedAnonymous(SERVICE, CLIENT_A).block();
+
+            assertNotNull(response);
+            assertTrue(response.isAllowed());
+            assertEquals(String.valueOf(DEFAULT_CAPACITY - 1), response.getHeaders().get("X-RateLimit-Remaining"));
+        }
+
+        @Test
+        void givenUnauthenticatedClient_whenItExhaustsItsAllowance_thenTheNextRequestOfThatClientIsRejected() {
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A));
+        }
+
+        @Test
+        void givenSeveralUnauthenticatedClients_whenTheAggregateAllowanceIsExhausted_thenEveryClientOfTheServiceIsRejected() {
+            rateLimiter.anonymousCapacity = 3;
+            rateLimiter.anonymousTokens = 3;
+            rateLimiter.configure(SERVICE, 5, 5, 1);
+
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_B));
+
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A), "The client still has its own tokens but the aggregate is exhausted");
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_B), "The aggregate allowance is shared by every unauthenticated client of the service");
+            assertTrue(isAllowedAnonymous("anotherService", "ip:203.0.113.9"), "Another service keeps its own aggregate allowance");
+        }
+
+        @Test
+        void givenOneService_whenItsAggregateAllowanceIsExhausted_thenAnotherServiceKeepsItsAnonymousAllowance() {
+            rateLimiter.anonymousCapacity = 2;
+            rateLimiter.anonymousTokens = 2;
+            rateLimiter.configure(SERVICE, 5, 5, 1);
+            rateLimiter.configure("anotherService", 5, 5, 1);
+
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_B), "The aggregate of the service is exhausted");
+
+            assertTrue(isAllowedAnonymous("anotherService", CLIENT_A), "The second service has its own aggregate bucket");
+            assertTrue(isAllowedAnonymous("anotherService", CLIENT_A));
+            assertFalse(isAllowedAnonymous("anotherService", CLIENT_B), "The second service's aggregate is independent");
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_B), "The first service stays exhausted");
+        }
+
+        @Test
+        void givenUnauthenticatedTraffic_whenTheAggregateIsExhausted_thenAnAuthenticatedIdentityKeepsItsAllowance() {
+            rateLimiter.anonymousCapacity = 2;
+            rateLimiter.anonymousTokens = 2;
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A));
+
+            assertAllowance(SERVICE, "user:USER", 2);
+        }
+
+        @Test
+        void givenAnAuthenticatedIdentity_whenItExhaustsItsAllowance_thenUnauthenticatedClientsAreNotAffected() {
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+            assertAllowance(SERVICE, "user:USER", 2);
+
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+        }
+
+        @Test
+        void givenTwoUnauthenticatedClients_whenOneOfThemIsRejectedByItsOwnAllowance_thenTheOtherKeepsItsAllowance() {
+            rateLimiter.anonymousCapacity = 2;
+            rateLimiter.anonymousTokens = 2;
+            rateLimiter.configure(SERVICE, 1, 1, 1);
+
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_B), "The rejected client must not consume the budget of another client");
+        }
+
+        @Test
+        void givenExhaustedAggregate_whenAClientIsRejected_thenItsOwnAllowanceIsNotConsumed() {
+            rateLimiter.anonymousCapacity = 1;
+            rateLimiter.anonymousTokens = 1;
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+
+            for (int request = 1; request <= 3; request++) {
+                assertFalse(isAllowedAnonymous(SERVICE, CLIENT_B), "The aggregate allowance is exhausted");
+            }
+
+            // the per-IP bucket of the rejected client is untouched
+            assertAllowance(SERVICE, CLIENT_B, 2);
+        }
+
+        @Test
+        void givenNonPositiveAnonymousSettings_whenUnauthenticatedRequestArrives_thenTheDefaultsAreUsed() {
+            rateLimiter.anonymousCapacity = 0;
+            rateLimiter.anonymousTokens = -1;
+            rateLimiter.anonymousRefillDuration = 0;
+
+            assertEquals(new RateLimitConfiguration(100, 100, 1), rateLimiter.anonymousConfiguration());
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowed(SERVICE, "user:USER"));
+        }
+
+        @Test
+        void givenUnauthenticatedRequests_whenReconfiguredWithTheSameSettings_thenTheirBucketsArePreserved() {
+            rateLimiter.anonymousCapacity = 3;
+            rateLimiter.anonymousTokens = 3;
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A), "The per-IP bucket is preserved");
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_B));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_B), "The aggregate bucket is preserved");
+        }
+
+        @Test
+        void givenUnauthenticatedTraffic_whenTheRefillIntervalElapses_thenBothBucketsAreRestored() {
+            rateLimiter.anonymousCapacity = 2;
+            rateLimiter.anonymousTokens = 2;
+            rateLimiter.configure(SERVICE, 2, 2, 1);
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A));
+
+            timeMeter.advance(Duration.ofMinutes(1));
+
+            assertEquals(new RateLimitConfiguration(2, 2, 1), rateLimiter.anonymousConfiguration());
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertTrue(isAllowedAnonymous(SERVICE, CLIENT_A));
+            assertFalse(isAllowedAnonymous(SERVICE, CLIENT_A));
         }
 
     }
