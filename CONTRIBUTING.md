@@ -44,8 +44,6 @@ Get in touch using [Zowe Communication Channels](https://github.com/zowe/communi
 | keystore                                | Config - Local TLS config          |
 | mock-services                           | Test - Mock z/OS services          |
 | onboarding-enabler-java                 | APIML SDK - Java Enabler           |
-| onboarding-enabler-micronaut            | APIML SDK - Micronaut Enabler      |
-| onboarding-enabler-micronaut-sample-app | Sample Service - Micronaut Enabler |
 | onboarding-enabler-nodejs               | APIML SDK - Node.js Enabler        |
 | onboarding-enabler-nodejs-sample-app    | Sample Service - Node.js Enabler   |
 | onboarding-enabler-python               | APIML SDK - Python Enabler         |
@@ -207,7 +205,6 @@ Usage of workflows:
 - generate changelog after release: changelog.yml
 - update docs with new error messages: docs.yml
 - all flavors of integration tests: integration-tests.yml
-- publish identify federation plugin: zowe-cli-deploy-component.yml
 
 The single API ML component (`apiml`) is built as a JIB container by PublishJibContainers and all other jobs that are using JIBs must depend on this, so they have the latest build
 JIB definition is stored in gradle/jib.gradle
