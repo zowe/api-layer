@@ -247,7 +247,7 @@ if [ -n "${ZWE_GATEWAY_LIBRARY_PATH}" ]; then
     LIBPATH="$LIBPATH":"${ZWE_GATEWAY_LIBRARY_PATH}"
 fi
 
-INFINISPAN_VTHREADS=${ZWE_configs_storage_infinispan_useVirtualThreads:-${ZWE_components_caching_service_storage_infinispan_useVirtualThreads:-false}}
+INFINISPAN_VTHREADS=${ZWE_configs_apiml_storage_infinispan_useVirtualThreads:-${ZWE_configs_storage_infinispan_useVirtualThreads:-${ZWE_components_caching_service_storage_infinispan_useVirtualThreads:-false}}}
 if [ "${INFINISPAN_VTHREADS}" = "true" ] && [ "$(uname)" = "OS/390" ]; then
     echo "Warning: Virtual Threads enabled can result to not working Caching Service"
 fi
@@ -325,7 +325,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.gateway.servicesToLimitRequestRate=${ZWE_configs_apiml_gateway_servicesToLimitRequestRate:-${ZWE_components_gateway_apiml_gateway_servicesToLimitRequestRate:-}} \
     -Dapiml.health.protected=${ZWE_configs_apiml_health_protected:-${ZWE_components_gateway_apiml_health_protected:-true}} \
     -Dapiml.internal-discovery.address=${ZWE_configs_internal_discovery_address:-${ZWE_configs_zowe_network_server_listenAddresses:-${ZWE_zowe_network_server_listenAddresses:-"0.0.0.0"}}} \
-    -Dapiml.internal-discovery.port=${ZWE_configs_internal_discovery_port:-${ZWE_components_discovery_port:-7553}} \
+    -Dapiml.internal-discovery.port=${ZWE_configs_apiml_internal_discovery_port:-${ZWE_configs_internal_discovery_port:-${ZWE_components_discovery_port:-7553}}} \
     -Dapiml.logs.location=${ZWE_zowe_logDirectory} \
     -Dapiml.logging.toFile.enabled=${LOG_TO_FILE:-false} \
     -Dapiml.logging.toFile.debugOnly=${DEBUG_ONLY_TO_FILE:-false} \
@@ -400,14 +400,14 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.service.ssl.trust-store-type="${client_truststore_type}" \
     -Dapiml.service.ssl.trust-store="${client_truststore_location}" \
     -Dapiml.zoweManifest=${ZWE_zowe_runtimeDirectory}/manifest.json \
-    -Dcaching.storage.infinispan.initialHosts=${ZWE_configs_storage_infinispan_initialHosts:-${ZWE_components_caching_service_storage_infinispan_initialHosts:-}} \
-    -Dcaching.storage.infinispan.standalone=${ZWE_configs_storage_infinispan_standalone:-${ZWE_components_caching_service_storage_infinispan_standalone:-false}} \
-    -Dcaching.storage.mode=${ZWE_configs_storage_mode:-${ZWE_components_caching_service_storage_mode:-infinispan}} \
-    -Dcaching.storage.maxQueryKeys=${ZWE_configs_storage_maxQueryKeys:-${ZWE_components_caching_service_storage_maxQueryKeys:-66}} \
-    -Dcaching.storage.infinispan.distributedSyncTimeoutSecs=${ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs:-${ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs:-360}} \
-    -Dcaching.storage.infinispan.numSegments=${ZWE_configs_storage_infinispan_numSegments:-${ZWE_components_caching_service_storage_infinispan_numSegments:-256}} \
-    -Dcaching.storage.infinispan.revocationStore.maxCount=${ZWE_configs_storage_infinispan_revocationStore_maxCount:-${ZWE_components_caching_service_storage_infinispan_revocationStore_maxCount:-100000}} \
-    -Dcaching.storage.infinispan.revocationStore.sizeWarningThreshold=${ZWE_configs_storage_infinispan_revocationStore_sizeWarningThreshold:-${ZWE_components_caching_service_storage_infinispan_revocationStore_sizeWarningThreshold:-50000}} \
+    -Dcaching.storage.infinispan.initialHosts=${ZWE_configs_apiml_storage_infinispan_initialHosts:-${ZWE_configs_storage_infinispan_initialHosts:-${ZWE_components_caching_service_storage_infinispan_initialHosts:-}}} \
+    -Dcaching.storage.infinispan.standalone=${ZWE_configs_apiml_storage_infinispan_standalone:-${ZWE_configs_storage_infinispan_standalone:-${ZWE_components_caching_service_storage_infinispan_standalone:-false}}} \
+    -Dcaching.storage.mode=${ZWE_configs_apiml_storage_mode:-${ZWE_configs_storage_mode:-${ZWE_components_caching_service_storage_mode:-infinispan}}} \
+    -Dcaching.storage.maxQueryKeys=${ZWE_configs_apiml_storage_maxQueryKeys:-${ZWE_configs_storage_maxQueryKeys:-${ZWE_components_caching_service_storage_maxQueryKeys:-66}}} \
+    -Dcaching.storage.infinispan.distributedSyncTimeoutSecs=${ZWE_configs_apiml_storage_infinispan_distributedSyncTimeoutSecs:-${ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs:-${ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs:-360}}} \
+    -Dcaching.storage.infinispan.numSegments=${ZWE_configs_apiml_storage_infinispan_numSegments:-${ZWE_configs_storage_infinispan_numSegments:-${ZWE_components_caching_service_storage_infinispan_numSegments:-256}}} \
+    -Dcaching.storage.infinispan.revocationStore.maxCount=${ZWE_configs_apiml_storage_infinispan_revocationStore_maxCount:-${ZWE_configs_storage_infinispan_revocationStore_maxCount:-${ZWE_components_caching_service_storage_infinispan_revocationStore_maxCount:-100000}}} \
+    -Dcaching.storage.infinispan.revocationStore.sizeWarningThreshold=${ZWE_configs_apiml_storage_infinispan_revocationStore_sizeWarningThreshold:-${ZWE_configs_storage_infinispan_revocationStore_sizeWarningThreshold:-${ZWE_components_caching_service_storage_infinispan_revocationStore_sizeWarningThreshold:-50000}}} \
     -Deureka.client.serviceUrl.defaultZone=${ZWE_DISCOVERY_SERVICES_LIST} \
     -Dfile.encoding=UTF-8 \
     -Dibm.serversocket.recover=true \
@@ -416,11 +416,11 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Djava.protocol.handler.pkgs=com.ibm.crypto.provider \
     -Djavax.net.debug=${ZWE_configs_sslDebug:-${ZWE_components_gateway_sslDebug:-${ZWE_components_discovery_sslDebug:-""}}} \
     -Djdk.tls.client.cipherSuites=${client_ciphers} \
-    -Djgroups.bind.address=${ZWE_configs_storage_infinispan_jgroups_host:-${ZWE_components_caching_service_storage_infinispan_jgroups_host:-${ZWE_haInstance_hostname:-localhost}}} \
-    -Djgroups.bind.port=${ZWE_configs_storage_infinispan_jgroups_port:-${ZWE_components_caching_service_storage_infinispan_jgroups_port:-7600}} \
-    -Djgroups.keyExchange.port=${ZWE_configs_storage_infinispan_jgroups_keyExchange_port:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port:-7601}} \
-    -Djgroups.keyExchange.socketTimeout=${ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout:-5000}} \
-    -Djgroups.tcp.diag.enabled=${ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled:-false}} \
+    -Djgroups.bind.address=${ZWE_configs_apiml_storage_infinispan_jgroups_host:-${ZWE_configs_storage_infinispan_jgroups_host:-${ZWE_components_caching_service_storage_infinispan_jgroups_host:-${ZWE_haInstance_hostname:-localhost}}}} \
+    -Djgroups.bind.port=${ZWE_configs_apiml_storage_infinispan_jgroups_port:-${ZWE_configs_storage_infinispan_jgroups_port:-${ZWE_components_caching_service_storage_infinispan_jgroups_port:-7600}}} \
+    -Djgroups.keyExchange.port=${ZWE_configs_apiml_storage_infinispan_jgroups_keyExchange_port:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_port:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port:-7601}}} \
+    -Djgroups.keyExchange.socketTimeout=${ZWE_configs_apiml_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout:-5000}}} \
+    -Djgroups.tcp.diag.enabled=${ZWE_configs_apiml_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled:-false}}} \
     -Dloader.path=${APIML_LOADER_PATH} \
     -Dotel.exporter.otlp.endpoint="${ZWE_configs_telemetry_exporter_endpoint:-http://localhost:4318}" \
     -Dotel.exporter.otlp.protocol="${ZWE_configs_telemetry_exporter_protocol:-http/protobuf}" \
