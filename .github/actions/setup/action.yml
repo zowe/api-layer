@@ -68,13 +68,6 @@ runs:
                     ~/.npm
                     api-catalog-ui/frontend/node_modules
                 key: ${{ runner.OS }}-api-catalog-ui-node-${{ hashFiles('api-catalog-ui/frontend/*.json') }}
-        -   name: Cache Node.js modules of Zowe CLI ID Federation Plugin
-            uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-            with:
-                path: |
-                    ~/.npm
-                    zowe-cli-id-federation-plugin/node_modules
-                key: ${{ runner.OS }}-zowe-cli-id-federation-plugin-node-${{ hashFiles('zowe-cli-id-federation-plugin/*.json') }}
         -   name: Cache Node.js modules of Onboarding Enabler Nodejs
             uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
             with:

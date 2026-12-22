@@ -22,8 +22,6 @@ ext.projectsNeedLicense = [
     'onboarding-enabler-python-sample-app',
     'onboarding-enabler-java',
     'onboarding-enabler-spring',
-    //'onboarding-enabler-micronaut',
-    //'onboarding-enabler-micronaut-sample-app',
     'onboarding-enabler-nodejs',
     'onboarding-enabler-python',
     'zaas-client',

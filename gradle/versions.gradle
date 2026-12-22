@@ -134,10 +134,6 @@ dependencyResolutionManagement {
             version('reactorBom', '2025.0.7')
             version('gradleTestLogger', '4.0.0')
             version('testLogger', '4.0.0')
-            version('micronautPlatform', '4.9.0')
-            version('micronaut', '4.10.37')
-            version('micronautPlugin', '4.6.2')
-            version('shadow', '9.6.1')
             version('checkstyle', '10.17.0')
             version('jacoco', '0.8.15')
             // Must match gradle/wrapper/gradle-wrapper.properties: gateway-service's wrapper task reads
@@ -325,19 +321,11 @@ dependencyResolutionManagement {
             library('gradle_licencer', 'gradle.plugin.org.cadixdev.gradle', 'licenser').versionRef('gradleLicencer')
             library('gradle_jib_plugin', 'com.google.cloud.tools', 'jib-gradle-plugin').versionRef('gradleJibPlugin')
             library('gradle_test_logger', 'com.adarshr', 'gradle-test-logger-plugin').versionRef('gradleTestLogger')
-            library('micronaut_http_client', 'io.micronaut', 'micronaut-http-client').versionRef('micronaut')
-            library('micronaut_bom', 'io.micronaut', 'micronaut-core-bom').versionRef('micronaut')
             library('apache_compress', 'org.apache.commons', 'commons-compress').versionRef('commonsCompress')
 
             plugin('gradle_git_properties', 'com.gorylenko.gradle-git-properties').versionRef('gradleGitProperties')
             plugin('gradle_node', 'com.github.node-gradle.node').versionRef('gradleNode')
             plugin('test_logger', 'com.adarshr.test-logger').versionRef('testLogger')
-            plugin('micronaut_minimal_application', 'io.micronaut.minimal.application').versionRef('micronautPlugin')
-            plugin('micronaut_docker', 'io.micronaut.docker').versionRef('micronautPlugin')
-
-            plugin('shadow', 'com.gradleup.shadow').versionRef('shadow')
-
-            plugin('micronaut_library', 'io.micronaut.library').versionRef('micronautPlugin')
 
             // Pure Java dependencies - do not use in Spring unless really necessary
             version('logback', '1.6.8')
