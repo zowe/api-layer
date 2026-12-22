@@ -23,6 +23,11 @@ import org.zowe.apiml.registry.model.ServiceInstance;
  */
 public sealed interface RegistryEvent {
 
+    /** Whether the event was caused by a peer's replication rather than by a local client or operator. */
+    default boolean fromPeer() {
+        return false;
+    }
+
     record InstanceRegistered(ServiceInstance instance, RegistrationKind kind, boolean fromPeer)
         implements RegistryEvent {
     }

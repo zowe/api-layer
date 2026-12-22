@@ -196,8 +196,8 @@ class AdditionalRegistrationTest {
             assertThat(holder.isRunning()).isTrue();
             assertThat(transportOne.registrations).hasSize(1);
             assertThat(transportTwo.registrations).hasSize(1);
-            assertThat(transportOne.registrations.get(0).metadata().get("apiml.registrationType"))
-                .isEqualTo("additional");
+            assertThat(transportOne.registrations.get(0).metadata())
+                .containsEntry("apiml.registrationType", "additional");
         }
 
         @Test

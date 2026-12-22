@@ -162,7 +162,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 return;
             }
 
-            adjustExpectedRenewals(existing, kind);
+            expectedClientsSendingRenews += expectedRenewalsDelta(existing, kind);
             InstanceStatus effectiveOverride = seedStatusOverride(incoming);
 
             InstanceStatus resolved = statusPolicy.resolve(
@@ -220,20 +220,20 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
      * silence would drag the observed rate below the threshold and suspend eviction for everyone. An existing id
      * whose registration kind changes has to move the counter with it, or a STATIC -> DYNAMIC change leaves an
      * expected renewal nobody sends and a DYNAMIC -> STATIC one removes one that is still being sent - inflating
-     * or disabling eviction for everyone. Caller holds {@code lock}.
+     * or disabling eviction for everyone. Caller holds {@code lock} and applies the returned delta.
      */
-    private void adjustExpectedRenewals(Entry existing, RegistrationKind kind) {
+    private int expectedRenewalsDelta(Entry existing, RegistrationKind kind) {
         if (expectedClientsSendingRenews <= 0) {
-            return;
+            return 0;
         }
         boolean willCount = kind.countsTowardsRenewThreshold();
         if (existing == null) {
-            if (willCount) {
-                expectedClientsSendingRenews++;
-            }
-        } else if (existing.kind().countsTowardsRenewThreshold() != willCount) {
-            expectedClientsSendingRenews += willCount ? 1 : -1;
+            return willCount ? 1 : 0;
         }
+        if (existing.kind().countsTowardsRenewThreshold() == willCount) {
+            return 0;
+        }
+        return willCount ? 1 : -1;
     }
 
     /**
