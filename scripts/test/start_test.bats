@@ -487,8 +487,8 @@ teardown() {
     [[ "$LIBPATH" == *"${JAVA_HOME}/bin"* ]]
 }
 
-@test "API ML start script uses the z/OSMF application ID with lowercase fallback" {
-    run grep -F -- '-Dapiml.security.zosmf.applid=${ZWE_zOSMF_applId:-${ZWE_zosmf_applId:-IZUDFLT}}' \
+@test "API ML start script uses the z/OSMF application ID with exact case" {
+    run grep -F -- '-Dapiml.security.zosmf.applid=${ZWE_zOSMF_applId:-IZUDFLT}' \
         "${PROJECT_ROOT}/apiml-package/src/main/resources/bin/start.sh"
 
     [ "$status" -eq 0 ]

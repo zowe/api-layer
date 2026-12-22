@@ -10,21 +10,54 @@
 # Copyright IBM Corporation 2021
 ################################################################################
 
-# Variables required on shell:
-# - JAVA_HOME
-# - ZWE_STATIC_DEFINITIONS_DIR
-# - ZWE_configs_certificate_keystore_alias / ZWE_zowe_certificate_keystore_alias - The default alias of the key within the keystore
-# - ZWE_configs_certificate_keystore_file / ZWE_zowe_certificate_keystore_file - The default keystore to use for SSL certificates
-# - ZWE_configs_certificate_keystore_password / ZWE_zowe_certificate_keystore_password - The default password to access the keystore supplied by KEYSTORE
-# - ZWE_configs_certificate_truststore_file / ZWE_zowe_certificate_truststore_file
-# - ZWE_zowe_externalDomains_0
-# - ZWE_zowe_externalPort
-# - ZWE_zowe_job_prefix
-# - ZWE_zowe_logDirectory
-# - ZWE_zowe_runtimeDirectory
-# - ZWE_zowe_workspaceDirectory
-# - ZWE_ALLOWED_DOMAINS
-
+# Variables read by the launcher, classified (AC 6 of #2296):
+#
+# Derived by zwe from zowe.yaml:
+# - ZWE_haInstance_hostname - derived by zwe from haInstances.<instance>.hostname
+# - ZWE_zOSMF_applId - derived by zwe from zOSMF.applId
+# - ZWE_zowe_cookieIdentifier - derived by zwe from zowe.cookieIdentifier
+# - ZWE_zowe_externalDomains_0 - derived by zwe from zowe.externalDomains[0]
+# - ZWE_zowe_externalPort - derived by zwe from zowe.externalPort
+# - ZWE_zowe_job_prefix - derived by zwe from zowe.job.prefix
+# - ZWE_zowe_logDirectory - derived by zwe from zowe.logDirectory
+# - ZWE_zowe_network_server_listenAddresses - derived by zwe from zowe.network.server.listenAddresses
+# - ZWE_zowe_runtimeDirectory - derived by zwe from zowe.runtimeDirectory
+# - ZWE_zowe_setup_security_users_zowe - derived by zwe from zowe.setup.security.users.zowe
+# - ZWE_configs_* / ZWE_components_* - derived by zwe from the components.apiml.* keys (ZWE_components_* are
+#   deprecated fallbacks from the legacy component namespaces)
+# - ZWE_configs_certificate_* / ZWE_zowe_certificate_* - derived by zwe from components.apiml.certificate.*
+#   and zowe.certificate.* (shared Zowe component base schema)
+# - ZWE_configs_jvm_* - derived by zwe from components.apiml.jvm.* (shared Zowe component base schema)
+#
+# Internal or computed by the launcher:
+# - QUICK_START - internal-computed (scripts/apiml-common-scripts.sh:124-126, z/OS only)
+# - SHARED_CLASSES_OPTS - internal-computed (scripts/apiml-common-scripts.sh:126, z/OS only)
+# - TMPDIR - internal-computed (standard OS temporary directory, default /tmp)
+# - LIBPATH - internal-computed (assembled in scripts/apiml-common-scripts.sh:163-171)
+# - LIBRARY_PATH - internal-computed (defaulted in scripts/apiml-common-scripts.sh:71-77)
+# - JVM_SECURITY_PROPERTIES_OVERRIDE - internal-computed (switch for jvm.security.override.properties,
+#   scripts/apiml-common-scripts.sh:82-89)
+#
+# Deprecated, with the replacement to use:
+# - ZWE_zosmf_applId - deprecated -> zOSMF.applId (ZWE_zOSMF_applId); the wrong-case name is no longer read (#4894)
+# - ZWE_components_gateway_* / ZWE_components_discovery_* / ZWE_components_caching_service_* /
+#   ZWE_components_api_catalog_* - deprecated -> components.apiml.* (ZWE_configs_*)
+# - ZWE_configs_storage_* - deprecated -> components.apiml.apiml.storage.* (ZWE_configs_apiml_storage_*)
+# - ZWE_configs_internal_discovery_port / ZWE_components_discovery_port - deprecated ->
+#   components.apiml.apiml.internal.discovery.port (ZWE_configs_apiml_internal_discovery_port)
+#
+# Origin pending SME confirmation (not verifiable in api-layer):
+# - ZWE_ALLOWED_DOMAINS - origin pending SME confirmation
+# - ZWE_STATIC_DEFINITIONS_DIR - origin pending SME confirmation
+# - ZWE_GATEWAY_SHARED_LIBS - origin pending SME confirmation
+# - ZWE_DISCOVERY_SHARED_LIBS - origin pending SME confirmation
+# - ZWE_DISCOVERY_SERVICES_LIST - origin pending SME confirmation
+# - ZWE_GATEWAY_LIBRARY_PATH - origin pending SME confirmation
+# - LAUNCH_COMPONENT - origin pending SME confirmation
+# - CMMN_LB - origin pending SME confirmation
+# - ZWE_java_home - origin pending SME confirmation
+# - JAVA_HOME - origin pending SME confirmation
+#
 # Optional variables:
 #
 # Precedence: ZWE_configs_* (components.apiml.*) wins, then a deprecated fallback, then the default.
@@ -36,15 +69,6 @@
 # When a deprecated fallback supplies the value, one WARN line per key is printed to stderr (see
 # warn_deprecated_configuration_keys and the table it reads).
 #
-# - LAUNCH_COMPONENT
-# - CMMN_LB
-# - LIBPATH
-# - LIBRARY_PATH
-# - QUICK_START
-# - TMPDIR
-# - CMMN_LB
-# - LIBPATH
-# - LIBRARY_PATH
 # - ZWE_configs_apiml_internal_discovery_port - the port the discovery service will use (default: 7553)
 # - ZWE_configs_internal_discovery_port / ZWE_components_discovery_port - deprecated fallbacks for components.apiml.apiml.internal.discovery.port
 # - ZWE_configs_apiml_connection_idleConnectionTimeoutSeconds
@@ -77,9 +101,7 @@
 # - ZWE_configs_apiml_service_corsAllowedMethods
 # - ZWE_configs_apiml_service_corsDefaultAllowedOrigins
 # - ZWE_configs_apiml_service_corsDefaultAllowedHeaders
-# - ZWE_configs_apiml_service_forwardClientCertEnabled
 # - ZWE_configs_apimlId
-# - ZWE_configs_certificate_ciphers / ZWE_configs_ciphers
 # - ZWE_configs_certificate_key_password / ZWE_zowe_certificate_key_password
 # - ZWE_configs_certificate_keystore_alias - The alias of the key within the keystore
 # - ZWE_configs_certificate_keystore_alias / ZWE_zowe_certificate_keystore_alias - The alias of the key within the keystore
@@ -556,7 +578,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.x509.externalMapperUrl=${ZWE_configs_apiml_security_x509_externalMapperUrl:-${ZWE_components_gateway_apiml_security_x509_externalMapperUrl:-"${internalProtocol:-https}://${ZWE_haInstance_hostname:-localhost}:${ZWE_components_gateway_port:-7554}/zss/api/v1/certificate/x509/map"}} \
     -Dapiml.security.x509.externalMapperUser=${ZWE_configs_apiml_security_x509_externalMapperUser:-${ZWE_components_gateway_apiml_security_x509_externalMapperUser:-${ZWE_zowe_setup_security_users_zowe:-ZWESVUSR}}} \
     -Dapiml.security.x509.registry.allowedUsers=${ZWE_configs_apiml_security_x509_registry_allowedUsers:-${ZWE_components_gateway_apiml_security_x509_registry_allowedUsers:-}} \
-    -Dapiml.security.zosmf.applid=${ZWE_zOSMF_applId:-${ZWE_zosmf_applId:-IZUDFLT}} \
+    -Dapiml.security.zosmf.applid=${ZWE_zOSMF_applId:-IZUDFLT} \
     -Dapiml.service.apimlId=${ZWE_configs_apimlId:-${ZWE_components_gateway_apimlId:-}} \
     -Dapiml.service.corsAllowedMethods=${ZWE_configs_apiml_service_corsAllowedMethods:-${ZWE_components_gateway_apiml_service_corsAllowedMethods:-GET,HEAD,POST,PATCH,DELETE,PUT,OPTIONS}} \
     -Dapiml.service.corsEnabled=${ZWE_configs_apiml_service_corsEnabled:-${ZWE_components_gateway_apiml_service_corsEnabled:-false}} \
@@ -576,6 +598,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.service.ssl.trust-store-password="${client_truststore_pass}" \
     -Dapiml.service.ssl.trust-store-type="${client_truststore_type}" \
     -Dapiml.service.ssl.trust-store="${client_truststore_location}" \
+    -Dapiml.service.ssl.trust-store-required=${ZWE_configs_apiml_service_ssl_trust_store_required:-false} \
     -Dapiml.zoweManifest=${ZWE_zowe_runtimeDirectory}/manifest.json \
     -Dcaching.storage.infinispan.initialHosts=${ZWE_configs_apiml_storage_infinispan_initialHosts:-${ZWE_configs_storage_infinispan_initialHosts:-${ZWE_components_caching_service_storage_infinispan_initialHosts:-}}} \
     -Dcaching.storage.infinispan.standalone=${ZWE_configs_apiml_storage_infinispan_standalone:-${ZWE_configs_storage_infinispan_standalone:-${ZWE_components_caching_service_storage_infinispan_standalone:-false}}} \

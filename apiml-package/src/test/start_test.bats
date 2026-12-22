@@ -872,3 +872,23 @@ assert_deprecation_warning() {
     checked=$(printf '%s\n' "${output}" | sed -n 's/.*checked=\([0-9]*\).*/\1/p' | tail -1)
     [ "${checked}" -ge 90 ]
 }
+
+@test "apiml-start: apiml.service.ssl.trust-store-required is mapped and defaults to false" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.service.ssl.trust-store-required false
+}
+
+@test "apiml-start: apiml.service.ssl.trust-store-required uses the schema variable" {
+    capture_mapping_arguments ZWE_configs_apiml_service_ssl_trust_store_required=true
+    assert_mapping_argument apiml.service.ssl.trust-store-required true
+}
+
+@test "apiml-start: zOSMF.applId uses the exact-case ZWE_zOSMF_applId over the wrong-case name" {
+    capture_mapping_arguments ZWE_zOSMF_applId=APP1 ZWE_zosmf_applId=WRONG
+    assert_mapping_argument apiml.security.zosmf.applid APP1
+}
+
+@test "apiml-start: zOSMF.applId ignores the wrong-case name ZWE_zosmf_applId" {
+    capture_mapping_arguments ZWE_zosmf_applId=WRONG
+    assert_mapping_argument apiml.security.zosmf.applid IZUDFLT
+}
