@@ -68,6 +68,7 @@ function fetchImagePath() {
         });
 }
 
+
 function handleWhiteHeader(uiConfig) {
     const goBackButton = document.querySelector('#go-back-button');
     const swaggerLabel = document.getElementById('swagger-label');
