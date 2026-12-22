@@ -108,47 +108,43 @@ public class OIDCAuthSourceService extends TokenAuthSourceService implements Ini
     }
 
     @Override
-    public AuthSource.Parsed parse(AuthSource authSource) {
-        if (authSource instanceof OIDCAuthSource oidcAuthSource) {
-            if (isValid(oidcAuthSource)) {
-                return parseOIDCToken(oidcAuthSource, mapper);
-            }
+    public String resolveUserId(AuthSource authSource) {
+        if (!(authSource instanceof OIDCAuthSource oidcAuthSource)) {
+            return null;
+        }
+        if (!isValid(oidcAuthSource)) {
             throw new TokenNotValidException("OIDC token is not valid.");
         }
-        return null;
-    }
-
-    /**
-     * Parse OIDC token
-     *
-     * @param oidcAuthSource{@link OIDCAuthSource} object which hold original source of authentication - OIDC token.
-     * @param mapper               instance of {@link AuthenticationMapper} to use for parsing.
-     * @return parsed authentication source.
-     */
-    private AuthSource.Parsed parseOIDCToken(OIDCAuthSource oidcAuthSource, AuthenticationMapper mapper) {
-        String token = oidcAuthSource.getRawSource();
-
         log.debug("Calling identity mapper to retrieve mainframe user id.");
         String mappedUser = mapper.mapToMainframeUserId(oidcAuthSource);
         if (StringUtils.isEmpty(mappedUser)) {
             log.debug("No mainframe user id retrieved. Cancel parsing of OIDC token.");
-            throw new NoMainframeIdentityException("No mainframe identity found.", token, true);
-        } else {
-            if (rauditxOnOidcUserIsMapped) {
-                var rauditx = rauditxService.builder()
-                    .authentication()
-                    .alwaysLogSuccesses()
-                    .userId(mappedUser)
-                    .messageSegment("The OIDC token was mapped to the user account")
-                    .success();
-                try {
-                    getFieldValuesFromToken(token, oidcSourceUserPaths)
-                        .forEach(rauditx::sourceUserId);
-                } catch (Exception e) {
-                    log.debug("Cannot obtain source users from the OIDC token", e);
-                }
-                rauditx.issue();
+            throw new NoMainframeIdentityException("No mainframe identity found.", oidcAuthSource.getRawSource(), true);
+        }
+        return mappedUser;
+    }
+
+    @Override
+    public AuthSource.Parsed parse(AuthSource authSource) {
+        if (!(authSource instanceof OIDCAuthSource oidcAuthSource)) {
+            return null;
+        }
+        String mappedUser = resolveUserId(oidcAuthSource);
+        String token = oidcAuthSource.getRawSource();
+        if (rauditxOnOidcUserIsMapped) {
+            var rauditx = rauditxService.builder()
+                .authentication()
+                .alwaysLogSuccesses()
+                .userId(mappedUser)
+                .messageSegment("The OIDC token was mapped to the user account")
+                .success();
+            try {
+                getFieldValuesFromToken(token, oidcSourceUserPaths)
+                    .forEach(rauditx::sourceUserId);
+            } catch (Exception e) {
+                log.debug("Cannot obtain source users from the OIDC token", e);
             }
+            rauditx.issue();
         }
         log.debug("Parsing OIDC token.");
         QueryResponse response = authenticationService.parseJwtToken(token).getQueryResponse();

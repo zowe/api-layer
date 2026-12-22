@@ -10,152 +10,110 @@
 
 package org.zowe.apiml.functional.gateway;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.netty.handler.ssl.SslContext;
-import io.netty.handler.ssl.SslContextBuilder;
-import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
+import io.restassured.config.HttpClientConfig;
+import io.restassured.config.RestAssuredConfig;
+import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.client.reactive.ReactorClientHttpConnector;
-import org.springframework.test.web.reactive.server.WebTestClient;
+import org.zowe.apiml.util.SecurityUtils;
 import org.zowe.apiml.util.categories.RateLimitTest;
 import org.zowe.apiml.util.config.ConfigReader;
+import org.zowe.apiml.util.config.ItSslConfigFactory;
+import org.zowe.apiml.util.config.SslContext;
 import org.zowe.apiml.util.http.HttpRequestUtils;
-import reactor.netty.http.client.HttpClient;
 
-import javax.net.ssl.SSLException;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import java.net.URI;
 import java.time.Duration;
-import java.util.stream.IntStream;
 
+import static io.restassured.RestAssured.given;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.zowe.apiml.util.SecurityUtils.COOKIE_NAME;
 
+/**
+ * End-to-end check of the unauthenticated rate-limit policy against a running deployment.
+ * <p>
+ * This test sends cookie values that are not valid credentials, so no deployment mode can
+ * validate them. The request has no resolved identity: it is counted in the per-client-IP bucket
+ * and in the aggregate unauthenticated bucket, and neither the cookie it carries nor a forged
+ * {@code X-Forwarded-For} header (the test runner is not a trusted proxy) selects a bucket of its
+ * own. A request with valid credentials is not counted in these buckets: once the allowance of the
+ * client IP is exhausted, it is still admitted.
+ * <p>
+ * The accounting of requests with valid credentials (cookie, Bearer token, personal access token,
+ * client certificate) to the user ID is covered against a running modulith by
+ * {@link ValidatedIdentityRateLimiterIntegrationTest}. The acceptance matrix of the rate limiter
+ * with the validated authentication placed on the reactive security context, which the standalone
+ * Gateway relies on, runs in {@code RateLimiterCallerIdentityAcceptanceTest} of the gateway-service
+ * module. Basic authentication on a routed service is counted as unauthenticated in every
+ * deployment mode.
+ */
 @RateLimitTest
 public class InMemoryRateLimiterFilterFactoryIntegrationTest {
 
-    private static WebTestClient client;
-
-    final int bucketCapacity = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration().getBucketCapacity();
+    private static final URI ENDPOINT = HttpRequestUtils.getUriFromGateway("/discoverableclient/api/v1/greeting");
+    private static final int CAPACITY = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration().getBucketCapacity();
+    private static RestAssuredConfig clientConfig;
 
     @BeforeAll
-    static void setUpTester() {
-        String baseUrl = HttpRequestUtils.getUriFromGateway("/discoverableclient/api/v1/greeting").toString();
-        SslContext sslContext;
-        try {
-            sslContext = SslContextBuilder
-                .forClient()
-                .trustManager(InsecureTrustManagerFactory.INSTANCE)
-                .build();
-        } catch (SSLException e) {
-            throw new RuntimeException(e);
+    static void setUpTester() throws Exception {
+        SslContext.prepareSslAuthentication(ItSslConfigFactory.integrationTests());
+        Duration timeout = Duration.ofSeconds(30);
+        clientConfig = SslContext.tlsWithoutCert.httpClient(HttpClientConfig.httpClientConfig()
+            .connectTimeout(timeout)
+            .readTimeout(timeout));
+    }
+
+    private static RequestSpecification withCookie(String value) {
+        return given().config(clientConfig).cookie(COOKIE_NAME, value);
+    }
+
+    @Test
+    void testRateLimitingByClientIpWithoutValidatedIdentity() {
+        for (int request = 1; request <= CAPACITY; request++) {
+            Response response = withCookie("cookie-" + request).get(ENDPOINT);
+            assertEquals(HttpStatus.OK.value(), response.statusCode(), "Anonymous request " + request + " of " + CAPACITY);
         }
-        SslContext finalSslContext = sslContext;
-        HttpClient httpClient = HttpClient.create().secure(t -> t.sslContext(finalSslContext));
 
-        client =
-            WebTestClient.bindToServer().clientConnector(new ReactorClientHttpConnector(httpClient))
-                .responseTimeout(Duration.ofSeconds(30L))
-                .baseUrl(baseUrl)
-                .build();
-    }
+        Response rejected = withCookie("validTokenValue").get(ENDPOINT);
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), rejected.statusCode());
+        var message = rejected.jsonPath();
+        assertEquals("ZWESG429I", message.getString("messages[0].messageNumber"));
+        assertEquals("INFO", message.getString("messages[0].messageType"));
+        assertEquals("The caller reached the number of requests the service allows within the refill interval.",
+            message.getString("messages[0].messageReason"));
+        assertRejectionIdentifiesCaller(message.getString("messages[0].messageContent"), "validTokenValue");
 
-    @Test
-    void testRateLimitingWhenAllowedWithCookie() {
-        client.get()
-            .cookie("apimlAuthenticationToken", "someCookie")
-            .exchange()
-            .expectStatus().isOk();
-    }
+        // Changing the cookie does not give the same unauthenticated client a fresh allowance.
+        Response changedCookie = withCookie("theSecondUser").get(ENDPOINT);
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), changedCookie.statusCode());
+        assertEquals("ZWESG429I", changedCookie.jsonPath().getString("messages[0].messageNumber"));
 
-    @Test
-    void testRateLimitingWhenExceeded() {
-        IntStream.range(0, bucketCapacity).parallel().forEach(i -> client.get()
-            .cookie("apimlAuthenticationToken", "validTokenValue")
-            .exchange().expectStatus().isOk());
+        // An untrusted peer cannot select a fresh per-IP allowance with X-Forwarded-For.
+        Response forged = withCookie("cookie-forged").header("X-Forwarded-For", "203.0.113.77").get(ENDPOINT);
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), forged.statusCode());
 
-
-        client.get()
-            .cookie("apimlAuthenticationToken", "validTokenValue")
-            .exchange()
-            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
-            .expectBody()
-            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
-            .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
-            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
-            .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "validTokenValue"));
-    }
-
-    @Test
-    void testRateLimiterAllowsAccessToAnotherUser() {
-        // the first user requires access
-        IntStream.range(0, bucketCapacity).parallel().forEach(i -> client.get()
-            .cookie("apimlAuthenticationToken", "theFirstUser")
-            .exchange().expectStatus().isOk());
-        //access should be denied
-        client.get()
-            .cookie("apimlAuthenticationToken", "theFirstUser")
-            .exchange()
-            .expectStatus().isEqualTo(HttpStatus.TOO_MANY_REQUESTS)
-            .expectBody()
-            .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWESG429I")
-            .jsonPath("$.messages[0].messageType").isEqualTo("INFO")
-            .jsonPath("$.messages[0].messageReason").isEqualTo("The caller reached the number of requests the service allows within the refill interval.")
-            .consumeWith(response -> assertRejectionIdentifiesCaller(response.getResponseBody(), "theFirstUser"));
-
-        // the second user requires access
-        client.get()
-            .cookie("apimlAuthenticationToken", "theSecondUser")
-            .exchange()
-            .expectStatus().isOk();
-    }
-
-    @Test
-    void testRateLimitingWithEmptyCookie() {
-        client.get()
-            .exchange()
-            .expectStatus().isOk();
+        // Valid credentials remain independent of the exhausted per-IP bucket.
+        Response authenticated = withCookie(SecurityUtils.gatewayToken("USER2", SecurityUtils.PASSWORD)).get(ENDPOINT);
+        assertEquals(HttpStatus.OK.value(), authenticated.statusCode());
     }
 
     @Test
     void testRateLimitingWithEmptyKey() {
-        WebTestClient customClient = client.mutate()
-            .baseUrl(HttpRequestUtils.getUriFromGateway("/apicatalog/api/v1/containers").toString())
-            .build();
-
-        customClient.get()
-            .exchange()
-            .expectStatus().isUnauthorized();
+        given().config(clientConfig)
+            .get(HttpRequestUtils.getUriFromGateway("/apicatalog/api/v1/containers"))
+            .then().statusCode(HttpStatus.UNAUTHORIZED.value());
     }
 
-    /**
-     * The rejection states the service, a fingerprint of the caller instead of the caller key and
-     * both the burst and the refill of the effective limit.
-     */
-    private static void assertRejectionIdentifiesCaller(byte[] responseBody, String caller) {
-        assertNotNull(responseBody);
-        JsonNode message = messageOf(responseBody);
-        String messageContent = message.path("messageContent").asText();
-
-        assertEquals("ZWESG429I", message.path("messageNumber").asText(), messageContent);
-        assertEquals("INFO", message.path("messageType").asText(), messageContent);
+    private static void assertRejectionIdentifiesCaller(String messageContent, String caller) {
+        assertNotNull(messageContent);
         assertTrue(messageContent.startsWith("Request rate limit exceeded for service '"), messageContent);
         assertTrue(messageContent.matches("(?s).*caller '[0-9a-f]{8}'.*"), messageContent);
         assertTrue(messageContent.contains("request(s)"), messageContent);
         assertFalse(messageContent.contains(caller), messageContent);
     }
-
-    private static JsonNode messageOf(byte[] responseBody) {
-        try {
-            return new ObjectMapper().readTree(responseBody).path("messages").path(0);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
 }

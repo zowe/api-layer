@@ -142,6 +142,12 @@ public class DefaultAuthSourceService implements AuthSourceService {
      * @param authSource {@link AuthSource} object which hold original source of authentication (JWT token, client certificate etc.)
      * @return implementation of {@link AuthSourceService} or null if service not found
      */
+    @Override
+    public String resolveUserId(AuthSource authSource) {
+        AuthSourceService service = getService(authSource);
+        return service == null ? null : service.resolveUserId(authSource);
+    }
+
     private AuthSourceService getService(AuthSource authSource) {
         return authSource != null ? getService(authSource.getType()) : null;
     }
