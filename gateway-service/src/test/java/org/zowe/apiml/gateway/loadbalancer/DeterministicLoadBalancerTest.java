@@ -202,16 +202,16 @@ class DeterministicLoadBalancerTest {
                     class GivenCacheHasPreference {
 
                         @Test
-                        void whenInstanceExists_thenUpdateList() {
+                        void whenInstanceExists_thenUseCachedInstanceWithoutStoring() {
                             when(lbCache.retrieve("USER", "service")).thenReturn(Mono.just(new LoadBalancerCacheRecord("instance1")));
-                            when(lbCache.store(eq("USER"), eq("service"), argThat(cacheRecord -> cacheRecord.getInstanceId().equals("instance1"))))
-                                .thenReturn(Mono.empty());
 
                             StepVerifier.create(loadBalancer.get(request))
                                 .assertNext(chosenInstances -> {
                                     assertNotNull(chosenInstances);
                                     assertEquals(1, chosenInstances.size());
                                     assertEquals("instance1", chosenInstances.get(0).getInstanceId());
+
+                                    verify(lbCache, never()).store(any(), any(), any());
                                 })
                                 .expectComplete()
                                 .verify();
@@ -342,8 +342,6 @@ class DeterministicLoadBalancerTest {
                             throw new AssertionError("Random picker must not be used when the preferred instance is available");
                         });
                         when(lbCache.retrieve("USER", "service")).thenReturn(Mono.just(new LoadBalancerCacheRecord("instance2")));
-                        when(lbCache.store(eq("USER"), eq("service"), argThat(cacheRecord -> "instance2".equals(cacheRecord.getInstanceId()))))
-                            .thenReturn(Mono.empty());
 
                         StepVerifier.create(loadBalancer.get(request))
                             .assertNext(chosenInstances -> {
@@ -351,7 +349,7 @@ class DeterministicLoadBalancerTest {
                                 assertEquals(1, chosenInstances.size());
                                 assertEquals("instance2", chosenInstances.get(0).getInstanceId());
 
-                                verify(lbCache, times(1)).store(eq("USER"), eq("service"), argThat(cacheRecord -> "instance2".equals(cacheRecord.getInstanceId())));
+                                verify(lbCache, never()).store(any(), any(), any());
                             })
                             .expectComplete()
                             .verify();
@@ -456,16 +454,16 @@ class DeterministicLoadBalancerTest {
                     class GivenCacheHasPreference {
 
                         @Test
-                        void whenInstanceExists_thenUpdateList() {
+                        void whenInstanceExists_thenUseCachedInstanceWithoutStoring() {
                             when(lbCache.retrieve("USER", "service")).thenReturn(Mono.just(new LoadBalancerCacheRecord("instance1")));
-                            when(lbCache.store(eq("USER"), eq("service"), argThat(cacheRecord -> cacheRecord.getInstanceId().equals("instance1"))))
-                                .thenReturn(Mono.empty());
 
                             StepVerifier.create(loadBalancer.get(request))
                                 .assertNext(chosenInstances -> {
                                     assertNotNull(chosenInstances);
                                     assertEquals(1, chosenInstances.size());
                                     assertEquals("instance1", chosenInstances.get(0).getInstanceId());
+
+                                    verify(lbCache, never()).store(any(), any(), any());
                                 })
                                 .expectComplete()
                                 .verify();

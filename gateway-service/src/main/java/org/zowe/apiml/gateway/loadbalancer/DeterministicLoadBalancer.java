@@ -172,14 +172,15 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
     }
 
     /**
-     * Filters the list of service instances to include only those with the specified instance ID.
-     * Optional operation, it verifies if the conditions are met to actually filter the list of instances.
+     * Resolves the instance for the request from the cached preference when usable. A cached preference that points
+     * to an available instance is returned as-is, without writing to the cache again. A new assignment is chosen and
+     * stored only when the record is missing, expired, or points to an instance that is no longer available.
      *
      * @param user             The user
      * @param serviceId        The serviceId
-     * @param cacheRecord           the cache record
+     * @param cacheRecord      the cache record
      * @param serviceInstances the list of service instances to filter
-     * @return the filtered list of service instances
+     * @return a list with the single selected service instance
      */
     private Flux<List<ServiceInstance>> filterInstances(
         String user,
@@ -187,12 +188,19 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
         LoadBalancerCacheRecord cacheRecord,
         List<ServiceInstance> serviceInstances
     ) {
-        if (isNotBlank(cacheRecord.getInstanceId())) {
+        String instanceId = cacheRecord.getInstanceId();
+        if (isNotBlank(instanceId)) {
             if (isTooOld(cacheRecord.getCreationTime())) {
                 return cache.delete(user, serviceId)
                     .thenMany(chooseOne(user, serviceInstances));
             }
-            return chooseOne(cacheRecord.getInstanceId(), user, serviceInstances);
+            Optional<ServiceInstance> cachedInstance = serviceInstances.stream()
+                .filter(instance -> instanceId.equals(instance.getInstanceId()))
+                .findFirst();
+            if (cachedInstance.isPresent()) {
+                log.debug("Using cached instance {} for user on service {}", instanceId, serviceId);
+                return just(Collections.singletonList(cachedInstance.get()));
+            }
         }
 
         return chooseOne(user, serviceInstances);
@@ -243,52 +251,21 @@ public class DeterministicLoadBalancer extends SameInstancePreferenceServiceInst
 
 
     /**
-     * Selected the preferred instance if not null, if the preferred instance is not found or is null a new preference is created
+     * Assigns a random instance and stores the preference for the user. Used only when no usable cached preference
+     * exists, so cache writes happen on assignment rather than on every request.
      *
-     * @param instanceId       The preferred instanceId
      * @param user             The user
-     * @param serviceInstances The default serviceInstances available
+     * @param serviceInstances The available serviceInstances, not empty
      * @return Flux with a list containing only one selected instance
      */
-    private Flux<List<ServiceInstance>> chooseOne(String instanceId, String user, List<ServiceInstance> serviceInstances) {
-        ServiceInstance chosenInstance = pickInstance(instanceId, serviceInstances);
+    private Flux<List<ServiceInstance>> chooseOne(String user, List<ServiceInstance> serviceInstances) {
+        ServiceInstance chosenInstance = serviceInstances.get(indexPicker.applyAsInt(serviceInstances.size()));
         return cache.store(user, chosenInstance.getServiceId(), new LoadBalancerCacheRecord(chosenInstance.getInstanceId()))
             .onErrorResume(t -> {
                 log.debug("Cannot store the load balancer cache record for service {}: {}", chosenInstance.getServiceId(), t.getMessage());
                 return Mono.empty();
             })
             .thenMany(just(Collections.singletonList(chosenInstance)));
-    }
-
-    /**
-     * Returns the preferred instance if it is still available. Otherwise, a random instance is assigned so first-time
-     * and re-assigned sessions spread across the available instances instead of all landing on the first one.
-     *
-     * @param instanceId       The preferred instanceId, may be null
-     * @param serviceInstances The available serviceInstances, not empty
-     * @return the chosen instance
-     */
-    private ServiceInstance pickInstance(String instanceId, List<ServiceInstance> serviceInstances) {
-        if (instanceId != null) {
-            Optional<ServiceInstance> preferred = serviceInstances.stream()
-                .filter(instance -> instanceId.equals(instance.getInstanceId()))
-                .findFirst();
-            if (preferred.isPresent()) {
-                return preferred.get();
-            }
-        }
-        return serviceInstances.get(indexPicker.applyAsInt(serviceInstances.size()));
-    }
-
-    /**
-     * Shortcut to create a new instance preference
-     *
-     * @param user
-     * @param serviceInstances
-     * @return
-     */
-    private Flux<List<ServiceInstance>> chooseOne(String user, List<ServiceInstance> serviceInstances) {
-        return chooseOne(null, user, serviceInstances);
     }
 
     private boolean lbTypeIsAuthentication(ServiceInstance instance) {
