@@ -594,21 +594,17 @@ assert_catalog_settings() {
 
 @test "apiml-start: Caching mappings use the legacy Caching Service component settings" {
     capture_mapping_arguments \
-        ZWE_components_caching_service_storage_evictionStrategy=evict \
         ZWE_components_caching_service_storage_infinispan_initialHosts=localhost[7099] \
         ZWE_components_caching_service_storage_infinispan_standalone=true \
         ZWE_components_caching_service_storage_mode=infinispan \
-        ZWE_components_caching_service_storage_size=101 \
         ZWE_components_caching_service_storage_maxQueryKeys=12 \
         ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs=99 \
         ZWE_components_caching_service_storage_infinispan_numSegments=64 \
         ZWE_components_caching_service_storage_infinispan_revocationStore_maxCount=1000 \
         ZWE_components_caching_service_storage_infinispan_revocationStore_sizeWarningThreshold=500
-    assert_mapping_argument caching.storage.evictionStrategy evict
     assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7099]'
     assert_mapping_argument caching.storage.infinispan.standalone true
     assert_mapping_argument caching.storage.mode infinispan
-    assert_mapping_argument caching.storage.size 101
     assert_mapping_argument caching.storage.maxQueryKeys 12
     assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 99
     assert_mapping_argument caching.storage.infinispan.numSegments 64
@@ -618,21 +614,17 @@ assert_catalog_settings() {
 
 @test "apiml-start: Caching mappings fall back to APIML settings" {
     capture_mapping_arguments \
-        ZWE_configs_storage_evictionStrategy=remove \
         ZWE_configs_storage_infinispan_initialHosts=localhost[7100] \
         ZWE_configs_storage_infinispan_standalone=true \
         ZWE_configs_storage_mode=infinispan \
-        ZWE_configs_storage_size=202 \
         ZWE_configs_storage_maxQueryKeys=24 \
         ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs=199 \
         ZWE_configs_storage_infinispan_numSegments=128 \
         ZWE_configs_storage_infinispan_revocationStore_maxCount=2000 \
         ZWE_configs_storage_infinispan_revocationStore_sizeWarningThreshold=1000
-    assert_mapping_argument caching.storage.evictionStrategy remove
     assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7100]'
     assert_mapping_argument caching.storage.infinispan.standalone true
     assert_mapping_argument caching.storage.mode infinispan
-    assert_mapping_argument caching.storage.size 202
     assert_mapping_argument caching.storage.maxQueryKeys 24
     assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 199
     assert_mapping_argument caching.storage.infinispan.numSegments 128
@@ -642,11 +634,8 @@ assert_catalog_settings() {
 
 @test "apiml-start: Caching component mappings override APIML settings" {
     capture_mapping_arguments \
-        ZWE_components_caching_service_storage_size=101 \
-        ZWE_configs_storage_size=202 \
         ZWE_components_caching_service_storage_infinispan_standalone=false \
         ZWE_configs_storage_infinispan_standalone=true
-    assert_mapping_argument caching.storage.size 101
     assert_mapping_argument caching.storage.infinispan.standalone false
 }
 
@@ -680,11 +669,9 @@ assert_catalog_settings() {
 
 @test "apiml-start: Caching storage mappings retain defaults when unset" {
     capture_mapping_arguments
-    assert_mapping_argument caching.storage.evictionStrategy reject
     assert_mapping_argument caching.storage.infinispan.initialHosts ''
     assert_mapping_argument caching.storage.infinispan.standalone false
     assert_mapping_argument caching.storage.mode infinispan
-    assert_mapping_argument caching.storage.size 10000
     assert_mapping_argument caching.storage.maxQueryKeys 66
     assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 360
     assert_mapping_argument caching.storage.infinispan.numSegments 256

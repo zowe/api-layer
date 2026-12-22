@@ -8,11 +8,10 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-package org.zowe.apiml.caching.service;
+package org.zowe.extension;
 
-public class DefaultEvictionStrategy implements EvictionStrategy {
-    @Override
-    public void evict(String key) {
-        // Intentionally do nothing.
-    }
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class SampleExtensionController {
 }

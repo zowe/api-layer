@@ -50,26 +50,12 @@ messages:
         reason: "Key is already in the cache."
         action: "Update or delete the key, or add a different key."
 
-    -   key: org.zowe.apiml.cache.insufficientStorage
-        number: ZWECS134
-        type: ERROR
-        text: "Insufficient storage space limit."
-        reason: "The storage space is full."
-        action: "Increase the configured maximum records stored or replace Reject strategy with Remove Oldest."
-
     -   key: org.zowe.apiml.cache.duplicateValue
         number: ZWECS135
         type: ERROR
         text: "Adding value '%s' resulted in a collision in the cache."
         reason: "Value is already in the cache."
         action: "Provide a value that is not in the cache."
-
-    -   key: org.zowe.apiml.cache.incompatibleStorageMethod
-        number: ZWECS136
-        type: ERROR
-        text: "The storage of list items is supported only on Infinispan."
-        reason: "This caching storage method doesn't support this API."
-        action: "Switch to Infinispan to be able to use this API."
 
     -   key: org.zowe.apiml.cache.corruptedPersistentStoreCache
         number: ZWECS138
@@ -92,21 +78,6 @@ messages:
 
 
     # Storage messages (151 - 160)
-    -   key: org.zowe.apiml.cache.errorInitializingStorage
-        number: ZWECS151
-        type: ERROR
-        text: "Problem initializing storage of type '%s': '%s'. Exception: '%s'"
-        reason: "Caching storage was not initialized."
-        action: "Please submit an issue with this message."
-
-    -   key: org.zowe.apiml.cache.errorQueryingStorage
-        number: ZWECS152
-        type: ERROR
-        text: "Could not query the cache for '%s' storage: '%s'"
-        reason: "There was an error querying the persistent storage."
-        action: "Check that your configured caching storage solution is functioning properly."
-
-
 
     # Service specific messages (700 - 799)
     -   key: org.zowe.apiml.cache.gatewayUnavailable

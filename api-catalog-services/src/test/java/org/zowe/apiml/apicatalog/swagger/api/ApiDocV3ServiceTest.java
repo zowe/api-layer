@@ -30,7 +30,6 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.config.ApiInfo;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.product.instance.ServiceAddress;
@@ -69,7 +68,7 @@ class ApiDocV3ServiceTest {
     void setUp() {
         ServiceAddress gatewayConfigProperties = getProperties();
         gatewayClient = new GatewayClient(gatewayConfigProperties);
-        apiDocV3Service = new ApiDocV3Service(ApplicationInfo.builder().build(), gatewayClient);
+        apiDocV3Service = new ApiDocV3Service(gatewayClient);
         ReflectionTestUtils.setField(apiDocV3Service, "scheme", "https");
     }
 
@@ -254,7 +253,7 @@ class ApiDocV3ServiceTest {
             gatewayClient.setGatewayConfigProperties(gatewayConfigProperties);
 
             AtomicReference<OpenAPI> openApiHolder = new AtomicReference<>();
-            apiDocV3Service = new ApiDocV3Service(ApplicationInfo.builder().build(), gatewayClient) {
+            apiDocV3Service = new ApiDocV3Service(gatewayClient) {
                 @Override
                 protected void updateExternalDoc(OpenAPI openAPI, ApiDocInfo apiDocInfo) {
                     super.updateExternalDoc(openAPI, apiDocInfo);

@@ -14,7 +14,6 @@ import com.fasterxml.jackson.core.JsonParseException;
 import jakarta.validation.UnexpectedTypeException;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.apicatalog.config.ApiTransformationConfig;
-import org.zowe.apiml.config.ApplicationInfo;
 
 import java.util.function.Function;
 
@@ -22,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class ApiTransformationConfigTest {
 
-    private final ApiTransformationConfig apiTransformationConfig = new ApiTransformationConfig(ApplicationInfo.builder().build(), null);
+    private final ApiTransformationConfig apiTransformationConfig = new ApiTransformationConfig(null);
     private final Function<String, AbstractApiDocService<?, ?>> beanApiDocFactory = apiTransformationConfig.beanApiDocFactory();
 
     @Test

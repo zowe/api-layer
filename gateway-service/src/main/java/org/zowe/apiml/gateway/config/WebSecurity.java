@@ -67,7 +67,6 @@ import org.zowe.apiml.gateway.config.oidc.OidcAuthenticationFailureHandler;
 import org.zowe.apiml.gateway.controllers.GatewayExceptionHandler;
 import org.zowe.apiml.gateway.filters.proxyheaders.AdditionalRegistrationGatewayRegistry;
 import org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter;
-import org.zowe.apiml.gateway.service.BasicAuthProvider;
 import org.zowe.apiml.gateway.service.TokenProvider;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.product.eureka.web.MetadataValidator;
@@ -109,8 +108,6 @@ public class WebSecurity {
     public static final String COOKIE_RETURN_URL = "oidc_return_url";
 
     private static final String APPLICATION = "/application/**";
-    private static final String APPLICATION_VERSION_GW = "/gateway/version";
-    private static final String APPLICATION_VERSION_GW_ROUTE = "/gateway/api/v1/version";
 
     private static final Pattern CLIENT_REG_ID = Pattern.compile("^" + CONTEXT_PATH + "/login/oauth2/code/([^/]+)$");
     private static final Predicate<HttpCookie> HAS_VALUE = cookie -> cookie != null && StringUtils.isNotEmpty(cookie.getValue());
@@ -118,7 +115,6 @@ public class WebSecurity {
     private static final List<String> COOKIES = Arrays.asList(COOKIE_NONCE, COOKIE_STATE, COOKIE_RETURN_URL, COOKIE_CODE_VERIFIER);
 
     public static final String OAUTH_2_AUTHORIZATION = CONTEXT_PATH + "/oauth2/authorization/**";
-    public static final String OAUTH_2_AUTHORIZATION_BASE_URI = CONTEXT_PATH + "/oauth2/authorization/";
     public static final String OAUTH_2_AUTHORIZATION_URI = CONTEXT_PATH + "/oauth2/authorization/{registrationId}";
     public static final String OAUTH_2_REDIRECT_URI = CONTEXT_PATH + "/login/oauth2/code/**";
     public static final String OAUTH_2_REDIRECT_LOGIN_URI = CONTEXT_PATH + "/login/oauth2/code/{registrationId}";
@@ -143,7 +139,6 @@ public class WebSecurity {
     private final ClientConfiguration clientConfiguration;
 
     private final TokenProvider tokenProvider;
-    private final BasicAuthProvider basicAuthProvider;
 
     private final ApplicationContext applicationContext;
 

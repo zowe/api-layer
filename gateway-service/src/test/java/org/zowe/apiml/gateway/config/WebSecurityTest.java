@@ -65,7 +65,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.config.oidc.ClientConfiguration;
-import org.zowe.apiml.gateway.service.BasicAuthProvider;
 import org.zowe.apiml.gateway.service.TokenProvider;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
@@ -94,15 +93,13 @@ class WebSecurityTest {
     private ApplicationContext applicationContext;
     @Autowired
     private TokenProvider tokenProvider;
-    @Autowired
-    private BasicAuthProvider basicAuthProvider;
     @Nested
     class WhenListOfAllowedUserDefined {
         WebSecurity webSecurity;
 
         @BeforeEach
         void setUp() {
-            webSecurity = new WebSecurity(new ClientConfiguration(), tokenProvider, basicAuthProvider, applicationContext);
+            webSecurity = new WebSecurity(new ClientConfiguration(), tokenProvider, applicationContext);
             ReflectionTestUtils.setField(webSecurity, "allowedUsers", "registryUser,registryAdmin");
             ReflectionTestUtils.setField(webSecurity, "allowedDomains", "");
             webSecurity.initScopes();
@@ -187,7 +184,7 @@ class WebSecurityTest {
     class WhenAnyUsersWildcardDefined {
         @BeforeEach
         void setUp() {
-            var webSecurity = new WebSecurity(new ClientConfiguration(), tokenProvider, basicAuthProvider, applicationContext);
+            var webSecurity = new WebSecurity(new ClientConfiguration(), tokenProvider, applicationContext);
             ReflectionTestUtils.setField(webSecurity, "allowedUsers", "*");
             ReflectionTestUtils.setField(webSecurity, "allowedDomains", "");
             webSecurity.initScopes();
@@ -221,7 +218,7 @@ class WebSecurityTest {
         var oauth2AuthReq = oauth2AuthReqBuilder.build();
         var monoResp = Mono.just(oauth2AuthReq);
         when(resolver.resolve(any(), any())).thenReturn(monoResp);
-        var requestRepository = new WebSecurity(null, tokenProvider, basicAuthProvider, applicationContext).new ApimlServerAuthorizationRequestRepository(resolver);
+        var requestRepository = new WebSecurity(null, tokenProvider, applicationContext).new ApimlServerAuthorizationRequestRepository(resolver);
         var exchange = mock(ServerWebExchange.class);
         var request = mock(ServerHttpRequest.class);
         when(exchange.getRequest()).thenReturn(request);
@@ -244,7 +241,7 @@ class WebSecurityTest {
     void oauth2WebFilterChain_whenClientConfigurationNotConfigured_shouldReturnNull() {
         ServerHttpSecurity http = mock(ServerHttpSecurity.class);
         ClientConfiguration mockClientConfig = mock(ClientConfiguration.class);
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
         when(mockClientConfig.isConfigured()).thenReturn(false);
 
         SecurityWebFilterChain filterChain = webSecurity.oauth2WebFilterChain(http,
@@ -257,7 +254,7 @@ class WebSecurityTest {
     void oauth2WebFilterChain_whenClientConfigurationConfigured_shouldConfigureSecurityChain() {
         ServerHttpSecurity http = mock(ServerHttpSecurity.class);
         ClientConfiguration mockClientConfig = mock(ClientConfiguration.class);
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
         when(mockClientConfig.isConfigured()).thenReturn(true);
 
         ServerHttpSecurity.AuthorizeExchangeSpec authorizeExchangeSpec = mock(ServerHttpSecurity.AuthorizeExchangeSpec.class);
@@ -295,7 +292,7 @@ class WebSecurityTest {
 
         ServerHttpSecurity http = mock(ServerHttpSecurity.class);
         ClientConfiguration mockClientConfig = mock(ClientConfiguration.class);
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
 
         ReactiveOAuth2AuthorizedClientService clientService = mock(ReactiveOAuth2AuthorizedClientService.class);
         WebSecurity.ApimlServerAuthorizationRequestRepository requestRepository = mock(WebSecurity.ApimlServerAuthorizationRequestRepository.class);
@@ -378,7 +375,7 @@ class WebSecurityTest {
         ReactiveClientRegistrationRepository clientRegistrationRepository = mock(ReactiveClientRegistrationRepository.class);
         ReactiveOAuth2AuthorizedClientService authorizedClientService = mock(ReactiveOAuth2AuthorizedClientService.class);
 
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
         when(mockClientConfig.isConfigured()).thenReturn(true);
 
         ReactiveOAuth2AuthorizedClientManager clientManager = webSecurity.gatewayReactiveOAuth2AuthorizedClientManager(
@@ -390,7 +387,7 @@ class WebSecurityTest {
     @Test
     void authorizationRequestResolver_whenClientConfigurationNotConfigured_shouldReturnNull() {
         ClientConfiguration mockClientConfig = mock(ClientConfiguration.class);
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
 
         when(mockClientConfig.isConfigured()).thenReturn(false);
 
@@ -402,7 +399,7 @@ class WebSecurityTest {
     @Test
     void authorizationRequestResolver_whenClientConfigurationConfigured_shouldResolveRequests() {
         ClientConfiguration mockClientConfig = mock(ClientConfiguration.class);
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
 
         InMemoryReactiveClientRegistrationRepository clientRegistrationRepository = mock(InMemoryReactiveClientRegistrationRepository.class);
 
@@ -417,7 +414,7 @@ class WebSecurityTest {
     void authorizedClientService_whenClientConfigurationConfigured_shouldCreateClientService () {
         ClientConfiguration mockClientConfig = mock(ClientConfiguration.class);
         ReactiveClientRegistrationRepository clientRegistrationRepository = mock(ReactiveClientRegistrationRepository.class);
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
 
         when(mockClientConfig.isConfigured()).thenReturn(true);
 
@@ -429,7 +426,7 @@ class WebSecurityTest {
     @Test
     void authorizedClientService_whenClientConfigurationNotConfigured_shouldReturnNull () {
         ClientConfiguration mockClientConfig = mock(ClientConfiguration.class);
-        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, basicAuthProvider, applicationContext);
+        WebSecurity webSecurity = new WebSecurity(mockClientConfig, tokenProvider, applicationContext);
 
         when(mockClientConfig.isConfigured()).thenReturn(false);
 
@@ -446,7 +443,7 @@ class WebSecurityTest {
         var oauth2AuthReq = oauth2AuthReqBuilder.build();
         when(resolver.resolve(any(), eq("test-client"))).thenReturn(Mono.just(oauth2AuthReq));
 
-        var requestRepository = new WebSecurity(null, tokenProvider, basicAuthProvider, applicationContext)
+        var requestRepository = new WebSecurity(null, tokenProvider, applicationContext)
             .new ApimlServerAuthorizationRequestRepository(resolver);
 
         var exchange = mock(ServerWebExchange.class);
@@ -477,7 +474,7 @@ class WebSecurityTest {
     @Test
     void saveAuthorizationRequest_whenCalled_shouldSaveCookies () {
         var resolver = mock(ServerOAuth2AuthorizationRequestResolver.class);
-        var requestRepository = new WebSecurity(null, tokenProvider, basicAuthProvider, applicationContext).new ApimlServerAuthorizationRequestRepository(resolver);
+        var requestRepository = new WebSecurity(null, tokenProvider, applicationContext).new ApimlServerAuthorizationRequestRepository(resolver);
 
         var request = mock(ServerHttpRequest.class);
         var headers = new HttpHeaders();
@@ -527,7 +524,7 @@ class WebSecurityTest {
         var resolver = new DefaultServerOAuth2AuthorizationRequestResolver(
             new InMemoryReactiveClientRegistrationRepository(registration),
             new PathPatternParserServerWebExchangeMatcher(WebSecurity.OAUTH_2_AUTHORIZATION_URI));
-        var webSecurity = new WebSecurity(null, tokenProvider, basicAuthProvider, applicationContext);
+        var webSecurity = new WebSecurity(null, tokenProvider, applicationContext);
         webSecurity.sameSite = "Lax";
         var repository = webSecurity.new ApimlServerAuthorizationRequestRepository(resolver);
         var login = MockServerWebExchange.from(MockServerHttpRequest.get(
@@ -573,7 +570,7 @@ class WebSecurityTest {
 
         @BeforeEach
         void setUp() {
-            var webSecurity = new WebSecurity(null, tokenProvider, basicAuthProvider, applicationContext);
+            var webSecurity = new WebSecurity(null, tokenProvider, applicationContext);
             ReflectionTestUtils.setField(webSecurity, "allowedDomains", ALLOWED_HOST + ":*");
             webSecurity.initScopes();
             var resolver = mock(ServerOAuth2AuthorizationRequestResolver.class);
@@ -733,7 +730,7 @@ class WebSecurityTest {
         @ParameterizedTest
         @MethodSource("allowedDomainsWithPorts")
         void whenValidatingReturnUrl_thenApplyMetadataDomainAndPortRulesBeforeAndAfterLogin(String allowedDomain, String returnUrl, boolean accepted) {
-            var webSecurity = new WebSecurity(null, tokenProvider, basicAuthProvider, applicationContext);
+            var webSecurity = new WebSecurity(null, tokenProvider, applicationContext);
             ReflectionTestUtils.setField(webSecurity, "allowedDomains", allowedDomain);
             webSecurity.initScopes();
             requestRepository = webSecurity.new ApimlServerAuthorizationRequestRepository(mock(ServerOAuth2AuthorizationRequestResolver.class));
@@ -766,7 +763,7 @@ class WebSecurityTest {
 
         @Test
         void whenExactDomainIsAllowed_thenAcceptReturnUrlBeforeAndAfterLogin() {
-            var webSecurity = new WebSecurity(null, tokenProvider, basicAuthProvider, applicationContext);
+            var webSecurity = new WebSecurity(null, tokenProvider, applicationContext);
             ReflectionTestUtils.setField(webSecurity, "allowedDomains",
                 "*.lvn.company.net:*,domain.subdomain.com:40324,*.mfd.company.net:*,10.222.140.2,mylogin.company.com");
             webSecurity.initScopes();

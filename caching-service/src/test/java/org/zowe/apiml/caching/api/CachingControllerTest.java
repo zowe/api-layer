@@ -96,7 +96,7 @@ class CachingControllerTest {
     }
 
     private static StorageException incompatibleStorage() {
-        return new StorageException(Messages.INCOMPATIBLE_STORAGE_METHOD.getKey(), Messages.INCOMPATIBLE_STORAGE_METHOD.getStatus());
+        return new StorageException(Messages.INVALID_PAYLOAD.getKey(), HttpStatus.BAD_REQUEST);
     }
 
     @Nested

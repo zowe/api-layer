@@ -15,8 +15,6 @@ ext.javaProjectsWithUnitTests = [
     'onboarding-enabler-spring',
     'security-module',
     'security-service-client-spring',
-    'onboarding-enabler-micronaut',
-    //'onboarding-enabler-micronaut-sample-app',
     'apiml-security-common',
     'zaas-client',
     'certificate-analyser',
@@ -88,5 +86,5 @@ task jacocoFullReport(type: JacocoReport) {
 }
 
 task coverage() {
-    dependsOn jacocoFullReport, ":api-catalog-ui:test", "zowe-cli-id-federation-plugin:test"
+    dependsOn jacocoFullReport, ":api-catalog-ui:test"
 }
