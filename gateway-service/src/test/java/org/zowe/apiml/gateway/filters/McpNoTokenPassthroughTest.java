@@ -34,6 +34,7 @@ import org.zowe.apiml.zaas.ZaasTokenResponse;
 import reactor.core.publisher.Mono;
 
 import javax.security.auth.x500.X500Principal;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
 import java.util.List;
 
@@ -126,6 +127,14 @@ class McpNoTokenPassthroughTest {
         return new AbstractAuthSchemeFactory.AuthorizationResponse<>(null, response);
     }
 
+    private GatewayFilter mcpRoute(GatewayFilter auth) {
+        var properties = new McpProperties("https://idp.example.com", "https://gateway.example.com");
+        var before = new McpCredentialFilterFactory(properties).apply(new McpCredentialFilterFactory.Config());
+        var after = new McpAuthFailureFilterFactory(properties).apply(new McpAuthFailureFilterFactory.Config());
+        return (exchange, next) -> before.filter(exchange, stripped ->
+            auth.filter(stripped, authenticated -> after.filter(authenticated, next)));
+    }
+
     @Nested
     class NativeOidc {
 
@@ -181,14 +190,6 @@ class McpNoTokenPassthroughTest {
             ZoweFilterFactory.Config config = new ZoweFilterFactory.Config();
             config.setServiceId(SERVICE_ID);
             return new ZoweFilterFactory(zaasSchemeTransform, null, messageService).apply(config);
-        }
-
-        private GatewayFilter mcpRoute(GatewayFilter auth) {
-            var properties = new McpProperties("https://idp.example.com", "https://gateway.example.com");
-            var before = new McpCredentialFilterFactory(properties).apply(new McpCredentialFilterFactory.Config());
-            var after = new McpAuthFailureFilterFactory(properties).apply(new McpAuthFailureFilterFactory.Config());
-            return (exchange, next) -> before.filter(exchange, stripped ->
-                auth.filter(stripped, authenticated -> after.filter(authenticated, next)));
         }
 
         private ZaasTokenResponse oidcFallback() {
@@ -310,6 +311,26 @@ class McpNoTokenPassthroughTest {
 
     @Nested
     class X509 {
+
+        @Test
+        void givenUnencodableClientCertificate_thenChallengeWithoutForwarding() throws Exception {
+            X509Certificate certificate = mock(X509Certificate.class);
+            when(certificate.getEncoded()).thenThrow(new CertificateEncodingException("private details"));
+            SslInfo sslInfo = mock(SslInfo.class);
+            when(sslInfo.getPeerCertificates()).thenReturn(new X509Certificate[]{certificate});
+            var config = new X509FilterFactory.Config();
+            config.setHeaders(X509FilterFactory.PUBLIC_KEY);
+            config.setStripClientCredentials(true);
+            var exchange = clientRequest(sslInfo);
+
+            mcpRoute(new X509FilterFactory(messageService).apply(config)).filter(exchange, chain).block();
+
+            verifyNoInteractions(chain);
+            assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+            assertEquals("Invalid client certificate", exchange.getResponse().getHeaders().getFirst(ApimlConstants.AUTH_FAIL_HEADER));
+            assertNotNull(exchange.getResponse().getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE));
+            assertNull(exchange.getAttribute(ApimlConstants.HTTP_CLIENT_USE_CLIENT_CERTIFICATE));
+        }
 
         @Test
         void givenAuthSuccess_whenRequestIsForwarded_thenNoClientCredentialReachesTheService() throws Exception {

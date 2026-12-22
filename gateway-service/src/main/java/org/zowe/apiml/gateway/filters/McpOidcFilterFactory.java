@@ -10,6 +10,8 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.http.HttpHeaders;
@@ -41,6 +43,7 @@ public class McpOidcFilterFactory extends AbstractGatewayFilterFactory<McpOidcFi
         return (exchange, chain) -> {
             var authorization = exchange.getRequest().getHeaders().getOrEmpty(HttpHeaders.AUTHORIZATION);
             if (authorization.size() != 1 || !BEARER.matcher(authorization.get(0)).matches()) {
+                McpUnauthorizedResponder.recordRequestPath(exchange, config.getServiceId());
                 return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
             }
 
@@ -53,7 +56,10 @@ public class McpOidcFilterFactory extends AbstractGatewayFilterFactory<McpOidcFi
         };
     }
 
+    @Getter
+    @Setter
     public static class Config {
+        private String serviceId;
     }
 
 }

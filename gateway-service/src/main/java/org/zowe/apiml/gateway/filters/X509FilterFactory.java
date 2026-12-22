@@ -62,10 +62,15 @@ public class X509FilterFactory extends AbstractGatewayFilterFactory<X509FilterFa
                         : exchange.getRequest();
                     ServerHttpRequest request = baseRequest.mutate().headers(headers -> {
                         try {
-                            exchange.getAttributes().put(HTTP_CLIENT_USE_CLIENT_CERTIFICATE, Boolean.TRUE);
                             setHeader(headers, config.getHeaders().split(","), certificates[0]);
+                            exchange.getAttributes().put(HTTP_CLIENT_USE_CLIENT_CERTIFICATE, Boolean.TRUE);
                         } catch (CertificateEncodingException | InvalidNameException e) {
-                            headers.add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + e.getMessage());
+                            if (config.isStripClientCredentials()) {
+                                // The MCP failure filter checks the response. Keep certificate details private.
+                                exchange.getResponse().getHeaders().set(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate");
+                            } else {
+                                headers.add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + e.getMessage());
+                            }
                         }
                     }).build();
                     return chain.filter(exchange.mutate().request(request).build());

@@ -10,6 +10,8 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.stereotype.Service;
@@ -35,7 +37,7 @@ public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<Mcp
     @Override
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
-            McpUnauthorizedResponder.recordRequestPath(exchange);
+            McpUnauthorizedResponder.recordRequestPath(exchange, config.getServiceId());
             if (!McpRequestCredentials.hasCredentials(exchange.getRequest())) {
                 return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
             }
@@ -49,7 +51,10 @@ public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<Mcp
         };
     }
 
+    @Getter
+    @Setter
     public static class Config {
+        private String serviceId;
     }
 
 }

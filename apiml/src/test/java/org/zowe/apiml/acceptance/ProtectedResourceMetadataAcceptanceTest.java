@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.gateway.McpOidcAssertions;
 import org.zowe.apiml.gateway.MockService;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 
@@ -43,6 +44,21 @@ class ProtectedResourceMetadataAcceptanceTest extends AcceptanceTestWithMockServ
             externalUrl = externalUrl.substring(0, externalUrl.length() - 1);
         }
         return externalUrl;
+    }
+
+    @Test
+    void nativeOidcForwardsOnlyBearerCredentials() {
+        McpOidcAssertions.assertBearerForwarding(mockService(McpOidcAssertions.SERVICE_ID), basePath);
+    }
+
+    @Test
+    void nativeOidcChallengesMissingAndMalformedCredentials() {
+        McpOidcAssertions.assertGatewayChallenges(mockService(McpOidcAssertions.SERVICE_ID), basePath, normalizedExternalUrl());
+    }
+
+    @Test
+    void nativeOidcPreservesServiceRejection() {
+        McpOidcAssertions.assertBackendChallenge(mockService(McpOidcAssertions.SERVICE_ID), basePath);
     }
 
     @Test

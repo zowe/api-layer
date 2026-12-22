@@ -28,6 +28,7 @@ import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy.Mode;
+import org.zowe.apiml.gateway.service.routing.ByHeader;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
 import org.zowe.apiml.product.routing.RoutedService;
@@ -288,10 +289,10 @@ public class RouteLocator implements RouteDefinitionLocator {
                         switch (mode) {
                             case DISABLED -> setAuth(serviceInstance, routeDefinition, auth);
                             case REJECT -> filters.add(0, mcpRejectFilter(serviceInstance, auth));
-                            case OIDC -> filters.add(0, mcpFilter("McpOidcFilterFactory"));
+                            case OIDC -> filters.add(0, mcpEntryFilter("McpOidcFilterFactory", rdp, serviceInstance));
                             case GATEWAY -> {
                                 // Capture the original path before route filters rewrite it.
-                                filters.add(0, mcpFilter("McpCredentialFilterFactory"));
+                                filters.add(0, mcpEntryFilter("McpCredentialFilterFactory", rdp, serviceInstance));
                                 setAuth(serviceInstance, routeDefinition, auth);
                                 filters.add(mcpFilter("McpAgentIdentityFilterFactory"));
                                 filters.add(mcpFilter("McpAuthFailureFilterFactory"));
@@ -333,6 +334,15 @@ public class RouteLocator implements RouteDefinitionLocator {
                 );
             })
             .flatMapIterable(list -> list);
+    }
+
+    private static FilterDefinition mcpEntryFilter(String name, RouteDefinitionProducer producer, ServiceInstance instance) {
+        FilterDefinition filter = mcpFilter(name);
+        if (producer instanceof ByHeader) {
+            // Header routes need the registered service ID for discovery, even after X-Forward-To is consumed.
+            filter.addArg(SERVICE_ID_ARG, instance.getServiceId().toLowerCase(Locale.ROOT));
+        }
+        return filter;
     }
 
     private static FilterDefinition mcpFilter(String name) {

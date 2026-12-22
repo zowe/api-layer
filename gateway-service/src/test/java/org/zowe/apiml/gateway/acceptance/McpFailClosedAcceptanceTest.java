@@ -16,6 +16,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.McpOidcAssertions;
 import org.zowe.apiml.gateway.MockService;
 import org.zowe.apiml.gateway.acceptance.common.AcceptanceTestWithMockServices;
 import org.zowe.apiml.gateway.acceptance.common.MicroservicesAcceptanceTest;
@@ -66,6 +67,50 @@ class McpFailClosedAcceptanceTest extends AcceptanceTestWithMockServices {
         return mockService("zaas").scope(MockService.Scope.TEST)
             .addEndpoint("/zaas/scheme/zoweJwt").responseCode(401)
             .and().start();
+    }
+
+    @Test
+    void headerRouteUsesRegisteredServiceForDiscoveryAfterAuthenticationFails() {
+        failZaas();
+        MockService service = mcpService();
+        String challenge = given()
+            .header("X-Forward-To", MCP_SERVICE_ID + "/next")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token")
+            .get(basePath + "/api/v1/tools")
+        .then()
+            .statusCode(401)
+            .header(HttpHeaders.WWW_AUTHENTICATE, is(expectedMetadataUrl(MCP_SERVICE_ID, "/api/v1/tools")))
+            .extract().header(HttpHeaders.WWW_AUTHENTICATE);
+
+        String metadataPath = challenge.substring(challenge.indexOf("/.well-known/"), challenge.length() - 1);
+        given().get(basePath + metadataPath).then()
+            .statusCode(200)
+            .body("resource", is(normalizedExternalUrl() + "/mcpservice/api/v1/tools"));
+        assertEquals(0, service.getCounter());
+    }
+
+    @Test
+    void headerRouteDoesNotDuplicateExistingServicePrefix() {
+        mcpService();
+        given().header("X-Forward-To", MCP_SERVICE_ID)
+            .get(basePath + "/mcpservice/api/v1/test").then()
+            .statusCode(401)
+            .header(HttpHeaders.WWW_AUTHENTICATE, is(expectedMetadataUrl(MCP_SERVICE_ID, "/api/v1/test")));
+    }
+
+    @Test
+    void nativeOidcForwardsOnlyBearerCredentials() {
+        McpOidcAssertions.assertBearerForwarding(mockService(McpOidcAssertions.SERVICE_ID), basePath);
+    }
+
+    @Test
+    void nativeOidcChallengesMissingAndMalformedCredentials() {
+        McpOidcAssertions.assertGatewayChallenges(mockService(McpOidcAssertions.SERVICE_ID), basePath, normalizedExternalUrl());
+    }
+
+    @Test
+    void nativeOidcPreservesServiceRejection() {
+        McpOidcAssertions.assertBackendChallenge(mockService(McpOidcAssertions.SERVICE_ID), basePath);
     }
 
     @Test
