@@ -65,7 +65,8 @@ function fetchImagePath() {
         })
         .catch(() => {
             throw new Error('Error fetching image path');
-        });}
+        });
+}
 
 function handleWhiteHeader(uiConfig) {
     const goBackButton = document.querySelector('#go-back-button');
