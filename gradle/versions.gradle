@@ -5,16 +5,16 @@ dependencyResolutionManagement {
             version('projectNode', '24.10.0')
             version('projectNpm', '10.9.0')
 
-            version('springBoot', '4.2.0')
+            version('springBoot', '4.2.1')
             // Jersey 3.1.x is Java 17-loadable (major 55). Only jersey-common:4.0.1 is Java 21 (major 65).
             // Pinned via resolutionStrategy.force in build.gradle -- see the comment there.
             version('jersey3', '3.1.12')
-            version('springCloudNetflix', '5.1.0')
-            version('springCloudCommons', '5.1.0')
+            version('springCloudNetflix', '5.1.1')
+            version('springCloudCommons', '5.1.1')
             version('springCloudCB', '5.1.0')
-            version('springCloudGateway', '5.1.0')
-            version('springCloud', '2025.1.5')
-            version('springFramework', '7.1.0')
+            version('springCloudGateway', '5.1.1')
+            version('springCloud', '2025.1.6')
+            version('springFramework', '7.1.1')
             version('springRetry', '2.0.13')
 
             version('modulith', '2.2.0')
@@ -62,7 +62,7 @@ dependencyResolutionManagement {
             version('openTelemetry', '2.34.0')
             version('ow2Asm', '9.11.1')
 
-            // Jakarta EE 11 JAXB: swagger-core 3.0 needs jakarta.xml.bind.annotation.*, absent from the 2.3.x line.
+            // Jakarta EE 11 JAXB: swagger-core-jakarta needs jakarta.xml.bind.annotation.*, absent from the 2.3.x line.
             version('jaxbApi', '4.0.6')
             version('jaxbImpl', '4.0.10')
             version('jbossLogging', '3.6.3.Final')
@@ -85,12 +85,12 @@ dependencyResolutionManagement {
             version('mailapi', '1.6.8')
             version('netty', '4.2.22.Final')
             // netty reactor contains a bug: https://github.com/reactor/reactor-netty/issues/3559 > https://github.com/reactor/reactor-netty/pull/3581
-            version('nettyReactor', '1.4.0')
+            version('nettyReactor', '1.4.1')
             version('nimbusJoseJwt', '10.11.1')
             version('openApiDiff', '2.1.7')
             version('picocli', '4.7.7')
 
-            version('reactor', '3.9.0')
+            version('reactor', '3.9.1')
             // REST Assured 6.x is the Spring Framework 7 line (its spring-web-test-client declares
             // spring 7.0.1) and requires Groovy 5, which is what the SB 4.1 BOM already manages.
             // 5.5.7 is compiled against Spring 6 and Groovy 4 and fails on both.
@@ -99,13 +99,15 @@ dependencyResolutionManagement {
             // springdoc 3.x is the Spring Boot 4 line. 2.9.1 references the SB3-only
             // org.springframework.boot.autoconfigure.web.reactive.WebFluxProperties from
             // org.springdoc.webflux.ui.SwaggerConfig, which breaks ApplicationContext startup on SB4.
-            // springdoc 3.2.1 brings Jackson 3, so swagger-parser 2.1.49 (Jackson 2) fails with NoSuchMethodError.
-            version('springDoc', '3.3.0')
-            // Force for the 2.x artifacts below (swagger-jaxrs2 has no 3.0.0); swagger-core 3.0.0 comes via springdoc.
+            // springdoc 3.2.1+ moves to swagger-core 3.0 / Jackson 3 (tools.jackson). swagger-parser-v3 2.1.49
+            // is still built against swagger-core 2.2.x / Jackson 2 and calls Yaml.mapper() with a Jackson 2
+            // return type -> NoSuchMethodError. Stay on 3.2.0 until a swagger-parser built on swagger-core 3.0
+            // (3.0.0) is released, then bump springDoc and swagger3Parser together.
+            version('springDoc', '3.2.0')
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
-            version('swagger3Parser', '3.0.0-SNAPSHOT')  // snapshot until the upstream 3.0.0 release
+            version('swagger3Parser', '2.1.49')
             version('thymeleaf', '3.1.7.RELEASE')
             // Tomcat 11.0.28/11.0.29 reject HttpServletRequest.upgrade() once async processing has started
             // (Request.upgrade -> "upgradeAfterAsync"). WebFlux on Tomcat always starts async before the
@@ -326,7 +328,7 @@ dependencyResolutionManagement {
             plugin('micronaut_library', 'io.micronaut.library').versionRef('micronautPlugin')
 
             // Pure Java dependencies - do not use in Spring unless really necessary
-            version('logback', '1.6.8')
+            version('logback', '1.6.10')
             version('mockitoCore', '5.25.0')
             version('mockServer','5.15.0')
 

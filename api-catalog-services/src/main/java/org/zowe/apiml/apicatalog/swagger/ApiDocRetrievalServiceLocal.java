@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.swagger;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import io.swagger.v3.oas.models.Paths;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -33,9 +34,14 @@ import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.config.ApiInfo;
 import org.zowe.apiml.product.gateway.GatewayClient;
 import reactor.core.publisher.Mono;
-import tools.jackson.core.JacksonException;
 
-import java.util.*;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -127,7 +133,7 @@ public class ApiDocRetrievalServiceLocal {
                 .openapiJson(null, SLASH, Locale.getDefault())
                 .map(String::new)
                 .map(content -> ApiDocInfo.builder().local(true).apiInfo(apiInfo).apiDocContent(content).build());
-        } catch (JacksonException jpe) {
+        } catch (JsonProcessingException jpe) {
             log.debug("Cannot process API doc", jpe);
             throw new ApiDocNotFoundException("Cannot obtain API doc for " + serviceId, jpe);
         }
