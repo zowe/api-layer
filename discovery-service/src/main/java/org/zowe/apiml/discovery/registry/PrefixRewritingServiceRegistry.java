@@ -83,6 +83,16 @@ public class PrefixRewritingServiceRegistry implements ServiceRegistry {
     }
 
     @Override
+    public long version() {
+        return delegate.version();
+    }
+
+    @Override
+    public void adoptVersion(long version) {
+        delegate.adoptVersion(version);
+    }
+
+    @Override
     public Applications delta() {
         return delegate.delta();
     }

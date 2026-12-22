@@ -129,6 +129,9 @@ public final class RegistryCodec {
             writer.endObject(FIELD_INSTANCE_INFO);
         }
         writer.optionalString("action", item.action() == null ? null : item.action().name());
+        if (item.version() != null) {
+            writer.number("version", item.version());
+        }
     }
 
     public String encode(ReplicationResponse response) {
@@ -162,7 +165,8 @@ public final class RegistryCodec {
                 node.child(FIELD_LAST_DIRTY_TIMESTAMP) == null ? null : node.number(0L, FIELD_LAST_DIRTY_TIMESTAMP),
                 node.string(FIELD_STATUS),
                 node.string(FIELD_OVERRIDDEN_STATUS),
-                instance == null ? null : WireMapper.toInstance(instance)
+                instance == null ? null : WireMapper.toInstance(instance),
+                node.child("version") == null ? null : node.number(0L, "version")
             ));
         }
         return new ReplicationBatch(items);

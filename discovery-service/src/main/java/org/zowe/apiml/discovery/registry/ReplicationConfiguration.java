@@ -128,7 +128,8 @@ public class ReplicationConfiguration {
                 transport,
                 maxPeerRetries,
                 maxBatchSize,
-                (appName, instanceId) -> registry.instance(appName, instanceId).orElse(null)
+                (appName, instanceId) -> registry.instance(appName, instanceId).orElse(null),
+                registry::version
             ));
         }
         if (peers.isEmpty()) {

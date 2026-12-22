@@ -51,30 +51,34 @@ public final class PeerReplicator implements RegistryListener {
     public void onRegistryEvent(RegistryEvent event) {
         if (event instanceof RegistryEvent.InstanceRegistered registered) {
             if (!registered.fromPeer()) {
-                broadcast(ReplicationItem.register(registered.instance()));
+                broadcast(ReplicationItem.register(registered.instance()).withVersion(registry.version()));
             }
         } else if (event instanceof RegistryEvent.InstanceRenewed renewed) {
             if (!renewed.fromPeer()) {
                 lookup(renewed.appName(), renewed.instanceId())
-                    .ifPresent(instance -> broadcast(ReplicationItem.heartbeat(instance)));
+                    .ifPresent(instance -> broadcast(
+                        ReplicationItem.heartbeat(instance).withVersion(registry.version())));
             }
         } else if (event instanceof RegistryEvent.StatusChanged changed) {
             if (!changed.fromPeer()) {
                 lookup(changed.appName(), changed.instanceId())
-                    .ifPresent(instance -> broadcast(ReplicationItem.statusUpdate(instance)));
+                    .ifPresent(instance -> broadcast(
+                        ReplicationItem.statusUpdate(instance).withVersion(registry.version())));
             }
         } else if (event instanceof RegistryEvent.StatusOverrideCleared cleared) {
             // The peer has to remove its override, not receive the restored status as a new override: storing it
             // as an override masks the peer's own later genuine DOWN/OUT_OF_SERVICE reports and the nodes diverge.
             if (!cleared.fromPeer()) {
                 lookup(cleared.appName(), cleared.instanceId())
-                    .ifPresent(instance -> broadcast(ReplicationItem.deleteStatusOverride(instance)));
+                    .ifPresent(instance -> broadcast(
+                        ReplicationItem.deleteStatusOverride(instance).withVersion(registry.version())));
             }
         } else if (event instanceof RegistryEvent.MetadataChanged changed) {
             // Metadata travels in the full registration only, so an update is replicated as one.
             if (!changed.fromPeer()) {
                 lookup(changed.appName(), changed.instanceId())
-                    .ifPresent(instance -> broadcast(ReplicationItem.register(instance)));
+                    .ifPresent(instance -> broadcast(
+                        ReplicationItem.register(instance).withVersion(registry.version())));
             }
         } else if (event instanceof RegistryEvent.InstanceCancelled cancelled) {
             // Only an explicit cancellation is replicated, never an eviction. Eureka never replicated evictions:
@@ -82,7 +86,7 @@ public final class PeerReplicator implements RegistryListener {
             // replication link into an eviction war - this node stops seeing the peer's heartbeats, evicts a
             // service that is alive on the peer, and the peer in turn removes it here.
             if (!cancelled.fromPeer() && !cancelled.expired()) {
-                broadcast(cancelTombstone(cancelled));
+                broadcast(cancelTombstone(cancelled).withVersion(registry.version()));
             }
         }
         // RegistryAvailable needs no replication; peers learn about us from our own registration.
@@ -96,6 +100,7 @@ public final class PeerReplicator implements RegistryListener {
             ReplicationAction.Cancel,
             cancelled.appName(),
             cancelled.instanceId(),
+            null,
             null,
             null,
             null,
@@ -116,7 +121,7 @@ public final class PeerReplicator implements RegistryListener {
      * Eureka-based implementation did the same thing by calling {@code peerAwareHeartbeat} from a timer.
      */
     public void replicateHeartbeat(ServiceInstance instance) {
-        broadcast(ReplicationItem.heartbeat(instance));
+        broadcast(ReplicationItem.heartbeat(instance).withVersion(registry.version()));
     }
 
     private void broadcast(ReplicationItem item) {

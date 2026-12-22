@@ -216,7 +216,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 .build();
 
             instances.put(stored.instanceId(), new Entry(stored, lease, kind));
-            recordChange(now, appName, stored.instanceId());
+            recordChange(now, appName, stored.instanceId(), !kind.fromPeer());
             publish(new RegistryEvent.InstanceRegistered(stored, kind, kind.fromPeer()));
         }
     }
@@ -318,7 +318,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             if (instances.isEmpty()) {
                 registry.remove(app, instances);
             }
-            recordChange(now, app, instanceId);
+            recordChange(now, app, instanceId, !fromPeer);
             publish(new RegistryEvent.InstanceCancelled(app, instanceId, fromPeer, expired));
             return true;
         }
@@ -343,7 +343,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 .actionType(ActionType.MODIFIED)
                 .build();
             instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
-            recordChange(now, app, instanceId);
+            recordChange(now, app, instanceId, !fromPeer);
             publish(new RegistryEvent.StatusChanged(app, instanceId, status, fromPeer));
             return true;
         }
@@ -369,7 +369,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 .actionType(ActionType.MODIFIED)
                 .build();
             instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
-            recordChange(now, app, instanceId);
+            recordChange(now, app, instanceId, !fromPeer);
             // Its own event, not StatusChanged: a peer must remove the override it holds rather than store the
             // restored status as a new override (which would mask its own later DOWN/OUT_OF_SERVICE reports).
             publish(new RegistryEvent.StatusOverrideCleared(app, instanceId, restored, fromPeer));
@@ -410,7 +410,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             }
 
             instances.put(instanceId, new Entry(accepted, entry.lease(), entry.kind()));
-            recordChange(now, app, instanceId);
+            recordChange(now, app, instanceId, true);
             // Published so the change is replicated to peers and surfaced to listeners; without it a metadata
             // update (gatewayUrl, serviceUrl) stayed node-local while the client believed it was applied.
             publish(new RegistryEvent.MetadataChanged(app, instanceId, false));
@@ -472,6 +472,18 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     // ---------------------------------------------------------------------------------------------------------
     // Reads
     // ---------------------------------------------------------------------------------------------------------
+
+    @Override
+    public long version() {
+        return version.get();
+    }
+
+    @Override
+    public void adoptVersion(long incoming) {
+        // A peer's version is a Lamport timestamp: take the max, never move backwards, so re-delivered or
+        // out-of-order replication items cannot duplicate or roll back the counter.
+        version.accumulateAndGet(incoming, Math::max);
+    }
 
     @Override
     public Applications applications() {
@@ -623,8 +635,18 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         return appName == null ? "" : appName.toUpperCase(java.util.Locale.ROOT);
     }
 
-    private void recordChange(long now, String appName, String instanceId) {
-        version.incrementAndGet();
+    /**
+     * Records a change for the delta view, and advances the version for a change this node originated.
+     * <p>
+     * A change that arrived from a peer already carries the origin's version; bumping the counter again on
+     * receipt would make the same converged state report a different version on each node (the origin counts
+     * every write it made, while a peer sees the re-registrations the replication queue de-duplicated as a
+     * single item), so the startup check comparing the version across Discovery nodes could never pass.
+     */
+    private void recordChange(long now, String appName, String instanceId, boolean local) {
+        if (local) {
+            version.incrementAndGet();
+        }
         synchronized (recentChanges) {
             recentChanges.removeIf(change ->
                 now - change.at() > config.deltaRetentionMs()

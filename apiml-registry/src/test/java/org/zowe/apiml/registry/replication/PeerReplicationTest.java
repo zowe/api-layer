@@ -93,7 +93,7 @@ class PeerReplicationTest {
         transport = new StubTransport();
         registry = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> now);
         peer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250,
-            (app, id) -> registry.instance(app, id).orElse(null));
+            (app, id) -> registry.instance(app, id).orElse(null), registry::version);
         replicator = new PeerReplicator(List.of(peer), registry);
         registry.addListener(replicator);
     }
@@ -127,6 +127,44 @@ class PeerReplicationTest {
     }
 
     @Test
+    @DisplayName("a replicated item is stamped with the origin version after the change")
+    void stampsReplicatedItemsWithTheOriginVersion() {
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        assertEquals(2, registry.version());
+
+        peer.flush();
+        assertEquals(2L, transport.sent.get(0).items().get(0).version());
+    }
+
+    @Test
+    @DisplayName("a re-registration the queue de-duplicates still converges the version with the peer")
+    void deduplicatedReRegistrationCarriesTheFinalVersion() {
+        InMemoryServiceRegistry peerRegistry = new InMemoryServiceRegistry(
+            RegistrySettings.defaults(), List.of(), () -> now);
+        ServiceInstance starting = instance("gateway", 10010).toBuilder()
+            .status(InstanceStatus.STARTING).build();
+
+        registry.register(starting, RegistrationKind.DYNAMIC);
+        registry.register(starting.toBuilder().status(InstanceStatus.UP).build(), RegistrationKind.DYNAMIC);
+        assertEquals(3, registry.version(), "both local registrations advanced the origin's counter");
+
+        peer.flush();
+        ReplicationBatch batch = transport.sent.get(transport.sent.size() - 1);
+        assertEquals(1, batch.items().size(), "the STARTING item is superseded by the UP one");
+        ReplicationItem item = batch.items().get(0);
+        assertEquals(3L, item.version(), "the item carries the origin's latest version, not the superseded one");
+
+        // What the receiving peer's replication endpoint does: apply the copy, then adopt the stamped version.
+        peerRegistry.register(item.instance(), RegistrationKind.REPLICATED);
+        peerRegistry.adoptVersion(item.version());
+
+        assertEquals(registry.version(), peerRegistry.version(),
+            "both nodes report the same version for the same converged registry");
+        assertEquals(InstanceStatus.UP,
+            peerRegistry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow().status());
+    }
+
+    @Test
     @DisplayName("a change that arrived from a peer is never sent back - otherwise two nodes loop forever")
     void doesNotReplicateChangesThatCameFromAPeer() {
         registry.register(instance("gateway", 10010), RegistrationKind.REPLICATED);
@@ -148,7 +186,7 @@ class PeerReplicationTest {
         InMemoryServiceRegistry evicting = new InMemoryServiceRegistry(
             RegistrySettings.defaults().withSelfPreservation(false), List.of(), () -> now);
         PeerNode evictingPeer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250,
-            (app, id) -> evicting.instance(app, id).orElse(null));
+            (app, id) -> evicting.instance(app, id).orElse(null), evicting::version);
         evicting.addListener(new PeerReplicator(List.of(evictingPeer), evicting));
 
         evicting.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
@@ -351,7 +389,7 @@ class PeerReplicationTest {
         @Test
         void respectsTheMaximumBatchSize() {
             PeerNode small = new PeerNode("https://peer:10011/eureka/", transport, 3, 2,
-                (app, id) -> registry.instance(app, id).orElse(null));
+                (app, id) -> registry.instance(app, id).orElse(null), registry::version);
             for (int i = 0; i < 5; i++) {
                 small.enqueue(ReplicationItem.register(instance("service" + i, 10100 + i)));
             }
@@ -422,7 +460,7 @@ class PeerReplicationTest {
         void oneDeadPeerDoesNotStopTheOthers() {
             StubTransport deadTransport = new StubTransport();
             PeerNode dead = new PeerNode("https://dead:10011/eureka/", deadTransport, 0, 250,
-                (app, id) -> null);
+                (app, id) -> null, registry::version);
             PeerReplicator two = new PeerReplicator(List.of(peer, dead), registry);
             registry.addListener(two);
 

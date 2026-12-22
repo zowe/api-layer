@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
+import java.util.function.LongSupplier;
 
 /**
  * One peer Discovery Service, with an outbound queue.
@@ -57,6 +58,9 @@ public final class PeerNode {
      */
     private final BiFunction<String, String, ServiceInstance> instanceLookup;
 
+    /** The source node's current registry version; stamped on a re-registration promoted from a 404. */
+    private final LongSupplier versionSupplier;
+
     /** A queued change together with the point in time it was created, used to order a batch. */
     private record Queued(ReplicationItem item, long sequence) {
     }
@@ -71,13 +75,15 @@ public final class PeerNode {
         ReplicationTransport transport,
         int maxRetries,
         int maxBatchSize,
-        BiFunction<String, String, ServiceInstance> instanceLookup
+        BiFunction<String, String, ServiceInstance> instanceLookup,
+        LongSupplier versionSupplier
     ) {
         this.peerUrl = peerUrl;
         this.transport = transport;
         this.maxRetries = maxRetries;
         this.maxBatchSize = maxBatchSize;
         this.instanceLookup = instanceLookup;
+        this.versionSupplier = versionSupplier;
     }
 
     public String peerUrl() {
@@ -191,7 +197,7 @@ public final class PeerNode {
             // The peer does not know this instance. Promote to a full registration so it learns about it.
             ServiceInstance instance = instanceLookup.apply(sent.appName(), sent.id());
             if (instance != null) {
-                enqueue(ReplicationItem.register(instance));
+                enqueue(ReplicationItem.register(instance).withVersion(versionSupplier.getAsLong()));
             }
             return 0;
         }

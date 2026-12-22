@@ -23,9 +23,10 @@ import org.zowe.apiml.registry.model.Applications;
 /**
  * The {@code /application/eurekaversion} actuator endpoint, served from the local registry.
  * <p>
- * Reports the registry's own monotonic {@code Applications.version()}, which starts at 1 in
- * {@code InMemoryServiceRegistry} and increments on every registry mutation. It is not the count of UP instances
- * and does not depend on {@code Applications.appsHashCode()}.
+ * Reports the registry's own monotonic {@code Applications.version()}, a logical clock that starts at 1 in
+ * {@code InMemoryServiceRegistry}, advances on every local mutation, and adopts the version a peer stamps on a
+ * replicated change, so nodes converge on the same value. It is not the count of UP instances and does not
+ * depend on {@code Applications.appsHashCode()}.
  * <p>
  * The integration startup check compares this value <em>between</em> APIML instances to decide whether they have
  * converged, so every endpoint must report the same monotonic sequence. {@code -1} is the pre-snapshot/unavailable

@@ -55,6 +55,18 @@ public interface ServiceRegistry extends RegistryView {
     /** The whole registry. */
     Applications applications();
 
+    /**
+     * The registry's current version: a logical clock that advances on every local mutation and adopts the
+     * highest version seen from a peer, so nodes converge on the same value once replication has delivered
+     * their changes.
+     */
+    long version();
+
+    /**
+     * Adopt a version stamped by a peer on a replicated change. Never moves the local version backwards.
+     */
+    void adoptVersion(long version);
+
     /** Instances changed within the delta retention window. */
     Applications delta();
 

@@ -136,11 +136,19 @@ endpoint exposes the same monotonic sequence:
 - The Caching Service uses `RegistryClientVersionEndpoint` from the autoconfiguration; the discoverable client
   exposes `ClientEurekaRegistryVersionEndpoint` from its registry client cache.
 
+`Applications.version()` is a logical clock, not a count of writes seen by each node. A local mutation advances
+it; a replicated change carries the source node's version and the peer adopts it (the higher of the two) instead
+of incrementing its own counter. Counting on receipt made nodes disagree about the version of the same converged
+registry: a service that registers `STARTING` and immediately re-registers `UP` advances the origin's counter
+twice, while the replication queue de-duplicates the two writes into one item, so the peers counted once. The
+startup check then waited three minutes on `areDiscoveryInSync()` and failed with no test having run.
+
 `-1` is the pre-snapshot/unavailable sentinel (`null` applications/version, or the cache's initial version `0`);
 the startup checker treats it as not ready. `appsHashCode` remains part of the wire contract for cache-drift
 detection, but no `/application/eurekaversion` endpoint parses an UP-count from it any more. The semantics are
 pinned by `RegistryVersionEndpointTest`, `RegistryClientVersionEndpointTest` and
-`ClientEurekaRegistryVersionEndpointTest`.
+`ClientEurekaRegistryVersionEndpointTest`, and the convergence rule by `PeerReplicationTest` and
+`RegistryEndpointsReplicationVersionTest`.
 
 ## Phase plan
 

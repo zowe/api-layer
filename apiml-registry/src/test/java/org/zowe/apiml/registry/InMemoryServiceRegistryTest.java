@@ -681,6 +681,60 @@ class InMemoryServiceRegistryTest {
         }
     }
 
+    // -----------------------------------------------------------------------------------------------------
+    // Version
+    // -----------------------------------------------------------------------------------------------------
+
+    @Nested
+    class Version {
+
+        @Test
+        @DisplayName("a local mutation advances the version and a replicated one adopts the source's version instead")
+        void replicatedChangesDoNotDoubleCount() {
+            assertEquals(1, registry.version());
+
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            assertEquals(2, registry.version(), "a local registration advances the counter");
+
+            registry.register(instance("catalog", 10011), RegistrationKind.REPLICATED);
+            assertEquals(2, registry.version(),
+                "a replicated registration carries the origin's version; counting it here would make the two "
+                    + "nodes disagree about the same converged registry");
+
+            registry.adoptVersion(7);
+            assertEquals(7, registry.version());
+
+            registry.register(instance("zaas", 10012), RegistrationKind.DYNAMIC);
+            assertEquals(8, registry.version(), "the counter continues above the adopted version");
+        }
+
+        @Test
+        void adoptVersionNeverMovesBackwards() {
+            registry.adoptVersion(10);
+
+            registry.adoptVersion(3);
+            assertEquals(10, registry.version(),
+                "an older replication item arriving late must not roll the version back");
+
+            registry.adoptVersion(10);
+            assertEquals(10, registry.version());
+        }
+
+        @Test
+        @DisplayName("replicated cancellations, overrides and metadata updates do not count locally either")
+        void replicatedMutationsDoNotAdvanceTheCounter() {
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            long afterRegistration = registry.version();
+
+            registry.renew("GATEWAY", "localhost:gateway:10010", true);
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE, true);
+            registry.clearStatusOverride("GATEWAY", "localhost:gateway:10010", InstanceStatus.UP, true);
+            registry.cancel("GATEWAY", "localhost:gateway:10010", true);
+
+            assertEquals(afterRegistration, registry.version());
+        }
+    }
+
     @Test
     void aRegistrationKindChangeMovesTheExpectedRenewalCountWithIt() {
         registry.openForTraffic(1);

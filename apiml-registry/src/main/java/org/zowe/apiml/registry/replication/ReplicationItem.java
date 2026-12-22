@@ -23,6 +23,8 @@ import org.zowe.apiml.registry.model.ServiceInstance;
  * @param status           the instance status, as a string because an unrecognised value must survive the round trip
  * @param overriddenStatus the operator override, likewise
  * @param instance         the full instance, present only for {@link ReplicationAction#Register}
+ * @param version          the source node's registry version after applying this change, so a peer adopts it
+ *                         instead of counting the change again; null from a peer that does not stamp one
  */
 public record ReplicationItem(
     ReplicationAction action,
@@ -31,8 +33,14 @@ public record ReplicationItem(
     Long lastDirtyTimestamp,
     String status,
     String overriddenStatus,
-    ServiceInstance instance
+    ServiceInstance instance,
+    Long version
 ) {
+
+    public ReplicationItem withVersion(long version) {
+        return new ReplicationItem(action, appName, id, lastDirtyTimestamp, status, overriddenStatus, instance,
+            version);
+    }
 
     public static ReplicationItem register(ServiceInstance instance) {
         return new ReplicationItem(
@@ -42,7 +50,8 @@ public record ReplicationItem(
             instance.lastDirtyTimestamp(),
             name(instance.status()),
             name(instance.overriddenStatus()),
-            instance
+            instance,
+            null
         );
     }
 
@@ -70,6 +79,7 @@ public record ReplicationItem(
             instance.lastDirtyTimestamp(),
             name(instance.status()),
             name(instance.overriddenStatus()),
+            null,
             null
         );
     }

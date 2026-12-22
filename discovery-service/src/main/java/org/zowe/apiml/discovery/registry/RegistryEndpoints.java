@@ -345,6 +345,13 @@ public class RegistryEndpoints {
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
             default -> applied = false;
         }
+        // A replicated change comes stamped with the version the origin had after applying it. Adopt that
+        // value rather than incrementing the local counter: the origin counted every write it made, while the
+        // replication queue de-duplicates repeated changes to one item, so counting on receipt leaves the two
+        // nodes reporting different versions for the same converged registry.
+        if (applied && item.version() != null) {
+            registry.adoptVersion(item.version());
+        }
         return applied ? 200 : 404;
     }
 

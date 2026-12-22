@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.registry.replication;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.registry.codec.CorpusFixtures;
 import org.zowe.apiml.registry.codec.RegistryCodec;
@@ -142,6 +143,21 @@ class ReplicationWireContractTest {
             .toBuilder().status(InstanceStatus.OUT_OF_SERVICE).build();
         ReplicationItem item = ReplicationItem.heartbeat(instance);
         assertEquals("OUT_OF_SERVICE", item.status());
+    }
+
+    @Test
+    @DisplayName("a stamped source version survives the batch codec; an unstamped item stays byte-identical to Eureka")
+    void carriesTheSourceVersionWhenStamped() {
+        ServiceInstance instance = CorpusFixtures.apimlService();
+        String stamped = codec.encode(new ReplicationBatch(List.of(
+            ReplicationItem.register(instance).withVersion(42L))));
+
+        assertTrue(stamped.contains("\"version\":42"));
+        assertEquals(42L, codec.decodeReplicationBatch(stamped).items().get(0).version());
+        assertEquals(stamped, codec.encode(codec.decodeReplicationBatch(stamped)));
+
+        assertNull(codec.decodeReplicationBatch(read("replication-batch-request.json")).items().get(0).version(),
+            "a batch written before the version stamp existed decodes as unstamped");
     }
 
 }
