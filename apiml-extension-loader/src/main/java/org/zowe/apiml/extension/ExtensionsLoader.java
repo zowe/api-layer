@@ -18,6 +18,7 @@ import org.springframework.boot.context.event.ApplicationContextInitializedEvent
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.ClassPathBeanDefinitionScanner;
+import org.springframework.core.type.filter.TypeFilter;
 
 import java.util.Arrays;
 
@@ -31,6 +32,11 @@ public class ExtensionsLoader implements ApplicationListener<ApplicationContextI
 
     @NonNull
     private final ExtensionConfigReader configReader;
+    private final TypeFilter excludeFilter;
+
+    public ExtensionsLoader(ExtensionConfigReader configReader) {
+        this(configReader, null);
+    }
 
     @Override
     public void onApplicationEvent(ApplicationContextInitializedEvent event) {
@@ -41,7 +47,10 @@ public class ExtensionsLoader implements ApplicationListener<ApplicationContextI
             log.info("Loading extensions defined in {} packages", Arrays.toString(extensionsBasePackages));
             if (extensionsBasePackages.length > 0) {
                 try {
-                    scanner.scan(configReader.getBasePackages());
+                    if (excludeFilter != null) {
+                        scanner.addExcludeFilter(excludeFilter);
+                    }
+                    scanner.scan(extensionsBasePackages);
 
                     String[] beanNames = scanner.getRegistry().getBeanDefinitionNames();
                     for (String name : beanNames) {
