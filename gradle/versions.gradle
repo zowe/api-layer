@@ -23,7 +23,7 @@ dependencyResolutionManagement {
             version('glassfishHk2', '3.1.1')
             version('zosUtils', '2.1.0')
             version('aws', '1.12.797')
-            version('awaitility', '4.4.0')
+            version('awaitility', '4.4.1')
             version('bouncyCastleBcprov', '1.87')
             version('bouncyCastleBcpkix', '1.87')
             version('caffeine', '3.3.1')
@@ -87,7 +87,7 @@ dependencyResolutionManagement {
             // netty reactor contains a bug: https://github.com/reactor/reactor-netty/issues/3559 > https://github.com/reactor/reactor-netty/pull/3581
             version('nettyReactor', '1.4.1')
             version('nimbusJoseJwt', '10.11.1')
-            version('openApiDiff', '2.1.7')
+            version('openApiDiff', '2.1.8')
             version('picocli', '4.7.7')
 
             version('reactor', '3.9.1')
@@ -103,7 +103,7 @@ dependencyResolutionManagement {
             // is still built against swagger-core 2.2.x / Jackson 2 and calls Yaml.mapper() with a Jackson 2
             // return type -> NoSuchMethodError. Stay on 3.2.0 until a swagger-parser built on swagger-core 3.0
             // (3.0.0) is released, then bump springDoc and swagger3Parser together.
-            version('springDoc', '3.2.0')
+            version('springDoc', '3.3.0')
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
@@ -140,7 +140,7 @@ dependencyResolutionManagement {
             version('bucket4j', '8.23.0')
             version('xstream', '1.4.21')
             version('javaWebSocket', '1.6.0') // for testing
-            version('glassfishTyrus', '2.2.2') // for testing (WebSocket Java reference implementation)
+            version('glassfishTyrus', '2.2.3') // for testing (WebSocket Java reference implementation)
             version('ioGrpc', '1.86.0')
 
             library('zowe_zos_utils', 'org.zowe.apiml.sdk', 'zos-utils').versionRef('zosUtils')
