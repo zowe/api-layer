@@ -82,7 +82,6 @@ function Login(props) {
         let isSuspended;
         let invalidCredentials;
         if (error?.messageNumber && error?.messageType && error?.messageContent) {
-            messageText = `(${error.messageNumber}) ${error.messageContent}`;
             const filter = errorMessages.messages.filter(
                 (x) => x.messageKey != null && x.messageKey === error.messageNumber
             );
@@ -90,14 +89,13 @@ function Login(props) {
             isSuspended = error.messageNumber === 'ZWEAT414E';
             invalidCredentials = filter[0]?.messageKey === 'ZWEAS120E';
             if (filter.length !== 0) {
-                if (invalidCredentials || filter[0].messageKey === 'ZWEAT412E') {
+                if (invalidCredentials || filter[0].messageKey === 'ZWEAT412E' || invalidNewPassword || isSuspended) {
                     messageText = `${filter[0].messageText}`;
                 } else {
                     messageText = `(${error.messageNumber}) ${filter[0].messageText}`;
                 }
-            }
-            if (invalidNewPassword || isSuspended) {
-                messageText = `${filter[0].messageText}`;
+            } else {
+                messageText = `(${error.messageNumber}) An unexpected error occurred.`;
             }
         } else if (error?.status === 401 && authentication.sessionOn) {
             messageText = `(${errorMessages.messages[0].messageKey}) ${errorMessages.messages[0].messageText}`;
@@ -139,7 +137,6 @@ function Login(props) {
             setOidcProviderLoadingStarted(true);
             fetch(`${getBaseUrl()}/oidc/provider`).then(resp =>
                 resp.json().then(json => {
-                    console.log('json')
                     setOidcProviders(json)
                     return json
                 })

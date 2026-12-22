@@ -9,23 +9,29 @@
  */
 import {Typography} from '@material-ui/core';
 import htmr from 'htmr';
+import errorMessages from '../../error-messages.json';
 
 const colorDanger = '#de1b1b';
 const colorWarning = '#ad5f00';
 
 function extractAjaxError(error) {
-    if (error.response !== undefined && error.response !== null && error.response.messages !== undefined) {
+    if (error?.response?.messages !== undefined) {
         const apiError = error.response.messages[0];
-        const msg = `<b>Message Code:</b> ${apiError.messageNumber}<br /><b>Message:</b> ${apiError.messageContent}`;
+        const filter = errorMessages.messages.filter(
+            (x) => x.messageKey != null && x.messageKey === apiError.messageNumber
+        );
+        const resolvedMessage =
+            filter.length !== 0 ? filter[0].messageText : 'An unexpected error occurred.';
+        const msg = `<b>Message Code:</b> ${apiError.messageNumber}<br /><b>Message:</b> ${resolvedMessage}`;
         let clr = colorDanger;
         if (apiError.messageType.levelStr === 'WARNING') {
             clr = colorWarning;
         }
         return { msg, clr };
     }
-    if (error.status !== undefined && error.response !== undefined && error.response.message !== undefined) {
-        const msg = `${error.status} : ${error.response.message}`;
-        return { msg, colorDanger };
+    if (error?.status !== undefined && error?.response?.message !== undefined) {
+        const msg = `${error.status} : An unexpected error occurred.`;
+        return { msg, clr: colorDanger };
     }
     return null;
 }
@@ -40,7 +46,7 @@ function formatHtmlError(message, color) {
 }
 
 function handleValidError(error) {
-    let message = error.error;
+    let message = 'An unexpected error occurred.';
     let color = colorDanger;
     const extractedAjaxError = extractAjaxError(error.error);
     if (extractedAjaxError) {
@@ -83,7 +89,7 @@ const formatError = (error) => {
     }
 
     if (error.message !== undefined) {
-        return formatHtmlError(error.message, colorDanger);
+        return formatHtmlError('An unexpected error occurred.', colorDanger);
     }
 
     return formatHtmlError(message, colorDanger);

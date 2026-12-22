@@ -13,9 +13,7 @@ import getBaseUrl from '../helpers/urls';
 export const isValidUrl = (url) => {
     try {
         return Boolean(new URL(url));
-    } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error(`Invalid URL: ${url}, Error: ${e.message}`);
+    } catch {
         return false;
     }
 };
@@ -65,8 +63,8 @@ function fetchImagePath() {
                 return URL.createObjectURL(blobWithContentType);
             });
         })
-        .catch((error) => {
-            throw new Error(`Error fetching image path: ${error.message}`);
+        .catch(() => {
+            throw new Error('Error fetching image path');
         });
 }
 
