@@ -32,8 +32,8 @@
         "react": "18.3.1",
         "react-dom": "18.3.1",
         "react-error-boundary": "5.0.0",
-        "react-hook-form": "7.93.0",
-        "react-redux": "9.3.1",
+        "react-hook-form": "7.94.0",
+        "react-redux": "9.3.2",
         "react-router": "7.18.8",
         "react-toastify": "10.0.6",
         "redux": "5.0.1",
@@ -75,7 +75,7 @@
         "includeFailureMsg": true
     },
     "devDependencies": {
-        "@babel/core": "7.29.20",
+        "@babel/core": "7.29.21",
         "@babel/eslint-parser": "7.29.20",
         "@babel/plugin-proposal-private-property-in-object": "7.21.11",
         "@babel/preset-env": "7.29.20",
@@ -94,7 +94,7 @@
         "ansi-regex": "6.6.0",
         "babel-plugin-transform-vite-meta-env": "1.0.3",
         "body-parser": "2.4.0",
-        "caniuse-lite": "1.0.30001834",
+        "caniuse-lite": "1.0.30001835",
         "concurrently": "9.2.5",
         "cors": "2.8.6",
         "cypress": "15.21.2",
@@ -129,17 +129,17 @@
         "prop-types": "15.8.1",
         "querystring-es3": "0.2.1",
         "redux-mock-store": "1.5.5",
-        "rimraf": "6.1.5",
+        "rimraf": "6.1.6",
         "start-server-and-test": "2.1.5",
         "tmpl": "1.0.5",
         "undici": "6.19.8",
-        "vite": "8.4.4",
+        "vite": "8.4.5",
         "vite-plugin-node-polyfills": "0.28.0",
         "yaml": "2.9.1"
     },
     "overrides": {
-        "browserslist": "4.29.6",
-        "dompurify": "3.5.1",
+        "browserslist": "4.30.0",
+        "dompurify": "3.5.2",
         "openapi-snippet": {
             "openapi-sampler": {
                 "fast-xml-parser": "5.12.1"

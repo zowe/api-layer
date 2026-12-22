@@ -21,7 +21,9 @@ import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.zowe.apiml.apicatalog.exceptions.ApiDocErrorStatusException;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
+import org.zowe.apiml.apicatalog.exceptions.ApiDocUrlNotRegisteredException;
 import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.config.ApiInfo;
 import org.zowe.apiml.message.log.ApimlLogger;
@@ -70,7 +72,7 @@ public class ApiDocRetrievalServiceRest implements InitializingBean {
 
         if (!allowAnyApiDocUrl && !verifySwaggerUrl(serviceInstance, apiDocUrl)) {
             log.debug("URL {} does not match declared host: {} and/or port: {} in instance {}", apiDocUrl, serviceInstance.getHost(), serviceInstance.getPort(), serviceInstance.getInstanceId());
-            return Mono.error(new ApiDocNotFoundException("Swagger URL validation failed"));
+            return Mono.error(new ApiDocUrlNotRegisteredException("Swagger URL validation failed"));
         }
 
         return getApiDocContentByUrl(serviceId, apiDocUrl)
@@ -103,8 +105,9 @@ public class ApiDocRetrievalServiceRest implements InitializingBean {
             .header(ACCEPT, MediaType.APPLICATION_JSON_VALUE)
             .retrieve()
             .onStatus(httpStatusCode -> httpStatusCode.value() != SC_OK, response -> Mono.error(
-                new ApiDocNotFoundException(
-                    String.format("No API Documentation was retrieved due to %s server error: %d", serviceId, response.statusCode().value())
+                new ApiDocErrorStatusException(
+                    String.format("No API Documentation was retrieved due to %s server error: %d", serviceId, response.statusCode().value()),
+                    response.statusCode().value()
                 )
             ))
             .bodyToMono(String.class)
