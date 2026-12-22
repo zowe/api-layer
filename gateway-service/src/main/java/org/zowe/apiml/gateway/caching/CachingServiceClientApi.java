@@ -20,15 +20,10 @@ import reactor.core.publisher.Mono;
 import static reactor.core.publisher.Mono.empty;
 
 /**
- * {@code CachingServiceClientApi} is the internal implementation of {@link CachingServiceClient}
- * <p>
- * Unlike {@code CachingServiceClientRest}, which makes HTTP requests to the Caching service, it directly uses the storage methods.
- * </p>
- * <p>
- * </p>
+ * {@code CachingServiceClientApi} is the internal implementation of {@link CachingServiceClient}.
+ * It directly uses the storage methods instead of making HTTP requests to the Caching service.
  *
  * @see CachingServiceClient
- * @see CachingServiceClientRest
  */
 @Component
 @Slf4j

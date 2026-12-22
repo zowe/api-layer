@@ -709,15 +709,6 @@
                     "type": "object",
                     "description": "Storage configuration for Caching service",
                     "properties": {
-                        "evictionStrategy": {
-                            "type": "string",
-                            "description": "Strategy for caching entries eviction.",
-                            "enum": [
-                                "reject",
-                                "removeOldest"
-                            ],
-                            "default": "reject"
-                        },
                         "mode": {
                             "type": "string",
                             "description": "Type of storge in caching service.",
@@ -725,11 +716,6 @@
                                 "infinispan"
                             ],
                             "default": "infinispan"
-                        },
-                        "size": {
-                            "type": "integer",
-                            "description": "The number of records stored before the eviction strategy is initiated",
-                            "default": 10000
                         },
                         "maxQueryKeys": {
                             "type": "integer",

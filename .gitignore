@@ -90,10 +90,6 @@ api-catalog-ui/frontend/debug.log
 debug.log
 api-layer.tar.gz
 
-# EHCache
-gateway-service/**/*.data
-gateway-service/**/*.index
-.ehcache-diskstore.lock
 gateway-service/jwt*.tmp
 
 invalidated*.data

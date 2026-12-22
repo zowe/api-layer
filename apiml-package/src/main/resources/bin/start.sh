@@ -119,10 +119,8 @@
 # - ZWE_zowe_logDirectory
 # - ZWE_zowe_network_server_tls_attls
 # - ZWE_zowe_verifyCertificates - if we accept only verified certificates
-# - ZWE_configs_storage_evictionStrategy
 # - ZWE_configs_storage_mode
 # - ZWE_configs_storage_infinispan_standalone
-# - ZWE_configs_storage_size
 # - ZWE_configs_jvm_* - Any environment variable with this prefix will be passed as a JVM parameter
 #                       Example: ZWE_configs_jvm_Xss=512k becomes -Xss512k
 #                                ZWE_configs_jvm_Dmy_custom_property=value becomes -Dmy.custom.property=value
@@ -402,11 +400,9 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.service.ssl.trust-store-type="${client_truststore_type}" \
     -Dapiml.service.ssl.trust-store="${client_truststore_location}" \
     -Dapiml.zoweManifest=${ZWE_zowe_runtimeDirectory}/manifest.json \
-    -Dcaching.storage.evictionStrategy=${ZWE_components_caching_service_storage_evictionStrategy:-${ZWE_configs_storage_evictionStrategy:-reject}} \
     -Dcaching.storage.infinispan.initialHosts=${ZWE_components_caching_service_storage_infinispan_initialHosts:-${ZWE_configs_storage_infinispan_initialHosts:-}} \
     -Dcaching.storage.infinispan.standalone=${ZWE_components_caching_service_storage_infinispan_standalone:-${ZWE_configs_storage_infinispan_standalone:-false}} \
     -Dcaching.storage.mode=${ZWE_components_caching_service_storage_mode:-${ZWE_configs_storage_mode:-infinispan}} \
-    -Dcaching.storage.size=${ZWE_components_caching_service_storage_size:-${ZWE_configs_storage_size:-10000}} \
     -Dcaching.storage.maxQueryKeys=${ZWE_components_caching_service_storage_maxQueryKeys:-${ZWE_configs_storage_maxQueryKeys:-66}} \
     -Dcaching.storage.infinispan.distributedSyncTimeoutSecs=${ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs:-${ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs:-360}} \
     -Dcaching.storage.infinispan.numSegments=${ZWE_components_caching_service_storage_infinispan_numSegments:-${ZWE_configs_storage_infinispan_numSegments:-256}} \

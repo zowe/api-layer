@@ -12,7 +12,6 @@ package org.zowe.apiml.apicatalog;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.springframework.boot.SpringApplication;
@@ -20,7 +19,6 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Import;
-import org.springframework.retry.annotation.EnableRetry;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.zowe.apiml.product.config.ServerAddressPropertiesUpdater;
@@ -45,7 +43,6 @@ import static org.mockito.Mockito.mock;
 })
 @Import({ServerAddressPropertiesUpdater.class, AuthExceptionHandler.class, WebClientConfig.class})
 @EnableScheduling
-@EnableRetry
 @EnableAsync
 @EnableApimlLogger
 public class ApiCatalogApplication {
@@ -60,11 +57,6 @@ public class ApiCatalogApplication {
         messageService.loadMessages("/security-common-log-messages.yml");
         messageService.loadMessages("/apicatalog-log-messages.yml");
         return messageService;
-    }
-
-    @Bean
-    public ApplicationInfo applicationInfo() {
-        return ApplicationInfo.builder().authServiceId("gateway").build();
     }
 
     @Bean

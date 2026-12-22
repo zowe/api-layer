@@ -38,7 +38,6 @@ dependencies {
     implementation libs.spring.cloud.starter.gateway
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.security.oauth2.client
-    implementation libs.spring.boot.starter.thymeleaf
     implementation(libs.spring.doc.webflux) {
         exclude group: "jakarta.xml.bind", module: "jakarta.xml.bind-api"
     }

@@ -64,6 +64,7 @@ dependencies {
     implementation libs.bundles.modulith
     implementation libs.spring.retry
     implementation libs.spring.boot.starter.webmvc
+    implementation libs.spring.boot.starter.thymeleaf
     implementation libs.swagger2.parser
     implementation libs.swagger3.parser
     implementation libs.bundles.jaxb
