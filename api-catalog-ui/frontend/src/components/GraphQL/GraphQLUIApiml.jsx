@@ -58,9 +58,9 @@ export default function GraphQLUIApiml(props) {
                 .json()
                 .catch(() => response.text());
             return data;
-        } catch (error) {
+        } catch {
             // eslint-disable-next-line no-console
-            console.error('Error fetching data:', error);
+            console.error('Error fetching data');
             return { errors: [{ message: 'Failed to fetch data' }] };
         }
     };
@@ -85,9 +85,9 @@ export default function GraphQLUIApiml(props) {
                     // eslint-disable-next-line no-console
                     console.error('Failed to load GraphQL schema');
                 }
-            } catch (error) {
+            } catch {
                 // eslint-disable-next-line no-console
-                console.error('Error fetching GraphQL schema:', error);
+                console.error('Error fetching GraphQL schema');
             }
         };
         fetchSchema();

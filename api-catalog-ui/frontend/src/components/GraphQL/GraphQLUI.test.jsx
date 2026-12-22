@@ -124,7 +124,7 @@ describe('>>> GraphQL component tests', () => {
 
         const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
         await act(async () => render(<GraphQLUI graphqlUrl={graphqlUrl} />));
-        expect(consoleErrorSpy).toHaveBeenCalledWith('Error fetching data:', expect.any(Error));
+        expect(consoleErrorSpy).toHaveBeenCalledWith('Error fetching data');
         expect(document.getElementById('graphiql-container')).toBeInTheDocument();
         consoleErrorSpy.mockRestore();
     });

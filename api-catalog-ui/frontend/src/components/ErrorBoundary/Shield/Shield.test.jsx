@@ -19,7 +19,7 @@ const Child = () => {
 
 describe('>>> Shield component tests', () => {
     it('Should catches error and renders message', () => {
-        const errorMessage = 'Display the error stack';
+        const errorMessage = 'An error has occurred. Please refer to the browser console or contact your administrator for details.';
         const container = document.createElement('div');
         act(() => {
             const root = createRoot(container);
