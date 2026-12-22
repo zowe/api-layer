@@ -2052,6 +2052,7 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+                    APIML_SERVICE_CUSTOMMETADATA_APIML_LB_TYPE: authentication
 
             -   name: Get Container Logs
                 if: ${{ false }} # Debug of containers
@@ -2146,6 +2147,7 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+                    APIML_SERVICE_CUSTOMMETADATA_APIML_LB_TYPE: authentication
             -   name: Get Container Logs
                 if: ${{ false }} # Debug of containers
                 run: |
