@@ -892,3 +892,22 @@ assert_deprecation_warning() {
     capture_mapping_arguments ZWE_zosmf_applId=WRONG
     assert_mapping_argument apiml.security.zosmf.applid IZUDFLT
 }
+
+@test "apiml-start: start.sh header names the deprecated pre-schema keys' own zowe.yaml paths" {
+    header=$(grep '^#' "${APIML_DIR}/start.sh")
+    if printf '%s\n' "${header}" | grep -Eq \
+        'ZWE_configs_storage_\* \(components\.apiml\.apiml|ZWE_configs_internal_discovery_port \(components\.apiml\.apiml'; then
+        echo "header maps a deprecated pre-schema key to the preferred path in parentheses:"
+        printf '%s\n' "${header}" | grep -E \
+            'ZWE_configs_storage_\* \(components\.apiml\.apiml|ZWE_configs_internal_discovery_port \(components\.apiml\.apiml'
+        return 1
+    fi
+    for expected in \
+        'ZWE_configs_storage_* (components.apiml.storage.' \
+        'ZWE_configs_internal_discovery_port (components.apiml.internal.discovery.port'; do
+        if ! printf '%s\n' "${header}" | grep -Fq -- "${expected}"; then
+            echo "header does not name the deprecated key's own zowe.yaml path: ${expected}"
+            return 1
+        fi
+    done
+}

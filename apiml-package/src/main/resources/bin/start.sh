@@ -64,8 +64,8 @@
 # Deprecated fallbacks are the legacy component namespaces ZWE_components_gateway_* (components.gateway.*),
 # ZWE_components_discovery_* (components.discovery.*), ZWE_components_caching_service_*
 # (components.caching-service.*), ZWE_components_api_catalog_* (components.api-catalog.*), and the
-# pre-schema paths ZWE_configs_storage_* (components.apiml.apiml.storage.*) and
-# ZWE_configs_internal_discovery_port (components.apiml.apiml.internal.discovery.port).
+# pre-schema paths ZWE_configs_storage_* (components.apiml.storage.*, use components.apiml.apiml.storage.*) and
+# ZWE_configs_internal_discovery_port (components.apiml.internal.discovery.port, use components.apiml.apiml.internal.discovery.port).
 # When a deprecated fallback supplies the value, one WARN line per key is printed to stderr (see
 # warn_deprecated_configuration_keys and the table it reads).
 #
