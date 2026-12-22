@@ -13,11 +13,13 @@ package org.zowe.apiml.gateway.mcp;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 
 /**
  * Configuration shared by the MCP OAuth 2.0 Protected Resource Metadata (RFC 9728) endpoint
  * and the fail-closed authentication handling of MCP-enabled services.
  */
+@ConditionalOnMcpEnabled
 @Component
 public class McpProperties {
 

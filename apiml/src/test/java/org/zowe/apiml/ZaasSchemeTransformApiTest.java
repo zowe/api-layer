@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.filters.RequestCredentials;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.zowe.apiml.passticket.PassTicketException;
@@ -26,6 +27,7 @@ import org.zowe.apiml.zaas.security.service.TokenCreationService;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSourceService;
 import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
+import org.zowe.apiml.zaas.security.service.schema.source.OidcAgentIdentity;
 import org.zowe.apiml.zaas.security.service.schema.source.ParsedTokenAuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 import reactor.test.StepVerifier;
@@ -75,7 +77,8 @@ class ZaasSchemeTransformApiTest {
             passTicketService,
             zosmfService,
             tokenCreationService,
-            messageService
+            messageService,
+            new OidcAgentIdentity(new McpFeatureProperties(false))
         );
     }
 
@@ -343,7 +346,8 @@ class ZaasSchemeTransformApiTest {
                     passTicketService,
                     zosmfService,
                     mock(TokenCreationService.class),
-                    messageService
+                    messageService,
+                    new OidcAgentIdentity(new McpFeatureProperties(false))
                 );
 
             }
@@ -402,7 +406,10 @@ class ZaasSchemeTransformApiTest {
         private TokenCreationService tokenCreationService = mock(TokenCreationService.class);
         private MessageService messageService = mock(MessageService.class);
 
-        private ZaasSchemeTransformApi transformApi = new ZaasSchemeTransformApi(authSourceService, passTicketService, zosmfService, tokenCreationService, messageService);
+        private ZaasSchemeTransformApi transformApi = new ZaasSchemeTransformApi(
+            authSourceService, passTicketService, zosmfService, tokenCreationService, messageService,
+            new OidcAgentIdentity(new McpFeatureProperties(true))
+        );
 
         @BeforeEach
         void setup() {

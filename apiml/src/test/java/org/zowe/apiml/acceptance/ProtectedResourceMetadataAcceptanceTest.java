@@ -28,7 +28,7 @@ import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @AcceptanceTest
-@TestPropertySource(properties = ProtectedResourceMetadataAcceptanceTest.ISSUER_PROPERTY)
+@TestPropertySource(properties = {"apiml.features.mcp.enabled=true", ProtectedResourceMetadataAcceptanceTest.ISSUER_PROPERTY})
 class ProtectedResourceMetadataAcceptanceTest extends AcceptanceTestWithMockServices {
 
     static final String ISSUER = "https://idp.example.com/realms/zowe";

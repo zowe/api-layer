@@ -22,6 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.passticket.*;
@@ -83,7 +84,8 @@ class SchemeControllerTest {
 
     @BeforeEach
     void setUp() throws JSONException {
-        SchemeController zaasController = new SchemeController(authSourceService, passTicketService, zosmfService, tokenCreationService);
+        SchemeController zaasController = new SchemeController(authSourceService, passTicketService, zosmfService, tokenCreationService,
+            new OidcAgentIdentity(new McpFeatureProperties(true)));
         MessageService messageService = new YamlMessageService("/zaas-messages.yml");
         mockMvc = MockMvcBuilders.standaloneSetup(zaasController).setControllerAdvice(new ZaasExceptionHandler(messageService)).build();
         ticketBody = new JSONObject()
@@ -395,6 +397,20 @@ class SchemeControllerTest {
     class GivenOidcAccessToken {
 
         private static final String AGENT_ID = "mcp-agent-client";
+
+        @Test
+        void disabledMcpOmitsAgentIdAndStillIssuesJwt() throws Exception {
+            var controller = new SchemeController(authSourceService, passTicketService, zosmfService, tokenCreationService,
+                new OidcAgentIdentity(new McpFeatureProperties(false)));
+            var source = new OIDCAuthSource(OidcTokenTestUtils.token(Map.of("client_id", AGENT_ID)));
+            when(authSourceService.getJWT(source)).thenReturn(JWT_TOKEN);
+
+            MockMvcBuilders.standaloneSetup(controller).build()
+                .perform(post(ZOWE_TOKEN_URL).requestAttr(AUTH_SOURCE_ATTR, source))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.agentId").doesNotExist());
+        }
 
         @Test
         void givenClientId_whenRequestZoweJwt_thenAgentIdIsReturned() throws Exception {

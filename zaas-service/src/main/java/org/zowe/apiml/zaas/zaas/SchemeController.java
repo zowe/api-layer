@@ -45,6 +45,7 @@ public class SchemeController {
     private final PassTicketService passTicketService;
     private final ZosmfService zosmfService;
     private final TokenCreationService tokenCreationService;
+    private final OidcAgentIdentity oidcAgentIdentity;
 
     @PostMapping(path = "ticket", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Provides PassTicket for authenticated user.")
@@ -62,7 +63,7 @@ public class SchemeController {
                 .userId(authSourceParsed.getUserId())
                 .applicationName(ticketRequest.getApplicationName())
                 .ticket(ticket)
-                .agentId(OidcAgentIdentity.from(authSource).orElse(null))
+                .agentId(oidcAgentIdentity.from(authSource).orElse(null))
                 .build());
     }
 
@@ -72,7 +73,7 @@ public class SchemeController {
                                                            @RequestAttribute(AUTH_SOURCE_PARSED_ATTR) AuthSource.Parsed authSourceParsed) throws ServiceNotFoundException {
 
         ZaasTokenResponse zaasTokenResponse = zosmfService.exchangeAuthenticationForZosmfToken(authSource.getRawSource().toString(), authSourceParsed);
-        zaasTokenResponse.setAgentId(OidcAgentIdentity.from(authSource).orElse(null));
+        zaasTokenResponse.setAgentId(oidcAgentIdentity.from(authSource).orElse(null));
 
         return ResponseEntity
             .status(HttpStatus.OK)
@@ -90,7 +91,7 @@ public class SchemeController {
             .body(ZaasTokenResponse.builder()
                 .cookieName(COOKIE_AUTH_NAME)
                 .token(token)
-                .agentId(OidcAgentIdentity.from(authSource).orElse(null))
+                .agentId(oidcAgentIdentity.from(authSource).orElse(null))
                 .build());
     }
 
@@ -125,7 +126,7 @@ public class SchemeController {
             .body(ZaasTokenResponse.builder()
                 .headerName(ApimlConstants.SAF_TOKEN_HEADER)
                 .token(safIdToken)
-                .agentId(OidcAgentIdentity.from(authSource).orElse(null))
+                .agentId(oidcAgentIdentity.from(authSource).orElse(null))
                 .build());
 
     }

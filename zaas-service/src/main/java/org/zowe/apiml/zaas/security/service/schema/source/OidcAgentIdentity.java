@@ -10,8 +10,12 @@
 
 package org.zowe.apiml.zaas.security.service.schema.source;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.stereotype.Component;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.security.common.util.JwtUtils;
 
 import java.util.List;
@@ -27,23 +31,24 @@ import java.util.Optional;
  * authentication source (Zowe JWT, personal access token, client certificate, PassTicket) has no
  * agent identity.
  */
+@Component
+@EnableConfigurationProperties(McpFeatureProperties.class)
+@RequiredArgsConstructor
 @Slf4j
 public final class OidcAgentIdentity {
 
     static final String CLAIM_CLIENT_ID = "client_id";
     static final String CLAIM_AUTHORIZED_PARTY = "azp";
 
-    private OidcAgentIdentity() {
-        throw new IllegalStateException("Utility class");
-    }
+    private final McpFeatureProperties features;
 
     /**
      * @param authSource authentication source validated by ZAAS, may be {@code null}
      * @return the OAuth client of the validated OIDC access token, empty for any other
      *     authentication source or when the token carries neither {@code client_id} nor {@code azp}
      */
-    public static Optional<String> from(AuthSource authSource) {
-        if (!(authSource instanceof OIDCAuthSource oidcAuthSource)) {
+    public Optional<String> from(AuthSource authSource) {
+        if (!features.enabled() || !(authSource instanceof OIDCAuthSource oidcAuthSource)) {
             return Optional.empty();
         }
 

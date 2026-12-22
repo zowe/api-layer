@@ -29,6 +29,7 @@ import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.product.routing.RoutedService;
@@ -57,7 +58,7 @@ class RouteLocatorTest {
     };
 
     private static final McpAuthenticationPolicy MCP_AUTHENTICATION_POLICY =
-        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
+        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "", new McpFeatureProperties(true));
 
     private McpAuthenticationPolicy mcpAuthenticationPolicy;
 
@@ -67,7 +68,7 @@ class RouteLocatorTest {
 
     @BeforeEach
     void init() {
-        mcpAuthenticationPolicy = new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
+        mcpAuthenticationPolicy = new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "", new McpFeatureProperties(true));
         routeLocator = spy(new RouteLocator(
             discoveryClient,
             Arrays.asList(COMMON_FILTERS),

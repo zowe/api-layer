@@ -23,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
@@ -60,6 +61,7 @@ class McpAgentIdentityFiltersTest {
     private final MessageService messageService = new YamlMessageService("/gateway-log-messages.yml");
 
     private ZaasSchemeTransform zaasSchemeTransform;
+    private McpFeatureProperties features = new McpFeatureProperties(true);
 
     @BeforeEach
     void setUp() {
@@ -85,7 +87,9 @@ class McpAgentIdentityFiltersTest {
         ));
         ZoweFilterFactory.Config config = new ZoweFilterFactory.Config();
         config.setServiceId(SERVICE_ID);
-        return new ZoweFilterFactory(zaasSchemeTransform, null, messageService).apply(config);
+        var factory = new ZoweFilterFactory(zaasSchemeTransform, null, messageService);
+        factory.configureMcp(features);
+        return factory.apply(config);
     }
 
     private GatewayFilter safIdtFilterWithoutAgentId() {
@@ -112,7 +116,9 @@ class McpAgentIdentityFiltersTest {
         PassticketFilterFactory.Config config = new PassticketFilterFactory.Config();
         config.setServiceId(SERVICE_ID);
         config.setApplicationName("APPLID");
-        return new PassticketFilterFactory(zaasSchemeTransform, null, messageService).apply(config);
+        var factory = new PassticketFilterFactory(zaasSchemeTransform, null, messageService);
+        factory.configureMcp(features);
+        return factory.apply(config);
     }
 
     private static GatewayFilter agentIdentityFilter() {
@@ -146,6 +152,16 @@ class McpAgentIdentityFiltersTest {
 
     private static List<String> agentIdHeaderValues(ServerWebExchange exchange) {
         return Optional.ofNullable(exchange.getRequest().getHeaders().get(McpAgentIdentity.HEADER)).orElse(new ArrayList<>());
+    }
+
+    @Test
+    void disabledGatewayIgnoresAgentIdentityFromEnabledZaas() {
+        features = new McpFeatureProperties(false);
+        for (GatewayFilter auth : List.of(zoweJwtFilter(AGENT_ID), passticketFilter(AGENT_ID))) {
+            var forwarded = runThrough(List.of(auth), clientRequest(null));
+            assertNull(McpAgentIdentity.recorded(forwarded));
+            assertNull(otelAgentId(forwarded));
+        }
     }
 
     @Test

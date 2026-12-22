@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Map;
 import java.util.Optional;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,47 +28,55 @@ import static org.zowe.apiml.zaas.security.service.schema.source.OidcTokenTestUt
  */
 class OidcAgentIdentityTest {
 
+    private final OidcAgentIdentity resolver = new OidcAgentIdentity(new McpFeatureProperties(true));
+
+    @Test
+    void disabledFeatureDoesNotExtractIdentity() {
+        var disabled = new OidcAgentIdentity(new McpFeatureProperties(false));
+        assertTrue(disabled.from(new OIDCAuthSource(token(Map.of("client_id", "agent-client")))).isEmpty());
+    }
+
     @Test
     void givenClientIdAndAzp_whenFrom_thenClientIdIsTheAgent() {
         String token = token(Map.of("client_id", "agent-client", "azp", "authorized-party"));
 
-        assertEquals(Optional.of("agent-client"), OidcAgentIdentity.from(new OIDCAuthSource(token)));
+        assertEquals(Optional.of("agent-client"), resolver.from(new OIDCAuthSource(token)));
     }
 
     @Test
     void givenOnlyAzp_whenFrom_thenAzpIsTheAgent() {
         String token = token(Map.of("azp", "authorized-party"));
 
-        assertEquals(Optional.of("authorized-party"), OidcAgentIdentity.from(new OIDCAuthSource(token)));
+        assertEquals(Optional.of("authorized-party"), resolver.from(new OIDCAuthSource(token)));
     }
 
     @Test
     void givenBlankClientIdAndAzp_whenFrom_thenAzpIsTheAgent() {
         String token = token(Map.of("client_id", " ", "azp", "authorized-party"));
 
-        assertEquals(Optional.of("authorized-party"), OidcAgentIdentity.from(new OIDCAuthSource(token)));
+        assertEquals(Optional.of("authorized-party"), resolver.from(new OIDCAuthSource(token)));
     }
 
     @Test
     void givenNeitherClientIdNorAzp_whenFrom_thenNoAgent() {
         String token = token(Map.of("scope", "openid"));
 
-        assertTrue(OidcAgentIdentity.from(new OIDCAuthSource(token)).isEmpty());
+        assertTrue(resolver.from(new OIDCAuthSource(token)).isEmpty());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "not-a-jwt"})
     void givenOidcAuthSourceWithoutUsableToken_whenFrom_thenNoAgent(String token) {
-        assertTrue(OidcAgentIdentity.from(new OIDCAuthSource(token)).isEmpty());
+        assertTrue(resolver.from(new OIDCAuthSource(token)).isEmpty());
     }
 
     @Test
     void givenNonOidcAuthSource_whenFrom_thenNoAgent() {
         String token = token(Map.of("client_id", "agent-client"));
 
-        assertTrue(OidcAgentIdentity.from(new JwtAuthSource(token)).isEmpty());
-        assertTrue(OidcAgentIdentity.from(new PATAuthSource(token)).isEmpty());
-        assertTrue(OidcAgentIdentity.from(null).isEmpty());
+        assertTrue(resolver.from(new JwtAuthSource(token)).isEmpty());
+        assertTrue(resolver.from(new PATAuthSource(token)).isEmpty());
+        assertTrue(resolver.from(null).isEmpty());
     }
 
 }

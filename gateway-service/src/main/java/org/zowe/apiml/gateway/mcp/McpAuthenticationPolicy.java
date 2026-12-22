@@ -13,10 +13,12 @@ package org.zowe.apiml.gateway.mcp;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.core.MessageService;
 
@@ -29,6 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Only services explicitly configured for native OIDC may receive the original Bearer access token.
  */
 @Component
+@EnableConfigurationProperties(McpFeatureProperties.class)
 @Slf4j
 public class McpAuthenticationPolicy {
 
@@ -36,9 +39,13 @@ public class McpAuthenticationPolicy {
         DISABLED, GATEWAY, OIDC, REJECT
     }
 
-    public static Mode mode(ServiceInstance instance) {
+    public Mode mode(ServiceInstance instance) {
         if (!McpServiceMetadata.isMcpEnabled(instance)) {
             return Mode.DISABLED;
+        }
+        // A disabled deployment must never fall through to ordinary bypass for an MCP route.
+        if (!features.enabled()) {
+            return Mode.REJECT;
         }
         AuthenticationScheme scheme = AuthenticationScheme.fromString(
             instance.getMetadata().get(EurekaMetadataDefinition.AUTHENTICATION_SCHEME));
@@ -51,8 +58,7 @@ public class McpAuthenticationPolicy {
     }
 
     /**
-     * Message key of the warning logged for an MCP-enabled service whose authentication scheme
-     * would forward the client credentials to the service.
+     * Message key for a marked service rejected by the deployment flag or authentication policy.
      */
     public static final String UNSUPPORTED_AUTHENTICATION_SCHEME_KEY = "org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme";
 
@@ -68,15 +74,18 @@ public class McpAuthenticationPolicy {
     public static final String AUDIENCE_NOT_CONFIGURED_KEY = "org.zowe.apiml.gateway.mcp.audienceNotConfigured";
 
     private final MessageService messageService;
+    private final McpFeatureProperties features;
     private final boolean audienceConfigured;
     private final Set<String> warnedServices = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean audienceWarned = new AtomicBoolean();
 
     public McpAuthenticationPolicy(
         MessageService messageService,
-        @Value("${apiml.security.oidc.aud:}") String audience
+        @Value("${apiml.security.oidc.aud:}") String audience,
+        McpFeatureProperties features
     ) {
         this.messageService = messageService;
+        this.features = features;
         this.audienceConfigured = StringUtils.isNotBlank(audience);
     }
 

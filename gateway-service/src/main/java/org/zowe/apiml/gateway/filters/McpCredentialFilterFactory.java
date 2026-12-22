@@ -19,11 +19,13 @@ import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.McpRequestCredentials;
 import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 
 /**
  * Fail-closed guard for MCP-enabled services: a request without any credential is answered
  * with 401 and a {@code WWW-Authenticate} challenge instead of being authenticated or forwarded.
  */
+@ConditionalOnMcpEnabled
 @Service
 public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<McpCredentialFilterFactory.Config> {
 

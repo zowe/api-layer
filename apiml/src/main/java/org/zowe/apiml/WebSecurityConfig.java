@@ -48,6 +48,7 @@ import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.handler.FailedAuthenticationWebHandler;
 import org.zowe.apiml.handler.LocalTokenProvider;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.security.common.auth.saf.SafAuthorizationManager;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
@@ -340,6 +341,7 @@ public class WebSecurityConfig {
         return new SafAuthorizationManager<>(safResourceAccessVerifying, "ZOWE", "APIML.DEBUG", "CONTROL");
     }
 
+    @ConditionalOnMcpEnabled
     @Bean
     @Order(3)
     SecurityWebFilterChain mcpProtectedResourceMetadataFilterChain(ServerHttpSecurity http) {

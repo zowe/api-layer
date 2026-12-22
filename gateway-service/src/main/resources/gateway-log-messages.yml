@@ -97,16 +97,16 @@ messages:
     - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme
       number: ZWEAG726
       type: WARNING
-      text: "Service '%s' has an invalid or inconsistent MCP authentication configuration with scheme '%s'. Requests to the service are rejected."
-      reason: "All instances must agree on MCP authentication. A missing scheme or bypass alone cannot authenticate MCP requests."
-      action: "Use a credential transformation scheme or configure bypass with apiml.mcp.authentication=oidc on every instance that validates its own access tokens."
+      text: "MCP routing is unavailable for service '%s' with scheme '%s'. Requests to the service are rejected."
+      reason: "MCP is disabled or the registered service instances have invalid or inconsistent authentication settings."
+      action: "Check apiml.features.mcp.enabled and all service registrations. Use a transformation scheme or configure bypass with apiml.mcp.authentication=oidc for native validation."
 
     - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationSchemeRejected
       number: ZWEAG727
       type: ERROR
-      text: "The request to service '%s' was rejected due to invalid or inconsistent MCP authentication settings for scheme '%s'."
-      reason: "The gateway cannot determine a supported authentication mode for all instances."
-      action: "Ask the administrator to check the authentication scheme and MCP metadata on every instance."
+      text: "The gateway rejected the request to service '%s' because MCP routing is unavailable for scheme '%s'."
+      reason: "MCP is disabled or the gateway cannot determine a supported authentication mode for all instances."
+      action: "Ask the administrator to check the MCP feature flag and service authentication settings."
 
     - key: org.zowe.apiml.gateway.mcp.audienceNotConfigured
       number: ZWEAG728

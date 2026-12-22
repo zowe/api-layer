@@ -16,12 +16,14 @@ import org.springframework.stereotype.Service;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 
 /**
  * Fail-closed guard for MCP-enabled services: when the service authentication scheme reports a
  * failure (it marked the exchange with the authentication failure header), the Gateway answers
  * with 401 and a {@code WWW-Authenticate} challenge instead of forwarding the original credentials.
  */
+@ConditionalOnMcpEnabled
 @Service
 public class McpAuthFailureFilterFactory extends AbstractGatewayFilterFactory<McpAuthFailureFilterFactory.Config> {
 

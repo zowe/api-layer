@@ -78,6 +78,7 @@ import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.service.BasicAuthProvider;
 import org.zowe.apiml.gateway.service.TokenProvider;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.product.eureka.web.MetadataValidator;
 import org.zowe.apiml.security.HttpsConfig;
@@ -433,6 +434,7 @@ public class WebSecurity {
     /**
      * Unauthenticated RFC 9728 Protected Resource Metadata endpoint of MCP-enabled services.
      */
+    @ConditionalOnMcpEnabled
     @Bean
     @Order(0)
     @ConditionalOnMissingBean(name = "modulithConfig")

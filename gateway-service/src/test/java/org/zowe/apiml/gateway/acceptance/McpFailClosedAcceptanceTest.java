@@ -32,7 +32,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @MicroservicesAcceptanceTest
-@TestPropertySource(properties = "apiml.security.oidc.issuer=" + McpFailClosedAcceptanceTest.ISSUER)
+@TestPropertySource(properties = {"apiml.features.mcp.enabled=true", "apiml.security.oidc.issuer=" + McpFailClosedAcceptanceTest.ISSUER})
 class McpFailClosedAcceptanceTest extends AcceptanceTestWithMockServices {
 
     static final String ISSUER = "https://idp.example.com/realms/zowe";

@@ -22,11 +22,13 @@ import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
 
 import java.util.regex.Pattern;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 
 /**
  * For services acting as their own OAuth resource server. The gateway checks Bearer syntax
  * only. The service must validate the access token, its audience and the requested permissions.
  */
+@ConditionalOnMcpEnabled
 @Service
 public class McpOidcFilterFactory extends AbstractGatewayFilterFactory<McpOidcFilterFactory.Config> {
 

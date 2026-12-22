@@ -139,7 +139,7 @@ public class RouteLocator implements RouteDefinitionLocator {
     ) {
         List<FilterDefinition> serviceRelated = new LinkedList<>();
         if (forwardingClientCertEnabled
-                && McpAuthenticationPolicy.mode(serviceInstance) != Mode.OIDC
+                && mcpAuthenticationPolicy.mode(serviceInstance) != Mode.OIDC
                 && Optional.ofNullable(serviceInstance.getMetadata().get(SERVICE_SUPPORTING_CLIENT_CERT_FORWARDING))
                     .map(Boolean::parseBoolean)
                     .orElse(false)
@@ -366,7 +366,7 @@ public class RouteLocator implements RouteDefinitionLocator {
     private Map<String, Mode> resolveMcpModes(List<ServiceInstance> instances) {
         Map<String, Mode> modes = new HashMap<>();
         for (ServiceInstance instance : instances) {
-            modes.merge(instance.getServiceId(), McpAuthenticationPolicy.mode(instance),
+            modes.merge(instance.getServiceId(), mcpAuthenticationPolicy.mode(instance),
                 (first, next) -> first == next ? first : Mode.REJECT);
         }
         return modes;
