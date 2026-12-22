@@ -50,6 +50,8 @@
 # - ZWE_configs_apiml_health_protected
 # - ZWE_configs_apiml_security_auth_jwt_customAuthHeader
 # - ZWE_configs_apiml_security_auth_passticket_customUserHeader
+# - ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds - JWT expiration in seconds when API ML generates the token
+# - ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds - JWT expiration in seconds when API ML generates the token (overrides the APIML setting; the single-service APIML prefers the Gateway value over components.apiml.*, the opposite of standalone ZAAS where components.zaas.* wins)
 # - ZWE_configs_apiml_security_authorization_endpoint_enabled
 # - ZWE_configs_apiml_security_authorization_endpoint_url
 # - ZWE_configs_apiml_security_authorization_provider
@@ -121,6 +123,7 @@
 # - ZWE_zowe_verifyCertificates - if we accept only verified certificates
 # - ZWE_configs_storage_evictionStrategy
 # - ZWE_configs_storage_mode
+# - ZWE_configs_storage_infinispan_standalone
 # - ZWE_configs_storage_size
 # - ZWE_configs_storage_vsam_name
 # - ZWE_configs_jvm_* - Any environment variable with this prefix will be passed as a JVM parameter
@@ -344,6 +347,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.auth.passticket.customAuthHeader=${ZWE_components_gateway_apiml_security_auth_passticket_customAuthHeader:-${ZWE_configs_apiml_security_auth_passticket_customAuthHeader:-}} \
     -Dapiml.security.auth.passticket.customUserHeader=${ZWE_components_gateway_apiml_security_auth_passticket_customUserHeader:-${ZWE_configs_apiml_security_auth_passticket_customUserHeader:-}} \
     -Dapiml.security.auth.provider=${ZWE_components_gateway_apiml_security_auth_provider:-${ZWE_configs_apiml_security_auth_provider:-zosmf}} \
+    -Dapiml.security.auth.tokenProperties.expirationInSeconds=${ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds:-${ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds:-28800}} \
     -Dapiml.security.auth.zosmf.jwtAutoconfiguration=${ZWE_components_gateway_apiml_security_auth_zosmf_jwtAutoconfiguration:-${ZWE_configs_apiml_security_auth_zosmf_jwtAutoconfiguration:-jwt}} \
     -Dapiml.security.auth.zosmf.serviceId=${ZWE_components_gateway_apiml_security_auth_zosmf_serviceId:-${ZWE_configs_apiml_security_auth_zosmf_serviceId:-ibmzosmf}} \
     -Dapiml.security.authorization.endpoint.enabled=${ZWE_components_gateway_apiml_security_authorization_endpoint_enabled:-${ZWE_configs_apiml_security_authorization_endpoint_enabled:-false}} \
@@ -362,6 +366,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.oidc.identityMapperUser=${ZWE_components_gateway_apiml_security_oidc_identityMapperUser:-${ZWE_configs_apiml_security_oidc_identityMapperUser:-${ZWE_zowe_setup_security_users_zowe:-ZWESVUSR}}} \
     -Dapiml.security.oidc.jwks.refreshInternalHours=${ZWE_components_gateway_apiml_security_oidc_jwks_refreshInternalHours:-${ZWE_configs_apiml_security_oidc_jwks_refreshInternalHours:-1}} \
     -Dapiml.security.oidc.jwks.uri=${ZWE_components_gateway_apiml_security_oidc_jwks_uri:-${ZWE_configs_apiml_security_oidc_jwks_uri:-}} \
+    -Dapiml.security.oidc.aud=${ZWE_components_gateway_apiml_security_oidc_aud:-${ZWE_configs_apiml_security_oidc_aud:-}} \
     -Dapiml.security.oidc.registry=${ZWE_components_gateway_apiml_security_oidc_registry:-${ZWE_configs_apiml_security_oidc_registry:-}} \
     -Dapiml.security.oidc.userIdField=${ZWE_components_gateway_apiml_security_oidc_userIdField:-${ZWE_configs_apiml_security_oidc_userIdField:-"sub"}} \
     -Dapiml.security.oidc.userInfo.uri=${ZWE_components_gateway_apiml_security_oidc_userInfo_uri:-${ZWE_configs_apiml_security_oidc_userInfo_uri:-}} \
@@ -378,7 +383,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.saf.urls.authenticate=${ZWE_components_gateway_apiml_security_saf_urls_authenticate:-${ZWE_configs_apiml_security_saf_urls_authenticate:-"${internalProtocol:-https}://${ZWE_haInstance_hostname:-localhost}:${ZWE_components_gateway_port:-7554}/zss/api/v1/saf/authenticate"}} \
     -Dapiml.security.saf.urls.verify=${ZWE_components_gateway_apiml_security_saf_urls_verify:-${ZWE_configs_apiml_security_saf_urls_verify:-"${internalProtocol:-https}://${ZWE_haInstance_hostname:-localhost}:${ZWE_components_gateway_port:-7554}/zss/api/v1/saf/verify"}} \
     -Dapiml.security.secFetch.enabled=${ZWE_components_gateway_apiml_security_secFetch_enabled:-${ZWE_configs_apiml_security_secFetch_enabled:-true}} \
-    -Dapiml.security.ssl.nonStrictVerifySslCertificatesOfServices=${nonStrictVerifySslCertificatesOfServices:-false} \
+    -Dapiml.security.ssl.nonStrictVerifySslCertificatesOfServices=${nonStrictVerifySslCertificatesOfServices} \
     -Dapiml.security.ssl.verifySslCertificatesOfServices=${verifySslCertificatesOfServices} \
     -Dapiml.security.useInternalMapper=${ZWE_components_gateway_apiml_security_useInternalMapper:-${ZWE_configs_apiml_security_useInternalMapper:-true}} \
     -Dapiml.security.x509.acceptForwardedCert=${ZWE_components_gateway_apiml_security_x509_acceptForwardedCert:-${ZWE_configs_apiml_security_x509_acceptForwardedCert:-false}} \
@@ -410,6 +415,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.zoweManifest=${ZWE_zowe_runtimeDirectory}/manifest.json \
     -Dcaching.storage.evictionStrategy=${ZWE_components_caching_service_storage_evictionStrategy:-${ZWE_configs_storage_evictionStrategy:-reject}} \
     -Dcaching.storage.infinispan.initialHosts=${ZWE_components_caching_service_storage_infinispan_initialHosts:-${ZWE_configs_storage_infinispan_initialHosts:-}} \
+    -Dcaching.storage.infinispan.standalone=${ZWE_components_caching_service_storage_infinispan_standalone:-${ZWE_configs_storage_infinispan_standalone:-false}} \
     -Dcaching.storage.mode=${ZWE_components_caching_service_storage_mode:-${ZWE_configs_storage_mode:-infinispan}} \
     -Dcaching.storage.size=${ZWE_components_caching_service_storage_size:-${ZWE_configs_storage_size:-10000}} \
     -Dcaching.storage.vsam.name=${VSAM_FILE_NAME} \

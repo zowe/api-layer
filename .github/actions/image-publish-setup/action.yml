@@ -29,4 +29,4 @@ runs:
                 version=$(cat gradle.properties | awk '/version=/' | awk -F= '{print$2;}')
                 echo "version=$version" >> $GITHUB_OUTPUT
 
-        -   uses: zowe-actions/shared-actions/prepare-workflow@be9a557203e3b69aa263dd985c6149a34b1c773b # main
+        -   uses: zowe-actions/shared-actions/prepare-workflow@a4765a33088e2b4e6739d58e512148baccb8ea4a # main

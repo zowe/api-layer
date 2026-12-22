@@ -68,6 +68,8 @@ dependencies {
     implementation libs.spring.boot.starter.security
     implementation libs.spring.cloud.starter.eureka.client
     implementation libs.spring.boot.jackson2
+    // Used directly by StaticWebFingerProvider.
+    implementation libs.jackson.dataformat.yaml
     implementation libs.spring.retry
 
     implementation libs.jackson.annotations
@@ -76,7 +78,11 @@ dependencies {
     implementation libs.jaxbApi
     implementation libs.spring.cloud.commons
     implementation libs.spring.doc
-    implementation libs.swagger3.parser
+    implementation(libs.swagger3.parser) {
+        // springdoc brings swagger-core-jakarta (same classes, built for jakarta.xml.bind). The legacy
+        // swagger-core would shadow it and fail on the missing javax.xml.bind when API docs are generated.
+        exclude group: "io.swagger.core.v3", module: "swagger-core"
+    }
 
     implementation libs.logback.classic
 

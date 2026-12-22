@@ -69,3 +69,37 @@ assert_cookie_name() {
         ZWE_components_gateway_apiml_security_auth_uniqueCookie=true \
         ZWE_configs_apiml_security_auth_uniqueCookie=
 }
+
+assert_expiration_in_seconds() {
+    expected_expiration=$1
+    shift
+    run env -i PATH="${PATH}" \
+        LAUNCH_COMPONENT="${TEST_TEMP_DIR}" \
+        ZWE_java_home="${TEST_TEMP_DIR}/java" \
+        "$@" "${ZAAS_START}"
+
+    [ "$status" -eq 0 ]
+    expiration_argument=$(printf '%s\n' "$output" | sed -n '/^-Dapiml\.security\.auth\.tokenProperties\.expirationInSeconds=/p')
+    [ "${expiration_argument}" = "-Dapiml.security.auth.tokenProperties.expirationInSeconds=${expected_expiration}" ]
+}
+
+@test "zaas-start: defaults JWT expiration to 28800 seconds" {
+    assert_expiration_in_seconds 28800
+}
+
+@test "zaas-start: inherits JWT expiration from the Gateway configuration" {
+    assert_expiration_in_seconds 3600 \
+        ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds=3600
+}
+
+@test "zaas-start: explicit ZAAS JWT expiration overrides Gateway" {
+    assert_expiration_in_seconds 1800 \
+        ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds=3600 \
+        ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=1800
+}
+
+@test "zaas-start: empty ZAAS JWT expiration inherits Gateway" {
+    assert_expiration_in_seconds 3600 \
+        ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds=3600 \
+        ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=
+}

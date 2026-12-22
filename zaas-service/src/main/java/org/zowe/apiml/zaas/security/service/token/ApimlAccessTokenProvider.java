@@ -55,7 +55,7 @@ public class ApimlAccessTokenProvider implements AccessTokenProvider {
     static final String INVALID_TOKENS_KEY = PATRevocationStore.INVALID_TOKENS_KEY;
     static final String INVALID_USERS_KEY = PATRevocationStore.INVALID_USERS_KEY;
     static final String INVALID_SCOPES_KEY = PATRevocationStore.INVALID_SCOPES_KEY;
-    static final String SALT_KEY = "salt";
+    static final String SALT_KEY = PATRevocationStore.SALT_KEY;
     static final String CUTOVER_EPOCH_KEY = "patCutoverEpoch";
 
     private static final int SALT_LENGTH = 16;
