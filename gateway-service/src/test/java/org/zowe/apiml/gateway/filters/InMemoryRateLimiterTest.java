@@ -21,8 +21,15 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -91,6 +98,14 @@ class InMemoryRateLimiterTest {
             assertEquals(DEFAULT_CAPACITY, rateLimiter.newConfig().getCapacity());
             assertEquals(DEFAULT_TOKENS, rateLimiter.newConfig().getTokens());
             assertEquals(DEFAULT_REFILL_DURATION, rateLimiter.newConfig().getRefillDuration());
+        }
+
+        @Test
+        void givenGatewayDefaults_whenRead_thenTheInactivityIntervalIsOneHourOfASingleGatewaySetting() {
+            InMemoryRateLimiter limiter = new InMemoryRateLimiter();
+
+            assertEquals(IdleBucketEviction.DEFAULT_INACTIVITY_INTERVAL_MINUTES, IdleBucketEviction.inactivityIntervalOf(limiter));
+            assertEquals("${apiml.gateway.rateLimiterInactivityInterval:60}", IdleBucketEviction.inactivityIntervalProperty());
         }
 
     }
@@ -248,6 +263,215 @@ class InMemoryRateLimiterTest {
 
             assertTrue(isAllowed("serviceA", CALLER));
             assertFalse(isAllowed("serviceB", CALLER));
+        }
+
+    }
+
+    @Nested
+    class BucketEviction {
+
+        @Test
+        void givenManyDistinctCallersThatStayedIdleBeyondTheInterval_whenCleanupRuns_thenTheirBucketsAreReclaimedWithoutAnotherRequest() {
+            rateLimiter.configure(SERVICE, 5, 5, 1);
+            for (int caller = 0; caller < 100; caller++) {
+                assertTrue(isAllowed(SERVICE, "caller-" + caller));
+            }
+
+            timeMeter.advance(Duration.ofMinutes(61));
+
+            assertEquals(100, IdleBucketEviction.evictIdleBuckets(rateLimiter),
+                "Every bucket idle for at least the inactivity interval is reclaimed without any request for the key");
+            assertEquals(0, IdleBucketEviction.evictIdleBuckets(rateLimiter), "A second pass finds nothing left to reclaim");
+            assertAllowance(SERVICE, "caller-0", 5);
+        }
+
+        @Test
+        void givenPartiallyUsedBuckets_whenTheIntervalElapsesBeforeTheirRefill_thenTheyAreRetained() {
+            rateLimiter.configure(SERVICE, 5, 5, 120);
+            for (int caller = 0; caller < 3; caller++) {
+                assertTrue(isAllowed(SERVICE, "caller-" + caller));
+                assertTrue(isAllowed(SERVICE, "caller-" + caller));
+            }
+
+            timeMeter.advance(Duration.ofMinutes(61));
+
+            assertEquals(0, IdleBucketEviction.evictIdleBuckets(rateLimiter),
+                "A bucket that has not replenished to the capacity of the service must not be removed");
+            for (int caller = 0; caller < 3; caller++) {
+                assertAllowance(SERVICE, "caller-" + caller, 3);
+            }
+        }
+
+        @Test
+        void givenThrottledCaller_whenTheInactivityIntervalElapsesBeforeTheRefill_thenTheCallerStaysThrottled() {
+            rateLimiter.configure(SERVICE, 5, 5, 120);
+            assertAllowance(SERVICE, CALLER, 5);
+
+            timeMeter.advance(Duration.ofMinutes(61));
+
+            assertFalse(isAllowed(SERVICE, CALLER), "Cleaning up a depleted bucket must never hand the caller a fresh allowance");
+
+            timeMeter.advance(Duration.ofMinutes(59));
+
+            assertAllowance(SERVICE, CALLER, 5);
+        }
+
+        @Test
+        void givenExhaustedBucket_whenTheInactivityIntervalElapses_thenCleanupLeavesItInPlace() {
+            rateLimiter.configure(SERVICE, 5, 5, 120);
+            assertAllowance(SERVICE, CALLER, 5);
+
+            timeMeter.advance(Duration.ofMinutes(61));
+
+            assertEquals(0, IdleBucketEviction.evictIdleBuckets(rateLimiter), "A depleted bucket is never eligible for removal");
+            assertFalse(isAllowed(SERVICE, CALLER), "The throttle survives the cleanup pass");
+        }
+
+        @Test
+        void givenPartiallyReplenishedBucket_whenTheIntervalElapses_thenItIsRetainedUntilItsAllowanceIsFull() {
+            rateLimiter.configure(SERVICE, 5, 2, 120);
+            assertAllowance(SERVICE, CALLER, 5);
+            timeMeter.advance(Duration.ofMinutes(130));
+
+            assertEquals(0, IdleBucketEviction.evictIdleBuckets(rateLimiter),
+                "The bucket holds 2 of 5 requests, reclaiming it would grant the caller 3 extra requests");
+            assertAllowance(SERVICE, CALLER, 2);
+        }
+
+        @Test
+        void givenContinuedActivity_whenTheCreationTimeIsOlderThanTheInterval_thenTheBucketIsRetained() {
+            rateLimiter.configure(SERVICE, 5, 5, 1);
+            assertTrue(isAllowed(SERVICE, CALLER));
+            timeMeter.advance(Duration.ofMinutes(30));
+            assertTrue(isAllowed(SERVICE, CALLER));
+
+            timeMeter.advance(Duration.ofMinutes(40));
+
+            assertEquals(0, IdleBucketEviction.evictIdleBuckets(rateLimiter),
+                "The bucket was used 40 minutes ago; the inactivity clock runs from the last use, not from the creation");
+
+            timeMeter.advance(Duration.ofMinutes(30));
+
+            assertEquals(1, IdleBucketEviction.evictIdleBuckets(rateLimiter),
+                "Once the bucket stays unused for the whole interval it is reclaimed");
+        }
+
+        @Test
+        void givenReclaimedBucket_whenTheCallerReturns_thenTheBucketIsRecreatedFromTheCurrentServiceConfiguration() {
+            rateLimiter.configure(SERVICE, 5, 5, 1);
+            assertTrue(isAllowed(SERVICE, CALLER));
+            timeMeter.advance(Duration.ofMinutes(61));
+            assertEquals(1, IdleBucketEviction.evictIdleBuckets(rateLimiter));
+
+            rateLimiter.configure(SERVICE, 3, 3, 1);
+
+            assertAllowance(SERVICE, CALLER, 3);
+        }
+
+        @Test
+        void givenActiveAndIdleCustomers_whenCleanupRuns_thenOnlyTheIdleBucketsOfTheServiceAreReclaimed() {
+            rateLimiter.configure("serviceA", 5, 5, 1);
+            rateLimiter.configure("serviceB", 5, 5, 1);
+            assertTrue(isAllowed("serviceA", "active"));
+            assertTrue(isAllowed("serviceA", "idle"));
+            assertTrue(isAllowed("serviceB", "active"));
+
+            timeMeter.advance(Duration.ofMinutes(30));
+            assertTrue(isAllowed("serviceA", "active"));
+            timeMeter.advance(Duration.ofMinutes(40));
+
+            assertEquals(2, IdleBucketEviction.evictIdleBuckets(rateLimiter),
+                "Only the idle bucket of the other caller and the idle bucket of the other service are reclaimed; the bucket used 40 minutes ago is retained");
+
+            assertAllowance("serviceA", "active", 5);
+            assertAllowance("serviceA", "idle", 5);
+            assertAllowance("serviceB", "active", 5);
+        }
+
+        @Test
+        void givenAnIdleBucket_whenItIsReclaimed_thenTheDiagnosticsNameItsFingerprintAndNeverTheCallerKey() {
+            String caller = "secretCallerTokenValue";
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            ch.qos.logback.classic.Logger logger = context.getLogger(InMemoryRateLimiter.class);
+            Level previousLevel = logger.getLevel();
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.setContext(context);
+            appender.start();
+            logger.setLevel(Level.DEBUG);
+            logger.addAppender(appender);
+            try {
+                rateLimiter.configure(SERVICE, 5, 5, 1);
+                assertTrue(isAllowed(SERVICE, caller));
+                timeMeter.advance(Duration.ofMinutes(61));
+                assertEquals(1, IdleBucketEviction.evictIdleBuckets(rateLimiter));
+            } finally {
+                logger.detachAppender(appender);
+                logger.setLevel(previousLevel);
+            }
+
+            List<String> messages = appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+            String fingerprint = InMemoryRateLimiter.callerFingerprint(caller);
+            assertTrue(messages.stream().anyMatch(message -> message.contains(SERVICE) && message.contains(fingerprint)),
+                "The reclamation must name the service and the caller fingerprint: " + messages);
+            assertTrue(messages.stream().noneMatch(message -> message.contains(caller)),
+                "The caller key must never be logged: " + messages);
+        }
+
+        @Test
+        void givenRequestsAndCleanupRacingForAnIdleBucket_thenNoMoreRequestsThanTheCapacityAreAdmitted() throws InterruptedException {
+            rateLimiter.configure(SERVICE, 5, 5, 120);
+            ExecutorService workers = Executors.newFixedThreadPool(13);
+            try {
+                for (int round = 0; round < 50; round++) {
+                    String caller = "racing-caller-" + round;
+                    assertTrue(isAllowed(SERVICE, caller));
+                    timeMeter.advance(Duration.ofMinutes(120));
+
+                    CountDownLatch start = new CountDownLatch(1);
+                    AtomicInteger admitted = new AtomicInteger();
+                    List<Future<?>> futures = new ArrayList<>();
+                    for (int request = 0; request < 12; request++) {
+                        futures.add(workers.submit(() -> {
+                            start.await();
+                            if (isAllowed(SERVICE, caller)) {
+                                admitted.incrementAndGet();
+                            }
+                            return null;
+                        }));
+                    }
+                    futures.add(workers.submit(() -> {
+                        start.await();
+                        for (int pass = 0; pass < 20; pass++) {
+                            IdleBucketEviction.evictIdleBuckets(rateLimiter);
+                        }
+                        return null;
+                    }));
+
+                    start.countDown();
+                    for (Future<?> future : futures) {
+                        awaitWithoutWrappingTheFailure(future);
+                    }
+
+                    assertEquals(5, admitted.get(),
+                        "Round " + round + " admitted a request above the capacity of the service while the bucket was reclaimed");
+                }
+            } finally {
+                workers.shutdownNow();
+            }
+        }
+
+        private void awaitWithoutWrappingTheFailure(Future<?> future) throws InterruptedException {
+            try {
+                future.get();
+            } catch (ExecutionException e) {
+                if (e.getCause() instanceof AssertionError assertionError) {
+                    throw assertionError;
+                }
+                if (e.getCause() instanceof RuntimeException runtimeException) {
+                    throw runtimeException;
+                }
+                throw new AssertionError(e.getCause());
+            }
         }
 
     }
