@@ -13,8 +13,11 @@ package org.zowe.apiml.gateway.mcp;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.constants.EurekaMetadataDefinition;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.core.MessageService;
 
 import java.util.Set;
@@ -22,16 +25,30 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Security policy of MCP-enabled services: an MCP-enabled service must never receive the
- * credentials of the caller, therefore its authentication scheme has to replace them with
- * service credentials.
- * <p>
- * A violation is a configuration error of a registered service, so it is reported as a warning
- * once per service when the routes of the service are built.
+ * Resolves whether the gateway or the MCP service authenticates a request.
+ * Only services explicitly configured for native OIDC may receive the original Bearer access token.
  */
 @Component
 @Slf4j
 public class McpAuthenticationPolicy {
+
+    public enum Mode {
+        DISABLED, GATEWAY, OIDC, REJECT
+    }
+
+    public static Mode mode(ServiceInstance instance) {
+        if (!McpServiceMetadata.isMcpEnabled(instance)) {
+            return Mode.DISABLED;
+        }
+        AuthenticationScheme scheme = AuthenticationScheme.fromString(
+            instance.getMetadata().get(EurekaMetadataDefinition.AUTHENTICATION_SCHEME));
+        String authentication = instance.getMetadata().get(McpServiceMetadata.MCP_AUTHENTICATION);
+        if (authentication == null) {
+            return forwardsClientCredentials(scheme) ? Mode.REJECT : Mode.GATEWAY;
+        }
+        return "oidc".equalsIgnoreCase(authentication) && scheme == AuthenticationScheme.BYPASS
+            ? Mode.OIDC : Mode.REJECT;
+    }
 
     /**
      * Message key of the warning logged for an MCP-enabled service whose authentication scheme
@@ -90,11 +107,18 @@ public class McpAuthenticationPolicy {
      * @param scheme    authentication scheme of the service, {@code null} when it is not declared
      */
     public void warnOnRouteBuild(String serviceId, AuthenticationScheme scheme) {
-        if (forwardsClientCredentials(scheme) && warnedServices.add(serviceId)) {
-            log.warn(messageService.createMessage(UNSUPPORTED_AUTHENTICATION_SCHEME_KEY, serviceId, schemeName(scheme)).mapToLogMessage());
+        if (forwardsClientCredentials(scheme)) {
+            warnRejected(serviceId, scheme);
+            return;
         }
         if (!audienceConfigured && audienceWarned.compareAndSet(false, true)) {
             log.warn(messageService.createMessage(AUDIENCE_NOT_CONFIGURED_KEY, serviceId).mapToLogMessage());
+        }
+    }
+
+    public void warnRejected(String serviceId, AuthenticationScheme scheme) {
+        if (warnedServices.add(serviceId)) {
+            log.warn(messageService.createMessage(UNSUPPORTED_AUTHENTICATION_SCHEME_KEY, serviceId, schemeName(scheme)).mapToLogMessage());
         }
     }
 

@@ -35,7 +35,9 @@ public class McpAuthFailureFilterFactory extends AbstractGatewayFilterFactory<Mc
     @Override
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
-            if (exchange.getResponse().getHeaders().getFirst(ApimlConstants.AUTH_FAIL_HEADER) != null) {
+            // Gateway-managed routes require transformed credentials even if the fallback has no failure header.
+            if (exchange.getResponse().getHeaders().getFirst(ApimlConstants.AUTH_FAIL_HEADER) != null
+                || exchange.getRequest().getHeaders().getFirst(ApimlConstants.HEADER_OIDC_TOKEN) != null) {
                 return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
             }
             return chain.filter(exchange);

@@ -141,7 +141,8 @@ class McpAuthenticationPolicyTest {
         @Test
         void givenTwoUnsupportedServices_whenRoutesAreBuilt_thenWarnOncePerService() {
             List<ILoggingEvent> warnings = warnings(() -> {
-                policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
+                // Keep the log message distinct from the previous test to avoid duplicate suppression.
+                policyWithAudience.warnOnRouteBuild("first-mcp-service", AuthenticationScheme.BYPASS);
                 policyWithAudience.warnOnRouteBuild("another-mcp-service", null);
                 policyWithAudience.warnOnRouteBuild("another-mcp-service", null);
             });

@@ -309,6 +309,59 @@ class RouteLocatorTest {
             }
         }
 
+        private ServiceInstance nativeOidcInstance() {
+            ServiceInstance instance = createMcpServiceInstance("service1", "bypass");
+            instance.getMetadata().put(McpServiceMetadata.MCP_AUTHENTICATION, "oidc");
+            return instance;
+        }
+
+        @Test
+        void givenNativeOidc_thenOnlyUseBearerAuthentication() {
+            var first = nativeOidcInstance();
+            first.getMetadata().put(SERVICE_SUPPORTING_CLIENT_CERT_FORWARDING, "true");
+            doReturn(Flux.just(List.of(first, nativeOidcInstance()))).when(routeLocator).getServiceInstances();
+            clearInvocations(SCHEME_HANDLER_FILTERS);
+
+            var routes = routeLocator.getRouteDefinitions().toStream().toList();
+            assertEquals(6, routes.size());
+            for (var route : routes) {
+                var names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertEquals("McpOidcFilterFactory", names.get(0));
+                assertFalse(names.contains("ForwardClientCertFilterFactory"));
+                assertFalse(names.contains("McpAgentIdentityFilterFactory"));
+                assertFalse(names.contains("McpAuthFailureFilterFactory"));
+            }
+            verify(SCHEME_HANDLER_FILTERS[0], never()).apply(any(), any(), any());
+        }
+
+        @Test
+        void givenMixedAuthenticationModes_thenRejectAllRoutesRegardlessOfInstanceOrder() {
+            var nativeInstance = nativeOidcInstance();
+            for (var other : List.of(createServiceInstance("service1", "/"),
+                createMcpServiceInstance("service1", "zoweJwt"), createMcpServiceInstance("service1", "bypass"))) {
+                for (var instances : List.of(List.of(nativeInstance, other), List.of(other, nativeInstance))) {
+                    doReturn(Flux.just(instances)).when(routeLocator).getServiceInstances();
+                    var routes = routeLocator.getRouteDefinitions().toStream().toList();
+                    assertEquals(6, routes.size());
+                    routes.forEach(route -> assertEquals("McpUnsupportedSchemeFilterFactory", route.getFilters().get(0).getName()));
+                }
+            }
+        }
+
+        @Test
+        void givenConflictingOrUnknownMcpAuthentication_thenReject() {
+            var conflicting = createMcpServiceInstance("service1", "zoweJwt");
+            conflicting.getMetadata().put(McpServiceMetadata.MCP_AUTHENTICATION, "oidc");
+            var unknown = nativeOidcInstance();
+            unknown.getMetadata().put(McpServiceMetadata.MCP_AUTHENTICATION, "typo");
+            for (var instance : List.of(conflicting, unknown)) {
+                doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+                var routes = routeLocator.getRouteDefinitions().toStream().toList();
+                assertEquals(3, routes.size());
+                routes.forEach(route -> assertEquals("McpUnsupportedSchemeFilterFactory", route.getFilters().get(0).getName()));
+            }
+        }
+
         @Test
         void givenMcpEnabledInstanceWithBypassScheme_whenGetRouteDefinitions_thenRejectEveryRequest() {
             ServiceInstance instance = createMcpServiceInstance("service1", "bypass");

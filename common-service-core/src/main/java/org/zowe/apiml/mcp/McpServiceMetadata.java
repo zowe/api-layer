@@ -24,6 +24,9 @@ public final class McpServiceMetadata {
      */
     public static final String MCP_ENABLED = "apiml.mcp.enabled";
 
+    /** Set to oidc when the MCP service validates its own Bearer access tokens. */
+    public static final String MCP_AUTHENTICATION = "apiml.mcp.authentication";
+
     private McpServiceMetadata() {
         throw new IllegalStateException("Utility class");
     }

@@ -119,7 +119,7 @@ public class X509FilterFactory extends AbstractGatewayFilterFactory<X509FilterFa
         /**
          * When {@code true}, the credentials of the caller (authorization header, authentication
          * cookies and forwarded certificates) are removed from the request before it is forwarded
-         * to the service. Used for MCP-enabled services, which must never receive the client token.
+         * to the service. Used for gateway-managed MCP authentication.
          */
         private boolean stripClientCredentials;
 

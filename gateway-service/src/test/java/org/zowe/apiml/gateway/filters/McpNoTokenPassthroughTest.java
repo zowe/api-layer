@@ -17,12 +17,15 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.SslInfo;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.SecurityUtils;
@@ -42,13 +45,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Proves the D5 guarantee of MCP-enabled services: whatever the authentication scheme of the
- * service is, the request forwarded downstream carries neither the {@code Authorization} header
- * of the caller nor the authentication cookies of the caller. Only the credentials established
- * by the Gateway for the service (or no credential at all) reach the service.
+ * Gateway-managed MCP routes replace client credentials. Only native OIDC routes
+ * may pass the Bearer access token to the service for validation.
  */
 class McpNoTokenPassthroughTest {
 
@@ -125,21 +127,103 @@ class McpNoTokenPassthroughTest {
     }
 
     @Nested
+    class NativeOidc {
+
+        private final GatewayFilter filter = new McpOidcFilterFactory(
+            new McpProperties("https://idp.example.com", "https://gateway.example.com")
+        ).apply(new McpOidcFilterFactory.Config());
+
+        @Test
+        void givenBearerAndOtherCredentials_thenKeepOnlyBearerAndUnrelatedData() {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(REQUEST_PATH)
+                .headers(clientRequest(null).getRequest().getHeaders())
+                .header(ApimlConstants.HEADER_OIDC_TOKEN, "legacy")
+                .header(ApimlConstants.SAF_TOKEN_HEADER, "saf")
+                .header("Client-Cert", "cert")
+                .header(McpAgentIdentity.HEADER, "unverified")
+                .header("Mcp-Session-Id", "session").build());
+
+            var headers = runFilter(filter, exchange).getHeaders();
+            assertEquals(List.of("Bearer " + CLIENT_TOKEN), headers.get(HttpHeaders.AUTHORIZATION));
+            assertEquals(List.of(NON_CREDENTIAL_COOKIE), headers.get(HttpHeaders.COOKIE));
+            assertEquals("session", headers.getFirst("Mcp-Session-Id"));
+            assertNull(headers.getFirst(ApimlConstants.PAT_HEADER_NAME));
+            assertNull(headers.getFirst(ApimlConstants.HEADER_OIDC_TOKEN));
+            assertNull(headers.getFirst(ApimlConstants.SAF_TOKEN_HEADER));
+            assertNull(headers.getFirst("Client-Cert"));
+            assertNull(headers.getFirst(McpAgentIdentity.HEADER));
+        }
+
+        @Test
+        void givenMissingMalformedOrDuplicateBearer_thenChallengeWithoutForwarding() {
+            for (String[] values : List.of(new String[0], new String[]{"Basic abc"}, new String[]{"Bearer "},
+                new String[]{"Bearer a, Bearer b"}, new String[]{"Bearer a", "Bearer b"})) {
+                var builder = MockServerHttpRequest.get(REQUEST_PATH)
+                    .header(ApimlConstants.HEADER_OIDC_TOKEN, CLIENT_TOKEN);
+                if (values.length > 0) {
+                    builder.header(HttpHeaders.AUTHORIZATION, values);
+                }
+                var exchange = MockServerWebExchange.from(builder.build());
+                filter.filter(exchange, chain).block();
+                assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+                assertEquals("Bearer resource_metadata=\"https://gateway.example.com/.well-known/oauth-protected-resource"
+                    + REQUEST_PATH + "\"", exchange.getResponse().getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE));
+            }
+            verifyNoInteractions(chain);
+        }
+    }
+
+    @Nested
     class ZoweJwt {
+
+        private GatewayFilter zoweFilter(ZaasTokenResponse response) {
+            when(zaasSchemeTransform.zoweJwt(any(), any())).thenReturn(Mono.just(tokenResponse(response)));
+            ZoweFilterFactory.Config config = new ZoweFilterFactory.Config();
+            config.setServiceId(SERVICE_ID);
+            return new ZoweFilterFactory(zaasSchemeTransform, null, messageService).apply(config);
+        }
+
+        private GatewayFilter mcpRoute(GatewayFilter auth) {
+            var properties = new McpProperties("https://idp.example.com", "https://gateway.example.com");
+            var before = new McpCredentialFilterFactory(properties).apply(new McpCredentialFilterFactory.Config());
+            var after = new McpAuthFailureFilterFactory(properties).apply(new McpAuthFailureFilterFactory.Config());
+            return (exchange, next) -> before.filter(exchange, stripped ->
+                auth.filter(stripped, authenticated -> after.filter(authenticated, next)));
+        }
+
+        private ZaasTokenResponse oidcFallback() {
+            return ZaasTokenResponse.builder().headerName(ApimlConstants.HEADER_OIDC_TOKEN).token(CLIENT_TOKEN).build();
+        }
+
+        @Test
+        void givenOidcFallback_whenMcp_thenChallengeWithoutForwarding() {
+            var exchange = clientRequest(null);
+            mcpRoute(zoweFilter(oidcFallback())).filter(exchange, chain).block();
+
+            verifyNoInteractions(chain);
+            assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
+            assertEquals("Bearer resource_metadata=\"https://gateway.example.com/.well-known/oauth-protected-resource"
+                + REQUEST_PATH + "\"", exchange.getResponse().getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE));
+        }
+
+        @Test
+        void givenOidcFallback_whenRest_thenForwardOriginalToken() {
+            var forwarded = runFilter(zoweFilter(oidcFallback()), clientRequest(null));
+
+            assertEquals(List.of(CLIENT_TOKEN), forwarded.getHeaders().get(ApimlConstants.HEADER_OIDC_TOKEN));
+        }
 
         @Test
         void givenAuthSuccess_whenRequestIsForwarded_thenOnlyTheGatewayCredentialsReachTheService() {
-            when(zaasSchemeTransform.zoweJwt(any(), any())).thenReturn(Mono.just(tokenResponse(
-                ZaasTokenResponse.builder().cookieName(SecurityUtils.COOKIE_AUTH_NAME).token(GATEWAY_TOKEN).build()
-            )));
-            ZoweFilterFactory.Config config = new ZoweFilterFactory.Config();
-            config.setServiceId(SERVICE_ID);
+            var auth = zoweFilter(ZaasTokenResponse.builder()
+                .cookieName(SecurityUtils.COOKIE_AUTH_NAME).token(GATEWAY_TOKEN).build());
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get(REQUEST_PATH)
+                .headers(clientRequest(null).getRequest().getHeaders())
+                .header("oidc-token", CLIENT_TOKEN, "second-token").build());
 
-            ServerHttpRequest forwarded = runFilter(
-                new ZoweFilterFactory(zaasSchemeTransform, null, messageService).apply(config),
-                clientRequest(null)
-            );
+            ServerHttpRequest forwarded = runFilter(mcpRoute(auth), exchange);
 
+            assertNull(forwarded.getHeaders().getFirst(ApimlConstants.HEADER_OIDC_TOKEN));
             assertNoClientCredentials(forwarded);
             assertEquals("Bearer " + GATEWAY_TOKEN, forwarded.getHeaders().getFirst(HttpHeaders.AUTHORIZATION));
             assertTrue(forwarded.getHeaders().getOrEmpty(HttpHeaders.COOKIE).stream()

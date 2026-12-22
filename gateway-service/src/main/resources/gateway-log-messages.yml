@@ -97,16 +97,16 @@ messages:
     - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme
       number: ZWEAG726
       type: WARNING
-      text: "MCP-enabled service '%s' is registered with the authentication scheme '%s', which would forward the credentials of the caller to the service. Requests to the service are rejected."
-      reason: "An MCP-enabled service must never receive the client credentials. The 'bypass' scheme and a missing scheme forward the original credentials of the caller to the service."
-      action: "Configure the service with an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or remove the 'apiml.mcp.enabled' metadata."
+      text: "Service '%s' has an invalid or inconsistent MCP authentication configuration with scheme '%s'. Requests to the service are rejected."
+      reason: "All instances must agree on MCP authentication. A missing scheme or bypass alone cannot authenticate MCP requests."
+      action: "Use a credential transformation scheme or configure bypass with apiml.mcp.authentication=oidc on every instance that validates its own access tokens."
 
     - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationSchemeRejected
       number: ZWEAG727
       type: ERROR
-      text: "The request to the MCP-enabled service '%s' was rejected because the service is registered with the authentication scheme '%s'."
-      reason: "An MCP-enabled service must never receive the client credentials, and the authentication scheme of the service does not replace them."
-      action: "Contact the administrator of the service to configure an authentication scheme that replaces the client credentials (zoweJwt, safIdt, httpBasicPassTicket, zosmf or x509), or to remove the 'apiml.mcp.enabled' metadata."
+      text: "The request to service '%s' was rejected due to invalid or inconsistent MCP authentication settings for scheme '%s'."
+      reason: "The gateway cannot determine a supported authentication mode for all instances."
+      action: "Ask the administrator to check the authentication scheme and MCP metadata on every instance."
 
     - key: org.zowe.apiml.gateway.mcp.audienceNotConfigured
       number: ZWEAG728

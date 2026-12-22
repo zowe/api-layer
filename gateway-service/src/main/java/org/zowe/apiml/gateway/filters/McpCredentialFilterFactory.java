@@ -13,6 +13,7 @@ package org.zowe.apiml.gateway.filters;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.stereotype.Service;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.McpRequestCredentials;
 import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
@@ -35,10 +36,16 @@ public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<Mcp
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
             McpUnauthorizedResponder.recordRequestPath(exchange);
-            if (McpRequestCredentials.hasCredentials(exchange.getRequest())) {
+            if (!McpRequestCredentials.hasCredentials(exchange.getRequest())) {
+                return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
+            }
+            // Reserve OIDC-token for detecting the ZAAS passthrough fallback after authentication.
+            if (exchange.getRequest().getHeaders().getFirst(ApimlConstants.HEADER_OIDC_TOKEN) == null) {
                 return chain.filter(exchange);
             }
-            return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
+            return chain.filter(exchange.mutate().request(request ->
+                request.headers(headers -> headers.remove(ApimlConstants.HEADER_OIDC_TOKEN))
+            ).build());
         };
     }
 
