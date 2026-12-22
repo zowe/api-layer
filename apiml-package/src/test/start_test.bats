@@ -698,3 +698,177 @@ assert_catalog_settings() {
     assert_mapping_argument org.infinispan.threads.virtual false
     assert_mapping_argument jgroups.thread.virtual false
 }
+
+################################################################################
+# Precedence, deprecated fallbacks and deprecation warnings (#2296)
+################################################################################
+
+# Prints the number of WARN lines emitted by the last capture_mapping_arguments run.
+assert_deprecation_warning_count() {
+    local expected="$1"
+    local count
+    count=$(printf '%s\n' "${output}" | grep -c -- "^WARN: ") || true
+    if [ "${count}" -ne "${expected}" ]; then
+        echo "expected ${expected} deprecation warning(s), got ${count}"
+        printf '%s\n' "${output}" | grep -- "^WARN: " || true
+        return 1
+    fi
+}
+
+# Asserts that exactly one deprecation warning names the deprecated variable,
+# the preferred variable and the components.apiml.* key.
+assert_deprecation_warning() {
+    local deprecated="$1"
+    local preferred="$2"
+    local key="$3"
+    local count
+    count=$(printf '%s\n' "${output}" | grep -c -- "WARN: The configuration key ${deprecated} is deprecated. Use ${preferred} (${key}) instead.") || true
+    if [ "${count}" -ne 1 ]; then
+        echo "expected exactly one deprecation warning for ${deprecated}, got ${count}"
+        printf '%s\n' "${output}" | grep -- "^WARN: " || true
+        return 1
+    fi
+}
+
+@test "apiml-start: apiml.security.auth.provider prefers components.apiml when both namespaces are set" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_security_auth_provider=saf \
+        ZWE_components_gateway_apiml_security_auth_provider=zosmf
+    assert_mapping_argument apiml.security.auth.provider saf
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.auth.provider falls back to the deprecated gateway setting with one warning" {
+    capture_mapping_arguments ZWE_components_gateway_apiml_security_auth_provider=saf
+    assert_mapping_argument apiml.security.auth.provider saf
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_security_auth_provider \
+        ZWE_configs_apiml_security_auth_provider \
+        components.apiml.apiml.security.auth.provider
+}
+
+@test "apiml-start: apiml.security.auth.provider keeps its default when neither namespace is set" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.security.auth.provider zosmf
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.storage.maxQueryKeys prefers the schema path over both deprecated fallbacks" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_storage_maxQueryKeys=88 \
+        ZWE_configs_storage_maxQueryKeys=77 \
+        ZWE_components_caching_service_storage_maxQueryKeys=55
+    assert_mapping_argument caching.storage.maxQueryKeys 88
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.storage.maxQueryKeys uses the deprecated ZWE_configs_storage_* path with one warning" {
+    capture_mapping_arguments ZWE_configs_storage_maxQueryKeys=77
+    assert_mapping_argument caching.storage.maxQueryKeys 77
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_configs_storage_maxQueryKeys \
+        ZWE_configs_apiml_storage_maxQueryKeys \
+        components.apiml.apiml.storage.maxQueryKeys
+}
+
+@test "apiml-start: apiml.storage.maxQueryKeys uses the legacy caching-service setting with one warning" {
+    capture_mapping_arguments ZWE_components_caching_service_storage_maxQueryKeys=55
+    assert_mapping_argument caching.storage.maxQueryKeys 55
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_caching_service_storage_maxQueryKeys \
+        ZWE_configs_apiml_storage_maxQueryKeys \
+        components.apiml.apiml.storage.maxQueryKeys
+}
+
+@test "apiml-start: apiml.storage.maxQueryKeys warns only for the deprecated key that supplied the value" {
+    capture_mapping_arguments \
+        ZWE_configs_storage_maxQueryKeys=77 \
+        ZWE_components_caching_service_storage_maxQueryKeys=55
+    assert_mapping_argument caching.storage.maxQueryKeys 77
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_configs_storage_maxQueryKeys \
+        ZWE_configs_apiml_storage_maxQueryKeys \
+        components.apiml.apiml.storage.maxQueryKeys
+}
+
+@test "apiml-start: apiml.storage.maxQueryKeys keeps its default when nothing is set" {
+    capture_mapping_arguments
+    assert_mapping_argument caching.storage.maxQueryKeys 66
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.internal.discovery.port prefers the schema path over both deprecated fallbacks" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_internal_discovery_port=18553 \
+        ZWE_configs_internal_discovery_port=17553 \
+        ZWE_components_discovery_port=16553
+    assert_mapping_argument apiml.internal-discovery.port 18553
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.internal.discovery.port uses the deprecated ZWE_configs_internal_discovery_port with one warning" {
+    capture_mapping_arguments ZWE_configs_internal_discovery_port=17553
+    assert_mapping_argument apiml.internal-discovery.port 17553
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_configs_internal_discovery_port \
+        ZWE_configs_apiml_internal_discovery_port \
+        components.apiml.apiml.internal.discovery.port
+}
+
+@test "apiml-start: apiml.internal.discovery.port uses the legacy discovery port with one warning" {
+    capture_mapping_arguments ZWE_components_discovery_port=16553
+    assert_mapping_argument apiml.internal-discovery.port 16553
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_discovery_port \
+        ZWE_configs_apiml_internal_discovery_port \
+        components.apiml.apiml.internal.discovery.port
+}
+
+@test "apiml-start: apiml.internal.discovery.port keeps the default when nothing is set" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.internal-discovery.port 7553
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: no deprecated key set prints no WARN line at all" {
+    run "${APIML_DIR}/start.sh"
+    [ "$status" -eq 0 ]
+    if printf '%s\n' "${output}" | grep -q -- "^WARN: "; then
+        echo "unexpected deprecation warning:"
+        printf '%s\n' "${output}" | grep -- "^WARN: "
+        return 1
+    fi
+
+    capture_mapping_arguments
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: no -D line in start.sh reads a legacy component namespace before ZWE_configs_*" {
+    run awk '
+        /^[[:space:]]*-D/ {
+            legacy = match($0, /ZWE_components_(gateway|discovery|caching_service|api_catalog)_/)
+            configs = match($0, /ZWE_configs_/)
+            if (legacy > 0 && configs > 0) {
+                both++
+                if (legacy < configs) {
+                    print FILENAME ":" FNR ": " $0
+                    violations++
+                }
+            }
+        }
+        END {
+            printf "checked=%d violations=%d\n", both, violations + 0
+            exit (violations + 0 > 0)
+        }
+    ' "${APIML_DIR}/start.sh"
+    [ "$status" -eq 0 ]
+    printf '%s\n' "${output}" | grep -q -- "violations=0"
+    checked=$(printf '%s\n' "${output}" | sed -n 's/.*checked=\([0-9]*\).*/\1/p' | tail -1)
+    [ "${checked}" -ge 90 ]
+}
