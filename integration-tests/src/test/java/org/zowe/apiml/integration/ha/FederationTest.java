@@ -21,7 +21,8 @@ import org.zowe.apiml.util.config.GatewayServiceConfiguration;
 import org.zowe.apiml.util.config.ItSslConfigFactory;
 import org.zowe.apiml.util.config.SslContext;
 
-import java.net.InetAddress;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
@@ -58,25 +59,32 @@ class FederationTest implements TestWithStartedInstances {
 
     private static final GatewayServiceConfiguration GATEWAY = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration();
     private static final String[] GATEWAY_HOSTS = GATEWAY.getHost().split(",");
-
-    private static Map<String, String> gatewayAddresses;
+    private static final List<String> DOMAINS = List.of(DOMAIN_ONE, DOMAIN_TWO);
 
     @BeforeAll
     static void init() throws Exception {
         assertTrue(GATEWAY_HOSTS.length > 1, "Federation requires two gateway hosts");
-        gatewayAddresses = Map.of(
-            DOMAIN_ONE, InetAddress.getByName(GATEWAY_HOSTS[0]).getHostAddress(),
-            DOMAIN_TWO, InetAddress.getByName(GATEWAY_HOSTS[1]).getHostAddress()
-        );
-        assertNotEquals(gatewayAddresses.get(DOMAIN_ONE), gatewayAddresses.get(DOMAIN_TWO),
-            "The discoverable client must be able to distinguish the gateways by address");
-
         RestAssured.useRelaxedHTTPSValidation();
         SslContext.prepareSslAuthentication(ItSslConfigFactory.integrationTests());
     }
 
     private static String gatewayUrl(String path) {
-        return String.format("%s://%s:%d%s", GATEWAY.getScheme(), GATEWAY_HOSTS[0], GATEWAY.getExternalPort(), path);
+        String gatewayHost = GATEWAY_HOSTS[0];
+        return String.format("%s://%s:%d%s", GATEWAY.getScheme(), gatewayHost, GATEWAY.getPortForHost(gatewayHost), path);
+    }
+
+    private static Map<String, String> remoteAddressesByDomain(String pathPrefix) {
+        Map<String, String> addresses = new java.util.LinkedHashMap<>();
+        for (String domain : DOMAINS) {
+            addresses.put(domain, given()
+                .header(HEADER_X_FORWARD_TO, domain)
+            .when()
+                .get(gatewayUrl(pathPrefix + REQUEST_INFO))
+            .then()
+                .statusCode(SC_OK)
+                .extract().path("remoteAddr").toString());
+        }
+        return addresses;
     }
 
     @Nested
@@ -87,7 +95,8 @@ class FederationTest implements TestWithStartedInstances {
 
             @Test
             void givenEitherDomain_thenRequestIsRoutedThroughThatDomain() {
-                for (String domain : gatewayAddresses.keySet()) {
+                Map<String, String> gatewayAddresses = remoteAddressesByDomain("");
+                for (String domain : DOMAINS) {
                     given()
                         .header(HEADER_X_FORWARD_TO, domain)
                     .when()
@@ -96,6 +105,8 @@ class FederationTest implements TestWithStartedInstances {
                         .statusCode(SC_OK)
                         .body("remoteAddr", is(gatewayAddresses.get(domain)));
                 }
+                assertNotEquals(gatewayAddresses.get(DOMAIN_ONE), gatewayAddresses.get(DOMAIN_TWO),
+                    "The discoverable client must be able to distinguish the gateways by address");
             }
 
             @Test
@@ -114,14 +125,25 @@ class FederationTest implements TestWithStartedInstances {
 
             @Test
             void givenEitherDomainPrefix_thenRequestIsRoutedThroughThatDomain() {
-                for (String domain : gatewayAddresses.keySet()) {
+                Map<String, String> gatewayAddresses = new java.util.LinkedHashMap<>();
+                for (String domain : DOMAINS) {
+                    String remoteAddr = given()
+                        .header(HEADER_X_FORWARD_TO, domain)
+                    .when()
+                        .get(gatewayUrl(REQUEST_INFO))
+                    .then()
+                        .statusCode(SC_OK)
+                        .extract().path("remoteAddr").toString();
+                    gatewayAddresses.put(domain, remoteAddr);
                     given()
                     .when()
                         .get(gatewayUrl("/" + domain + REQUEST_INFO))
                     .then()
                         .statusCode(SC_OK)
-                        .body("remoteAddr", is(gatewayAddresses.get(domain)));
+                        .body("remoteAddr", is(remoteAddr));
                 }
+                assertNotEquals(gatewayAddresses.get(DOMAIN_ONE), gatewayAddresses.get(DOMAIN_TWO),
+                    "The discoverable client must be able to distinguish the gateways by address");
             }
 
             @Test
