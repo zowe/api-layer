@@ -49,7 +49,7 @@ const authenticationReducerBlacklistFilter = createBlacklistFilter('authenticati
 const persistConfig = {
     key: 'root',
     storage: storageSession,
-    blacklist: ['filtersReducer', 'loadingReducer'],
+    blacklist: ['filtersReducer', 'loadingReducer', 'searchReducer'],
     transforms: [authenticationReducerBlacklistFilter, persistWithoutApiDocuments],
 };
 

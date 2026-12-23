@@ -26,7 +26,7 @@ div.content-description-container > div > div:nth-child(2) > div {
     margin-top: 14px;
 }
 
-.deprecation-warning {
+.MuiTypography-root.deprecation-warning {
     display: block;
     margin-top: 14px;
     margin-right: 55px;
@@ -34,9 +34,6 @@ div.content-description-container > div > div:nth-child(2) > div {
     border-left: 4px solid #B35000;
     background: #FDF3E7;
     border-radius: 3px;
-}
-
-.deprecation-warning > span {
     color: #6B3000;
     font-weight: 600;
 }

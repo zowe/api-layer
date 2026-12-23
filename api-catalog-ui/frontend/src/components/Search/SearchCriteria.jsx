@@ -20,6 +20,7 @@ export default class SearchCriteria extends Component {
             criteria: '',
         };
         this.handleCriteriaChange = this.handleCriteriaChange.bind(this);
+        this.handleKeyDown = this.handleKeyDown.bind(this);
         this.clearSearch = this.clearSearch.bind(this);
     }
 
@@ -33,18 +34,34 @@ export default class SearchCriteria extends Component {
         this.setState({ criteria: e.currentTarget.value }, () => this.doSearch());
     }
 
+    handleKeyDown(e) {
+        // Escape dismisses what the search offers, the way it closes any list a field opens.
+        if (e.key === 'Escape') {
+            this.clearSearch();
+        }
+    }
+
     clearSearch() {
         this.setState({ criteria: '' }, () => this.doSearch());
     }
 
     render() {
-        const { criteria } = this.state;
-        const { placeholder } = this.props;
+        const { criteria = this.state.criteria, placeholder, ariaExpanded, ariaControls } = this.props;
         const iconSearch = <SearchIcon id="search-icon" />;
         const iconClear = (
             <ClearIcon data-testid="clear-button" className="clear-text-search" onClick={this.clearSearch} />
         );
         const icon = criteria.length > 0 ? iconClear : '';
+        // A field that offers a list of what it found is a combobox: it says so, and says whether the list is
+        // showing and which list it is, so the list can be reached without seeing it.
+        const combobox = ariaControls
+            ? {
+                  role: 'combobox',
+                  'aria-autocomplete': 'list',
+                  'aria-expanded': Boolean(ariaExpanded),
+                  'aria-controls': ariaControls,
+              }
+            : {};
         return (
             <TextField
                 className="search-bar"
@@ -57,6 +74,11 @@ export default class SearchCriteria extends Component {
                         </InputAdornment>
                     ),
                     startAdornment: <InputAdornment position="end">{iconSearch}</InputAdornment>,
+                }}
+                inputProps={{
+                    ...combobox,
+                    'aria-label': placeholder || 'Search',
+                    onKeyDown: this.handleKeyDown,
                 }}
                 placeholder={placeholder}
                 value={criteria}
