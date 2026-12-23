@@ -15,6 +15,7 @@ import {renderWithProviders} from "../../helpers/test-utils";
 import '@testing-library/jest-dom';
 import userEvent from "@testing-library/user-event";
 import ServiceVersionDiffContainer from '../ServiceVersionDiff/ServiceVersionDiffContainer';
+import SwaggerContainer from '../Swagger/SwaggerContainer';
 import GraphQLUIApiml from '../GraphQL/GraphQLUIApiml'
 
 const service = {
@@ -84,7 +85,7 @@ jest.mock("../Swagger/SwaggerContainer", () => ({
 
 jest.mock("../ServiceVersionDiff/ServiceVersionDiffContainer", () => ({
     __esModule: true,
-    default: jest.fn(() => null),
+    default: jest.fn(({ handleDialog }) => <button onClick={handleDialog}>Close comparison</button>),
 }));
 jest.mock("../GraphQL/GraphQLUIApiml", () => ({
     __esModule: true,
@@ -219,6 +220,41 @@ describe('>>> ServiceTab component tests', () => {
         await userEvent.click(screen.getByText('org.zowe v2'));
 
         expect(screen.getByTestId('address-version')).toHaveTextContent('org.zowe v2');
+    });
+
+    it('falls back to the default documentation for an unknown URL version', () => {
+        SwaggerContainer.mockClear();
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service?version=diff']}>
+                <ServiceTab service={{ ...service, defaultApiVersion: 'org.zowe v1' }} />
+            </MemoryRouter>
+        );
+
+        expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v1');
+        expect(SwaggerContainer.mock.lastCall[0].selectedVersion).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Close comparison' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the selected URL version when the comparison closes', async () => {
+        function ShowAddress() {
+            const [parameters] = useSearchParams();
+            return <output>{parameters.get('version')}</output>;
+        }
+
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service?version=org.zowe v2']}>
+                <ServiceTab service={service} />
+                <ShowAddress />
+            </MemoryRouter>
+        );
+
+        await userEvent.click(screen.getByTestId('diff-button'));
+        expect(ServiceVersionDiffContainer.mock.lastCall[0].selectedVersion).toBe('org.zowe v2');
+        await userEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+
+        expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v2');
+        expect(screen.getByRole('status')).toHaveTextContent('org.zowe v2');
+        expect(SwaggerContainer.mock.lastCall[0].selectedVersion).toBe('org.zowe v2');
     });
 
 });

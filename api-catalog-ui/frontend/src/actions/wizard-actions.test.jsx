@@ -318,4 +318,24 @@ describe('>>> Wizard actions tests', () => {
         expect(yamlFragmentOf('Basics', undefined)).toBeUndefined();
     });
 
+    it('masks passwords in the step preview while preserving the exported YAML', () => {
+        const inputData = [{
+            nav: 'SSL',
+            indentation: 'ssl',
+            multiple: true,
+            content: [{
+                keyPassword: { type: 'password', value: 'sample-password' },
+                trustStorePassword: { type: 'password', value: '', optional: true },
+                protocol: { value: 'TLSv1.2' },
+            }],
+        }];
+
+        expect(yamlFragmentOf('SSL', inputData)).toEqual({
+            ssl: [{ keyPassword: '••••••••', protocol: 'TLSv1.2' }],
+        });
+        expect(actions.createYamlObject(inputData).payload.yaml).toEqual({
+            ssl: [{ keyPassword: 'sample-password', protocol: 'TLSv1.2' }],
+        });
+    });
+
 });

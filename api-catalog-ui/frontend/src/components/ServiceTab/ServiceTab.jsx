@@ -9,7 +9,7 @@
  */
 
 import { Button, Link, MenuItem, Select, Tooltip, Typography } from '@material-ui/core';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import SwaggerContainer from '../Swagger/SwaggerContainer';
@@ -28,32 +28,14 @@ function ServiceTab({service}) {
     // version that was open before. The diff is a view rather than a version and stays out of it.
     const [searchParams, setSearchParams] = useSearchParams();
     const versionInUrl = searchParams.get('version');
-    const [selectedVersion, setVersionOnScreen] = useState(versionInUrl);
+    const selectedVersion = service.apiVersions?.includes(versionInUrl) ? versionInUrl : null;
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const setSelectedVersion = (version) => {
-        setVersionOnScreen(version);
-        if (version === 'diff') {
-            return;
-        }
         const parameters = new URLSearchParams(searchParams);
-        if (version) {
-            parameters.set('version', version);
-        } else {
-            parameters.delete('version');
-        }
+        parameters.set('version', version);
         setSearchParams(parameters);
     };
-
-    useEffect(() => {
-        // Back and Forward change the address without going through the selector above.
-        if (selectedVersion !== 'diff' && versionInUrl !== selectedVersion) {
-            setVersionOnScreen(versionInUrl);
-        }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [versionInUrl]);
-
-    const [previousVersion, setPreviousVersion] = useState(null);
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
 
     const basePath = () => {
         if (!service?.basePath) {
@@ -116,23 +98,6 @@ function ServiceTab({service}) {
 
     const av = apiVersions();
 
-    const handleDialogOpen = (currentService) => {
-
-        if (selectedVersion === null) {
-            setPreviousVersion(currentService.defaultApiVersion)
-        } else {
-            setPreviousVersion(selectedVersion)
-        }
-        setSelectedVersion('diff');
-        setIsDialogOpen(true);
-        setPreviousVersion(selectedVersion ?? currentService.defaultApiVersion);
-    };
-
-    const handleDialogClose = () => {
-        setIsDialogOpen(false);
-        setSelectedVersion(null);
-    };
-
     const getGraphqlUrl = (apis) => {
         if (!apis || typeof apis !== 'object') {
             return null;
@@ -152,7 +117,7 @@ function ServiceTab({service}) {
     const deprecation = useMemo(() => countDeprecatedOperations(service?.apiDoc), [service?.apiDoc]);
     const showsDefaultVersion = selectedVersion === null || selectedVersion === service.defaultApiVersion;
     const deprecationWarning = () => {
-        if (!showsDefaultVersion || !deprecation?.deprecated) {
+        if (isDialogOpen || !showsDefaultVersion || !deprecation?.deprecated) {
             return null;
         }
         const { deprecated, total } = deprecation;
@@ -281,7 +246,7 @@ function ServiceTab({service}) {
                                 id="compare-button"
                                 data-testid="diff-button"
                                 style={{ backgroundColor: 'var(--apiml-surface)', color: 'var(--apiml-accent-dark)' }}
-                                onClick={() => handleDialogOpen(service)}
+                                onClick={() => setIsDialogOpen(true)}
                                 key="diff"
                             >
                                 <Typography className="version-text">Compare API Versions</Typography>
@@ -289,13 +254,13 @@ function ServiceTab({service}) {
                         </div>
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
-                    {graphqlUrl === null && selectedVersion !== 'diff' && (
+                    {graphqlUrl === null && (
                         <SwaggerContainer selectedVersion={selectedVersion} />
                     )}
-                    {graphqlUrl === null && selectedVersion === 'diff' && isDialogOpen && containsVersion() && (
+                    {graphqlUrl === null && isDialogOpen && containsVersion() && (
                         <ServiceVersionDiffContainer
-                            selectedVersion={previousVersion}
-                            handleDialog={handleDialogClose}
+                            selectedVersion={selectedVersion ?? service.defaultApiVersion}
+                            handleDialog={() => setIsDialogOpen(false)}
                             serviceId={service.serviceId}
                             versions={service.apiVersions}
                             isDialogOpen={isDialogOpen}

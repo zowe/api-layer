@@ -32,7 +32,7 @@
     background-color: #5691f0;
 }
 
-span.MuiTypography-root {
+.header span.MuiTypography-root {
     border-radius: 50px;
     color: var(--apiml-surface);
 }

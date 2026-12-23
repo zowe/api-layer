@@ -225,4 +225,15 @@ describe('>>> Wizard navigation tests', () => {
         expect(screen.getByTestId('step-yaml-Basics')).toHaveTextContent('serviceId: hello');
     });
 
+    it('marks the active step as the selected category changes', () => {
+        const props = {
+            inputData: [{ nav: 'Basics', text: 'Basic info', content: [{}] }],
+            navsObj: { Basics: {} },
+        };
+        const { rerender } = render(<WizardNavigation {...props} selectedCategory={0} />);
+        expect(screen.getByRole('button', { name: 'Basics', current: 'step' })).toBeVisible();
+        rerender(<WizardNavigation {...props} selectedCategory={1} />);
+        expect(screen.getByRole('button', { name: 'YAML result', current: 'step' })).toBeVisible();
+    });
+
 });
