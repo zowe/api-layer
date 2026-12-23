@@ -21,10 +21,6 @@ import org.zowe.apiml.product.constants.CoreService;
 public class GatewayServiceConfiguration extends ServiceConfiguration {
 
     private String dvipaHost;
-    //TODO remove external port from config - not used in v3
-    // and from Integration tests
-    //private int externalPort;
-    // Remove internal ports - config, it, code
     private String internalPorts;
     private String servicesEndpoint;
     private int bucketCapacity;

@@ -107,7 +107,7 @@ class GatewayProxyTest {
 
     @Test
     void givenRequestHeader_whenTargetDomainServesTheService_thenRouteToThatDomain() {
-        String scgUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        String scgUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getFirstHost(), conf.getPortForHost(conf.getFirstHost()), DISCOVERABLE_GREET);
         given()
             .header(HEADER_X_FORWARD_TO, "apiml1")
         .when()
@@ -120,7 +120,7 @@ class GatewayProxyTest {
 
     @Test
     void givenRequestHeader_whenTargetDomainDoesNotServeTheService_thenNotFound() {
-        String scgUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        String scgUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getFirstHost(), conf.getPortForHost(conf.getFirstHost()), DISCOVERABLE_GREET);
         given()
             .header(HEADER_X_FORWARD_TO, "apiml2")
         .when()
@@ -132,7 +132,7 @@ class GatewayProxyTest {
 
     @Test
     void givenBasePath_whenPrefixSelectsTheDomain_thenRouteToThatDomainOnly() {
-        String servingUrl = String.format("%s://%s:%s/apiml1%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        String servingUrl = String.format("%s://%s:%s/apiml1%s", conf.getScheme(), conf.getFirstHost(), conf.getPortForHost(conf.getFirstHost()), DISCOVERABLE_GREET);
         given()
         .when()
             .get(servingUrl)
@@ -141,7 +141,7 @@ class GatewayProxyTest {
             .body("content", is("Hello, world!"))
             .onFailMessage("Accessing " + servingUrl);
 
-        String unknownUrl = String.format("%s://%s:%s/apiml2%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        String unknownUrl = String.format("%s://%s:%s/apiml2%s", conf.getScheme(), conf.getFirstHost(), conf.getPortForHost(conf.getFirstHost()), DISCOVERABLE_GREET);
         given()
         .when()
             .get(unknownUrl)
@@ -152,7 +152,7 @@ class GatewayProxyTest {
 
     @Test
     void givenUnknownTarget_thenNotFound() {
-        String unknownHeaderUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        String unknownHeaderUrl = String.format("%s://%s:%s%s", conf.getScheme(), conf.getFirstHost(), conf.getPortForHost(conf.getFirstHost()), DISCOVERABLE_GREET);
         given()
             .header(HEADER_X_FORWARD_TO, "unknown-domain")
         .when()
@@ -161,7 +161,7 @@ class GatewayProxyTest {
             .statusCode(HttpStatus.SC_NOT_FOUND)
             .onFailMessage("Accessing " + unknownHeaderUrl);
 
-        String unknownPrefixUrl = String.format("%s://%s:%s/unknown-domain%s", conf.getScheme(), conf.getHost(), conf.getPort(), DISCOVERABLE_GREET);
+        String unknownPrefixUrl = String.format("%s://%s:%s/unknown-domain%s", conf.getScheme(), conf.getFirstHost(), conf.getPortForHost(conf.getFirstHost()), DISCOVERABLE_GREET);
         given()
         .when()
             .get(unknownPrefixUrl)

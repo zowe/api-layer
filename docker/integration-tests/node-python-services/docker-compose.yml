@@ -24,12 +24,28 @@ services:
     # config/certs into the sample app directory) before a plain `docker build`; do the same
     # locally and tag the results nodejs-sample-app:local / nodejs-sample-app:pythonlocal (or set
     # SAMPLE_APP_IMAGE_PREFIX/APIML_TAG to match whatever you tagged them). CI sets
-    # SAMPLE_APP_IMAGE_PREFIX=ghcr.io/balhar-jakub/ so these resolve to the per-run images
-    # PublishJibContainers already pushed. See docker/integration-tests/README.md.
+    # SAMPLE_APP_IMAGE_PREFIX to "<image registry>/" (from ResolveImageRefs) so these resolve to
+    # the per-run images PublishJibContainers already pushed. See docker/integration-tests/README.md.
     nodejs-sample-app:
         image: ${SAMPLE_APP_IMAGE_PREFIX:-}nodejs-sample-app:${APIML_TAG:-local}
         hostname: nodejs-sample-app
+        depends_on:
+            - apiml
 
     python-sample-app:
         image: ${SAMPLE_APP_IMAGE_PREFIX:-}nodejs-sample-app:python${APIML_TAG:-local}
         hostname: python-sample-app
+        depends_on:
+            - apiml
+        # The Python onboarding enabler registers exactly once, at startup, and does not retry
+        # (unlike the Node.js enabler). Started together with apiml it hits ECONNREFUSED while
+        # apiml is still booting and stays unregistered, so wait for Discovery to accept
+        # connections before starting the app.
+        command:
+            - sh
+            - -c
+            - |
+                until python -c "import socket, sys; s = socket.socket(); s.settimeout(2); sys.exit(s.connect_ex(('apiml', 10011)))"; do
+                    sleep 2
+                done
+                exec python app.py

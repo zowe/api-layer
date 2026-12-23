@@ -25,7 +25,11 @@ public abstract class ServiceConfiguration {
     private String scheme;
     private String url;
     private String host;
-    // holds comma separated list of gw ports, hence String
+    /**
+     * Comma-separated list of ports positionally paired with {@link #host}, one per host.
+     * Resolve a single instance's port with {@link #getPortForHost(String)} instead of reading
+     * this value directly - it is only a single number for single-instance configurations.
+     */
     private String port;
     private int instances;
 
@@ -51,7 +55,7 @@ public abstract class ServiceConfiguration {
     }
 
     /**
-     * Returns the first host in the list
+     * Returns the list of hosts parsed from the comma-separated {@link #host} field.
      */
     public List<String> getHosts() {
         if (StringUtils.isBlank(this.host)) {
@@ -59,13 +63,6 @@ public abstract class ServiceConfiguration {
         }
         return Arrays.asList(host.split(","));
     }
-
-//    public int getPort() {
-//        if (port.split(",").length == 1) {
-//            return Integer.parseInt(port);
-//        }
-//        throw new IllegalArgumentException("Multiple hosts defined, use getPortForHost(String host) instead");
-//    }
 
     /**
      * Resolve the port for a specific hostname taken from host's comma-separated list,

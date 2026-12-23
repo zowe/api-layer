@@ -22,7 +22,7 @@ public class ConfigReaderZaasClient {
         var gatewayConfig = environmentConfiguration().getGatewayServiceConfiguration();
         return ConfigProperties.builder()
             .apimlHost(StringUtils.isNotBlank(gatewayConfig.getDvipaHost()) ? gatewayConfig.getDvipaHost() : gatewayConfig.getFirstHost())
-            .apimlPort(environmentConfiguration().getGatewayServiceConfiguration().getPort() + "")
+            .apimlPort(String.valueOf(gatewayConfig.getPortForHost(gatewayConfig.getFirstHost())))
             .apimlBaseUrl(ROUTED_AUTH)
             .keyStorePath(environmentConfiguration().getTlsConfiguration().getKeyStore())
             .keyStorePassword(environmentConfiguration().getTlsConfiguration().getKeyStorePassword())

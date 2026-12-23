@@ -15,7 +15,7 @@ inputs:
         required: true
     image-prefix:
         description: "Registry/namespace prefix for every service image (APIML_IMAGE_PREFIX)"
-        default: "ghcr.io/balhar-jakub"
+        default: "ghcr.io/zowe"
     extra-env:
         description: >-
             Extra environment variables the compose file's ${VAR} interpolation needs (e.g. real
@@ -48,7 +48,9 @@ runs:
                 # Written to a file and passed via --env-file rather than exported/eval'd, so a
                 # secret value containing shell metacharacters can't be interpreted as a command.
                 env_file="$(mktemp)"
+                # The env file can carry secrets (extra-env); make sure it is removed even when a
+                # compose command fails.
+                trap 'rm -f "$env_file"' EXIT
                 printf 'APIML_TAG=%s\nAPIML_IMAGE_PREFIX=%s\n%s\n' "$APIML_TAG" "$APIML_IMAGE_PREFIX" "$EXTRA_ENV" > "$env_file"
                 docker compose --env-file "$env_file" -f "${{ inputs.compose-file }}" pull
                 docker compose --env-file "$env_file" -f "${{ inputs.compose-file }}" up -d
-                rm -f "$env_file"

@@ -126,7 +126,7 @@ class ApiCatalogConsistencyTest implements TestWithStartedInstances {
     }
 
     private ValidatableResponse getContainers(String host, String suffix) {
-        String url = String.format("%s://%s:%d%s%s", catalogConfiguration.getScheme(), host, catalogConfiguration.getPort(), CONTAINERS_ENDPOINT, suffix);
+        String url = String.format("%s://%s:%d%s%s", catalogConfiguration.getScheme(), host, catalogConfiguration.getPortForHost(host), CONTAINERS_ENDPOINT, suffix);
         return given()
             .cookie(COOKIE_NAME, apiToken)
         .when()

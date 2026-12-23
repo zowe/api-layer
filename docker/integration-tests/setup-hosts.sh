@@ -11,17 +11,49 @@
 # Usage:
 #   ./setup-hosts.sh add    apiml discoverable-client mock-services
 #   ./setup-hosts.sh remove
+#
+# The hosts file can be overridden with HOSTS_FILE (useful for testing).
 
-HOSTS_FILE="/etc/hosts"
+HOSTS_FILE="${HOSTS_FILE:-/etc/hosts}"
 MARK_BEGIN="# >>> apiml integration-tests hosts (managed by docker/integration-tests/setup-hosts.sh) >>>"
 MARK_END="# <<< apiml integration-tests hosts <<<"
 
 action="$1"
 shift || true
 
+# Replaces the content of HOSTS_FILE, using sudo when the current user cannot write it.
+replace_hosts() {
+    local content="$1"
+    if [ -w "${HOSTS_FILE}" ]; then
+        cat "${content}" > "${HOSTS_FILE}"
+    else
+        sudo tee "${HOSTS_FILE}" < "${content}" > /dev/null
+    fi
+}
+
+# Appends to HOSTS_FILE, using sudo when the current user cannot write it.
+append_hosts() {
+    local content="$1"
+    if [ -w "${HOSTS_FILE}" ]; then
+        cat "${content}" >> "${HOSTS_FILE}"
+    else
+        sudo tee -a "${HOSTS_FILE}" < "${content}" > /dev/null
+    fi
+}
+
 remove_block() {
-    if grep -qF "${MARK_BEGIN}" "${HOSTS_FILE}" 2>/dev/null; then
-        sudo sed -i.bak "/${MARK_BEGIN}/,/${MARK_END}/d" "${HOSTS_FILE}"
+    if [ -f "${HOSTS_FILE}" ] && grep -qFx "${MARK_BEGIN}" "${HOSTS_FILE}" 2>/dev/null; then
+        # Exact-line (string, not regex) matching: the markers contain slashes,
+        # parentheses and angle brackets that a sed address pattern would interpret.
+        local tmp
+        tmp="$(mktemp)"
+        awk -v begin="${MARK_BEGIN}" -v end="${MARK_END}" '
+            $0 == begin { skip = 1; next }
+            $0 == end { skip = 0; next }
+            !skip
+        ' "${HOSTS_FILE}" > "${tmp}"
+        replace_hosts "${tmp}"
+        rm -f "${tmp}"
     fi
 }
 
@@ -32,13 +64,16 @@ case "${action}" in
             exit 1
         fi
         remove_block
+        tmp="$(mktemp)"
         {
             echo "${MARK_BEGIN}"
             for host in "$@"; do
                 echo "127.0.0.1 ${host}"
             done
             echo "${MARK_END}"
-        } | sudo tee -a "${HOSTS_FILE}" > /dev/null
+        } > "${tmp}"
+        append_hosts "${tmp}"
+        rm -f "${tmp}"
         echo "Added: $*"
         ;;
     remove)

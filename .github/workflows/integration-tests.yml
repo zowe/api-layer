@@ -316,9 +316,10 @@ jobs:
 
     CITestsHA:
         needs: [ResolveImageRefs, PublishJibContainers]
-        # The fixed hostname lets HaRegistrationTest register its virtual service as
-        # testrunner, which is in the allowedDomains list of config/docker/apiml.yml. Without it the
-        # service registers with the container IP and the Discovery service rejects it (ZWEAM604W).
+        # The tests that register a virtual service (e.g. HaRegistrationTest) pass
+        # -Dtest.hostname=testrunner, a name in the allowedDomains list of config/docker/apiml.yml.
+        # The ha compose stack maps testrunner to the runner host via
+        # `extra_hosts: testrunner:host-gateway` so the gateway can reach the test's Tomcat.
         runs-on: ubuntu-latest
         timeout-minutes: 15
         strategy:

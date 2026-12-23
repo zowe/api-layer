@@ -21,7 +21,7 @@ import org.zowe.apiml.util.config.GatewayServiceConfiguration;
 import org.zowe.apiml.util.config.ItSslConfigFactory;
 import org.zowe.apiml.util.config.SslContext;
 
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -74,7 +74,7 @@ class FederationTest implements TestWithStartedInstances {
     }
 
     private static Map<String, String> remoteAddressesByDomain(String pathPrefix) {
-        Map<String, String> addresses = new java.util.LinkedHashMap<>();
+        Map<String, String> addresses = new LinkedHashMap<>();
         for (String domain : DOMAINS) {
             addresses.put(domain, given()
                 .header(HEADER_X_FORWARD_TO, domain)
@@ -125,7 +125,7 @@ class FederationTest implements TestWithStartedInstances {
 
             @Test
             void givenEitherDomainPrefix_thenRequestIsRoutedThroughThatDomain() {
-                Map<String, String> gatewayAddresses = new java.util.LinkedHashMap<>();
+                Map<String, String> gatewayAddresses = new LinkedHashMap<>();
                 for (String domain : DOMAINS) {
                     String remoteAddr = given()
                         .header(HEADER_X_FORWARD_TO, domain)

@@ -37,7 +37,8 @@ public class DiscoveryUtils {
 
     public static String getDiscoveryUrl() {
         DiscoveryServiceConfiguration discoveryServiceConfiguration = ConfigReader.environmentConfiguration().getDiscoveryServiceConfiguration();
-        return discoveryServiceConfiguration.getScheme() + "://" + discoveryServiceConfiguration.getFirstHost() + ":" + discoveryServiceConfiguration.getPort();
+        return discoveryServiceConfiguration.getScheme() + "://" + discoveryServiceConfiguration.getFirstHost() + ":"
+            + discoveryServiceConfiguration.getPortForHost(discoveryServiceConfiguration.getFirstHost());
     }
 
     public static String getAdditionalDiscoveryUrl() {
