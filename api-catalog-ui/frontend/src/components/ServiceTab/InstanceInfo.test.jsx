@@ -85,7 +85,7 @@ describe('>>> InstanceInfo component tests', () => {
         );
         const text = (id) => instanceInfo.find(`#${id}`).prop('children');
 
-        expect(text('serviceId')).toEqual('zowejwt');
+        expect(text('instanceServiceId')).toEqual('zowejwt');
         expect(text('basePath')).toEqual('/zowejwt/api/{api-version}');
         expect(text('apiRoute')).toEqual('api/v1');
         expect(text('apiVersion')).toEqual('v1');
@@ -106,7 +106,7 @@ describe('>>> InstanceInfo component tests', () => {
 
         expect(instanceInfo.find('#ssoSupport').prop('children')).toEqual('Yes, some instances');
         // nothing is rendered as "undefined" when the service did not provide the field
-        expect(instanceInfo.find('#serviceId')).toHaveLength(0);
+        expect(instanceInfo.find('#instanceServiceId')).toHaveLength(0);
         expect(instanceInfo.find('#basePath')).toHaveLength(0);
         expect(instanceInfo.find('#instanceCount')).toHaveLength(0);
     });

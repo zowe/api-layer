@@ -46,12 +46,11 @@ describe('>>> Tile reducer tests', () => {
         const expectedState = {
             id: '',
             tiles: [],
+            updates: [],
+            polling: false,
             error: null,
-            services: undefined,
             tilesLoading: true
         };
-
-        // NOTE: Updates might be redundant
 
         expect(
             tilesReducer(
@@ -67,6 +66,26 @@ describe('>>> Tile reducer tests', () => {
                 }
             )
         ).toEqual(expectedState);
+    });
+
+    it('should keep the service on screen when the catalog poll restarts', () => {
+        // The detail page starts the catalog poll on mount; clearing the service there took the
+        // service the page had just shown from the catalog out from under it, back behind a spinner.
+        const catalogService = sampleTile.services[0];
+        const state = tilesReducer(
+            {
+                tiles: [sampleTile],
+                service: catalogService,
+                serviceLoading: false,
+                serviceFetching: true,
+                error: null,
+            },
+            { type: FETCH_TILES_REQUEST, payload: '' }
+        );
+
+        expect(state.tiles).toEqual([]);
+        expect(state.service).toEqual(catalogService);
+        expect(state.serviceFetching).toBe(true);
     });
 
     it('should handle FETCH_TILES_STOP', () => {

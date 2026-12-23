@@ -79,7 +79,7 @@ function Header({ logout, tiles }) {
         }
     }
     return (
-        <div className="header">
+        <div className="header app-header">
             <div className="product-name">
                 <Link data-testid="link" href={dashboard}>
                     <div className="app-icon-container">

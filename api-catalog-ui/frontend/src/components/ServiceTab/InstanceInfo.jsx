@@ -53,8 +53,8 @@ function InstanceInfo({ service, selectedVersion, tiles }) {
                     <div className="apiInfo-item">
                         <Tooltip title="The service ID this service registered under" placement="bottom">
                             <Typography>
-                                <label htmlFor="serviceId">Service ID:</label>
-                                <span id="serviceId">{service.serviceId}</span>
+                                <label htmlFor="instanceServiceId">Service ID:</label>
+                                <span id="instanceServiceId">{service.serviceId}</span>
                             </Typography>
                         </Tooltip>
                     </div>

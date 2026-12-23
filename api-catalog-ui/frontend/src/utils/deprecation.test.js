@@ -50,6 +50,20 @@ describe('>>> countDeprecatedOperations tests', () => {
         expect(countDeprecatedOperations(apiDoc)).toEqual({ deprecated: 1, total: 1 });
     });
 
+    it('should count only the HTTP methods of a path item, not its extensions', () => {
+        const apiDoc = JSON.stringify({
+            paths: {
+                '/users': {
+                    'x-swagger-router-controller': 'users',
+                    'x-handler': { deprecated: true },
+                    get: {},
+                },
+            },
+        });
+
+        expect(countDeprecatedOperations(apiDoc)).toEqual({ deprecated: 0, total: 1 });
+    });
+
     it('should treat a non-boolean deprecated value as not deprecated', () => {
         const apiDoc = JSON.stringify({ paths: { '/users': { get: { deprecated: 'yes' } } } });
 
