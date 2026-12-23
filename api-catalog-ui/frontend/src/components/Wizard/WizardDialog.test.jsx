@@ -130,6 +130,7 @@ describe('>>> WizardDialog tests', () => {
                 navsObj={{ 'Basic info': {}, 'IP info': {} }}
                 validateInput={validateInput}
                 nextWizardCategory={nextWizardCategory}
+                assertAuthorization={jest.fn()}
             />
         );
         const instance = wrapper.instance();
@@ -188,7 +189,7 @@ describe('>>> WizardDialog tests', () => {
         );
         const instance = wrapper.instance();
         instance.nextSave();
-        expect(wrapper.find({ size: 'large' })).toExist();
+        expect(wrapper.find({ maxWidth: 'lg' })).toExist();
     });
     it('should invoke nextCategory on clicking "Next"', () => {
         const nextWizardCategory = jest.fn();
@@ -201,6 +202,7 @@ describe('>>> WizardDialog tests', () => {
                 navsObj={{ 'Basic info': {} }}
                 nextWizardCategory={nextWizardCategory}
                 validateInput={validateInput}
+                assertAuthorization={jest.fn()}
             />
         );
         const instance = wrapper.instance();

@@ -9,9 +9,9 @@
  */
 
 import * as log from 'loglevel';
-import { of, throwError, timer } from 'rxjs';
+import { fromEvent, merge, of, throwError, timer } from 'rxjs';
 import { ofType } from 'redux-observable';
-import { catchError, debounceTime, exhaustMap, map, mergeMap, retryWhen, takeUntil } from 'rxjs/operators';
+import { catchError, debounceTime, exhaustMap, filter, map, mergeMap, retryWhen, switchMap, takeUntil } from 'rxjs/operators';
 import {
     FETCH_TILES_REQUEST,
     FETCH_TILES_STOP,
@@ -87,7 +87,7 @@ function getServiceUrl(action) {
 function shouldTerminate(error) {
     let terminate = terminatingStatusCodes.find((e) => e === error.status);
     if (terminate) {
-        if (error.response.messages !== undefined) {
+        if (error.response?.messages !== undefined) {
             const apiError = error.response.messages[0];
             if (apiError !== null && apiError !== undefined && apiError.messageNumber !== undefined) {
                 // if this APIM message number is in the response, then override the terminate flag
@@ -125,14 +125,31 @@ export const retryMechanism =
             })
         );
 
+/**
+ * Ticks every poll period, but only while the browser tab is being looked at, and once more as
+ * soon as it is looked at again.
+ * <p>
+ * A dashboard left open in a background tab polled the gateway all day for a screen nobody could
+ * see: a tab forgotten overnight is thousands of requests against every onboarded service, since
+ * the Catalog fetches the API document of each one. Returning to the tab refreshes it at once,
+ * so what the user comes back to is not a screen that waits up to thirty seconds to be true.
+ */
+const isVisible = () => typeof document === 'undefined' || !document.hidden;
+
+const pollWhileVisible = (scheduler) =>
+    merge(
+        timer(0, getUpdatePeriod(), scheduler),
+        typeof document === 'undefined' ? of() : fromEvent(document, 'visibilitychange')
+    ).pipe(filter(isVisible));
+
 const createFetchTilesEpic =
     (fetchActionType, fetchSuccessAction, fetchFailedAction, fetchStopAction, url, origin, retry) =>
     (action$, _store, { ajax, scheduler }) =>
         action$.pipe(
             ofType(fetchActionType),
             debounceTime(getDebounce(), scheduler),
-            mergeMap((action) =>
-                timer(0, getUpdatePeriod(), scheduler).pipe(
+            switchMap((action) =>
+                pollWhileVisible(scheduler).pipe(
                     exhaustMap(() =>
                         ajax({
                             url: url(action),
@@ -147,13 +164,15 @@ const createFetchTilesEpic =
                             map((ajaxResponse) => {
                                 const { response } = ajaxResponse;
                                 if (response === null || response.length === 0) {
-                                    return fetchFailedAction(
-                                        action.payload.length > 0
-                                            ? new Error(
-                                                  `Could not retrieve details for ID: ${action.payload}`
-                                              )
-                                            : new Error(`Could not retrieve any items`)
-                                    );
+                                    // The gateway answers 204 with no body when nothing is onboarded: an empty
+                                    // catalog is an answer, not a failure. Only a lookup for one named service
+                                    // that came back empty is one.
+                                    if (action.payload?.length > 0) {
+                                        return fetchFailedAction(
+                                            new Error(`Could not retrieve details for ID: ${action.payload}`)
+                                        );
+                                    }
+                                    return fetchSuccessAction([]);
                                 }
                                 return fetchSuccessAction(response);
                             }),

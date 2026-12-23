@@ -10,8 +10,8 @@
 }
 
 .nav-tab.active {
-    background-color: #fff;
-    border-bottom: 1px solid #fff;
+    background-color: var(--apiml-surface);
+    border-bottom: 1px solid var(--apiml-surface);
     cursor: default;
 }
 

@@ -13,6 +13,7 @@ import SwaggerUIApiml from './SwaggerUIApiml';
 const mapStateToProps = (state) => ({
     service: state.tilesReducer.service,
     tiles: state.tilesReducer.tiles,
+    serviceFetching: state.tilesReducer.serviceFetching,
 });
 
 const mapDispatchToProps = {};

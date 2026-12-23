@@ -124,6 +124,20 @@ const appRouter = (app) => {
         }
     });
 
+    /**
+     * A single service, as the real ServicesController returns it. The detail page polls this.
+     */
+    app.get('/apicatalog/api/v1/services/:serviceID', (req, res) => {
+        const service = containers
+            .flatMap((container) => container.services || [])
+            .find((candidate) => candidate.serviceId === req.params.serviceID);
+        if (!service) {
+            res.status(404).send({ message: `service ${req.params.serviceID} is not registered` });
+            return;
+        }
+        res.status(200).send(service);
+    });
+
     app.get('/apicatalog/api/v1/apidoc/:serviceID/:version', (req, res) => {
         switch (req.params.serviceID) {
             case 'apicatalog':

@@ -16,7 +16,7 @@
     height: auto;
     text-align: center;
     font-size: 0.875rem;
-    color: #3272d9;
+    color: var(--apiml-link);
 }
 
 #down-arrow {
@@ -24,7 +24,7 @@
 }
 
 .logout-container button.css-1upkw8q-Button:hover svg {
-    color: #111111;
+    color: var(--apiml-text);
 }
 
 .css-1i58psh:hover {
@@ -32,9 +32,11 @@
     background-color: #5691f0;
 }
 
-span.MuiTypography-root {
+/* Scoped to this header by a class of its own: keyed on `.header` it also matched the `.header` div of
+   the service page, which turned the deprecation warning text white on its cream background. */
+.app-header span.MuiTypography-root {
     border-radius: 50px;
-    color: #ffffff;
+    color: var(--apiml-surface);
 }
 
 .right-icon {

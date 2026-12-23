@@ -388,7 +388,7 @@ class WizardInputs extends Component {
      * @returns {JSX.Element} returns the input element
      */
     renderInputElement(itemKey, index, inputNode) {
-        const { question, value, optional, options, maxLength, lowercase, tooltip, disabled } = inputNode;
+        const { question, value, optional, options, maxLength, lowercase, tooltip, disabled, type } = inputNode;
         let caption = '';
         if (optional) {
             caption += 'Optional field; ';
@@ -440,25 +440,25 @@ class WizardInputs extends Component {
                 </FormControl>
             );
         }
-        let finalTooltip = tooltip;
-        if (tooltip === undefined) {
-            finalTooltip = 'filler';
-        }
         return (
-            <Tooltip className="wizardTooltip" title={finalTooltip}>
-                <TextField
-                    id={itemKey}
-                    name={itemKey}
-                    label={question}
-                    value={value}
-                    onChange={(event) => this.handleInputChange(event, index)}
-                    disabled={disabled}
-                    variant="outlined"
-                    fullWidth
-                    className="wizardFormFields"
-                    helperText={caption}
-                    InputLabelProps={{ shrink: true }}
-                />
+            <Tooltip className="wizardTooltip" title={tooltip ?? ''}>
+                <div className="wizardField">
+                    <label className="wizardFieldLabel" htmlFor={itemKey}>
+                        {question}
+                    </label>
+                    <TextField
+                        id={itemKey}
+                        name={itemKey}
+                        type={type}
+                        value={value}
+                        onChange={(event) => this.handleInputChange(event, index)}
+                        disabled={disabled}
+                        variant="outlined"
+                        fullWidth
+                        className="wizardFormFields"
+                        helperText={caption}
+                    />
+                </div>
             </Tooltip>
         );
     }
@@ -469,7 +469,7 @@ class WizardInputs extends Component {
             <div className="wizardForm">
                 {this.loadInputs()}
                 {multiple && typeof isMinion === 'undefined' ? (
-                    <Button onClick={this.addFieldsToCurrentCategory} style={{ borderRadius: '0.1875em' }}>
+                    <Button onClick={this.addFieldsToCurrentCategory}>
                         Add more fields
                     </Button>
                 ) : null}

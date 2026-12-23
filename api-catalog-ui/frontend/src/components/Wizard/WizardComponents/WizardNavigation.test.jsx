@@ -46,11 +46,11 @@ describe('>>> Wizard navigation tests', () => {
                 validateInput={validateInput}
             />
         );
-        await userEvent.click(screen.getByRole('tab'));
+        await userEvent.click(screen.getByText('YAML result'));
         expect(changeWizardCategory).toHaveBeenCalled();
         expect(validateInput).toHaveBeenCalled();
     });
-    it('should validate all tabs on YAML tab click', async () => {
+    it('should validate all steps on YAML step click', async () => {
         const next = jest.fn();
         const changeWizardCategory = jest.fn();
         const validateInput = jest.fn();
@@ -88,9 +88,9 @@ describe('>>> Wizard navigation tests', () => {
                 assertAuthorization={jest.fn()}
             />
         );
-        await userEvent.click(screen.getByRole('tab', { name: 'Nav #1' }));
-        await userEvent.click(screen.getByRole('tab', { name: 'Nav #2' }));
-        await userEvent.click(screen.getByRole('tab', { name: 'YAML result' }));
+        await userEvent.click(screen.getByText('Nav #1'));
+        await userEvent.click(screen.getByText('Nav #2'));
+        await userEvent.click(screen.getByText('YAML result'));
         expect(validateInput).toHaveBeenCalledTimes(5);
     });
     it('should not validate upon accessing something else', () => {
@@ -127,7 +127,7 @@ describe('>>> Wizard navigation tests', () => {
         instance.handleChange('go');
         expect(changeWizardCategory).toHaveBeenCalledTimes(0);
     });
-    it('should load the tabs', () => {
+    it('should load the steps', () => {
         const next = jest.fn();
         const changeWizardCategory = jest.fn();
         const checkFilledInput = jest.fn();
@@ -166,12 +166,12 @@ describe('>>> Wizard navigation tests', () => {
                 validateInput={validateInput}
             />
         );
-        userEvent.click(screen.getByRole('tab', { name: 'Nav #1' }));
+        userEvent.click(screen.getByText('Nav #1'));
         expect(screen.getByRole('link')).toBeInTheDocument();
-        expect(screen.getByRole('tablist')).toBeInTheDocument();
+        expect(screen.getByText('YAML result')).toBeInTheDocument();
     });
 
-    it('should add a class name for the problematic tabs', () => {
+    it('should mark the problematic steps', () => {
         const next = jest.fn();
         const changeWizardCategory = jest.fn();
         const checkFilledInput = jest.fn();
@@ -199,4 +199,41 @@ describe('>>> Wizard navigation tests', () => {
         );
         expect(screen.getByLabelText('problem')).toBeInTheDocument();
     });
+
+    it('should show what the step on screen writes into the document', () => {
+        const inputData = [
+            {
+                nav: 'Basics',
+                text: 'Basic info',
+                content: [{ serviceId: { value: 'hello', question: 'Service ID:' } }],
+                indentation: 'services',
+            },
+        ];
+
+        render(
+            <WizardNavigation
+                selectedCategory={0}
+                inputData={inputData}
+                navsObj={{ Basics: {} }}
+                validateInput={jest.fn()}
+                changeWizardCategory={jest.fn()}
+                nextWizardCategory={jest.fn()}
+                assertAuthorization={jest.fn()}
+            />
+        );
+
+        expect(screen.getByTestId('step-yaml-Basics')).toHaveTextContent('serviceId: hello');
+    });
+
+    it('marks the active step as the selected category changes', () => {
+        const props = {
+            inputData: [{ nav: 'Basics', text: 'Basic info', content: [{}] }],
+            navsObj: { Basics: {} },
+        };
+        const { rerender } = render(<WizardNavigation {...props} selectedCategory={0} />);
+        expect(screen.getByRole('button', { name: 'Basics', current: 'step' })).toBeVisible();
+        rerender(<WizardNavigation {...props} selectedCategory={1} />);
+        expect(screen.getByRole('button', { name: 'YAML result', current: 'step' })).toBeVisible();
+    });
+
 });

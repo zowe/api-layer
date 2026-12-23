@@ -161,7 +161,7 @@ function Login(props) {
                         <Card variant="outlined">
                             <CardContent className="cardTitle">
                                 <div className="susp-acc">
-                                    <WarningIcon style={{ color: '#de1b1b' }} fontSize="medium" />
+                                    <WarningIcon style={{ color: 'var(--apiml-danger)' }} fontSize="medium" />
                                     <Typography className="susp-msg" variant="h6">
                                         {errorData.messageText}
                                     </Typography>
@@ -224,7 +224,7 @@ function Login(props) {
                             !authentication.expiredWarning && (
                                 <div id="error-message">
                                     <div id="warn-first-line">
-                                        <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
+                                        <WarningIcon style={{ color: 'var(--apiml-danger)' }} size="2rem" />
                                         <Typography className="susp-msg" variant="body1">
                                             {errorData.messageText}
                                         </Typography>
@@ -245,7 +245,7 @@ function Login(props) {
                             authentication.expiredWarning && (
                                 <div id="warn-message">
                                     <div id="warn-first-line">
-                                        <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
+                                        <WarningIcon style={{ color: 'var(--apiml-danger)' }} size="2rem" />
                                         <Typography className="susp-msg" variant="body1">
                                             Password Expired
                                         </Typography>

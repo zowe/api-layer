@@ -22,7 +22,7 @@ input[type='checkbox'] {
     padding: 1rem;
 
     color: white;
-    background: #ad5f00;
+    background: var(--apiml-warning);
 
     cursor: pointer;
 
@@ -60,7 +60,7 @@ input[type='checkbox'] {
     padding: 1rem;
 
     color: white;
-    background: #ad5f00;
+    background: var(--apiml-warning);
 
     cursor: pointer;
 

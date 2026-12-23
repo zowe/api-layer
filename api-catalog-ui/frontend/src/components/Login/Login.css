@@ -61,7 +61,7 @@
     left: 428px;
     top: calc(50% - 420px/2 - 0.29px);
 
-    background: #FFFFFF;
+    background: var(--apiml-surface);
     /* 16 dp */
     box-shadow: 0px 16px 24px rgba(0, 0, 0, 0.14), 0px 6px 30px rgba(0, 0, 0, 0.12), 0px 8px 10px rgba(0, 0, 0, 0.2);
     border-radius: 4px;
@@ -129,12 +129,12 @@ form#login-form {
 }
 
 .errorIcon {
-    color: #de1b1b;
+    color: var(--apiml-danger);
     margin: 0;
 }
 
 #FormHelperText {
-    color: #de1b1b;
+    color: var(--apiml-danger);
 }
 .visibility-icon {
     padding: 6px !important;
