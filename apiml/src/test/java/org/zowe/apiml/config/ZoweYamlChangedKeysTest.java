@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,6 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * generated Spring environment variable names really resolve to the Spring property they claim.
  */
 class ZoweYamlChangedKeysTest {
+
+    private static final Pattern DECLARED_KEY_COUNT = Pattern.compile("The file lists (\\d+) keys");
 
     @Test
     void givenCheckedInChangedKeysFile_whenComparedWithTheGenerator_thenItIsCurrent() throws Exception {
@@ -71,10 +75,15 @@ class ZoweYamlChangedKeysTest {
         assertTrue(missing.isEmpty(), "Schema leaves without an override row: " + missing);
         assertEquals(rows.size(), new java.util.LinkedHashSet<>(rows).size(), "Duplicate override rows");
 
-        int declaredKeys = Integer.parseInt(checkedIn().replaceAll("(?s).*The file lists (\\d+) keys.*", "$1"));
-        assertEquals(declaredKeys, rows.stream()
+        assertEquals(declaredKeys(checkedIn()), rows.stream()
             .map(row -> row.substring(0, row.indexOf("` | ")))
             .distinct().count(), "The declared key count must match the rows");
+    }
+
+    private static int declaredKeys(String markdown) {
+        Matcher matcher = DECLARED_KEY_COUNT.matcher(markdown);
+        assertTrue(matcher.find(), "CHANGED-KEYS.md must declare how many keys it lists");
+        return Integer.parseInt(matcher.group(1));
     }
 
     @Test

@@ -19,62 +19,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class ZoweYamlGatewayDerivationTest {
 
-    private static Map<String, Object> derive(String yaml, Map<String, String> env) {
-        return ZoweYamlDerivationTestSupport.derive(yaml, env);
-    }
-
-    @Test
-    void givenNoGatewayConfig_whenDerived_thenReferenceDefaultsAreUsed() {
-        Map<String, Object> properties = derive("""
+    private static final String EXTERNAL_DOMAINS_LOCALHOST_YAML = """
             zowe:
               externalDomains:
                 - localhost
-            """, Map.of());
+            """;
 
-        assertEquals("5", properties.get("apiml.connection.idleConnectionTimeoutSeconds"));
-        assertEquals("60000", properties.get("apiml.connection.timeout"));
-        assertEquals("10000", properties.get("apiml.connection.timeToLive"));
-        assertEquals("", properties.get("apiml.discovery.serviceIdPrefixReplacer"));
-        assertEquals("", properties.get("apiml.discovery.staticApiDefinitionsDirectories"));
-        assertEquals("120", properties.get("apiml.gateway.cachePeriodSec"));
-        assertEquals("apimlAuthenticationToken", properties.get("apiml.gateway.cookieNameForRateLimit"));
-        assertEquals("20", properties.get("apiml.gateway.maxSimultaneousRequests"));
-        assertEquals("20", properties.get("apiml.gateway.rateLimiterCapacity"));
-        assertEquals("1", properties.get("apiml.gateway.rateLimiterRefillDuration"));
-        assertEquals("20", properties.get("apiml.gateway.rateLimiterTokens"));
-        assertEquals("30000", properties.get("apiml.gateway.refresh-interval-ms"));
-        assertEquals("false", properties.get("apiml.gateway.registry.enabled"));
-        assertEquals("", properties.get("apiml.gateway.registry.metadata-key-allow-list"));
-        assertEquals("", properties.get("apiml.gateway.servicesToDisableRetry"));
-        assertEquals("", properties.get("apiml.gateway.servicesToLimitRequestRate"));
-        assertEquals("true", properties.get("apiml.health.protected"));
-        assertEquals("7553", properties.get("apiml.internal-discovery.port"));
-        assertEquals("0.0.0.0", properties.get("apiml.internal-discovery.address"));
-        assertEquals("", properties.get("apiml.logs.location"));
-        assertEquals("", properties.get("apiml.security.allowedDomains"));
-        assertEquals("apimlAuthenticationToken", properties.get("apiml.security.auth.cookieProperties.cookieName"));
-        assertEquals("IZUDFLT", properties.get("apiml.security.zosmf.applid"));
-        assertEquals("", properties.get("apiml.service.apimlId"));
-        assertEquals("GET,HEAD,POST,PATCH,DELETE,PUT,OPTIONS", properties.get("apiml.service.corsAllowedMethods"));
-        assertEquals("", properties.get("apiml.service.corsDefaultAllowedOrigins"));
-        assertEquals("", properties.get("apiml.service.corsDefaultAllowedHeaders"));
-        assertEquals("localhost", properties.get("apiml.service.hostname"));
-        assertEquals("7554", properties.get("apiml.service.port"));
-        assertEquals("/manifest.json", properties.get("apiml.zoweManifest"));
-        assertEquals("0.0.0.0", properties.get("server.address"));
-        assertEquals("100", properties.get("server.maxConnectionsPerRoute"));
-        assertEquals("1000", properties.get("server.maxTotalConnections"));
-        assertEquals("60000", properties.get("server.webSocket.asyncWriteTimeout"));
-        assertEquals("45000", properties.get("server.webSocket.connectTimeout"));
-        assertEquals("3600000", properties.get("server.webSocket.maxIdleTimeout"));
-        assertEquals("8192",
-            properties.get("spring.cloud.gateway.server.webflux.httpclient.websocket.max-frame-payload-length"));
-        assertFalse(properties.containsKey("eureka.instance.ipAddress"));
-    }
-
-    @Test
-    void givenConfiguredValues_whenDerived_thenComponentValuesAndRuntimeEnvironmentAreUsed() {
-        Map<String, Object> properties = derive("""
+    private static final String CONFIGURED_VALUES_YAML = """
             zowe:
               cookieIdentifier: ID1
               runtimeDirectory: /runtime
@@ -131,10 +82,71 @@ class ZoweYamlGatewayDerivationTest {
                     server:
                       listenAddresses:
                         - 10.1.1.1
-            """, Map.of(
-                "ZWE_haInstance_hostname", "inst.example.com",
-                "ZWE_STATIC_DEFINITIONS_DIR", "/static",
-                "ZWE_ALLOWED_DOMAINS", "a.example.com,b.example.com"));
+            """;
+
+    private static final Map<String, String> CONFIGURED_VALUES_ENV = Map.of(
+        "ZWE_haInstance_hostname", "inst.example.com",
+        "ZWE_STATIC_DEFINITIONS_DIR", "/static",
+        "ZWE_ALLOWED_DOMAINS", "a.example.com,b.example.com");
+
+    private static Map<String, Object> derive(String yaml, Map<String, String> env) {
+        return ZoweYamlDerivationTestSupport.derive(yaml, env);
+    }
+
+    @Test
+    void givenNoGatewayConfig_whenDerived_thenConnectionGatewayAndDiscoveryDefaultsAreUsed() {
+        Map<String, Object> properties = derive(EXTERNAL_DOMAINS_LOCALHOST_YAML, Map.of());
+
+        assertEquals("5", properties.get("apiml.connection.idleConnectionTimeoutSeconds"));
+        assertEquals("60000", properties.get("apiml.connection.timeout"));
+        assertEquals("10000", properties.get("apiml.connection.timeToLive"));
+        assertEquals("", properties.get("apiml.discovery.serviceIdPrefixReplacer"));
+        assertEquals("", properties.get("apiml.discovery.staticApiDefinitionsDirectories"));
+        assertEquals("120", properties.get("apiml.gateway.cachePeriodSec"));
+        assertEquals("apimlAuthenticationToken", properties.get("apiml.gateway.cookieNameForRateLimit"));
+        assertEquals("20", properties.get("apiml.gateway.maxSimultaneousRequests"));
+        assertEquals("20", properties.get("apiml.gateway.rateLimiterCapacity"));
+        assertEquals("1", properties.get("apiml.gateway.rateLimiterRefillDuration"));
+        assertEquals("20", properties.get("apiml.gateway.rateLimiterTokens"));
+        assertEquals("30000", properties.get("apiml.gateway.refresh-interval-ms"));
+        assertEquals("false", properties.get("apiml.gateway.registry.enabled"));
+        assertEquals("", properties.get("apiml.gateway.registry.metadata-key-allow-list"));
+        assertEquals("", properties.get("apiml.gateway.servicesToDisableRetry"));
+        assertEquals("", properties.get("apiml.gateway.servicesToLimitRequestRate"));
+        assertEquals("true", properties.get("apiml.health.protected"));
+        assertEquals("7553", properties.get("apiml.internal-discovery.port"));
+        assertEquals("0.0.0.0", properties.get("apiml.internal-discovery.address"));
+        assertEquals("", properties.get("apiml.logs.location"));
+        assertEquals("", properties.get("apiml.security.allowedDomains"));
+        assertEquals("apimlAuthenticationToken", properties.get("apiml.security.auth.cookieProperties.cookieName"));
+    }
+
+    @Test
+    void givenNoGatewayConfig_whenDerived_thenServiceServerAndWebSocketDefaultsAreUsed() {
+        Map<String, Object> properties = derive(EXTERNAL_DOMAINS_LOCALHOST_YAML, Map.of());
+
+        assertEquals("IZUDFLT", properties.get("apiml.security.zosmf.applid"));
+        assertEquals("", properties.get("apiml.service.apimlId"));
+        assertEquals("GET,HEAD,POST,PATCH,DELETE,PUT,OPTIONS", properties.get("apiml.service.corsAllowedMethods"));
+        assertEquals("", properties.get("apiml.service.corsDefaultAllowedOrigins"));
+        assertEquals("", properties.get("apiml.service.corsDefaultAllowedHeaders"));
+        assertEquals("localhost", properties.get("apiml.service.hostname"));
+        assertEquals("7554", properties.get("apiml.service.port"));
+        assertEquals("/manifest.json", properties.get("apiml.zoweManifest"));
+        assertEquals("0.0.0.0", properties.get("server.address"));
+        assertEquals("100", properties.get("server.maxConnectionsPerRoute"));
+        assertEquals("1000", properties.get("server.maxTotalConnections"));
+        assertEquals("60000", properties.get("server.webSocket.asyncWriteTimeout"));
+        assertEquals("45000", properties.get("server.webSocket.connectTimeout"));
+        assertEquals("3600000", properties.get("server.webSocket.maxIdleTimeout"));
+        assertEquals("8192",
+            properties.get("spring.cloud.gateway.server.webflux.httpclient.websocket.max-frame-payload-length"));
+        assertFalse(properties.containsKey("eureka.instance.ipAddress"));
+    }
+
+    @Test
+    void givenConfiguredValues_whenDerived_thenConnectionAndGatewayValuesAreUsed() {
+        Map<String, Object> properties = derive(CONFIGURED_VALUES_YAML, CONFIGURED_VALUES_ENV);
 
         assertEquals("8", properties.get("apiml.connection.idleConnectionTimeoutSeconds"));
         assertEquals("8000", properties.get("apiml.connection.timeout"));
@@ -153,6 +165,12 @@ class ZoweYamlGatewayDerivationTest {
         assertEquals("9999", properties.get("apiml.internal-discovery.port"));
         assertEquals("10.1.1.1", properties.get("apiml.internal-discovery.address"));
         assertEquals("10.1.1.1", properties.get("server.address"));
+    }
+
+    @Test
+    void givenConfiguredValues_whenDerived_thenServiceAndRuntimeEnvironmentValuesAreUsed() {
+        Map<String, Object> properties = derive(CONFIGURED_VALUES_YAML, CONFIGURED_VALUES_ENV);
+
         assertEquals("10.1.1.1", properties.get("eureka.instance.ipAddress"));
         assertEquals("apimlAuthenticationToken.ID1", properties.get("apiml.gateway.cookieNameForRateLimit"));
         assertEquals("apimlAuthenticationToken.ID1",

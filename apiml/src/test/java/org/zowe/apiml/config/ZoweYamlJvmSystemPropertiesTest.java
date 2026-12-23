@@ -87,8 +87,9 @@ class ZoweYamlJvmSystemPropertiesTest {
 
     @Test
     void givenUnclassifiedProperty_whenApply_thenItFailsFast() {
+        Map<String, String> unclassified = Map.of("my.unclassified.property", "x");
         IllegalStateException exception = assertThrows(IllegalStateException.class,
-            () -> ZoweYamlJvmSystemProperties.apply(Map.of("my.unclassified.property", "x")));
+            () -> ZoweYamlJvmSystemProperties.apply(unclassified));
         assertTrue(exception.getMessage().contains("my.unclassified.property"), exception.getMessage());
     }
 

@@ -171,20 +171,21 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldParseYamlListOfRegistrations() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration:\n" +
-                "      - discoveryServiceUrls: https://eureka-1:8761/eureka/,https://eureka-2:8761/eureka/\n" +
-                "        routes:\n" +
-                "          - gatewayUrl: /api/v1\n" +
-                "            serviceUrl: /service/api/v1\n" +
-                "          - gatewayUrl: /api/v2\n" +
-                "            serviceUrl: /service/api/v2\n" +
-                "      - discoveryServiceUrls: https://eureka-3:8761/eureka/\n" +
-                "        routes:\n" +
-                "          - gatewayUrl: /catalog\n" +
-                "            serviceUrl: /service/catalog\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka-1:8761/eureka/,https://eureka-2:8761/eureka/
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                          - gatewayUrl: /api/v2
+                            serviceUrl: /service/api/v2
+                      - discoveryServiceUrls: https://eureka-3:8761/eureka/
+                        routes:
+                          - gatewayUrl: /catalog
+                            serviceUrl: /service/catalog
+                """);
 
             List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
 
@@ -197,11 +198,12 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldParseYamlListEntryWithoutRoutes() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration:\n" +
-                "      - discoveryServiceUrls: https://eureka-1:8761/eureka/\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka-1:8761/eureka/
+                """);
 
             List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
 
@@ -210,15 +212,16 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldIgnoreYamlRoutesWithoutUrls() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration:\n" +
-                "      - discoveryServiceUrls: https://eureka-1:8761/eureka/\n" +
-                "        routes:\n" +
-                "          - gatewayUrl: \"\"\n" +
-                "            serviceUrl: \"\"\n" +
-                "          - gatewayUrl: /api/v1\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka-1:8761/eureka/
+                        routes:
+                          - gatewayUrl: ""
+                            serviceUrl: ""
+                          - gatewayUrl: /api/v1
+                """);
 
             List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
 
@@ -235,10 +238,11 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldParseNoRegistrationsWhenYamlListIsEmpty() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration: []\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration: []
+                """);
 
             List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
 
@@ -247,14 +251,15 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldParseNoRegistrationsWhenYamlEntryHasNoDiscoveryServiceUrl() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration:\n" +
-                "      - discoveryServiceUrls: \"\"\n" +
-                "        routes:\n" +
-                "          - gatewayUrl: /api/v1\n" +
-                "            serviceUrl: /service/api/v1\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: ""
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                """);
 
             List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
 
@@ -263,11 +268,12 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldPreferSpringListOverEnvironmentVariables() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration:\n" +
-                "      - discoveryServiceUrls: https://yaml-eureka:8761/eureka/\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://yaml-eureka:8761/eureka/
+                """);
             Map<String, String> envProperties = ImmutableMap.of(
                 "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://env-eureka:8761/eureka/",
                 "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL", "/env",
@@ -280,14 +286,15 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldNotDuplicateRegistrationDefinedInBothForms() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration:\n" +
-                "      - discoveryServiceUrls: https://eureka:8761/eureka/\n" +
-                "        routes:\n" +
-                "          - gatewayUrl: /api/v1\n" +
-                "            serviceUrl: /service/api/v1\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka:8761/eureka/
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                """);
             Map<String, String> envProperties = ImmutableMap.of(
                 "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka:8761/eureka/",
                 "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL", "/api/v1",
@@ -301,12 +308,13 @@ class AdditionalRegistrationParserTest {
 
         @Test
         void shouldDeduplicateIdenticalYamlListEntries() {
-            StandardEnvironment environment = environmentFromYaml(
-                "apiml:\n" +
-                "  service:\n" +
-                "    additionalRegistration:\n" +
-                "      - discoveryServiceUrls: https://eureka:8761/eureka/\n" +
-                "      - discoveryServiceUrls: https://eureka:8761/eureka/\n");
+            StandardEnvironment environment = environmentFromYaml("""
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka:8761/eureka/
+                      - discoveryServiceUrls: https://eureka:8761/eureka/
+                """);
 
             List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
 

@@ -205,8 +205,7 @@ public final class ZoweYamlChangedKeysGenerator {
                 return "-Xmx";
             case "sslDebug":
                 return "-Djavax.net.debug";
-            case "zowe.network.client.tls.ciphers":
-            case "zowe.network.server.tls.ciphers":
+            case "zowe.network.client.tls.ciphers", "zowe.network.server.tls.ciphers":
                 return "-Djdk.tls.client.cipherSuites";
             default:
                 throw new IllegalStateException("Unknown launcher-read key " + key
@@ -239,7 +238,7 @@ public final class ZoweYamlChangedKeysGenerator {
         @Override
         public int compareTo(LegacyKey other) {
             int namespaceOrder = namespace.compareTo(other.namespace);
-            return namespaceOrder != 0 ? namespaceOrder : sourceKey.compareTo(other.sourceKey);
+            return namespaceOrder == 0 ? sourceKey.compareTo(other.sourceKey) : namespaceOrder;
         }
 
     }

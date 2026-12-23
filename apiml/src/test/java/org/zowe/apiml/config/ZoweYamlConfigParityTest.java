@@ -156,14 +156,14 @@ class ZoweYamlConfigParityTest {
                     env.put("ZWE_HA_INSTANCE_CONFIG", effectiveFile.toString());
                     env.put("ZWE_CLI_PARAMETER_CONFIG", baseFile.toString());
                     String caseName = fixtureName + "-" + instance;
-                    results.put(caseName, runCase(caseName, effectiveFile, env));
+                    results.put(caseName, runCase(caseName, env));
                 }
             } else {
                 List<String> externalDomains = asStringList(get(fixture, "zowe", "externalDomains"));
                 String hostname = externalDomains.isEmpty() ? "localhost" : externalDomains.get(0);
                 Map<String, String> env = flattenEffective(fixture, hostname);
                 env.put("ZWE_CLI_PARAMETER_CONFIG", baseFile.toString());
-                results.put(fixtureName, runCase(fixtureName, baseFile, env));
+                results.put(fixtureName, runCase(fixtureName, env));
             }
         }
     }
@@ -371,10 +371,10 @@ class ZoweYamlConfigParityTest {
         assertTrue(FIXTURE_NAMES.size() >= 5, "At least five fixtures are required by AC 4");
     }
 
-    private CaseResult runCase(String caseName, Path mergedFile, Map<String, String> env) throws Exception {
+    private CaseResult runCase(String caseName, Map<String, String> env) throws Exception {
         Map<String, String> referenceArguments = runReferenceLauncher(caseName, env);
         Map<String, String> thinArguments = runThinLauncher(caseName, env);
-        Map<String, String> effectiveValues = runJavaLoader(mergedFile, env, referenceArguments.keySet());
+        Map<String, String> effectiveValues = runJavaLoader(env, referenceArguments.keySet());
         Map<String, Diff> differences = new LinkedHashMap<>();
         Map<String, ZoweYamlJvmSystemProperties.Entry> jvmProperties = ZoweYamlJvmSystemProperties.entries();
         for (Map.Entry<String, String> entry : referenceArguments.entrySet()) {
@@ -473,7 +473,7 @@ class ZoweYamlConfigParityTest {
         return properties;
     }
 
-    private Map<String, String> runJavaLoader(Path mergedFile, Map<String, String> fixtureEnv,
+    private Map<String, String> runJavaLoader(Map<String, String> fixtureEnv,
                                               Set<String> referenceProperties) {
         Properties before = new Properties();
         before.putAll(System.getProperties());
@@ -726,7 +726,7 @@ class ZoweYamlConfigParityTest {
 
     @SuppressWarnings("unchecked")
     private static Object merge(Object overrides, Object base) {
-        if (base instanceof List<?> baseList) {
+        if (base instanceof List<?>) {
             if (overrides instanceof List<?> overrideList) {
                 return deepCopy(overrideList); // mergeArrays = false
             }
@@ -780,7 +780,7 @@ class ZoweYamlConfigParityTest {
 
     private static List<String> asStringList(Object value) {
         if (value instanceof List<?> list) {
-            return list.stream().map(String::valueOf).collect(Collectors.toList());
+            return list.stream().map(String::valueOf).toList();
         }
         if (value == null) {
             return new ArrayList<>();
@@ -818,7 +818,7 @@ class ZoweYamlConfigParityTest {
 
     private static List<String> readLines(String resource) throws IOException {
         try (InputStream stream = resource(resource)) {
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines().collect(Collectors.toList());
+            return new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines().toList();
         }
     }
 

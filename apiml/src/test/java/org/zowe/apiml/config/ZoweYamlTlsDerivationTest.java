@@ -18,6 +18,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ZoweYamlTlsDerivationTest {
@@ -30,7 +31,7 @@ class ZoweYamlTlsDerivationTest {
         String script;
         try (var stream = ZoweYamlTlsDerivationTest.class.getResourceAsStream(
             "/config-parity/reference/apiml-common-scripts.sh")) {
-            assertTrue(stream != null, "Frozen reference apiml-common-scripts.sh is missing");
+            assertNotNull(stream, "Frozen reference apiml-common-scripts.sh is missing");
             script = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
         }
         Matcher matcher = Pattern.compile("(?m)^DEFAULT_CIPHERS=\"([^\"]+)\"$").matcher(script);

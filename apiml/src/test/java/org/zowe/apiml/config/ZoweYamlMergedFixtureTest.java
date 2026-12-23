@@ -121,8 +121,7 @@ class ZoweYamlMergedFixtureTest {
     }
 
     @Test
-    void givenTheMergedFixture_whenTheLoaderReadsItWithTheQ8RuntimeEnvironment_thenTheITJobSettingsTakeEffect()
-        throws Exception {
+    void givenTheMergedFixture_whenTheLoaderReadsItWithTheQ8RuntimeEnvironment_thenTheITJobSettingsTakeEffect() {
         Path fixture = ZoweYamlDerivationTestSupport.repositoryRoot()
             .resolve("integration-tests/src/test/resources/zowe-yaml-merged.yaml");
         Map<String, String> environment = new LinkedHashMap<>();
@@ -156,8 +155,7 @@ class ZoweYamlMergedFixtureTest {
     }
 
     @Test
-    void givenTheJGroupStabilityFixtures_whenTheLoaderReadsThemWithTheQ8RuntimeEnvironment_thenTheHarnessSettingsTakeEffect()
-        throws Exception {
+    void givenTheJGroupStabilityFixtures_whenTheLoaderReadsThemWithTheQ8RuntimeEnvironment_thenTheHarnessSettingsTakeEffect() {
         Path root = ZoweYamlDerivationTestSupport.repositoryRoot();
         Map<String, String> environment = new LinkedHashMap<>();
         environment.put("ZWE_haInstance_hostname", "localhost");
@@ -219,8 +217,7 @@ class ZoweYamlMergedFixtureTest {
     }
 
     @Test
-    void givenTheRegistrationFixture_whenTheLoaderReadsItWithTheQ8RuntimeEnvironment_thenTheHarnessSettingsTakeEffect()
-        throws Exception {
+    void givenTheRegistrationFixture_whenTheLoaderReadsItWithTheQ8RuntimeEnvironment_thenTheHarnessSettingsTakeEffect() {
         Path fixture = ZoweYamlDerivationTestSupport.repositoryRoot()
             .resolve("integration-tests/src/test/resources/zowe-yaml-merged-registration.yaml");
         Map<String, String> environment = new LinkedHashMap<>();

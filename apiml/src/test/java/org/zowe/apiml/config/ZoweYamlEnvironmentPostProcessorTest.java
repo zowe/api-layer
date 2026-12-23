@@ -24,6 +24,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.context.config.ConfigDataEnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.PropertySource;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
@@ -75,11 +76,11 @@ class ZoweYamlEnvironmentPostProcessorTest {
             ZoweYamlEnvironmentPostProcessorTest.class.getResource(FIXTURES + name), "Missing fixture " + name).toURI()).toString();
     }
 
-    private ConfigurableEnvironment process(Map<String, String> variables) throws Exception {
+    private ConfigurableEnvironment process(Map<String, String> variables) {
         return process(variables, new StandardEnvironment());
     }
 
-    private ConfigurableEnvironment process(Map<String, String> variables, ConfigurableEnvironment environment) throws Exception {
+    private ConfigurableEnvironment process(Map<String, String> variables, ConfigurableEnvironment environment) {
         new ZoweYamlEnvironmentPostProcessor(variables::get)
             .postProcessEnvironment(environment, new SpringApplication());
         return environment;
@@ -123,7 +124,7 @@ class ZoweYamlEnvironmentPostProcessorTest {
     }
 
     @Test
-    void givenNoVariable_whenPostProcessing_thenNothingIsLoaded() throws Exception {
+    void givenNoVariable_whenPostProcessing_thenNothingIsLoaded() {
         StandardEnvironment environment = new StandardEnvironment();
         int sourcesBefore = environment.getPropertySources().size();
 
@@ -136,7 +137,7 @@ class ZoweYamlEnvironmentPostProcessorTest {
     }
 
     @Test
-    void givenMissingFile_whenPostProcessing_thenOneWarningIsLoggedAndStartupContinues() throws Exception {
+    void givenMissingFile_whenPostProcessing_thenOneWarningIsLoggedAndStartupContinues() {
         StandardEnvironment environment = new StandardEnvironment();
         int sourcesBefore = environment.getPropertySources().size();
         String missing = "/does/not/exist/zowe-merged.yaml";
@@ -157,7 +158,7 @@ class ZoweYamlEnvironmentPostProcessorTest {
         "PARMLIB(ZOWE.ZOWE.ZOWE)",
         "/etc/zowe/zowe.yaml:/etc/zowe/zowe-2.yaml"
     })
-    void givenVariableWithNonPlainPathValue_whenPostProcessing_thenOneWarningIsLoggedAndNothingIsLoaded(String value) throws Exception {
+    void givenVariableWithNonPlainPathValue_whenPostProcessing_thenOneWarningIsLoggedAndNothingIsLoaded(String value) {
         StandardEnvironment environment = new StandardEnvironment();
         int sourcesBefore = environment.getPropertySources().size();
 
@@ -175,7 +176,7 @@ class ZoweYamlEnvironmentPostProcessorTest {
         ConfigurableEnvironment environment = process(Map.of(
             ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("global.yaml")));
 
-        List<String> names = environment.getPropertySources().stream().map(source -> source.getName()).toList();
+        List<String> names = environment.getPropertySources().stream().map(PropertySource::getName).toList();
         int systemEnvironment = names.indexOf("systemEnvironment");
         assertTrue(systemEnvironment >= 0, "StandardEnvironment has systemEnvironment");
         assertEquals("zoweYaml:components.apiml", names.get(systemEnvironment + 1), names.toString());
@@ -367,8 +368,10 @@ class ZoweYamlEnvironmentPostProcessorTest {
 
     @Test
     void givenUnresolvedTemplateUnderComponentsApiml_whenLoaded_thenStartupStopsNamingTheKey() throws Exception {
-        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> process(Map.of(
-            ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("template.yaml"))));
+        Map<String, String> variables = Map.of(
+            ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("template.yaml"));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> process(variables));
 
         assertTrue(exception.getMessage().contains("components.apiml.apiml.security.auth.provider"), exception.getMessage());
         assertTrue(exception.getMessage().contains("configmgr must resolve the template"), exception.getMessage());
@@ -414,8 +417,10 @@ class ZoweYamlEnvironmentPostProcessorTest {
 
     @Test
     void givenUnresolvedTemplateUnderLegacyNamespace_whenLoaded_thenStartupStopsNamingTheKey() throws Exception {
-        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> process(Map.of(
-            ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("template-legacy.yaml"))));
+        Map<String, String> variables = Map.of(
+            ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("template-legacy.yaml"));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> process(variables));
 
         assertTrue(exception.getMessage().contains("components.gateway.apiml.security.auth.provider"), exception.getMessage());
         assertTrue(exception.getMessage().contains("configmgr must resolve the template"), exception.getMessage());

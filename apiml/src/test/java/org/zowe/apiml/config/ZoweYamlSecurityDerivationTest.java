@@ -18,6 +18,86 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ZoweYamlSecurityDerivationTest {
 
+    private static final String LOCALHOST_ONLY_YAML = """
+            zowe:
+              externalDomains:
+                - localhost
+            """;
+
+    private static final String CONFIGURED_SECURITY_YAML = """
+            zowe:
+              externalDomains:
+                - localhost
+              setup:
+                security:
+                  users:
+                    zowe: CUSTOMUSR
+            components:
+              apiml:
+                apiml:
+                  security:
+                    allowtokenrefresh: true
+                    auth:
+                      jwt:
+                        customAuthHeader: X-JWT
+                      passticket:
+                        customAuthHeader: X-PASS
+                        customUserHeader: X-USER
+                      zosmf:
+                        jwtAutoconfiguration: jwt2
+                        serviceId: zosmf2
+                    authorization:
+                      endpoint:
+                        enabled: true
+                        url: https://auth.example.com/zss
+                      provider: endpoint
+                      resourceClass: ZOWE2
+                      resourceNamePrefix: APIML2.
+                    domains:
+                      allowAnyApiDocUrl: true
+                      onlyWarn: true
+                      portValidationDisabled: true
+                    enableStrictUrlValidation: false
+                    jwtInitializerTimeout: 9
+                    jwtVerificationKeyAliases: alias1,alias2
+                    oidc:
+                      enabled: true
+                      identityMapperUser: OIDCUSR
+                      jwks:
+                        refreshInternalHours: 3
+                        uri: https://oidc.example.com/jwks
+                      registry: https://oidc.example.com/registry
+                      userIdField: preferred_username
+                      userInfo:
+                        uri: https://oidc.example.com/userinfo
+                      validationType: JWKS
+                    personalAccessToken:
+                      enabled: true
+                      maxScopes: 32
+                      cutoverDate: '2026-01-01'
+                      cutoverSkewAllowanceSeconds: 120
+                      revocationLookupBatchKeys: 33
+                      revokeRuleSkewAllowanceMillis: 30000
+                    rauditx:
+                      oidcSourceUserPaths: sub,email
+                      onOidcUserIsMapped: true
+                    saf:
+                      provider: saf
+                      urls:
+                        authenticate: https://saf.example.com/auth
+                        verify: https://saf.example.com/verify
+                    secFetch:
+                      enabled: false
+                    useInternalMapper: false
+                    x509:
+                      acceptForwardedCert: true
+                      enabled: true
+                      externalMapperUrl: https://mapper.example.com/x509
+                      externalMapperUser: MAPUSR
+                      registry:
+                        allowedUsers: user1,user2
+            """;
+
     private static Map<String, Object> derive(String yaml, Map<String, String> env) {
         return ZoweYamlDerivationTestSupport.derive(yaml, env);
     }
@@ -245,12 +325,8 @@ class ZoweYamlSecurityDerivationTest {
     }
 
     @Test
-    void givenSecuritySettingsUnset_whenDerived_thenReferenceDefaultsAreUsed() {
-        Map<String, Object> properties = derive("""
-            zowe:
-              externalDomains:
-                - localhost
-            """, Map.of());
+    void givenSecuritySettingsUnset_whenDerived_thenAuthorizationDefaultsAreUsed() {
+        Map<String, Object> properties = derive(LOCALHOST_ONLY_YAML, Map.of());
 
         assertEquals("false", properties.get("apiml.security.allowTokenRefresh"));
         assertEquals("", properties.get("apiml.security.auth.jwt.customAuthHeader"));
@@ -269,6 +345,12 @@ class ZoweYamlSecurityDerivationTest {
         assertEquals("true", properties.get("apiml.security.enableStrictUrlValidation"));
         assertEquals("5", properties.get("apiml.security.jwtInitializerTimeout"));
         assertEquals("", properties.get("apiml.security.jwtVerificationKeyAliases"));
+    }
+
+    @Test
+    void givenSecuritySettingsUnset_whenDerived_thenOidcAndPersonalAccessTokenDefaultsAreUsed() {
+        Map<String, Object> properties = derive(LOCALHOST_ONLY_YAML, Map.of());
+
         assertEquals("false", properties.get("apiml.security.oidc.enabled"));
         assertEquals("ZWESVUSR", properties.get("apiml.security.oidc.identityMapperUser"));
         assertEquals("1", properties.get("apiml.security.oidc.jwks.refreshInternalHours"));
@@ -285,6 +367,12 @@ class ZoweYamlSecurityDerivationTest {
         assertEquals("60000", properties.get("apiml.security.personalAccessToken.revokeRuleSkewAllowanceMillis"));
         assertEquals("sub", properties.get("apiml.security.rauditx.oidcSourceUserPaths"));
         assertEquals("false", properties.get("apiml.security.rauditx.onOidcUserIsMapped"));
+    }
+
+    @Test
+    void givenSecuritySettingsUnset_whenDerived_thenSafAndX509DefaultsAreUsed() {
+        Map<String, Object> properties = derive(LOCALHOST_ONLY_YAML, Map.of());
+
         assertEquals("rest", properties.get("apiml.security.saf.provider"));
         assertEquals("true", properties.get("apiml.security.secFetch.enabled"));
         assertEquals("true", properties.get("apiml.security.useInternalMapper"));
@@ -296,80 +384,8 @@ class ZoweYamlSecurityDerivationTest {
     }
 
     @Test
-    void givenSecuritySettingsConfigured_whenDerived_thenComponentValuesWinOverDefaults() {
-        Map<String, Object> properties = derive("""
-            zowe:
-              externalDomains:
-                - localhost
-              setup:
-                security:
-                  users:
-                    zowe: CUSTOMUSR
-            components:
-              apiml:
-                apiml:
-                  security:
-                    allowtokenrefresh: true
-                    auth:
-                      jwt:
-                        customAuthHeader: X-JWT
-                      passticket:
-                        customAuthHeader: X-PASS
-                        customUserHeader: X-USER
-                      zosmf:
-                        jwtAutoconfiguration: jwt2
-                        serviceId: zosmf2
-                    authorization:
-                      endpoint:
-                        enabled: true
-                        url: https://auth.example.com/zss
-                      provider: endpoint
-                      resourceClass: ZOWE2
-                      resourceNamePrefix: APIML2.
-                    domains:
-                      allowAnyApiDocUrl: true
-                      onlyWarn: true
-                      portValidationDisabled: true
-                    enableStrictUrlValidation: false
-                    jwtInitializerTimeout: 9
-                    jwtVerificationKeyAliases: alias1,alias2
-                    oidc:
-                      enabled: true
-                      identityMapperUser: OIDCUSR
-                      jwks:
-                        refreshInternalHours: 3
-                        uri: https://oidc.example.com/jwks
-                      registry: https://oidc.example.com/registry
-                      userIdField: preferred_username
-                      userInfo:
-                        uri: https://oidc.example.com/userinfo
-                      validationType: JWKS
-                    personalAccessToken:
-                      enabled: true
-                      maxScopes: 32
-                      cutoverDate: '2026-01-01'
-                      cutoverSkewAllowanceSeconds: 120
-                      revocationLookupBatchKeys: 33
-                      revokeRuleSkewAllowanceMillis: 30000
-                    rauditx:
-                      oidcSourceUserPaths: sub,email
-                      onOidcUserIsMapped: true
-                    saf:
-                      provider: saf
-                      urls:
-                        authenticate: https://saf.example.com/auth
-                        verify: https://saf.example.com/verify
-                    secFetch:
-                      enabled: false
-                    useInternalMapper: false
-                    x509:
-                      acceptForwardedCert: true
-                      enabled: true
-                      externalMapperUrl: https://mapper.example.com/x509
-                      externalMapperUser: MAPUSR
-                      registry:
-                        allowedUsers: user1,user2
-            """, Map.of());
+    void givenSecuritySettingsConfigured_whenDerived_thenAuthorizationAndDomainValuesWinOverDefaults() {
+        Map<String, Object> properties = derive(CONFIGURED_SECURITY_YAML, Map.of());
 
         assertEquals("true", properties.get("apiml.security.allowTokenRefresh"));
         assertEquals("X-JWT", properties.get("apiml.security.auth.jwt.customAuthHeader"));
@@ -388,6 +404,12 @@ class ZoweYamlSecurityDerivationTest {
         assertEquals("false", properties.get("apiml.security.enableStrictUrlValidation"));
         assertEquals("9", properties.get("apiml.security.jwtInitializerTimeout"));
         assertEquals("alias1,alias2", properties.get("apiml.security.jwtVerificationKeyAliases"));
+    }
+
+    @Test
+    void givenSecuritySettingsConfigured_whenDerived_thenOidcAndPersonalAccessTokenValuesWinOverDefaults() {
+        Map<String, Object> properties = derive(CONFIGURED_SECURITY_YAML, Map.of());
+
         assertEquals("true", properties.get("apiml.security.oidc.enabled"));
         assertEquals("OIDCUSR", properties.get("apiml.security.oidc.identityMapperUser"));
         assertEquals("3", properties.get("apiml.security.oidc.jwks.refreshInternalHours"));
@@ -402,6 +424,12 @@ class ZoweYamlSecurityDerivationTest {
         assertEquals("120", properties.get("apiml.security.personalAccessToken.cutoverSkewAllowanceSeconds"));
         assertEquals("33", properties.get("apiml.security.personalAccessToken.revocationLookupBatchKeys"));
         assertEquals("30000", properties.get("apiml.security.personalAccessToken.revokeRuleSkewAllowanceMillis"));
+    }
+
+    @Test
+    void givenSecuritySettingsConfigured_whenDerived_thenSafMapperAndX509ValuesWinOverDefaults() {
+        Map<String, Object> properties = derive(CONFIGURED_SECURITY_YAML, Map.of());
+
         assertEquals("sub,email", properties.get("apiml.security.rauditx.oidcSourceUserPaths"));
         assertEquals("true", properties.get("apiml.security.rauditx.onOidcUserIsMapped"));
         assertEquals("saf", properties.get("apiml.security.saf.provider"));

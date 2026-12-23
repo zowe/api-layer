@@ -12,6 +12,8 @@ package org.zowe.apiml.config;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -92,10 +94,15 @@ class ZoweYamlBindingCheckTest {
         assertTrue(problems.get(0).contains("has no binding"), problems.get(0));
     }
 
-    @Test
-    void givenASchemaLeafBoundByConfigurationPropertiesField_whenChecked_thenItPasses() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "schema-configprops-field.json",
+        "schema-alias-leaf.json",
+        "schema-placeholder-leaf.json"
+    })
+    void givenASchemaLeafWithABinding_whenChecked_thenItPasses(String fixture) throws Exception {
         List<String> problems = ZoweYamlBindingCheck.check(repositoryRoot(),
-            schema("schema-configprops-field.json"), emptyAllowlist());
+            schema(fixture), emptyAllowlist());
 
         assertTrue(problems.isEmpty(), "Binding check problems:\n" + String.join("\n", problems));
     }
@@ -109,22 +116,6 @@ class ZoweYamlBindingCheckTest {
         assertEquals(1, problems.size(), "Problems:\n" + String.join("\n", problems));
         assertTrue(problems.get(0).contains("apiml.security.saf.notAField"), problems.get(0));
         assertTrue(problems.get(0).contains("has no binding"), problems.get(0));
-    }
-
-    @Test
-    void givenASchemaLeafBoundByTheAliasTable_whenChecked_thenItPasses() throws Exception {
-        List<String> problems = ZoweYamlBindingCheck.check(repositoryRoot(),
-            schema("schema-alias-leaf.json"), emptyAllowlist());
-
-        assertTrue(problems.isEmpty(), "Binding check problems:\n" + String.join("\n", problems));
-    }
-
-    @Test
-    void givenASchemaLeafBoundByAPlaceholder_whenChecked_thenItPasses() throws Exception {
-        List<String> problems = ZoweYamlBindingCheck.check(repositoryRoot(),
-            schema("schema-placeholder-leaf.json"), emptyAllowlist());
-
-        assertTrue(problems.isEmpty(), "Binding check problems:\n" + String.join("\n", problems));
     }
 
     @Test
