@@ -42,6 +42,53 @@
                     "type": "object",
                     "description": "API Catalog customization",
                     "properties": {
+                        "apiDoc": {
+                            "type": "object",
+                            "description": "How long the API documents the API Catalog has retrieved are kept, and how long a search waits for one",
+                            "properties": {
+                                "cache": {
+                                    "type": "object",
+                                    "properties": {
+                                        "ttlSeconds": {
+                                            "type": "integer",
+                                            "description": "How long a retrieved API document is kept before it is retrieved again.",
+                                            "default": 60
+                                        },
+                                        "failureTtlSeconds": {
+                                            "type": "integer",
+                                            "description": "How long the fact that an API document could not be retrieved is kept before the service is asked again.",
+                                            "default": 5
+                                        },
+                                        "timeoutSeconds": {
+                                            "type": "integer",
+                                            "description": "How long the search waits for the API document of one service before answering without it.",
+                                            "default": 5
+                                        },
+                                        "maximumSize": {
+                                            "type": "integer",
+                                            "description": "The greatest number of API documents kept at once.",
+                                            "default": 200
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "search": {
+                            "type": "object",
+                            "description": "Limits of what the search in the API Catalog answers",
+                            "properties": {
+                                "maximumResults": {
+                                    "type": "integer",
+                                    "description": "The greatest number of services one search answers with.",
+                                    "default": 50
+                                },
+                                "maximumOperationsPerService": {
+                                    "type": "integer",
+                                    "description": "The greatest number of endpoints one service is listed with in a search answer.",
+                                    "default": 10
+                                }
+                            }
+                        },
                         "hide": {
                             "type": "object",
                             "properties": {
