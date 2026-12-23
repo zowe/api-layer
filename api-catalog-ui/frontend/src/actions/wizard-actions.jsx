@@ -270,7 +270,22 @@ function buildYamlObject(categories, inputData) {
  */
 export function yamlFragmentOf(navName, inputData) {
     const ofThisStep = (inputData ?? []).filter((category) => category.nav === navName);
-    return ofThisStep.length === 0 ? undefined : buildYamlObject(ofThisStep, inputData);
+    if (ofThisStep.length === 0) {
+        return undefined;
+    }
+
+    const previewCategories = ofThisStep.map((category) => ({
+        ...category,
+        content: category.content.map((group) =>
+            Object.fromEntries(
+                Object.entries(group).map(([key, field]) => [
+                    key,
+                    field.type === 'password' && field.value ? { ...field, value: '••••••••' } : field,
+                ])
+            )
+        ),
+    }));
+    return buildYamlObject(previewCategories, inputData);
 }
 
 /**

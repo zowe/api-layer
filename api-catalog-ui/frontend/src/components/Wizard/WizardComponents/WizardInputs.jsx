@@ -388,7 +388,7 @@ class WizardInputs extends Component {
      * @returns {JSX.Element} returns the input element
      */
     renderInputElement(itemKey, index, inputNode) {
-        const { question, value, optional, options, maxLength, lowercase, tooltip, disabled } = inputNode;
+        const { question, value, optional, options, maxLength, lowercase, tooltip, disabled, type } = inputNode;
         let caption = '';
         if (optional) {
             caption += 'Optional field; ';
@@ -440,12 +440,8 @@ class WizardInputs extends Component {
                 </FormControl>
             );
         }
-        let finalTooltip = tooltip;
-        if (tooltip === undefined) {
-            finalTooltip = 'filler';
-        }
         return (
-            <Tooltip className="wizardTooltip" title={finalTooltip}>
+            <Tooltip className="wizardTooltip" title={tooltip ?? ''}>
                 <div className="wizardField">
                     <label className="wizardFieldLabel" htmlFor={itemKey}>
                         {question}
@@ -453,6 +449,7 @@ class WizardInputs extends Component {
                     <TextField
                         id={itemKey}
                         name={itemKey}
+                        type={type}
                         value={value}
                         onChange={(event) => this.handleInputChange(event, index)}
                         disabled={disabled}

@@ -8,26 +8,43 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-.wizardForm {
-    padding: 0 12px;
-}
-
 .wizardForm .entry {
-    margin-bottom: 24px;
+    margin-bottom: 16px;
 }
 
 .selector {
     max-width: 300px;
 }
 
-/* The steps are the navigation and the progress indicator at once: a fixed column on the left of
-   the form, scrollable on its own so a long enabler cannot push the form out of the dialog. */
+.wizardLayout {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
+}
+
 #wizard-navigation {
-    min-height: 20em;
-    flex: 0 0 15em;
+    position: sticky;
+    top: 0;
+    max-height: min(27rem, 55vh);
     overflow-y: auto;
     border-right: 1px solid var(--apiml-border);
-    margin-right: 1.5em;
+    padding: 0 12px 0 0;
+}
+
+@media (max-width: 640px) {
+    .wizardLayout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    #wizard-navigation {
+        position: static;
+        max-height: 24vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--apiml-border);
+        padding: 0 12px 8px 0;
+    }
 }
 
 #wizard-navigation .wizardStep {
@@ -59,10 +76,13 @@
     color: var(--apiml-danger);
 }
 
-/* The dialog widens on the YAML step; the panel should widen with it. */
-.wizardYamlPanel {
-    flex: 1 1 auto;
+.wizardFieldsPanel {
     min-width: 0;
+}
+
+.wizardYamlPanel {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .yamlContainer {
@@ -237,8 +257,12 @@ label.MuiFormLabel-root.MuiInputLabel-root.MuiInputLabel-formControl.MuiInputLab
     padding: 8px 12px;
     border-left: 2px solid var(--apiml-accent);
     background-color: var(--apiml-surface-sunken);
-    max-width: 400px;
     overflow-x: auto;
+}
+
+.MuiTypography-root.wizardStepYamlLabel {
+    color: var(--apiml-text-muted);
+    font-weight: 600;
 }
 
 .wizardStepYaml pre {

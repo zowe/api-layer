@@ -144,6 +144,7 @@ export const micronautSpecificCategories = [
             password: {
                 value: '',
                 question: 'The password associated with the private key:',
+                type: 'password',
                 tooltip: 'password',
             },
             type: {
@@ -169,6 +170,7 @@ export const micronautSpecificCategories = [
             password: {
                 value: '',
                 question: 'The password associated with the private key:',
+                type: 'password',
                 tooltip: 'password',
             },
         },

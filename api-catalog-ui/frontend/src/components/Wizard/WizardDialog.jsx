@@ -8,17 +8,24 @@
  * Copyright Contributors to the Zowe Project.
  */
 import * as YAML from 'yaml';
-import { Component } from 'react';
+import { Component, createRef } from 'react';
 import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, Button } from '@material-ui/core';
 import WizardNavigationContainer from './WizardComponents/WizardNavigationContainer';
 
 export default class WizardDialog extends Component {
     constructor(props) {
         super(props);
+        this.contentRef = createRef();
         this.nextSave = this.nextSave.bind(this);
         this.showFile = this.showFile.bind(this);
         this.fillInputs = this.fillInputs.bind(this);
         this.renderDoneButtonText = this.renderDoneButtonText.bind(this);
+    }
+
+    componentDidUpdate(previousProps) {
+        if (previousProps.selectedCategory !== this.props.selectedCategory && this.contentRef.current) {
+            this.contentRef.current.scrollTop = 0;
+        }
     }
 
     /**
@@ -431,7 +438,7 @@ export default class WizardDialog extends Component {
             <div className="dialog">
                 <Dialog id="wizard-dialog" open={wizardIsOpen} maxWidth={maxWidth} fullWidth scroll="paper">
                     <DialogTitle>Onboard a New API Using {enablerName}</DialogTitle>
-                    <DialogContent>
+                    <DialogContent ref={this.contentRef}>
                         <DialogContentText>
                             This wizard will guide you through creating a correct YAML for your application.
                         </DialogContentText>

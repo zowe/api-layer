@@ -7,7 +7,7 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { Component } from 'react';
+import { Component, createRef } from 'react';
 import { Box, Card, CardContent, Link, Step, StepButton, StepLabel, Stepper, Typography } from '@material-ui/core';
 import * as YAML from 'yaml';
 import { yamlFragmentOf } from '../../../actions/wizard-actions';
@@ -18,8 +18,35 @@ import YAMLVisualizerContainer from '../YAML/YAMLVisualizerContainer';
 class WizardNavigation extends Component {
     constructor(props) {
         super(props);
+        this.navigationRef = createRef();
         this.handleChange = this.handleChange.bind(this);
         this.returnNavs = this.returnNavs.bind(this);
+    }
+
+    componentDidMount() {
+        this.revealActiveStep();
+    }
+
+    componentDidUpdate(previousProps) {
+        if (previousProps.selectedCategory !== this.props.selectedCategory) {
+            this.revealActiveStep();
+        }
+    }
+
+    revealActiveStep() {
+        const navigation = this.navigationRef.current;
+        const activeStep = navigation?.querySelector('[aria-current="step"]');
+        if (!activeStep) {
+            return;
+        }
+
+        const navigationBounds = navigation.getBoundingClientRect();
+        const stepBounds = activeStep.getBoundingClientRect();
+        if (stepBounds.top < navigationBounds.top) {
+            navigation.scrollTop += stepBounds.top - navigationBounds.top;
+        } else if (stepBounds.bottom > navigationBounds.bottom) {
+            navigation.scrollTop += stepBounds.bottom - navigationBounds.bottom;
+        }
     }
 
     /**
@@ -78,6 +105,7 @@ class WizardNavigation extends Component {
     a11yProps = (index) => ({
         id: `wizard-step-${index}`,
         'aria-controls': `wizard-step-panel-${index}`,
+        'aria-current': index === this.props.selectedCategory ? 'step' : undefined,
     });
 
     /**
@@ -147,7 +175,9 @@ class WizardNavigation extends Component {
         }
         return (
             <Box className="wizardStepYaml" data-testid={`step-yaml-${navName}`}>
-                <Typography variant="caption">This step writes:</Typography>
+                <Typography className="wizardStepYamlLabel" component="p" variant="caption">
+                    This step writes:
+                </Typography>
                 <pre>{YAML.stringify(fragment)}</pre>
             </Box>
         );
@@ -164,10 +194,10 @@ class WizardNavigation extends Component {
                 aria-labelledby={`wizard-step-${index}`}
             >
                 {selectedCategory === index && (
-                    <Box sx={{ width: 400 }}>
+                    <div className="wizardFieldsPanel">
                         {categoryArr}
                         {this.renderStepYaml(navName)}
-                    </Box>
+                    </div>
                 )}
             </div>
         ));
@@ -181,13 +211,7 @@ class WizardNavigation extends Component {
                 aria-labelledby={`wizard-step-${yamlIndex}`}
                 className="wizardYamlPanel"
             >
-                {selectedCategory === yamlIndex && (
-                    // The dialog widens for this step, so let the YAML use the room instead of
-                    // wrapping inside the same 400px column the input fields need.
-                    <Box sx={{ flexGrow: 1, minWidth: 0, wordWrap: 'break-word' }}>
-                        <YAMLVisualizerContainer />
-                    </Box>
-                )}
+                {selectedCategory === yamlIndex && <YAMLVisualizerContainer />}
             </div>
         );
         return panels;
@@ -195,9 +219,10 @@ class WizardNavigation extends Component {
 
     render() {
         return (
-            <Box sx={{ flexGrow: 1, bgcolor: 'background.paper', display: 'flex', height: 500 }}>
+            <div className="wizardLayout">
                 <Stepper
                     id="wizard-navigation"
+                    ref={this.navigationRef}
                     nonLinear
                     activeStep={this.props.selectedCategory}
                     orientation="vertical"
@@ -205,7 +230,7 @@ class WizardNavigation extends Component {
                     {this.loadSteps()}
                 </Stepper>
                 {this.loadWizard()}
-            </Box>
+            </div>
         );
     }
 }
