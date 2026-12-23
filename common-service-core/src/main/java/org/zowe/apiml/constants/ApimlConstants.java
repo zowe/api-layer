@@ -26,6 +26,7 @@ public final class ApimlConstants {
     public static final String AUTH_FAIL_HEADER = "X-Zowe-Auth-Failure";
     public static final String HTTP_CLIENT_USE_CLIENT_CERTIFICATE = "apiml.useClientCert";
     public static final String SAF_TOKEN_HEADER = "X-SAF-Token";
+    public static final String HEADER_MCP_RESOURCE = "X-Zowe-MCP-Resource";
     public static final String HEADER_OIDC_TOKEN = "OIDC-token";
     public static final String X_INSTANCEID = "X-InstanceId";
     public static final String[] DEFAULT_ALLOWED_DOMAINS = { "www.ibm.com", "zowe.github.io", "www.zowe.org", "techdocs.broadcom.com" };
