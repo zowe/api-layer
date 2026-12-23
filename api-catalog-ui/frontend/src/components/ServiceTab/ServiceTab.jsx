@@ -168,11 +168,15 @@ function ServiceTab({service}) {
                             </>
                         )}
                         {deprecationMessage && (
-                            <output className="deprecation-warning" data-testid="deprecation-warning">
-                                <Typography component="span" id="deprecation-warning-text" variant="subtitle2">
-                                    {deprecationMessage}
-                                </Typography>
-                            </output>
+                            <Typography
+                                component="output"
+                                id="deprecation-warning-text"
+                                className="deprecation-warning"
+                                data-testid="deprecation-warning"
+                                variant="subtitle2"
+                            >
+                                {deprecationMessage}
+                            </Typography>
                         )}
                         <div className="apiInfo-item">
                             <Tooltip

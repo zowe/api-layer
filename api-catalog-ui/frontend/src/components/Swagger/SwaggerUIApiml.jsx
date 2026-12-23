@@ -7,7 +7,7 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { Component, useEffect, useRef } from 'react';
+import { Component, createContext, useContext, useEffect, useRef } from 'react';
 import SwaggerUi from 'swagger-ui-react';
 import InstanceInfo from '../ServiceTab/InstanceInfo';
 import getBaseUrl from '../../helpers/urls';
@@ -15,6 +15,8 @@ import { CustomizedSnippedGenerator } from '../../utils/generateSnippets';
 import { AdvancedFilterPlugin } from '../../utils/filterApis';
 import PropTypes from "prop-types";
 import ApiDocErrorPanel, { apiDocErrorShape } from './ApiDocErrorPanel';
+
+const SwaggerServiceContext = createContext(null);
 
 function transformSwaggerToCurrentHost(swagger, service) {
     swagger.host = window.location.host;
@@ -144,6 +146,33 @@ function openOperation(root, layoutActions, tag, id, method, path) {
     };
 }
 
+function SwaggerOperations({ Original, system: { specSelectors, layoutActions, fn }, method, path, operationProps }) {
+    const { service, selectedVersion, tiles } = useContext(SwaggerServiceContext);
+    const operationsRoot = useRef(null);
+    const [tag, operation] = findOperation(specSelectors, method, path);
+    const definition = operation?.get('operation');
+    const id = operation && (
+        definition?.get('__originalOperationId') || definition?.get('operationId') ||
+        fn.opId(definition, path, method) || operation.get('id')
+    );
+
+    useEffect(
+        () => openOperation(operationsRoot.current, layoutActions, tag, id, method, path),
+        [layoutActions, tag, id, method, path]
+    );
+
+    return (
+        <div ref={operationsRoot}>
+            <InstanceInfo {...operationProps} service={service} selectedVersion={selectedVersion} tiles={tiles} />
+            <Original {...operationProps} />
+        </div>
+    );
+}
+
+function renderSwaggerOperations(configuration, operationProps) {
+    return <SwaggerOperations {...configuration} operationProps={operationProps} />;
+}
+
 export default class SwaggerUIApiml extends Component {
     constructor(props) {
         super(props);
@@ -198,7 +227,7 @@ export default class SwaggerUIApiml extends Component {
             },
         },
         wrapComponents: {
-            operations: (Original, system) => this.wrapOperations(Original, system, method, path),
+            operations: (Original, system) => renderSwaggerOperations.bind(null, { Original, system, method, path }),
         },
     });
 
@@ -216,32 +245,6 @@ export default class SwaggerUIApiml extends Component {
             }
         }
         return original(...args);
-    }
-
-    wrapOperations(Original, { specSelectors, layoutActions, fn }, method, path) {
-        const catalog = this;
-        return function Operations(props) {
-            const { service, selectedVersion, tiles } = catalog.props;
-            const operationsRoot = useRef(null);
-            const [tag, operation] = findOperation(specSelectors, method, path);
-            const definition = operation?.get('operation');
-            const id = operation && (
-                definition?.get('__originalOperationId') || definition?.get('operationId') ||
-                fn.opId(definition, path, method) || operation.get('id')
-            );
-
-            useEffect(
-                () => openOperation(operationsRoot.current, layoutActions, tag, id, method, path),
-                [layoutActions, tag, id, method, path]
-            );
-
-            return (
-                <div ref={operationsRoot}>
-                    <InstanceInfo {...props} service={service} selectedVersion={selectedVersion} tiles={tiles} />
-                    <Original {...props} />
-                </div>
-            );
-        };
     }
 
     interceptVersionResponse(response, service, load) {
@@ -308,7 +311,7 @@ export default class SwaggerUIApiml extends Component {
     };
 
     render() {
-        const { service, selectedVersion, serviceFetching } = this.props;
+        const { service, selectedVersion, serviceFetching, tiles } = this.props;
         const { swaggerReady, swaggerProps, swaggerLoad, versionError } = this.state;
         // A selected version is a document of its own, fetched separately: whether it loaded is what the user is
         // looking at, so the state of the default document neither hides it nor stands in for it.
@@ -331,7 +334,9 @@ export default class SwaggerUIApiml extends Component {
                     <div id="swaggerContainer" data-testid="swagger">
                         {/* Keyed by the fetch, so that Swagger UI, which builds its system once and keeps it,
                             gets a new one exactly when another document is asked for and not on a poll. */}
-                        <SwaggerUi key={swaggerLoad} {...swaggerProps} />
+                        <SwaggerServiceContext.Provider value={{ service, selectedVersion, tiles }}>
+                            <SwaggerUi key={swaggerLoad} {...swaggerProps} />
+                        </SwaggerServiceContext.Provider>
                     </div>
                 )}
             </div>

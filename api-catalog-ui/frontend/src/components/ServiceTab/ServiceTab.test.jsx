@@ -160,9 +160,9 @@ describe('>>> ServiceTab component tests', () => {
     it('should warn how many operations of the API version are deprecated', () => {
         renderWithOperations({post: {deprecated: true}, get: {}});
 
-        expect(screen.getByTestId('deprecation-warning')).toHaveTextContent(
-            '1 of 2 operation is deprecated in this API version.'
-        );
+        const warning = screen.getByRole('status');
+        expect(warning.tagName).toBe('OUTPUT');
+        expect(warning).toHaveTextContent('1 of 2 operation is deprecated in this API version.');
     });
 
     it('should point to the service documentation when the whole API version is deprecated', () => {

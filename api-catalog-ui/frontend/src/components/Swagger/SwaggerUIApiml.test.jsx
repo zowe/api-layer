@@ -23,6 +23,7 @@ describe('>>> Swagger component tests', () => {
         const path = '/tokens/{id}';
         const service = {
             serviceId: 'gateway',
+            baseUrl: 'https://gateway.example/',
             apis: { default: { apiId: 'gateway' } },
             apiDoc: JSON.stringify({
                 openapi: '3.0.0',
@@ -39,7 +40,7 @@ describe('>>> Swagger component tests', () => {
         const originalScroll = Element.prototype.scrollIntoView;
         Element.prototype.scrollIntoView = scrollIntoView;
         try {
-            const { container } = render(
+            const { container, rerender } = render(
                 <SwaggerUIApiml service={service} operationMethod="delete" operationPath={path} />
             );
             await screen.findByText('Evict the expired token');
@@ -48,6 +49,11 @@ describe('>>> Swagger component tests', () => {
             expect(container.querySelector('.opblock-get .opblock-summary-control').getAttribute('aria-expanded')).toBe('false');
             await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
             expect(scrollIntoView.mock.contexts[0]).toBe(selected);
+
+            const updatedService = { ...service, baseUrl: 'https://updated-gateway.example/' };
+            rerender(<SwaggerUIApiml service={updatedService} operationMethod="delete" operationPath={path} />);
+            expect(screen.getByText(updatedService.baseUrl)).toBeTruthy();
+            expect(container.querySelector('.opblock-delete')).toBe(selected);
         } finally {
             Element.prototype.scrollIntoView = originalScroll;
         }
