@@ -284,6 +284,13 @@ jobs:
                     set -euo pipefail
                     tag="${{ github.run_id }}-${{ github.run_number }}"
                     docker network create apiml-it
+                    # A writable host directory for the static definitions the api-catalog generates
+                    # at runtime (ZWE_STATIC_DEFINITIONS_DIR=/api-defs;...), the same way the compose
+                    # jobs mount ./api-defs:/api-defs. The container runs as a non-root user, so the
+                    # directory must be world-writable.
+                    api_defs_dir="${RUNNER_TEMP}/apiml-api-defs"
+                    mkdir -p "${api_defs_dir}"
+                    chmod 0777 "${api_defs_dir}"
                     # apiml is configured only through the merged zowe.yaml fixture (ZWE_CLI_PARAMETER_CONFIG).
                     # The other ZWE_* variables are the runtime values zwe computes and exports at runtime
                     # (design Q8); they are not settings in zowe.yaml. The image's /docker/apiml.yml stays.
@@ -294,6 +301,7 @@ jobs:
                         -p 10010:10010 -p 10011:10011 -p 6310:6310 \
                         --memory 640m --memory-swap 640m \
                         -v "${GITHUB_WORKSPACE}/integration-tests/src/test/resources/zowe-yaml-merged.yaml:/docker/merged-zowe.yaml:ro" \
+                        -v "${api_defs_dir}:/api-defs" \
                         -e "ZWE_CLI_PARAMETER_CONFIG=/docker/merged-zowe.yaml" \
                         -e "ZWE_haInstance_hostname=apiml" \
                         -e "ZWE_DISCOVERY_SERVICES_LIST=https://apiml:10011/eureka" \
