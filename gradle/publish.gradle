@@ -1,7 +1,6 @@
 ext.enablers = [
     'onboarding-enabler-spring',
     'onboarding-enabler-java',
-    //'onboarding-enabler-micronaut'
     'zaas-client',
 ]
 

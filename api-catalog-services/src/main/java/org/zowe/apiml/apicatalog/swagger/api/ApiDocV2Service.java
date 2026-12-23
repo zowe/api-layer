@@ -20,7 +20,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocTransformationException;
 import org.zowe.apiml.config.ApiInfo;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.product.instance.ServiceAddress;
 
@@ -33,8 +32,8 @@ public class ApiDocV2Service extends AbstractApiDocService<Swagger, Path> {
     @Value("${gateway.scheme.external:https}")
     private String scheme;
 
-    public ApiDocV2Service(ApplicationInfo applicationInfo, GatewayClient gatewayClient) {
-        super(applicationInfo, gatewayClient);
+    public ApiDocV2Service(GatewayClient gatewayClient) {
+        super(gatewayClient);
     }
 
     public String transformApiDoc(String serviceId, ApiDocInfo apiDocInfo) {

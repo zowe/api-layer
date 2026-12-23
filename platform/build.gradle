@@ -21,9 +21,6 @@ dependencies {
     api(platform(libs.spring.cloud.dependencies))
     api(platform(libs.netty.bom))
     api(platform(libs.aws.bom))
-    api(platform(libs.micronaut.bom)) {
-        exclude group: 'com.fasterxml.jackson', module: 'jackson-bom'
-    }
 
     constraints {
         // to define preferred version (the minimal version constraints)

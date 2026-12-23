@@ -11,7 +11,9 @@
 package org.zowe.apiml.util.requests.ha;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.zowe.apiml.util.requests.DiscoveryRequests;
+import org.zowe.apiml.util.requests.Requests;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,11 +29,16 @@ public class HADiscoveryRequests {
     public List<DiscoveryRequests> discoveryServices = new ArrayList<>();
 
     public HADiscoveryRequests() {
-        for (String host : environmentConfiguration().getDiscoveryServiceConfiguration().getHost().split(",")) {
-            discoveryServices.add(new DiscoveryRequests(host));
-        }
-        for (String host : environmentConfiguration().getDiscoveryServiceConfiguration().getAdditionalHost().split(",")) {
-            discoveryServices.add(new DiscoveryRequests(host));
+        var discoveryServiceConfiguration = environmentConfiguration().getDiscoveryServiceConfiguration();
+        String scheme = discoveryServiceConfiguration.getScheme();
+
+        discoveryServiceConfiguration.getHosts().forEach(host ->
+                    discoveryServices.add(new DiscoveryRequests(scheme, host, new Requests())));
+
+        if (StringUtils.isNotBlank(discoveryServiceConfiguration.getAdditionalHost())) {
+            for (String host : discoveryServiceConfiguration.getAdditionalHost().split("[,;]")) {
+                discoveryServices.add(new DiscoveryRequests(scheme, host.trim(), new Requests()));
+            }
         }
         log.info("Created HADiscoveryRequests");
     }

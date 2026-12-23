@@ -11,13 +11,12 @@
 package org.zowe.apiml.apicatalog.swagger.api;
 
 import org.zowe.apiml.apicatalog.model.ApiDocInfo;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.product.gateway.GatewayClient;
 
 public class DummyApiDocService extends AbstractApiDocService {
 
-    public DummyApiDocService(ApplicationInfo applicationInfo, GatewayClient gatewayClient) {
-        super(applicationInfo, gatewayClient);
+    public DummyApiDocService(GatewayClient gatewayClient) {
+        super(gatewayClient);
     }
 
     @Override
