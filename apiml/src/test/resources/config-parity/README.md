@@ -16,6 +16,8 @@ Fixtures:
 | `ha.yaml` | HA configuration; both `haInstances` (`ha1`, `ha2`) are checked separately |
 | `debug-logger-levels.yaml` | Debug features and per-logger levels, certificate verification disabled |
 | `full.yaml` | Remaining derivations: logging, catalog, gateway, connection, telemetry, storage, unique cookie, Eureka IP rule, runtime environment values |
+| `arrays.yaml` | YAML-list form of the array-typed schema leaves: `logging.loggerLevels`, `apiml.gateway.servicesToDisableRetry`, `apiml.gateway.servicesToLimitRequestRate` |
+| `arrays-legacy-gateway.yaml` | `servicesToDisableRetry` as a YAML list under the legacy `components.gateway` namespace only |
 
 Fixture flattening follows zowe-install-packaging `getZoweConfigEnv`/`Flattener`:
 paths join with `_`, every character outside `[a-zA-Z0-9]` becomes `_`, arrays are

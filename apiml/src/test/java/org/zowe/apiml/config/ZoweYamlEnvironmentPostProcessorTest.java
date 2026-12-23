@@ -401,6 +401,26 @@ class ZoweYamlEnvironmentPostProcessorTest {
     }
 
     @Test
+    void givenYamlListFormOfArrayKeys_whenLoaded_thenTheDerivedSpringPropertiesAreCommaJoined() throws Exception {
+        ConfigurableEnvironment environment = process(Map.of(
+            ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("arrays.yaml")));
+
+        assertEquals("a,b", environment.getProperty("apiml.gateway.servicesToLimitRequestRate"));
+        assertEquals("x,y", environment.getProperty("apiml.gateway.servicesToDisableRetry"));
+        assertEquals("a", environment.getProperty("apiml.gateway.servicesToLimitRequestRate[0]"));
+        assertEquals("DEBUG", environment.getProperty("logging.level.org.zowe.apiml"));
+        assertEquals("TRACE", environment.getProperty("logging.level.org.apache.http"));
+    }
+
+    @Test
+    void givenLegacyGatewayYamlList_whenLoaded_thenTheDerivedSpringPropertyIsCommaJoined() throws Exception {
+        ConfigurableEnvironment environment = process(Map.of(
+            ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("arrays-legacy-gateway.yaml")));
+
+        assertEquals("zosmf,discoverableclient", environment.getProperty("apiml.gateway.servicesToDisableRetry"));
+    }
+
+    @Test
     void givenUnresolvedTemplateUnderLegacyNamespace_whenLoaded_thenStartupStopsNamingTheKey() throws Exception {
         IllegalStateException exception = assertThrows(IllegalStateException.class, () -> process(Map.of(
             ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("template-legacy.yaml"))));

@@ -199,6 +199,46 @@ class ZoweYamlGatewayDerivationTest {
     }
 
     @Test
+    void givenYamlLists_whenDerived_thenServiceListsAreCommaJoined() {
+        Map<String, Object> properties = derive("""
+            components:
+              apiml:
+                apiml:
+                  gateway:
+                    servicesToDisableRetry:
+                      - discoverableclient
+                      - mockzosmf
+                    servicesToLimitRequestRate:
+                      - discoverableclient
+                      - mockzosmf
+            """, Map.of());
+
+        assertEquals("discoverableclient,mockzosmf",
+            properties.get("apiml.gateway.servicesToDisableRetry"));
+        assertEquals("discoverableclient,mockzosmf",
+            properties.get("apiml.gateway.servicesToLimitRequestRate"));
+    }
+
+    @Test
+    void givenLegacyGatewayYamlLists_whenDerived_thenServiceListsAreCommaJoined() {
+        Map<String, Object> properties = derive("""
+            components:
+              gateway:
+                apiml:
+                  gateway:
+                    servicesToDisableRetry:
+                      - zosmf
+                      - discoverableclient
+                    servicesToLimitRequestRate:
+                      - zosmf
+                      - discoverableclient
+            """, Map.of());
+
+        assertEquals("zosmf,discoverableclient", properties.get("apiml.gateway.servicesToDisableRetry"));
+        assertEquals("zosmf,discoverableclient", properties.get("apiml.gateway.servicesToLimitRequestRate"));
+    }
+
+    @Test
     void givenListenAddressZero_whenDerived_thenEurekaIpAddressStaysUnset() {
         Map<String, Object> properties = derive("""
             zowe:

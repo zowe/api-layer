@@ -220,6 +220,78 @@ class ZoweYamlTlsDerivationTest {
     }
 
     @Test
+    void givenCipherLists_whenDerived_thenPrecedenceIsComponentGatewayGlobalAndListsAreCommaJoined() {
+        String global = """
+            zowe:
+              network:
+                server:
+                  tls:
+                    ciphers:
+                      - GLOBAL_A
+                      - GLOBAL_B
+            """;
+        assertEquals("GLOBAL_A,GLOBAL_B", derive(global).get("server.ssl.ciphers"));
+        assertEquals("GLOBAL_A,GLOBAL_B", derive(global).get("apiml.service.ssl.ciphers"));
+
+        String gateway = global + """
+            components:
+              gateway:
+                zowe:
+                  network:
+                    server:
+                      tls:
+                        ciphers:
+                          - GATEWAY_A
+                          - GATEWAY_B
+            """;
+        assertEquals("GATEWAY_A,GATEWAY_B", derive(gateway).get("server.ssl.ciphers"));
+
+        String component = gateway + """
+              apiml:
+                zowe:
+                  network:
+                    server:
+                      tls:
+                        ciphers:
+                          - COMPONENT_A
+                          - COMPONENT_B
+            """;
+        assertEquals("COMPONENT_A,COMPONENT_B", derive(component).get("server.ssl.ciphers"));
+    }
+
+    @Test
+    void givenClientCipherLists_whenDerived_thenTheyAreCommaJoinedAndOverrideServerCiphers() {
+        String global = """
+            zowe:
+              network:
+                server:
+                  tls:
+                    ciphers:
+                      - SERVER_A
+                      - SERVER_B
+                client:
+                  tls:
+                    ciphers:
+                      - CLIENT_A
+                      - CLIENT_B
+            """;
+        assertEquals("CLIENT_A,CLIENT_B", derive(global).get("apiml.service.ssl.ciphers"));
+
+        String legacy = """
+            components:
+              gateway:
+                zowe:
+                  network:
+                    client:
+                      tls:
+                        ciphers:
+                          - LEGACY_A
+                          - LEGACY_B
+            """;
+        assertEquals("LEGACY_A,LEGACY_B", derive(legacy).get("apiml.service.ssl.ciphers"));
+    }
+
+    @Test
     void givenClientLimitsDifferFromServerLimits_whenDerived_thenClientUsesItsOwnLimits() {
         Map<String, Object> properties = derive("""
             zowe:

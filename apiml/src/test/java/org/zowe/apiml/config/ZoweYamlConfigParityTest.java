@@ -104,7 +104,9 @@ class ZoweYamlConfigParityTest {
         "attls",
         "ha",
         "debug-logger-levels",
-        "full"
+        "full",
+        "arrays",
+        "arrays-legacy-gateway"
     );
 
     private static final List<String> CASE_NAMES = List.of(
@@ -114,7 +116,9 @@ class ZoweYamlConfigParityTest {
         "ha-ha1",
         "ha-ha2",
         "debug-logger-levels",
-        "full"
+        "full",
+        "arrays",
+        "arrays-legacy-gateway"
     );
 
     private static final Map<String, String> REFERENCE_CHECKSUMS = Map.of(
@@ -187,7 +191,9 @@ class ZoweYamlConfigParityTest {
         "ha-ha1",
         "ha-ha2",
         "debug-logger-levels",
-        "full"
+        "full",
+        "arrays",
+        "arrays-legacy-gateway"
     })
     void givenFixture_whenReferenceLauncherAndJavaLoaderRun_thenEveryDifferenceIsCovered(String caseName) throws Exception {
         CaseResult result = results.get(caseName);
@@ -279,7 +285,9 @@ class ZoweYamlConfigParityTest {
         "ha-ha1",
         "ha-ha2",
         "debug-logger-levels",
-        "full"
+        "full",
+        "arrays",
+        "arrays-legacy-gateway"
     })
     void givenThinLauncher_whenRunWithTheSameFixtureEnvironment_thenItsJvmLevelPropertiesMatchTheReference(
         String caseName) {

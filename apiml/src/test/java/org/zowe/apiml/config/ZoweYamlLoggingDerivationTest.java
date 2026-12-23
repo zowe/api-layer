@@ -136,6 +136,23 @@ class ZoweYamlLoggingDerivationTest {
     }
 
     @Test
+    void givenLoggerLevelsAsYamlList_whenDerived_thenValidEntriesBecomeLoggerProperties() {
+        Map<String, Object> properties = derive("""
+            components:
+              apiml:
+                logging:
+                  loggerLevels:
+                    - org.zowe.apiml=DEBUG
+                    - org.apache.http=TRACE
+                    - invalid
+            """);
+
+        assertEquals("DEBUG", properties.get("logging.level.org.zowe.apiml"));
+        assertEquals("TRACE", properties.get("logging.level.org.apache.http"));
+        assertFalse(properties.containsKey("logging.level.invalid"));
+    }
+
+    @Test
     void givenBaseProfilesAndLoggingLevel_whenDerived_thenProfilesArePrefixedAndMergedInReferenceOrder() {
         Map<String, Object> properties = derive("""
             components:
