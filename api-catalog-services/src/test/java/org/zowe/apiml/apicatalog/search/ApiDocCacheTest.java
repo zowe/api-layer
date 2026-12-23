@@ -16,15 +16,20 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
+import reactor.core.Disposable;
 import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -182,6 +187,99 @@ class ApiDocCacheTest {
                 .thenThrow(new ApiDocNotFoundException("no instance of this service is registered"));
 
             assertNull(underTest.defaultApiDoc("ghost").block());
+        }
+
+    }
+
+    @Nested
+    class GivenTwoSearchesThatWantTheSameDocument {
+
+        private Sinks.One<String> document;
+
+        @BeforeEach
+        void nothingArrivedYet() {
+            document = Sinks.one();
+            when(apiDocService.retrieveDefaultApiDoc("service")).thenReturn(document.asMono());
+        }
+
+        @Test
+        void thenTheServiceIsAskedOnceAndBothAreAnswered() throws Exception {
+            // A search asks every registered service for its document at once, and the answer takes a round trip:
+            // a second search arrives while the first one is still waiting for the same service.
+            CompletableFuture<ApiDocument> first = underTest.defaultApiDoc("service").toFuture();
+            CompletableFuture<ApiDocument> second = underTest.defaultApiDoc("service").toFuture();
+
+            document.tryEmitValue(DOCUMENT);
+
+            assertAll(
+                () -> assertEquals("Returns a greeting", first.get(5, TimeUnit.SECONDS).operations().get(0).summary()),
+                () -> assertEquals("Returns a greeting", second.get(5, TimeUnit.SECONDS).operations().get(0).summary()),
+                () -> verify(apiDocService, times(1)).retrieveDefaultApiDoc("service")
+            );
+        }
+
+        @Test
+        void whenTheRetrievalFails_thenBothAreLeftWithNothingAndTheFailureIsKept() throws Exception {
+            CompletableFuture<ApiDocument> first = underTest.defaultApiDoc("service").toFuture();
+            CompletableFuture<ApiDocument> second = underTest.defaultApiDoc("service").toFuture();
+
+            document.tryEmitError(new ApiDocNotFoundException("the service is not answering"));
+
+            assertAll(
+                () -> assertNull(first.get(5, TimeUnit.SECONDS)),
+                () -> assertNull(second.get(5, TimeUnit.SECONDS))
+            );
+            assertNull(underTest.defaultApiDoc("service").block());
+            verify(apiDocService, times(1)).retrieveDefaultApiDoc("service");
+        }
+
+        @Test
+        void whenTheSearchThatAskedFirstGoesAway_thenTheOneWaitingIsNotLeftWaiting() {
+            Disposable first = underTest.defaultApiDoc("service").subscribe();
+            CompletableFuture<ApiDocument> waiting = underTest.defaultApiDoc("service").toFuture();
+
+            first.dispose();
+
+            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertNull(waiting.get(1, TimeUnit.SECONDS)));
+        }
+
+        @Test
+        void whenNobodyWaitsForTheAnswer_thenTheNextSearchIsAnswered() throws Exception {
+            underTest.defaultApiDoc("service"); // built and never subscribed to
+            CompletableFuture<ApiDocument> answer = underTest.defaultApiDoc("service").toFuture();
+
+            document.tryEmitValue(DOCUMENT);
+
+            assertAll(
+                () -> assertEquals("Returns a greeting", answer.get(5, TimeUnit.SECONDS).operations().get(0).summary()),
+                () -> verify(apiDocService, times(1)).retrieveDefaultApiDoc("service")
+            );
+        }
+
+    }
+
+    @Nested
+    class GivenAServiceThatAcceptsTheConnectionAndThenSaysNothing {
+
+        private ApiDocCache withShortPatience;
+
+        @BeforeEach
+        void neverAnswering() {
+            when(apiDocService.retrieveDefaultApiDoc("silent")).thenReturn(Mono.never());
+            withShortPatience = new ApiDocCache(apiDocService, 60, 5, 100, Duration.ofMillis(50), now::get);
+        }
+
+        @Test
+        void thenTheSearchIsAnsweredWithoutThatService() {
+            assertNull(withShortPatience.defaultApiDoc("silent").block());
+        }
+
+        @Test
+        void thenTheServiceIsNotAskedAgainOnTheNextWordTyped() {
+            withShortPatience.defaultApiDoc("silent").block();
+            withShortPatience.defaultApiDoc("silent").block();
+
+            verify(apiDocService, times(1)).retrieveDefaultApiDoc("silent");
         }
 
     }
