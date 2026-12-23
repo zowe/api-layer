@@ -77,14 +77,13 @@ class WizardNavigation extends Component {
      */
     returnNavs() {
         const navs = {};
-        let index = 0;
         this.props.inputData.forEach((category) => {
             if (!Array.isArray(navs[category.nav])) {
                 navs[category.nav] = [];
             }
             if (category.help) {
                 navs[category.nav].push(
-                    <Card key={`card#${index}`} className="wizardCategoryInfo">
+                    <Card key={`card:${category.text}`} className="wizardCategoryInfo">
                         <CardContent>{category.help}</CardContent>
                         {category.helpUrl ? (
                             <CardContent>
@@ -96,8 +95,7 @@ class WizardNavigation extends Component {
                     </Card>
                 );
             }
-            navs[category.nav].push(<WizardInputsContainer key={`nav#${index}`} data={category} />);
-            index += 1;
+            navs[category.nav].push(<WizardInputsContainer key={`inputs:${category.text}`} data={category} />);
         });
         return navs;
     }
@@ -125,7 +123,7 @@ class WizardNavigation extends Component {
                 ? { icon: <ReportProblemIcon aria-label="problem" className="wizardStepProblem" /> }
                 : {};
             return (
-                <Step key={`step#${index}`} completed={!nav.silent && !warn}>
+                <Step key={`step:${name}`} completed={!nav.silent && !warn}>
                     <StepButton
                         {...this.a11yProps(index)}
                         {...problemIcon}
@@ -139,7 +137,7 @@ class WizardNavigation extends Component {
         });
         const yamlIndex = steps.length;
         steps.push(
-            <Step key={`step#${yamlIndex}`} completed={false}>
+            <Step key="yaml-result" completed={false}>
                 <StepButton
                     {...this.a11yProps(yamlIndex)}
                     className="wizardStep"
@@ -186,9 +184,8 @@ class WizardNavigation extends Component {
     loadWizard = () => {
         const { selectedCategory } = this.props;
         const panels = Object.entries(this.returnNavs()).map(([navName, categoryArr], index) => (
-            <div
-                key={`panel#${index}`}
-                role="region"
+            <section
+                key={`panel:${navName}`}
                 hidden={selectedCategory !== index}
                 id={`wizard-step-panel-${index}`}
                 aria-labelledby={`wizard-step-${index}`}
@@ -199,20 +196,19 @@ class WizardNavigation extends Component {
                         {this.renderStepYaml(navName)}
                     </div>
                 )}
-            </div>
+            </section>
         ));
         const yamlIndex = panels.length;
         panels.push(
-            <div
-                key={`panel#${yamlIndex}`}
-                role="region"
+            <section
+                key="yaml-result"
                 hidden={selectedCategory !== yamlIndex}
                 id={`wizard-step-panel-${yamlIndex}`}
                 aria-labelledby={`wizard-step-${yamlIndex}`}
                 className="wizardYamlPanel"
             >
                 {selectedCategory === yamlIndex && <YAMLVisualizerContainer />}
-            </div>
+            </section>
         );
         return panels;
     };
