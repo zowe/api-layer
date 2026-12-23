@@ -7,8 +7,10 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { Component } from 'react';
-import { Tab, Tabs, Card, CardContent, Link, Box } from '@material-ui/core';
+import { Component, createRef } from 'react';
+import { Box, Card, CardContent, Link, Step, StepButton, StepLabel, Stepper, Typography } from '@material-ui/core';
+import * as YAML from 'yaml';
+import { yamlFragmentOf } from '../../../actions/wizard-actions';
 import ReportProblemIcon from '@material-ui/icons/ReportProblem';
 import WizardInputsContainer from './WizardInputsContainer';
 import YAMLVisualizerContainer from '../YAML/YAMLVisualizerContainer';
@@ -16,46 +18,72 @@ import YAMLVisualizerContainer from '../YAML/YAMLVisualizerContainer';
 class WizardNavigation extends Component {
     constructor(props) {
         super(props);
+        this.navigationRef = createRef();
         this.handleChange = this.handleChange.bind(this);
         this.returnNavs = this.returnNavs.bind(this);
-        this.state = { value: 0 };
+    }
+
+    componentDidMount() {
+        this.revealActiveStep();
+    }
+
+    componentDidUpdate(previousProps) {
+        if (previousProps.selectedCategory !== this.props.selectedCategory) {
+            this.revealActiveStep();
+        }
+    }
+
+    revealActiveStep() {
+        const navigation = this.navigationRef.current;
+        const activeStep = navigation?.querySelector('[aria-current="step"]');
+        if (!activeStep) {
+            return;
+        }
+
+        const navigationBounds = navigation.getBoundingClientRect();
+        const stepBounds = activeStep.getBoundingClientRect();
+        if (stepBounds.top < navigationBounds.top) {
+            navigation.scrollTop += stepBounds.top - navigationBounds.top;
+        } else if (stepBounds.bottom > navigationBounds.bottom) {
+            navigation.scrollTop += stepBounds.bottom - navigationBounds.bottom;
+        }
     }
 
     /**
-     * React on navTab click
-     * @param event number - index of the tab to be switched to
+     * React on a step being selected. The selected step lives in the store, so that the footer
+     * buttons of the dialog and the stepper always agree on where the user is.
+     * @param value number - index of the step to switch to
      */
-    handleChange = (_event, value) => {
-        if (typeof value === 'number') {
-            this.setState({ value });
-            const navNamesArr = Object.keys(this.props.navsObj);
-            if (this.props.selectedCategory < navNamesArr.length) {
-                this.props.validateInput(navNamesArr[this.props.selectedCategory], false);
-            }
-            if (value === navNamesArr.length) {
-                this.props.assertAuthorization();
-                navNamesArr.forEach((navName) => {
-                    this.props.validateInput(navName, false);
-                });
-            }
-            this.props.changeWizardCategory(value);
+    handleChange = (value) => {
+        if (typeof value !== 'number') {
+            return;
         }
+        const navNamesArr = Object.keys(this.props.navsObj ?? {});
+        if (this.props.selectedCategory < navNamesArr.length) {
+            this.props.validateInput(navNamesArr[this.props.selectedCategory], false);
+        }
+        if (value === navNamesArr.length) {
+            this.props.assertAuthorization();
+            navNamesArr.forEach((navName) => {
+                this.props.validateInput(navName, false);
+            });
+        }
+        this.props.changeWizardCategory(value);
     };
 
     /**
-     * Handles grouping of multiple categories under a single navTab
-     * @returns {{}} object containing all the categories that should be under the specific tab grouped under a bigger object
+     * Handles grouping of multiple categories under a single step
+     * @returns {{}} object containing all the categories that should be under the specific step grouped under a bigger object
      */
     returnNavs() {
         const navs = {};
-        let index = 0;
         this.props.inputData.forEach((category) => {
             if (!Array.isArray(navs[category.nav])) {
                 navs[category.nav] = [];
             }
             if (category.help) {
                 navs[category.nav].push(
-                    <Card key={`card#${index}`} className="wizardCategoryInfo">
+                    <Card key={`card:${category.text}`} className="wizardCategoryInfo">
                         <CardContent>{category.help}</CardContent>
                         {category.helpUrl ? (
                             <CardContent>
@@ -67,100 +95,138 @@ class WizardNavigation extends Component {
                     </Card>
                 );
             }
-            navs[category.nav].push(<WizardInputsContainer key={`nav#${index}`} data={category} />);
-            index += 1;
+            navs[category.nav].push(<WizardInputsContainer key={`inputs:${category.text}`} data={category} />);
         });
         return navs;
     }
 
     a11yProps = (index) => ({
-        id: `vertical-tab-${index}`,
-        'aria-controls': `vertical-tabpanel-${index}`,
+        id: `wizard-step-${index}`,
+        'aria-controls': `wizard-step-panel-${index}`,
+        'aria-current': index === this.props.selectedCategory ? 'step' : undefined,
     });
 
     /**
-     * Creates a tab for the category/categories
-     * @returns {unknown[]} a Tab to be rendered
+     * Creates a step for the category/categories, plus the closing step that shows the YAML.
+     * A step is marked complete once it has been validated without leaving a mandatory field
+     * empty, so the stepper doubles as the progress indicator the wizard used to lack.
+     * @returns {unknown[]} the steps to be rendered
      */
-    loadTabs = () => {
-        let index = -1;
-        const categories = Object.entries(this.returnNavs()).map((entry) => {
-            const name = entry[0];
-            index += 1;
-            const done = !this.props.navsObj[name].silent && !this.props.navsObj[name].warn;
+    loadSteps = () => {
+        const navsObj = this.props.navsObj ?? {};
+        const steps = Object.keys(this.returnNavs()).map((name, index) => {
+            const nav = navsObj[name] ?? {};
+            const warn = Boolean(nav.warn);
+            // Passing icon={undefined} would clear the step number that Step hands down, so only
+            // name the property when there really is an icon to show.
+            const problemIcon = warn
+                ? { icon: <ReportProblemIcon aria-label="problem" className="wizardStepProblem" /> }
+                : {};
             return (
-                <Tab
-                    width="80px"
-                    className={done ? 'readyTab' : undefined}
-                    icon={
-                        this.props.navsObj[name].warn ? (
-                            <ReportProblemIcon aria-label="problem" style={{ color: 'red' }} />
-                        ) : undefined
-                    }
-                    iconPosition="start"
-                    label={name}
-                    wrapped
-                    {...this.a11yProps(index)}
-                />
+                <Step key={`step:${name}`} completed={!nav.silent && !warn}>
+                    <StepButton
+                        {...this.a11yProps(index)}
+                        {...problemIcon}
+                        className="wizardStep"
+                        onClick={() => this.handleChange(index)}
+                    >
+                        <StepLabel error={warn}>{name}</StepLabel>
+                    </StepButton>
+                </Step>
             );
         });
-        const yamlTab = [];
+        const yamlIndex = steps.length;
+        steps.push(
+            <Step key="yaml-result" completed={false}>
+                <StepButton
+                    {...this.a11yProps(yamlIndex)}
+                    className="wizardStep"
+                    onClick={() => this.handleChange(yamlIndex)}
+                >
+                    <StepLabel>YAML result</StepLabel>
+                </StepButton>
+            </Step>
+        );
+        return steps;
+    };
 
-        yamlTab.push(<Tab label="YAML result" />);
-        return categories.concat(yamlTab);
+    /**
+     * What this step writes into the document, shown under its fields.
+     * <p>
+     * The whole document is a step of its own, one click away, and it is the thing the user leaves with: what is
+     * hard to see is which field goes where, which is the question someone onboarding a service for the first time
+     * actually has. Only the lines of the step on screen are shown, so that the fields keep their width and a
+     * narrow dialog does not have to hold two columns.
+     */
+    renderStepYaml = (navName) => {
+        let fragment;
+        try {
+            fragment = yamlFragmentOf(navName, this.props.inputData);
+        } catch {
+            // The document is built from a step that is still being filled in, which the builder is not written
+            // for: a category can be half there. This is an aid beside the fields, so when it cannot be built
+            // there is simply nothing to show - the YAML step, which is built from the whole, is unaffected.
+            return null;
+        }
+        if (fragment === undefined || Object.keys(fragment).length === 0) {
+            return null;
+        }
+        return (
+            <Box className="wizardStepYaml" data-testid={`step-yaml-${navName}`}>
+                <Typography className="wizardStepYamlLabel" component="p" variant="caption">
+                    This step writes:
+                </Typography>
+                <pre>{YAML.stringify(fragment)}</pre>
+            </Box>
+        );
     };
 
     loadWizard = () => {
-        let index = -1;
-        const categories = Object.entries(this.returnNavs()).map((entry) => {
-            const categoryArr = entry[1];
-            index += 1;
-            return (
-                <div
-                    hidden={this.state.value !== index}
-                    id={`vertical-tabpanel-${index}`}
-                    aria-labelledby={`vertical-tab-${index}`}
-                >
-                    {this.state.value === index && <Box sx={{ width: 400 }}>{categoryArr}</Box>}
-                </div>
-            );
-        });
-        const yamlTab = [];
-        index += 1;
-        yamlTab.push(
-            <div
-                role="tabpanel"
-                hidden={this.state.value !== index}
-                id={`vertical-tabpanel-${index}`}
-                aria-labelledby={`vertical-tab-${index}`}
+        const { selectedCategory } = this.props;
+        const panels = Object.entries(this.returnNavs()).map(([navName, categoryArr], index) => (
+            <section
+                key={`panel:${navName}`}
+                hidden={selectedCategory !== index}
+                id={`wizard-step-panel-${index}`}
+                aria-labelledby={`wizard-step-${index}`}
             >
-                {this.state.value === index && (
-                    <Box sx={{ width: 400, wordWrap: 'break-word' }}>
-                        <YAMLVisualizerContainer />
-                    </Box>
+                {selectedCategory === index && (
+                    <div className="wizardFieldsPanel">
+                        {categoryArr}
+                        {this.renderStepYaml(navName)}
+                    </div>
                 )}
-            </div>
+            </section>
+        ));
+        const yamlIndex = panels.length;
+        panels.push(
+            <section
+                key="yaml-result"
+                hidden={selectedCategory !== yamlIndex}
+                id={`wizard-step-panel-${yamlIndex}`}
+                aria-labelledby={`wizard-step-${yamlIndex}`}
+                className="wizardYamlPanel"
+            >
+                {selectedCategory === yamlIndex && <YAMLVisualizerContainer />}
+            </section>
         );
-        return categories.concat(yamlTab);
+        return panels;
     };
 
     render() {
         return (
-            <Box sx={{ flexGrow: 1, bgcolor: 'background.paper', display: 'flex', height: 500 }}>
-                <Tabs
+            <div className="wizardLayout">
+                <Stepper
                     id="wizard-navigation"
-                    position="start"
-                    value={this.state.value}
-                    onChange={this.handleChange}
-                    label="Categories"
+                    ref={this.navigationRef}
+                    nonLinear
+                    activeStep={this.props.selectedCategory}
                     orientation="vertical"
-                    variant="scrollable"
-                    sx={{ borderRight: 1, borderColor: 'divider' }}
                 >
-                    {this.loadTabs()}
-                </Tabs>
+                    {this.loadSteps()}
+                </Stepper>
                 {this.loadWizard()}
-            </Box>
+            </div>
         );
     }
 }

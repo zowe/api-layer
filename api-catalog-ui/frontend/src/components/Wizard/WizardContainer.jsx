@@ -10,6 +10,7 @@
 import { connect } from 'react-redux';
 import WizardDialog from './WizardDialog';
 import {
+    changeWizardCategory,
     nextWizardCategory,
     wizardToggleDisplay,
     createYamlObject,
@@ -18,7 +19,12 @@ import {
     updateUploadedYamlTitle,
 } from '../../actions/wizard-actions';
 import { refreshedStaticApi } from '../../actions/refresh-static-apis-actions';
-import { sendYAML, notifyError, notifyInvalidYamlUpload } from '../../actions/wizard-fetch-actions';
+import {
+    assertAuthorization,
+    sendYAML,
+    notifyError,
+    notifyInvalidYamlUpload,
+} from '../../actions/wizard-fetch-actions';
 
 const mapStateToProps = (state) => ({
     wizardIsOpen: state.wizardReducer.wizardIsOpen,
@@ -34,6 +40,8 @@ const mapStateToProps = (state) => ({
 const mapDispatchToProps = {
     wizardToggleDisplay,
     refreshedStaticApi,
+    assertAuthorization,
+    changeWizardCategory,
     nextWizardCategory,
     createYamlObject,
     validateInput,

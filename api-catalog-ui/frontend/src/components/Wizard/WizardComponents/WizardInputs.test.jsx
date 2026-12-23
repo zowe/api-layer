@@ -14,6 +14,15 @@ import '@testing-library/jest-dom';
 import WizardInputs from './WizardInputs';
 
 describe('>>> WizardInputs tests', () => {
+    it('renders password fields with a masked input', () => {
+        const data = {
+            text: 'SSL',
+            content: [{ keyPassword: { type: 'password', value: 'sample-password', question: 'Key password' } }],
+        };
+        render(<WizardInputs data={data} />);
+        expect(screen.getByLabelText('Key password')).toHaveAttribute('type', 'password');
+    });
+
     it("should change value in component's state on keystroke when content is an array", async () => {
         const updateWizardData = jest.fn();
         const dummyData = {

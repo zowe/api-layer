@@ -9,11 +9,13 @@
  */
 
 import { Button, Link, MenuItem, Select, Tooltip, Typography } from '@material-ui/core';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import SwaggerContainer from '../Swagger/SwaggerContainer';
 import ServiceVersionDiffContainer from '../ServiceVersionDiff/ServiceVersionDiffContainer';
 import GraphQLUIApiml from "../GraphQL/GraphQLUIApiml";
+import countDeprecatedOperations from '../../utils/deprecation';
 
 function ServiceTab({service}) {
 
@@ -21,9 +23,19 @@ function ServiceTab({service}) {
         return service && 'apiVersions' in service && service.apiVersions;
     }
 
-    const [selectedVersion, setSelectedVersion] = useState(null);
-    const [previousVersion, setPreviousVersion] = useState(null);
+    // The version on screen is held in the address bar, so that a link to the documentation of a
+    // particular version can be sent to someone else and the browser's Back button returns to the
+    // version that was open before. The diff is a view rather than a version and stays out of it.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const versionInUrl = searchParams.get('version');
+    const selectedVersion = service.apiVersions?.includes(versionInUrl) ? versionInUrl : null;
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+
+    const setSelectedVersion = (version) => {
+        const parameters = new URLSearchParams(searchParams);
+        parameters.set('version', version);
+        setSearchParams(parameters);
+    };
 
     const basePath = () => {
         if (!service?.basePath) {
@@ -61,10 +73,10 @@ function ServiceTab({service}) {
                     selectedVersion === null &&
                     (service.defaultApiVersion === version || service.apiVersions.length === 1)
                 ) {
-                    tabStyle = { backgroundColor: '#fff' };
+                    tabStyle = { backgroundColor: 'var(--apiml-surface)' };
                 }
                 if (selectedVersion === version) {
-                    tabStyle = { backgroundColor: '#fff' };
+                    tabStyle = { backgroundColor: 'var(--apiml-surface)' };
                 }
                 return (
                     <MenuItem
@@ -86,23 +98,6 @@ function ServiceTab({service}) {
 
     const av = apiVersions();
 
-    const handleDialogOpen = (currentService) => {
-
-        if (selectedVersion === null) {
-            setPreviousVersion(currentService.defaultApiVersion)
-        } else {
-            setPreviousVersion(selectedVersion)
-        }
-        setSelectedVersion('diff');
-        setIsDialogOpen(true);
-        setPreviousVersion(selectedVersion ?? currentService.defaultApiVersion);
-    };
-
-    const handleDialogClose = () => {
-        setIsDialogOpen(false);
-        setSelectedVersion(null);
-    };
-
     const getGraphqlUrl = (apis) => {
         if (!apis || typeof apis !== 'object') {
             return null;
@@ -116,6 +111,22 @@ function ServiceTab({service}) {
     const showVersionDiv = !graphqlUrl;
     const message = 'The API documentation was retrieved but could not be displayed.';
     const sso = service.ssoAllInstances ? 'supported' : 'not supported';
+
+    // service.apiDoc holds the default version only, so the warning is suppressed while another
+    // version - or the version diff - is on screen, where the counts would not describe what is shown.
+    const deprecation = useMemo(() => countDeprecatedOperations(service?.apiDoc), [service?.apiDoc]);
+    const showsDefaultVersion = selectedVersion === null || selectedVersion === service.defaultApiVersion;
+    const deprecationWarning = () => {
+        if (isDialogOpen || !showsDefaultVersion || !deprecation?.deprecated) {
+            return null;
+        }
+        const { deprecated, total } = deprecation;
+        const operations = deprecated === 1 ? 'operation is' : 'operations are';
+        return deprecated === total
+            ? `All ${total} ${operations} deprecated in this API version. Check the documentation of the service for a replacement.`
+            : `${deprecated} of ${total} ${operations} deprecated in this API version.`;
+    };
+    const deprecationMessage = deprecationWarning();
 
     return (
         <>
@@ -152,6 +163,13 @@ function ServiceTab({service}) {
                                     </Tooltip>
                                 )}
                             </>
+                        )}
+                        {deprecationMessage && (
+                            <output className="deprecation-warning" data-testid="deprecation-warning">
+                                <Typography component="span" id="deprecation-warning-text" variant="subtitle2">
+                                    {deprecationMessage}
+                                </Typography>
+                            </output>
                         )}
                         <div className="apiInfo-item">
                             <Tooltip
@@ -213,7 +231,7 @@ function ServiceTab({service}) {
                             <Select
                                 displayEmpty
                                 id="version-menu"
-                                style={{ backgroundColor: '#fff', color: '#0056B3' }}
+                                style={{ backgroundColor: 'var(--apiml-surface)', color: 'var(--apiml-accent-dark)' }}
                                 value={
                                     selectedVersion
                                         ? selectedVersion
@@ -227,8 +245,8 @@ function ServiceTab({service}) {
                             <Button
                                 id="compare-button"
                                 data-testid="diff-button"
-                                style={{ backgroundColor: '#fff', color: '#0056B3' }}
-                                onClick={() => handleDialogOpen(service)}
+                                style={{ backgroundColor: 'var(--apiml-surface)', color: 'var(--apiml-accent-dark)' }}
+                                onClick={() => setIsDialogOpen(true)}
                                 key="diff"
                             >
                                 <Typography className="version-text">Compare API Versions</Typography>
@@ -236,13 +254,13 @@ function ServiceTab({service}) {
                         </div>
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
-                    {graphqlUrl === null && selectedVersion !== 'diff' && (
+                    {graphqlUrl === null && (
                         <SwaggerContainer selectedVersion={selectedVersion} />
                     )}
-                    {graphqlUrl === null && selectedVersion === 'diff' && isDialogOpen && containsVersion() && (
+                    {graphqlUrl === null && isDialogOpen && containsVersion() && (
                         <ServiceVersionDiffContainer
-                            selectedVersion={previousVersion}
-                            handleDialog={handleDialogClose}
+                            selectedVersion={selectedVersion ?? service.defaultApiVersion}
+                            handleDialog={() => setIsDialogOpen(false)}
                             serviceId={service.serviceId}
                             versions={service.apiVersions}
                             isDialogOpen={isDialogOpen}

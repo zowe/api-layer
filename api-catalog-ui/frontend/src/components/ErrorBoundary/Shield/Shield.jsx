@@ -29,7 +29,7 @@ export default class Shield extends Component {
         if (this.state.error) {
             return (
                 <div style={{ width: '40%' }}>
-                    <h4 style={{ color: '#de1b1b' }}>{title}</h4>
+                    <h4 style={{ color: 'var(--apiml-danger)' }}>{title}</h4>
                     <p>An error has occurred. Please refer to the browser console or contact your administrator for details.</p>
                 </div>
             );

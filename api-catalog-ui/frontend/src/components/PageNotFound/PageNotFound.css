@@ -1,5 +1,5 @@
 .not-found-heading {
-    color: #58606e ;
+    color: var(--apiml-text-muted) ;
     text-align: left;
 }
 
@@ -12,14 +12,14 @@
     height: 32px;
     margin-left: 85px;
     border-radius: 3px;
-    background-color: #fff;
+    background-color: var(--apiml-surface);
     cursor: pointer;
     color: #0c7bb3;
     transition: .3s background-color;
 }
 
 #go-back-button:hover {
-    background-color: #f5f7fa;
+    background-color: var(--apiml-surface-sunken);
 }
 
 #go-back-button > span > svg {

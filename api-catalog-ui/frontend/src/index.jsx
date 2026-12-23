@@ -23,12 +23,17 @@ import { createBlacklistFilter } from 'redux-persist-transform-filter';
 import reduxCatch from 'redux-catch';
 import storageSession from 'redux-persist/lib/storage/session';
 import { persistReducer, persistStore } from 'redux-persist';
+import persistWithoutApiDocuments from './helpers/persist-without-api-docs';
 import { thunk } from 'redux-thunk';
 import { rootReducer } from './reducers/index';
 import { rootEpic } from './epics';
 import { sendError } from './actions/error-actions';
 import Spinner from './components/Spinner/Spinner';
 import { AsyncAppContainer } from './components/App/AsyncModules';
+
+// Statically, unlike the rest of the styles below: these are custom properties that every other stylesheet
+// reads, so they have to be in the entry bundle and in place before anything paints.
+import './styles/tokens.css';
 
 import('./index.css');
 
@@ -45,7 +50,7 @@ const persistConfig = {
     key: 'root',
     storage: storageSession,
     blacklist: ['filtersReducer', 'loadingReducer'],
-    transforms: [authenticationReducerBlacklistFilter],
+    transforms: [authenticationReducerBlacklistFilter, persistWithoutApiDocuments],
 };
 
 const epicMiddleware = createEpicMiddleware({
@@ -54,7 +59,7 @@ const epicMiddleware = createEpicMiddleware({
 
 const composeEnhancers = compose;
 const middlewares = [epicMiddleware, thunk, reduxCatch(errorHandler)];
-if (typeof process !== 'undefined' && process?.env?.NODE_ENV !== 'production') {
+if (!import.meta.env.PROD) {
     middlewares.push(logger);
 }
 const persistedReducer = persistReducer(persistConfig, rootReducer);

@@ -14,7 +14,7 @@
 	padding-left: 8px;
 	padding-right: 18px;
 	font-size: x-large;
-	color: #58606e;
+	color: var(--apiml-text-muted);
 }
 
 .api-diff-form>button {
@@ -30,7 +30,7 @@
 	max-width: 960px;
 	margin: 0px auto;
 	box-shadow: 0px 0px 4px #ccc;
-	background: #fff;
+	background: var(--apiml-surface);
 	margin-top: 80px;
 }
 
@@ -39,7 +39,7 @@
 }
 
 .POST, .post, .get, .GET, .put, .PUT,.delete, .DELETE {
-	color: #fff;
+	color: var(--apiml-surface);
 	padding: 4px;
 	border-radius: 2px;
 	font-size: 8px;
@@ -71,7 +71,7 @@ ol>li {
 
 ol>li>ul {
 	background-color: #504949;
-	color: #fff;
+	color: var(--apiml-surface);
 	padding: 8px 16px;
 }
 

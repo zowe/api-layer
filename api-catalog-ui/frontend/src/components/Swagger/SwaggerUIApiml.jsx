@@ -274,13 +274,16 @@ export default class SwaggerUIApiml extends Component {
     };
 
     render() {
-        const { service, selectedVersion } = this.props;
+        const { service, selectedVersion, serviceFetching } = this.props;
         const { swaggerReady, swaggerProps, swaggerLoad, versionError } = this.state;
         // A selected version is a document of its own, fetched separately: whether it loaded is what the user is
         // looking at, so the state of the default document neither hides it nor stands in for it.
-        const error = selectedVersion
-            ? Boolean(versionError)
-            : service.apiDoc === undefined || service.apiDoc === null || service.apiDoc.length === 0;
+        // A service opened out of the catalog is on screen before its own answer arrives, and until then it
+        // carries no API document. That is not a document that could not be retrieved: saying so for the moment
+        // the answer takes would accuse a service that is perfectly well.
+        const documentMissing =
+            service.apiDoc === undefined || service.apiDoc === null || service.apiDoc.length === 0;
+        const error = selectedVersion ? Boolean(versionError) : documentMissing && !serviceFetching;
         const apiDocError = selectedVersion ? versionError?.apiDocError : service.apiDocError;
         const apiDocErrorMessage = selectedVersion ? null : service.apiDocErrorMessage;
         return (

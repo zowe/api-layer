@@ -7,8 +7,8 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import React, { Suspense, useEffect, useState} from 'react';
-import {IconButton, Typography} from '@material-ui/core';
+import React, { Suspense, useEffect, useLayoutEffect, useState} from 'react';
+import {Button, Typography} from '@material-ui/core';
 import ChevronLeftIcon from '@material-ui/icons/ChevronLeft';
 import {Navigate, Route, Routes, useNavigate, useParams} from 'react-router';
 import Footer from '../Footer/Footer';
@@ -31,14 +31,17 @@ function DetailPage({
                         serviceLoading,
                         fetchServiceError,
                         fetchTilesStart,
+                        fetchTilesStop,
                     }) {
     const [error, setError] = useState(null);
     const serviceId = useParams();
 
-    useEffect(() => {
-        fetchTilesStart();
-    }, []);
-    useEffect(() => {
+    // Declared before the catalog poll and run as a layout effect, so that it is dispatched before
+    // the first paint and before FETCH_TILES_REQUEST empties the tiles: the catalog the dashboard left
+    // in the store still holds every service, and a service the store already knows is shown at once
+    // rather than behind a spinner. It also keeps the first painted frame after a reload from
+    // rendering the service out of persisted state as one whose document could not be retrieved.
+    useLayoutEffect(() => {
         if (!serviceId || !serviceId['*']) {
             console.error("No valid serviceId found");
             return;
@@ -55,6 +58,12 @@ function DetailPage({
             fetchServiceStop();
         };
     }, [serviceId['*']]);
+    useEffect(() => {
+        fetchTilesStart();
+        return () => {
+            fetchTilesStop();
+        };
+    }, []);
 
     const navigate = useNavigate();
     const handleGoBack = () => {
@@ -84,14 +93,14 @@ function DetailPage({
                 {fetchServiceError && (
                     <div className="no-tiles-container">
                         <br/>
-                        <IconButton id="go-back-button" onClick={handleGoBack} size="medium">
+                        <Button id="go-back-button" onClick={handleGoBack} size="medium">
                             {iconBack}
                             Back
-                        </IconButton>
+                        </Button>
                         <br/>
                         <br/>
                         <Typography
-                            style={{color: '#de1b1b'}}
+                            style={{color: 'var(--apiml-danger)'}}
                             data-testid="detail-page-error"
                             variant="subtitle2"
                         >
@@ -104,7 +113,7 @@ function DetailPage({
 
                 {!serviceLoading && !fetchServiceError && (
                     <div className="api-description-container">
-                        <IconButton
+                        <Button
                             id="go-back-button"
                             data-testid="go-back-button"
                             color="primary"
@@ -113,7 +122,7 @@ function DetailPage({
                         >
                             {iconBack}
                             Back
-                        </IconButton>
+                        </Button>
                         <div className="detailed-description-container">
                             <div className="title-api-container">
                                 {service !== undefined && (
