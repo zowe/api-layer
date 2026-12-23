@@ -54,6 +54,42 @@ export function extendFilter(phrase, taggedOps, system) {
 }
 
 /**
+ * Whether any operation of an API document answers to what was typed.
+ *
+ * The filter box of Swagger UI is seeded with the words a service was found by, and a filter that matches nothing
+ * empties the document: a service is often found by what it registered - its name, its description - and those
+ * words need not be in any of its operations. The words therefore seed the filter only where the document answers
+ * them, and the whole document is shown where they do not.
+ *
+ * @param phrase what the user typed
+ * @param document the API document, as the Catalog retrieved it
+ * @returns {boolean} whether at least one operation of the document matches every word
+ */
+export function documentMatches(phrase, document) {
+    const words = `${phrase ?? ''}`.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0 || !document) {
+        return false;
+    }
+
+    let spec;
+    try {
+        spec = JSON.parse(document);
+    } catch {
+        return false;
+    }
+
+    return Object.entries(spec?.paths ?? {}).some(([path, methods]) =>
+        Object.values(methods ?? {}).some((operation) => {
+            if (!operation || typeof operation !== 'object') {
+                return false;
+            }
+            const text = searchableText({ path, operation });
+            return words.every((word) => text.includes(word));
+        })
+    );
+}
+
+/**
  * Custom Plugin which extends the SwaggerUI filter functionality to filter APIs by path, summary, description,
  * operationId and tags
  */

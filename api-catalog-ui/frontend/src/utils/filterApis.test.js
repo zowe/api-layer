@@ -7,7 +7,7 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { extendFilter } from './filterApis';
+import { extendFilter, documentMatches } from './filterApis';
 
 describe('>>> Filter APIs', () => {
     const system = {
@@ -98,5 +98,40 @@ describe('>>> Filter APIs', () => {
         const filteredApi = extendFilter('', spec, system);
 
         expect(filteredApi['API Catalog'].operations).toHaveLength(2);
+    });
+
+    describe('whether a document answers to what was typed', () => {
+        const document = JSON.stringify({
+            openapi: '3.0.0',
+            info: { title: 'APIML test API', description: 'Sample API' },
+            paths: {
+                '/containers': {
+                    get: { summary: 'Lists catalog dashboard tiles', operationId: 'getAllAPIContainersUsingGET' },
+                },
+                '/containers/{id}': {
+                    get: { summary: 'Retrieves a specific dashboard tile', tags: ['API Catalog'] },
+                },
+            },
+        });
+
+        it('answers for a word its operations carry', () => {
+            expect(documentMatches('tiles dashboard', document)).toEqual(true);
+            expect(documentMatches('getAllAPIContainersUsingGET', document)).toEqual(true);
+        });
+
+        it('does not answer for a word only the service title carries', () => {
+            // The words a service is found by often name the service rather than its endpoints; seeding the
+            // filter of Swagger UI with them would empty the document.
+            expect(documentMatches('apiml', document)).toEqual(false);
+        });
+
+        it('does not answer for a word that is not in the document at all', () => {
+            expect(documentMatches('certificates', document)).toEqual(false);
+        });
+
+        it('does not answer for a document that cannot be read', () => {
+            expect(documentMatches('tiles', '<html>not a document</html>')).toEqual(false);
+            expect(documentMatches('tiles', '')).toEqual(false);
+        });
     });
 });

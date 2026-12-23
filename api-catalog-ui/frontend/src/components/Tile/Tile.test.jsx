@@ -92,17 +92,40 @@ describe('>>> Tile component tests', () => {
         screen.getByText('(SSO)');
     });
 
-    it('should carry what was searched for into the service page', () => {
-        // A service is often found by one of its endpoints; opening it at the top of a long document loses
-        // what the search had just found, so the text travels with the link.
+    it('should carry what was searched for into the service page when its endpoints answered', () => {
+        // A service found by one of its endpoints opens filtered to the ones that answered: opening it at the
+        // top of a document of two hundred operations loses what the search had just found.
         mockNavigate.mockClear();
         render(
-            <Tile fetchNewService={jest.fn()} service={sampleTile.services[0]} searchCriteria="certificates" />
+            <Tile
+                fetchNewService={jest.fn()}
+                service={sampleTile.services[0]}
+                searchCriteria="certificates"
+                matchingOperations={[{ path: '/api/v1/certificates', method: 'post', summary: 'Uploads a certificate' }]}
+            />
         );
 
         fireEvent.click(screen.getByTestId('tile'));
 
         expect(mockNavigate).toHaveBeenCalledWith('/service/apicatalog?q=certificates');
+    });
+
+    it('should open the whole document when the service answered for its name alone', () => {
+        // The words name the service and need not be in any of its operations; filtering on them would hide
+        // every operation the document has.
+        mockNavigate.mockClear();
+        render(
+            <Tile
+                fetchNewService={jest.fn()}
+                service={sampleTile.services[0]}
+                searchCriteria="catalog"
+                matchingOperations={[]}
+            />
+        );
+
+        fireEvent.click(screen.getByTestId('tile'));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/service/apicatalog');
     });
 
     it('should link to the service alone when nothing was searched for', () => {

@@ -12,7 +12,7 @@ import SwaggerUi from 'swagger-ui-react';
 import InstanceInfo from '../ServiceTab/InstanceInfo';
 import getBaseUrl from '../../helpers/urls';
 import { CustomizedSnippedGenerator } from '../../utils/generateSnippets';
-import { AdvancedFilterPlugin } from '../../utils/filterApis';
+import { AdvancedFilterPlugin, documentMatches } from '../../utils/filterApis';
 import PropTypes from "prop-types";
 import ApiDocErrorPanel, { apiDocErrorShape } from './ApiDocErrorPanel';
 
@@ -272,6 +272,12 @@ export default class SwaggerUIApiml extends Component {
             this.currentLoad += 1;
         }
         const load = this.currentLoad;
+        // The words the service was found by seed the filter box only where the document answers them, so the
+        // operations that answered the search are the ones on screen. A service is often found by what it
+        // registered - its name, its description - and those words need not be in any of its operations: the
+        // filter would then hide every one of them and the service would look as if it offered nothing. An
+        // endpoint opened directly has nothing to filter on: Swagger UI opens it and expands it on its own.
+        const seedFilter = !endpointSelected && Boolean(filterText) && documentMatches(filterText, service?.apiDoc);
         const swaggerProps = {
             dom_id: '#swaggerContainer',
             presets: [SwaggerUi.presets.apis],
@@ -282,11 +288,7 @@ export default class SwaggerUIApiml extends Component {
                 AdvancedFilterPlugin,
                 CustomizedSnippedGenerator(getCodeSnippet(service, selectedVersion)),
             ],
-            // The words the service was found by seed the filter box, so the operations that answered the search are
-            // the ones on screen. The filter matches every word across path, summary, description, operationId and
-            // tags - the same way the Catalog's search does - so it keeps what the search matched. An endpoint
-            // opened directly has nothing to filter on: Swagger UI opens it and expands it on its own.
-            filter: endpointSelected || !filterText ? true : filterText,
+            filter: seedFilter ? filterText : true,
             ...(endpointSelected && { docExpansion: 'none' }),
         };
 
@@ -304,6 +306,9 @@ export default class SwaggerUIApiml extends Component {
                     versionError: null,
                     swaggerProps: {
                         ...swaggerProps,
+                        // A versioned document is not the one the Catalog searched: the words the service was found
+                        // by say nothing about what this version offers, so they filter nothing here.
+                        filter: true,
                         url,
                         responseInterceptor: (response) => this.interceptVersionResponse(response, service, load),
                     },

@@ -45,9 +45,11 @@ function Tile({service, fetchNewService, searchCriteria, matchingOperations}) {
     };
 
     const handleClick = () => {
-        // What was searched for travels with the link: a service is often found by one of its endpoints, and
-        // opening it at the top of a document of two hundred operations loses what the search had just found.
-        const searchedFor = searchCriteria?.trim();
+        // What was searched for travels with the link only where the service answered by its endpoints: the
+        // document is then shown filtered to the ones that answered. A service found by what it registered - its
+        // name, its description - opens its whole document, because the words need not be in any of its
+        // operations and a filter that matches nothing would hide all of them.
+        const searchedFor = bestMatch ? searchCriteria.trim() : '';
         const tileRoute = searchedFor
             ? `/service/${service.serviceId}?q=${encodeURIComponent(searchedFor)}`
             : `/service/${service.serviceId}`;

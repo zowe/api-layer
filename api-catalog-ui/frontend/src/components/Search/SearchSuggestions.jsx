@@ -70,12 +70,19 @@ function SearchSuggestions({ searchCriteria, services, searchResults, limit, onC
     const typed = (searchCriteria ?? '').trim();
     if (!typed) return null;
 
-    const open = ({ serviceId }, operation) => {
-        const query = `q=${encodeURIComponent(typed)}`;
-        const endpoint = operation
-            ? `&method=${encodeURIComponent(operation.method)}&path=${encodeURIComponent(operation.path)}`
-            : '';
-        void navigate(`/service/${serviceId}?${query}${endpoint}`);
+    const open = ({ serviceId, operations = [] }, operation) => {
+        const query = new URLSearchParams();
+        // The service is shown filtered to what answered only where its endpoints answered: a service found by
+        // its name or its description opens its whole document, since those words need not be in any operation.
+        if (operations.length > 0) {
+            query.set('q', typed);
+        }
+        if (operation) {
+            query.set('method', operation.method);
+            query.set('path', operation.path);
+        }
+        const parameters = query.toString();
+        void navigate(`/service/${serviceId}${parameters ? `?${parameters}` : ''}`);
     };
 
     const servicesById = new Map(services.map((service) => [service.serviceId, { ...service, operations: [] }]));
@@ -103,6 +110,7 @@ function SearchSuggestions({ searchCriteria, services, searchResults, limit, onC
             id="search-suggestions"
             data-testid="search-suggestions"
             aria-label="Search results"
+            aria-live="polite"
         >
             {onClear && (
                 <header className="search-suggestions-header">

@@ -133,4 +133,28 @@ describe('>>> Search suggestions tests', () => {
         expect(screen.getAllByRole('button', { name: 'Security Service' })).toHaveLength(1);
     });
 
+    it('should open the whole document of a service that answered for its name', async () => {
+        // The words name the service and need not be in any of its operations: carrying them over would leave
+        // Swagger UI filtering on words its document does not hold, and so showing nothing.
+        render(
+            <SearchSuggestions
+                searchCriteria="security"
+                services={[]}
+                searchResults={[{ serviceId: 'security', title: 'Security Service', operations: [] }]}
+            />
+        );
+
+        await userEvent.click(screen.getByRole('button', { name: 'Security Service' }));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/service/security');
+    });
+
+    it('should carry the words to a service that answered by its endpoints', async () => {
+        render(<SearchSuggestions searchCriteria="certificate" services={[]} searchResults={answeredForAnEndpoint} />);
+
+        await userEvent.click(screen.getByRole('button', { name: 'Security Service' }));
+
+        expect(mockNavigate).toHaveBeenCalledWith('/service/security?q=certificate');
+    });
+
 });

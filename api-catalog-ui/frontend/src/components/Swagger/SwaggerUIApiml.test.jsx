@@ -353,13 +353,36 @@ describe('>>> Swagger component tests', () => {
         const withDocument = {
             serviceId: 'testservice',
             title: 'Service',
-            apiDoc: JSON.stringify({ openapi: '3.0.0', paths: {} }),
+            apiDoc: JSON.stringify({
+                openapi: '3.0.0',
+                paths: { '/certificates': { post: { summary: 'Uploads a certificate' } } },
+            }),
             apis: [],
         };
 
         const wrapper = shallow(<SwaggerUIApiml service={withDocument} filterText="certificates" />);
 
         expect(wrapper.state('swaggerProps').filter).toEqual('certificates');
+    });
+
+    it('should not filter a document whose operations say nothing of what was searched for', () => {
+        // A service is often found by what it registered - its name, its description - and those words need not
+        // be in any of its operations. Filtering on them would hide every operation and leave the document
+        // looking as if the service offered nothing.
+        const withDocument = {
+            serviceId: 'testservice',
+            title: 'Certificates Service',
+            description: 'Looks after certificates',
+            apiDoc: JSON.stringify({
+                openapi: '3.0.0',
+                paths: { '/greetings': { get: { summary: 'Returns a greeting' } } },
+            }),
+            apis: [],
+        };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withDocument} filterText="certificates" />);
+
+        expect(wrapper.state('swaggerProps').filter).toEqual(true);
     });
 
     it('should leave the filter box empty when the service was opened directly', () => {
@@ -371,6 +394,24 @@ describe('>>> Swagger component tests', () => {
         };
 
         const wrapper = shallow(<SwaggerUIApiml service={withDocument} filterText="" />);
+
+        expect(wrapper.state('swaggerProps').filter).toEqual(true);
+    });
+
+    it('should leave the filter box empty for a versioned document, which is not the one the Catalog searched', () => {
+        const serviceWithVersions = {
+            serviceId: 'testservice',
+            title: 'Service',
+            apiDoc: JSON.stringify({
+                openapi: '3.0.0',
+                paths: { '/certificates': { post: { summary: 'Uploads a certificate' } } },
+            }),
+            apis: { '0': { apiId: 'enabler' } },
+        };
+
+        const wrapper = shallow(
+            <SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" filterText="certificates" />
+        );
 
         expect(wrapper.state('swaggerProps').filter).toEqual(true);
     });
