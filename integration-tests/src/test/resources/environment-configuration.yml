@@ -8,7 +8,6 @@ gatewayServiceConfiguration:
     host: localhost
     port: 10010
     internalPorts: 10010
-    externalPort: 10010
     instances: 1
     servicesEndpoint: gateway/api/v1/services
     bucketCapacity: 20

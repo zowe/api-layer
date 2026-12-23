@@ -6,9 +6,7 @@ credentials:
 gatewayServiceConfiguration:
     scheme: https
     host: apiml,apiml-2
-    port: 10010
-    internalPorts: 10010
-    externalPort: 10010
+    port: 10010,20010
     instances: 2
     servicesEndpoint: gateway/api/v1/services
     bucketCapacity: 40
@@ -17,10 +15,8 @@ discoveryServiceConfiguration:
     scheme: https
     user: user
     password: pass
-    host: apiml
-    additionalHost: apiml-2
-    additionalPort: 10011
-    port: 10011
+    host: apiml,apiml-2
+    port: 10011,20011
     instances: 2
 discoverableClientConfiguration:
     scheme: https
@@ -30,15 +26,14 @@ discoverableClientConfiguration:
     instances: 1
 apiCatalogServiceConfiguration:
     scheme: https
-    url:
     host: apiml,apiml-2
-    port: 10010
+    port: 10010,20010
     instances: 2
 cachingServiceConfiguration:
-    url:
     scheme: https
     host: apiml,apiml-2
-    port: 10010
+    port: 10010,20010
+    instances: 2
 tlsConfiguration:
     keyAlias: localhost
     keyPassword: password
