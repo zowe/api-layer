@@ -22,6 +22,8 @@ import java.util.Map;
  */
 final class ZoweYamlAttlsDerivation {
 
+    private static final String SERVER_SSL_ENABLED = "server_ssl_enabled";
+
     private final ZoweYamlDerivationContext context;
 
     ZoweYamlAttlsDerivation(ZoweYamlDerivationContext context) {
@@ -32,8 +34,8 @@ final class ZoweYamlAttlsDerivation {
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.put("spring.profiles.active", profiles()); // start.sh:650
         String serverSslEnabled = ZoweYamlDerivationContext.firstNonEmpty(
-            context.configs("server_ssl_enabled"),
-            context.gateway("server_ssl_enabled"),
+            context.configs(SERVER_SSL_ENABLED),
+            context.gateway(SERVER_SSL_ENABLED),
             "true");
         properties.put("server.ssl.enabled", context.attlsServer() ? "false" : serverSslEnabled); // start.sh:422,636
         String corsEnabled = ZoweYamlDerivationContext.firstNonEmpty(
@@ -76,9 +78,9 @@ final class ZoweYamlAttlsDerivation {
     String externalProtocol() {
         // start.sh:433-437
         String sslEnabled = ZoweYamlDerivationContext.firstNonEmpty(
-            context.configs("server_ssl_enabled"),
-            context.gateway("server_ssl_enabled"),
-            context.discovery("server_ssl_enabled"),
+            context.configs(SERVER_SSL_ENABLED),
+            context.gateway(SERVER_SSL_ENABLED),
+            context.discovery(SERVER_SSL_ENABLED),
             "true");
         return ("true".equals(sslEnabled) || context.attlsServer()) ? "https" : "http";
     }

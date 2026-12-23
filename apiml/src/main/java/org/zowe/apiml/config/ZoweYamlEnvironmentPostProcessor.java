@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * Reads the merged zowe.yaml produced by zwe and adds its configuration as Spring property sources.
@@ -63,11 +63,12 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
     static final String APIML_PREFIX = COMPONENTS_APIML + ".";
     static final String COMPONENTS_APIML_SOURCE = "zoweYaml:components.apiml";
     static final List<String> LEGACY_NAMESPACES = List.of("gateway", "discovery", "caching-service", "api-catalog");
+    static final String SYSTEM_ENVIRONMENT_SOURCE = "systemEnvironment";
 
     private static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 5;
 
     private final Log log;
-    private final Function<String, String> environmentVariableLookup;
+    private final UnaryOperator<String> environmentVariableLookup;
     private final ZoweYamlKeyAliases keyAliases;
 
     /**
@@ -86,21 +87,21 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
     }
 
     ZoweYamlEnvironmentPostProcessor(DeferredLogFactory deferredLogFactory,
-                                     Function<String, String> environmentVariableLookup,
+                                     UnaryOperator<String> environmentVariableLookup,
                                      ZoweYamlKeyAliases keyAliases) {
         this(deferredLogFactory.getLog(ZoweYamlEnvironmentPostProcessor.class),
             environmentVariableLookup, keyAliases);
     }
 
-    ZoweYamlEnvironmentPostProcessor(Function<String, String> environmentVariableLookup) {
+    ZoweYamlEnvironmentPostProcessor(UnaryOperator<String> environmentVariableLookup) {
         this(logForDirectUse(), environmentVariableLookup, ZoweYamlKeyAliases.load());
     }
 
-    ZoweYamlEnvironmentPostProcessor(Function<String, String> environmentVariableLookup, ZoweYamlKeyAliases keyAliases) {
+    ZoweYamlEnvironmentPostProcessor(UnaryOperator<String> environmentVariableLookup, ZoweYamlKeyAliases keyAliases) {
         this(logForDirectUse(), environmentVariableLookup, keyAliases);
     }
 
-    ZoweYamlEnvironmentPostProcessor(Log log, Function<String, String> environmentVariableLookup,
+    ZoweYamlEnvironmentPostProcessor(Log log, UnaryOperator<String> environmentVariableLookup,
                                      ZoweYamlKeyAliases keyAliases) {
         this.log = log;
         this.environmentVariableLookup = environmentVariableLookup;
@@ -160,7 +161,7 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
         ZoweYamlDerivedProperties.applyJvmSystemProperties(flattened, environmentVariableLookup);
         Map<String, Map<String, Object>> legacyProperties = buildLegacyProperties(flattened, supplied);
 
-        String anchor = "systemEnvironment";
+        String anchor = SYSTEM_ENVIRONMENT_SOURCE;
         if (!primary.isEmpty()) {
             addSourceAfter(environment, anchor, COMPONENTS_APIML_SOURCE, primary);
             anchor = COMPONENTS_APIML_SOURCE;
@@ -261,35 +262,48 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
             if (subtree.isEmpty()) {
                 continue;
             }
-            Map<String, Object> properties = new LinkedHashMap<>();
-            Set<String> warnedPaths = new HashSet<>();
-            for (Map.Entry<String, Object> entry : subtree.entrySet()) {
-                String path = entry.getKey();
-                Set<String> mapped = keyAliases.legacySpringKeysFor(namespace, path);
-                List<String> targets = mapped.isEmpty() ? List.of(path) : new ArrayList<>(mapped);
-                boolean suppliedByKey = false;
-                for (String target : targets) {
-                    Set<String> owners = keyAliases.legacyNamespacesForSpringKey(target);
-                    if (!owners.isEmpty() && !owners.contains(namespace)) {
-                        continue;
-                    }
-                    if (supplied.contains(target)) {
-                        continue;
-                    }
-                    properties.put(target, entry.getValue());
-                    supplied.add(target);
-                    suppliedByKey = true;
-                }
-                if (suppliedByKey && warnedPaths.add(path)) {
-                    log.warn("Deprecated configuration key components." + namespace + "." + path
-                        + " is used; move it to components.apiml." + path);
-                }
-            }
+            Map<String, Object> properties = legacyNamespaceProperties(namespace, subtree, supplied);
             if (!properties.isEmpty()) {
                 result.put(namespace, properties);
             }
         }
         return result;
+    }
+
+    private Map<String, Object> legacyNamespaceProperties(String namespace, Map<String, Object> subtree,
+                                                          Set<String> supplied) {
+        Map<String, Object> properties = new LinkedHashMap<>();
+        Set<String> warnedPaths = new HashSet<>();
+        for (Map.Entry<String, Object> entry : subtree.entrySet()) {
+            String path = entry.getKey();
+            if (applyLegacyEntry(namespace, path, entry.getValue(), supplied, properties) && warnedPaths.add(path)) {
+                log.warn("Deprecated configuration key components." + namespace + "." + path
+                    + " is used; move it to components.apiml." + path);
+            }
+        }
+        return properties;
+    }
+
+    private boolean applyLegacyEntry(String namespace, String path, Object value, Set<String> supplied,
+                                     Map<String, Object> properties) {
+        Set<String> mapped = keyAliases.legacySpringKeysFor(namespace, path);
+        List<String> targets = mapped.isEmpty() ? List.of(path) : new ArrayList<>(mapped);
+        boolean suppliedByKey = false;
+        for (String target : targets) {
+            if (!isLegacyTargetAvailable(namespace, target, supplied)) {
+                continue;
+            }
+            properties.put(target, value);
+            supplied.add(target);
+            suppliedByKey = true;
+        }
+        return suppliedByKey;
+    }
+
+    private boolean isLegacyTargetAvailable(String namespace, String target, Set<String> supplied) {
+        Set<String> owners = keyAliases.legacyNamespacesForSpringKey(target);
+        boolean readableByNamespace = owners.isEmpty() || owners.contains(namespace);
+        return readableByNamespace && !supplied.contains(target);
     }
 
     private Map<String, Object> subtree(Map<String, Object> flattened, String prefix) {
@@ -312,8 +326,8 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
         MapPropertySource propertySource = new MapPropertySource(name, properties);
         if (sources.contains(anchor)) {
             sources.addAfter(anchor, propertySource);
-        } else if (sources.contains("systemEnvironment")) {
-            sources.addAfter("systemEnvironment", propertySource);
+        } else if (sources.contains(SYSTEM_ENVIRONMENT_SOURCE)) {
+            sources.addAfter(SYSTEM_ENVIRONMENT_SOURCE, propertySource);
         } else if (sources.contains("systemProperties")) {
             sources.addAfter("systemProperties", propertySource);
         } else {

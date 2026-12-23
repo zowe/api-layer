@@ -49,29 +49,33 @@ final class ZoweYamlRuntimeEnvironmentAllowlist {
             if (line.isEmpty() || line.startsWith("#")) {
                 continue;
             }
-            String[] parts = line.split("\\|", 3);
-            if (parts.length != 3 || parts[0].isBlank() || parts[2].isBlank()) {
-                throw new IllegalStateException("Invalid allowlist entry in " + RESOURCE
-                    + " (expected <variable>|<java|launcher>|<reason>): " + line);
-            }
-            String name = parts[0].trim();
-            String reader = parts[1].trim();
-            if (!"java".equals(reader) && !"launcher".equals(reader)) {
-                throw new IllegalStateException("Invalid reader in " + RESOURCE + ": " + reader);
-            }
-            if (allowlist.reasons.put(name, parts[2].trim()) != null) {
-                throw new IllegalStateException("Duplicate allowlist entry in " + RESOURCE + ": " + name);
-            }
-            if ("java".equals(reader)) {
-                allowlist.javaNames.add(name);
-            } else {
-                allowlist.launcherNames.add(name);
-            }
+            allowlist.addEntry(line);
         }
         if (allowlist.reasons.isEmpty()) {
             throw new IllegalStateException("Empty environment allowlist " + RESOURCE);
         }
         return allowlist;
+    }
+
+    private void addEntry(String line) {
+        String[] parts = line.split("\\|", 3);
+        if (parts.length != 3 || parts[0].isBlank() || parts[2].isBlank()) {
+            throw new IllegalStateException("Invalid allowlist entry in " + RESOURCE
+                + " (expected <variable>|<java|launcher>|<reason>): " + line);
+        }
+        String name = parts[0].trim();
+        String reader = parts[1].trim();
+        if (!"java".equals(reader) && !"launcher".equals(reader)) {
+            throw new IllegalStateException("Invalid reader in " + RESOURCE + ": " + reader);
+        }
+        if (reasons.put(name, parts[2].trim()) != null) {
+            throw new IllegalStateException("Duplicate allowlist entry in " + RESOURCE + ": " + name);
+        }
+        if ("java".equals(reader)) {
+            javaNames.add(name);
+        } else {
+            launcherNames.add(name);
+        }
     }
 
     boolean isAllowed(String name) {

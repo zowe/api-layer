@@ -77,7 +77,7 @@ class ZoweYamlRuntimeEnvironmentAllowlistTest {
             "ZWE_ALLOWED_DOMAINS", "myhost",
             "ZWE_STATIC_DEFINITIONS_DIR", "/static");
         List<String> requested = new ArrayList<>();
-        java.util.function.Function<String, String> lookup = name -> {
+        java.util.function.UnaryOperator<String> lookup = name -> {
             requested.add(name);
             return environment.get(name);
         };

@@ -26,6 +26,7 @@ final class ZoweYamlLoggingDerivation {
 
     static final List<String> DEBUG_FEATURES = List.of(
         "gateway", "discovery", "authentication", "caching", "catalog", "wiretap");
+    private static final String DEBUG_PROFILE = "debug";
 
     private final ZoweYamlDerivationContext context;
 
@@ -70,7 +71,7 @@ final class ZoweYamlLoggingDerivation {
     boolean debugEnabled() {
         // start.sh:379
         return "true".equals(ZoweYamlDerivationContext.firstNonEmpty(
-            context.configs("debug"), context.gateway("debug"), "false"));
+            context.configs(DEBUG_PROFILE), context.gateway(DEBUG_PROFILE), "false"));
     }
 
     List<String> enabledDebugFeatures() {
@@ -108,7 +109,7 @@ final class ZoweYamlLoggingDerivation {
             context.gateway("logging_level"),
             "info"));
         if (debugEnabled()) {
-            profiles = addProfile(profiles, "debug");
+            profiles = addProfile(profiles, DEBUG_PROFILE);
         } else {
             List<String> features = enabledDebugFeatures();
             if (!features.isEmpty()) {

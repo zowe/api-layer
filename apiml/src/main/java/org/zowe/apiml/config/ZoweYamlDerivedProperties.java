@@ -12,7 +12,7 @@ package org.zowe.apiml.config;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * Entry point for the Java ports of the reference launcher derivations (AC 3 of #5168).
@@ -22,7 +22,7 @@ final class ZoweYamlDerivedProperties {
     private ZoweYamlDerivedProperties() {
     }
 
-    static Map<String, Object> derive(Map<String, Object> flattened, Function<String, String> environment) {
+    static Map<String, Object> derive(Map<String, Object> flattened, UnaryOperator<String> environment) {
         ZoweYamlDerivationContext context = new ZoweYamlDerivationContext(flattened, environment);
         Map<String, Object> properties = new LinkedHashMap<>();
         properties.putAll(new ZoweYamlTlsDerivation(context).derive());
@@ -41,7 +41,7 @@ final class ZoweYamlDerivedProperties {
      * Sets the non-Spring JVM system properties classified {@code java} in the checked-in
      * classification file (design Q7).
      */
-    static void applyJvmSystemProperties(Map<String, Object> flattened, Function<String, String> environment) {
+    static void applyJvmSystemProperties(Map<String, Object> flattened, UnaryOperator<String> environment) {
         ZoweYamlDerivationContext context = new ZoweYamlDerivationContext(flattened, environment);
         ZoweYamlJvmSystemProperties.apply(new ZoweYamlCachingDerivation(context).systemProperties());
     }

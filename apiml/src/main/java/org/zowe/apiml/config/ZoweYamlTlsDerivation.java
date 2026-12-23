@@ -49,6 +49,7 @@ final class ZoweYamlTlsDerivation {
         + "TLS_EMPTY_RENEGOTIATION_INFO_SCSV"; // apiml-common-scripts.sh:226
 
     private static final String SERVER_PROTOCOL = "TLS"; // apiml-common-scripts.sh:228
+    private static final String DEFAULT_TLS_VERSION = "TLSv1.3";
 
     private final ZoweYamlDerivationContext context;
 
@@ -79,7 +80,7 @@ final class ZoweYamlTlsDerivation {
     String serverEnabledProtocols() {
         // apiml-common-scripts.sh:229-230
         String result = enabledProtocols("server");
-        return result == null || result.isEmpty() ? "TLSv1.3" : result;
+        return result == null || result.isEmpty() ? DEFAULT_TLS_VERSION : result;
     }
 
     String clientEnabledProtocols(String serverEnabledProtocols) {
@@ -112,11 +113,11 @@ final class ZoweYamlTlsDerivation {
     private String enabledProtocols(String target) {
         // apiml-common-scripts.sh:203-221
         String min = protocolLimit(target, "min", "TLSv1.2");
-        String max = protocolLimit(target, "max", "TLSv1.3");
+        String max = protocolLimit(target, "max", DEFAULT_TLS_VERSION);
         if (min.equals(max) || min.isEmpty()) {
             return max;
         }
-        String effectiveMax = max.isEmpty() ? "TLSv1.3" : max;
+        String effectiveMax = max.isEmpty() ? DEFAULT_TLS_VERSION : max;
         String known = ",TLSv1,TLSv1.1,TLSv1.2,TLSv1.3,TLSv1.4,";
         String between = extractBetween(known, min, effectiveMax);
         return min + "," + between + effectiveMax;

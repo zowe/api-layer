@@ -22,6 +22,7 @@ import java.util.Map;
 final class ZoweYamlGatewayDerivation {
 
     static final String DEFAULT_COOKIE_NAME = "apimlAuthenticationToken";
+    private static final String ANY_ADDRESS = "0.0.0.0";
 
     private final ZoweYamlDerivationContext context;
 
@@ -38,8 +39,8 @@ final class ZoweYamlGatewayDerivation {
         properties.put("apiml.connection.timeout", configOrDefault("apiml_connection_timeout", "60000"));
         properties.put("apiml.connection.timeToLive", configOrDefault("apiml_connection_timeToLive", "10000"));
 
-        // start.sh:511-512: serviceIdPrefixReplacer only falls back to components.discovery;
-        // staticApiDefinitionsDirectories reads the runtime ZWE_STATIC_DEFINITIONS_DIR (Q8).
+        // start.sh:511-512: serviceIdPrefixReplacer falls back to components.discovery only,
+        // and staticApiDefinitionsDirectories reads the runtime ZWE_STATIC_DEFINITIONS_DIR (Q8).
         properties.put("apiml.discovery.serviceIdPrefixReplacer", ZoweYamlDerivationContext.orEmpty(
             ZoweYamlDerivationContext.firstNonEmpty(
                 context.configs("apiml_discovery_serviceIdPrefixReplacer"),
@@ -78,7 +79,7 @@ final class ZoweYamlGatewayDerivation {
             context.configs("internal_discovery_address"),
             context.configsList("zowe_network_server_listenAddresses"),
             context.zoweList("network_server_listenAddresses"),
-            "0.0.0.0"));
+            ANY_ADDRESS));
         properties.put("apiml.internal-discovery.port", ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("apiml_internal_discovery_port"),
             context.configs("internal_discovery_port"),
@@ -118,7 +119,7 @@ final class ZoweYamlGatewayDerivation {
         properties.put("server.address", ZoweYamlDerivationContext.firstNonEmpty(
             context.configsList("zowe_network_server_listenAddresses"),
             context.zoweList("network_server_listenAddresses"),
-            "0.0.0.0"));
+            ANY_ADDRESS));
         properties.put("server.maxConnectionsPerRoute", configOrDefault(
             "server_maxConnectionsPerRoute", "100"));
         properties.put("server.maxTotalConnections", configOrDefault(
@@ -142,7 +143,7 @@ final class ZoweYamlGatewayDerivation {
             context.gateway("apiml_service_ipAddress"),
             context.configs("zowe_network_server_listenAddresses_0"),
             context.zowe("network_server_listenAddresses_0"));
-        if (eurekaIpAddress != null && !"0.0.0.0".equals(eurekaIpAddress)) {
+        if (eurekaIpAddress != null && !ANY_ADDRESS.equals(eurekaIpAddress)) {
             properties.put("eureka.instance.ipAddress", eurekaIpAddress);
         }
         return properties;

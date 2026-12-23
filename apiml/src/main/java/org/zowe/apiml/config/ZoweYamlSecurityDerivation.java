@@ -24,6 +24,8 @@ import java.util.Map;
  */
 final class ZoweYamlSecurityDerivation {
 
+    private static final String FALSE = "false";
+
     private final ZoweYamlDerivationContext context;
 
     ZoweYamlSecurityDerivation(ZoweYamlDerivationContext context) {
@@ -44,8 +46,8 @@ final class ZoweYamlSecurityDerivation {
         String verifyConfig = ZoweYamlDerivationContext
             .firstNonEmpty(context.zowe("verifyCertificates"), "STRICT")
             .toUpperCase(Locale.ROOT);
-        String verify = "DISABLED".equals(verifyConfig) ? "false" : "true";
-        String nonStrict = "NONSTRICT".equals(verifyConfig) ? "true" : "false";
+        String verify = "DISABLED".equals(verifyConfig) ? FALSE : "true";
+        String nonStrict = "NONSTRICT".equals(verifyConfig) ? "true" : FALSE;
 
         // apiml-common-scripts.sh:113-119
         String userId = ZoweYamlDerivationContext.firstNonEmpty(
@@ -54,7 +56,7 @@ final class ZoweYamlSecurityDerivation {
         String password = ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("apiml_discovery_password"),
             context.discovery("apiml_discovery_password"));
-        if ("false".equals(verify)) {
+        if (FALSE.equals(verify)) {
             userId = ZoweYamlDerivationContext.firstNonEmpty(userId, "eureka");
             password = ZoweYamlDerivationContext.firstNonEmpty(password, "password");
         }
@@ -79,7 +81,7 @@ final class ZoweYamlSecurityDerivation {
 
     private void deriveAuthorization(Map<String, Object> properties) {
         // start.sh:532-550,574
-        properties.put("apiml.security.allowTokenRefresh", configOrDefault("apiml_security_allowtokenrefresh", "false"));
+        properties.put("apiml.security.allowTokenRefresh", configOrDefault("apiml_security_allowtokenrefresh", FALSE));
         properties.put("apiml.security.auth.jwt.customAuthHeader",
             configOrDefault("apiml_security_auth_jwt_customAuthHeader", ""));
         properties.put("apiml.security.auth.passticket.customAuthHeader",
@@ -92,7 +94,7 @@ final class ZoweYamlSecurityDerivation {
         properties.put("apiml.security.auth.zosmf.serviceId",
             configOrDefault("apiml_security_auth_zosmf_serviceId", "ibmzosmf"));
         properties.put("apiml.security.authorization.endpoint.enabled",
-            configOrDefault("apiml_security_authorization_endpoint_enabled", "false"));
+            configOrDefault("apiml_security_authorization_endpoint_enabled", FALSE));
         properties.put("apiml.security.authorization.provider",
             configOrDefault("apiml_security_authorization_provider", "native"));
         properties.put("apiml.security.authorization.resourceClass",
@@ -103,15 +105,15 @@ final class ZoweYamlSecurityDerivation {
             ZoweYamlDerivationContext.firstNonEmpty(
                 context.configs("apiml_security_domains_allowAnyApiDocUrl"),
                 context.apiCatalog("apiml_security_domains_allowAnyApiDocUrl"),
-                "false"));
+                FALSE));
         properties.put("apiml.security.domains.onlyWarn", ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("apiml_security_domains_onlyWarn"),
             context.discovery("apiml_security_domains_onlyWarn"),
-            "false"));
+            FALSE));
         properties.put("apiml.security.domains.portValidationDisabled", ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("apiml_security_domains_portValidationDisabled"),
             context.discovery("apiml_security_domains_portValidationDisabled"),
-            "false"));
+            FALSE));
         properties.put("apiml.security.enableStrictUrlValidation",
             configOrDefault("apiml_security_enableStrictUrlValidation", "true"));
         properties.put("apiml.security.jwtInitializerTimeout",
@@ -121,12 +123,12 @@ final class ZoweYamlSecurityDerivation {
         properties.put("apiml.security.useInternalMapper",
             configOrDefault("apiml_security_useInternalMapper", "true"));
         properties.put("apiml.service.forwardClientCertEnabled",
-            configOrDefault("apiml_security_x509_enabled", "false")); // start.sh:587
+            configOrDefault("apiml_security_x509_enabled", FALSE)); // start.sh:587
     }
 
     private void deriveOidcAndPersonalAccessToken(Map<String, Object> properties) {
         // start.sh:551-567
-        properties.put("apiml.security.oidc.enabled", configOrDefault("apiml_security_oidc_enabled", "false"));
+        properties.put("apiml.security.oidc.enabled", configOrDefault("apiml_security_oidc_enabled", FALSE));
         properties.put("apiml.security.oidc.identityMapperUser", ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("apiml_security_oidc_identityMapperUser"),
             context.gateway("apiml_security_oidc_identityMapperUser"),
@@ -141,7 +143,7 @@ final class ZoweYamlSecurityDerivation {
         properties.put("apiml.security.oidc.validationType",
             configOrDefault("apiml_security_oidc_validationType", "JWK"));
         properties.put("apiml.security.personalAccessToken.enabled",
-            configOrDefault("apiml_security_personalAccessToken_enabled", "false"));
+            configOrDefault("apiml_security_personalAccessToken_enabled", FALSE));
         properties.put("apiml.security.personalAccessToken.maxScopes",
             configOrDefault("apiml_security_personalAccessToken_maxScopes", "64"));
         properties.put("apiml.security.personalAccessToken.cutoverDate",
@@ -155,7 +157,7 @@ final class ZoweYamlSecurityDerivation {
         properties.put("apiml.security.rauditx.oidcSourceUserPaths",
             configOrDefault("apiml_security_rauditx_oidcSourceUserPaths", "sub"));
         properties.put("apiml.security.rauditx.onOidcUserIsMapped",
-            configOrDefault("apiml_security_rauditx_onOidcUserIsMapped", "false"));
+            configOrDefault("apiml_security_rauditx_onOidcUserIsMapped", FALSE));
     }
 
     private void deriveSafAndMapper(Map<String, Object> properties) {
@@ -163,8 +165,8 @@ final class ZoweYamlSecurityDerivation {
         properties.put("apiml.security.saf.provider", configOrDefault("apiml_security_saf_provider", "rest"));
         properties.put("apiml.security.secFetch.enabled", configOrDefault("apiml_security_secFetch_enabled", "true"));
         properties.put("apiml.security.x509.acceptForwardedCert",
-            configOrDefault("apiml_security_x509_acceptForwardedCert", "false"));
-        properties.put("apiml.security.x509.enabled", configOrDefault("apiml_security_x509_enabled", "false"));
+            configOrDefault("apiml_security_x509_acceptForwardedCert", FALSE));
+        properties.put("apiml.security.x509.enabled", configOrDefault("apiml_security_x509_enabled", FALSE));
         properties.put("apiml.security.x509.externalMapperUser", ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("apiml_security_x509_externalMapperUser"),
             context.gateway("apiml_security_x509_externalMapperUser"),

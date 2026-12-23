@@ -74,12 +74,12 @@ final class ZoweYamlBindingCheck {
     private static final Pattern PROJECT_DEPENDENCY = Pattern.compile("project\\(\\s*['\"]:([A-Za-z0-9_-]+)['\"]\\s*\\)");
     private static final Pattern MODIFIERS =
         Pattern.compile("^(?:(?:private|protected|public|static|final|transient|volatile)\\s+)+");
-    private static final Pattern FIELD = Pattern.compile("^(.+?)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*$");
     private static final Pattern METHOD_RETURN =
         Pattern.compile("([A-Z][A-Za-z0-9_.]*)\\s+[a-z][A-Za-z0-9_]*\\s*\\([^)]*\\)");
 
     private static final Pattern DERIVATION_CONTEXT_READ = Pattern.compile(
-        "context\\.(?:configs|zowe|gateway|discovery|cachingService|apiCatalog)(?:List)?\\(\\s*\"([^\"]+)\"");
+        "context\\.(?:configs|zowe|gateway|discovery|cachingService|apiCatalog)(?:List)?\\(\\s*"
+            + "(?:\"([^\"]+)\"|([A-Za-z_][A-Za-z0-9_]*))");
     private static final Pattern DERIVATION_HELPER_READ =
         Pattern.compile("(?:configOrDefault|storageOrDefault)\\(\\s*\"([^\"]+)\"");
     private static final Pattern DERIVATION_PUT_URL =
@@ -107,7 +107,6 @@ final class ZoweYamlBindingCheck {
         List<String> problems = parseAllowlist(allowlistPath, allowlist);
 
         ZoweYamlKeyAliases aliases = ZoweYamlKeyAliases.load();
-        Set<String> boundLeaves = new HashSet<>();
 
         for (String leaf : leaves) {
             List<String> candidates = new ArrayList<>();
@@ -121,7 +120,6 @@ final class ZoweYamlBindingCheck {
                 || candidates.stream().anyMatch(index::isRead)
                 || candidates.stream().anyMatch(index::isConfigurationProperty);
             if (bound) {
-                boundLeaves.add(leaf);
                 if (allowlist.containsKey(leaf)) {
                     problems.add("Allowlist entry " + leaf + " is stale: the schema key now binds to a property read by API ML; remove it from " + ALLOWLIST);
                 }
@@ -233,7 +231,7 @@ final class ZoweYamlBindingCheck {
         String[] segments = key.split("\\.");
         StringBuilder result = new StringBuilder();
         for (String segment : segments) {
-            if (result.length() > 0) {
+            if (!result.isEmpty()) {
                 result.append('.');
             }
             int bracket = segment.indexOf('[');
@@ -402,11 +400,49 @@ final class ZoweYamlBindingCheck {
             declaration = declaration.substring(matched.length());
         }
         declaration = declaration.trim();
-        Matcher field = FIELD.matcher(declaration);
-        if (!field.matches()) {
-            return;
+        Field field = parseField(declaration);
+        if (field != null) {
+            fields.add(field);
         }
-        fields.add(new Field(unbox(field.group(1)), field.group(2)));
+    }
+
+    /**
+     * Parses a field declaration of the form {@code <type> <name>}, where the type may contain
+     * spaces and generic arguments (for example {@code Map<String, String> cache}). Parsed by
+     * hand rather than with a regular expression so the scan is linear.
+     *
+     * @return the field, or null when the declaration is not {@code <type> <name>}
+     */
+    private static Field parseField(String declaration) {
+        int nameStart = declaration.length();
+        while (nameStart > 0 && isIdentifierPart(declaration.charAt(nameStart - 1))) {
+            nameStart--;
+        }
+        if (nameStart == declaration.length() || !isIdentifierStart(declaration.charAt(nameStart))) {
+            return null;
+        }
+        int typeEnd = nameStart;
+        while (typeEnd > 0 && isWhitespace(declaration.charAt(typeEnd - 1))) {
+            typeEnd--;
+        }
+        if (typeEnd == nameStart || typeEnd == 0) {
+            return null;
+        }
+        return new Field(unbox(declaration.substring(0, typeEnd)), declaration.substring(nameStart));
+    }
+
+    private static boolean isIdentifierStart(char character) {
+        return (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z')
+            || character == '_';
+    }
+
+    private static boolean isIdentifierPart(char character) {
+        return isIdentifierStart(character) || (character >= '0' && character <= '9');
+    }
+
+    private static boolean isWhitespace(char character) {
+        return character == ' ' || character == '\t' || character == '\n' || character == '\r'
+            || character == '\f' || character == '\u000B';
     }
 
     private static String unbox(String type) {
@@ -614,9 +650,10 @@ final class ZoweYamlBindingCheck {
             }
             for (Path file : files) {
                 String source = Files.readString(file, StandardCharsets.UTF_8);
+                Map<String, String> constants = stringConstants(source);
                 Matcher contextRead = DERIVATION_CONTEXT_READ.matcher(source);
                 while (contextRead.find()) {
-                    addKey(index.derivationKeys, contextRead.group(1));
+                    addKey(index.derivationKeys, derivationReadKey(contextRead, constants));
                 }
                 Matcher helperRead = DERIVATION_HELPER_READ.matcher(source);
                 while (helperRead.find()) {
@@ -638,6 +675,26 @@ final class ZoweYamlBindingCheck {
             }
         }
 
+        private static Map<String, String> stringConstants(String source) {
+            Map<String, String> constants = new HashMap<>();
+            Matcher constant = CONSTANT.matcher(source);
+            while (constant.find()) {
+                constants.put(constant.group(1), constant.group(2));
+            }
+            return constants;
+        }
+
+        /**
+         * Resolves the key of a derivation context read, which is either a string literal or a
+         * String constant declared in the same derivation file.
+         */
+        private static String derivationReadKey(Matcher contextRead, Map<String, String> constants) {
+            if (contextRead.group(1) != null) {
+                return contextRead.group(1);
+            }
+            return constants.get(contextRead.group(2));
+        }
+
         private void collectConfigurationPaths(Map<String, List<ClassBody>> classes, String prefix,
                                                String className, String preferredFile, Deque<String> chain,
                                                Set<String> exact, Set<String> open) {
@@ -654,7 +711,6 @@ final class ZoweYamlBindingCheck {
             chain.push(className);
             for (Field field : parseFields(body.maskedBody())) {
                 String path = canonicalPrefix + "." + canonical(field.name());
-                String raw = rawType(field.type());
                 String simple = simpleType(field.type());
                 if (COLLECTION_TYPES.contains(simple)) {
                     open.add(path);

@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * Read-only view over the merged zowe.yaml used by the derivations.
@@ -40,8 +40,8 @@ final class ZoweYamlDerivationContext {
     private static final String COMPONENTS_DISCOVERY = "components.discovery.";
     private static final String COMPONENTS_CACHING_SERVICE = "components.caching-service.";
     private static final String COMPONENTS_API_CATALOG = "components.api-catalog.";
-    private static final String ZOWE = "zowe.";
-    private static final String ZOSMF = "zOSMF.";
+    private static final String ZOWE_PREFIX = "zowe.";
+    private static final String ZOSMF_PREFIX = "zOSMF.";
 
     private final Map<String, String> configs = new LinkedHashMap<>();
     private final Map<String, String> gateway = new LinkedHashMap<>();
@@ -50,22 +50,22 @@ final class ZoweYamlDerivationContext {
     private final Map<String, String> apiCatalog = new LinkedHashMap<>();
     private final Map<String, String> zowe = new LinkedHashMap<>();
     private final Map<String, String> zosmf = new LinkedHashMap<>();
-    private final Function<String, String> environment;
+    private final UnaryOperator<String> environment;
     private final ZoweYamlRuntimeEnvironmentAllowlist envAllowlist;
-    private final Function<String, String> systemProperties;
+    private final UnaryOperator<String> systemProperties;
 
-    ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment) {
+    ZoweYamlDerivationContext(Map<String, Object> flattened, UnaryOperator<String> environment) {
         this(flattened, environment, ZoweYamlRuntimeEnvironmentAllowlist.get());
     }
 
-    ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment,
+    ZoweYamlDerivationContext(Map<String, Object> flattened, UnaryOperator<String> environment,
                               ZoweYamlRuntimeEnvironmentAllowlist envAllowlist) {
         this(flattened, environment, envAllowlist, System::getProperty);
     }
 
-    ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment,
+    ZoweYamlDerivationContext(Map<String, Object> flattened, UnaryOperator<String> environment,
                               ZoweYamlRuntimeEnvironmentAllowlist envAllowlist,
-                              Function<String, String> systemProperties) {
+                              UnaryOperator<String> systemProperties) {
         this.environment = environment;
         this.envAllowlist = envAllowlist;
         this.systemProperties = systemProperties;
@@ -89,10 +89,10 @@ final class ZoweYamlDerivationContext {
                 cachingService.put(sanitize(key.substring(COMPONENTS_CACHING_SERVICE.length())), text);
             } else if (key.startsWith(COMPONENTS_API_CATALOG)) {
                 apiCatalog.put(sanitize(key.substring(COMPONENTS_API_CATALOG.length())), text);
-            } else if (key.startsWith(ZOWE)) {
-                zowe.put(sanitize(key.substring(ZOWE.length())), text);
-            } else if (key.startsWith(ZOSMF)) {
-                zosmf.put(sanitize(key.substring(ZOSMF.length())), text);
+            } else if (key.startsWith(ZOWE_PREFIX)) {
+                zowe.put(sanitize(key.substring(ZOWE_PREFIX.length())), text);
+            } else if (key.startsWith(ZOSMF_PREFIX)) {
+                zosmf.put(sanitize(key.substring(ZOSMF_PREFIX.length())), text);
             }
         }
     }
@@ -131,7 +131,7 @@ final class ZoweYamlDerivationContext {
                 continue;
             }
             String suffix = candidate.substring(prefix.length());
-            if (suffix.matches("[0-9]+")) {
+            if (suffix.matches("\\d+")) {
                 indexed.put(Integer.parseInt(suffix), entry.getValue());
             }
         }

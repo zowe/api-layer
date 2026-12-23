@@ -23,6 +23,8 @@ import java.util.Map;
  */
 final class ZoweYamlCachingDerivation {
 
+    private static final String DEFAULT_FALSE = "false";
+
     private final ZoweYamlDerivationContext context;
 
     ZoweYamlCachingDerivation(ZoweYamlDerivationContext context) {
@@ -34,7 +36,7 @@ final class ZoweYamlCachingDerivation {
         properties.put("caching.storage.infinispan.initialHosts", storageOrDefault(
             "infinispan_initialHosts", "")); // start.sh:603
         properties.put("caching.storage.infinispan.standalone", storageOrDefault(
-            "infinispan_standalone", "false")); // start.sh:604
+            "infinispan_standalone", DEFAULT_FALSE)); // start.sh:604
         properties.put("caching.storage.mode", storageOrDefault("mode", "infinispan")); // start.sh:605
         properties.put("caching.storage.maxQueryKeys", storageOrDefault("maxQueryKeys", "66")); // start.sh:606
         properties.put("caching.storage.infinispan.distributedSyncTimeoutSecs", storageOrDefault(
@@ -54,7 +56,7 @@ final class ZoweYamlCachingDerivation {
      */
     Map<String, String> systemProperties() {
         Map<String, String> properties = new LinkedHashMap<>();
-        String virtualThreads = storageOrDefault("infinispan_useVirtualThreads", "false"); // start.sh:449-453
+        String virtualThreads = storageOrDefault("infinispan_useVirtualThreads", DEFAULT_FALSE); // start.sh:449-453
         properties.put("org.infinispan.threads.virtual", virtualThreads);
         properties.put("jgroups.thread.virtual", virtualThreads);
         properties.put("jgroups.bind.address", ZoweYamlDerivationContext.firstNonEmpty(
@@ -68,7 +70,7 @@ final class ZoweYamlCachingDerivation {
         properties.put("jgroups.keyExchange.socketTimeout", storageOrDefault(
             "infinispan_jgroups_keyExchange_socketTimeout", "5000")); // start.sh:622
         properties.put("jgroups.tcp.diag.enabled", storageOrDefault(
-            "infinispan_jgroups_tcp_diag_enabled", "false")); // start.sh:623
+            "infinispan_jgroups_tcp_diag_enabled", DEFAULT_FALSE)); // start.sh:623
         return properties;
     }
 
