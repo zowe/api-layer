@@ -14,11 +14,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Condition;
 import org.springframework.context.annotation.ConditionContext;
-import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.type.AnnotatedTypeMetadata;
 
 import java.util.List;
 
+import static org.apache.commons.lang3.StringUtils.isNotBlank;
+import static org.zowe.apiml.config.AdditionalRegistrationParser.ADDITIONAL_REGISTRATION_PROPERTY;
 import static org.zowe.apiml.config.AdditionalRegistrationParser.DISCOVERYSERVICEURLS_PATTERN;
 
 @Slf4j
@@ -27,11 +29,11 @@ public class AdditionalRegistrationCondition implements Condition {
 
     @Override
     public boolean matches(ConditionContext context, AnnotatedTypeMetadata metadata) {
-        String dcUrls = context.getEnvironment().getProperty("apiml.service.additionalRegistration[0].discoveryServiceUrls");
-        List<String> additionalKeys = ((StandardEnvironment) context.getEnvironment()).getSystemEnvironment()
+        String dcUrls = context.getEnvironment().getProperty(ADDITIONAL_REGISTRATION_PROPERTY + "[0].discoveryServiceUrls");
+        List<String> additionalKeys = ((ConfigurableEnvironment) context.getEnvironment()).getSystemEnvironment()
             .keySet().stream().map(String::toUpperCase).filter(key -> DISCOVERYSERVICEURLS_PATTERN.matcher(key).matches())
             .toList();
-        boolean isAdditionalRegistrationsDetected = dcUrls != null || !additionalKeys.isEmpty();
+        boolean isAdditionalRegistrationsDetected = isNotBlank(dcUrls) || !additionalKeys.isEmpty();
         log.debug("isAdditionalRegistrationsDetected: {}", isAdditionalRegistrationsDetected);
         return isAdditionalRegistrationsDetected;
     }
