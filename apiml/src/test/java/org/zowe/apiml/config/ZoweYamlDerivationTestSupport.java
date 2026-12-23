@@ -13,7 +13,10 @@ package org.zowe.apiml.config;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.core.io.ByteArrayResource;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -21,6 +24,27 @@ import java.util.Properties;
 final class ZoweYamlDerivationTestSupport {
 
     private ZoweYamlDerivationTestSupport() {
+    }
+
+    /**
+     * @return the repository root, located from the working directory so a test can read files
+     *         that are not on its own classpath (the package launcher and the package test
+     *         resources).
+     */
+    static Path repositoryRoot() {
+        Path current = Path.of("").toAbsolutePath();
+        while (current != null) {
+            if (Files.isRegularFile(current.resolve(ZoweYamlChangedKeysGenerator.THIN_LAUNCHER))
+                && Files.isRegularFile(current.resolve("settings.gradle"))) {
+                return current;
+            }
+            current = current.getParent();
+        }
+        throw new IllegalStateException("Cannot locate the repository root from " + Path.of("").toAbsolutePath());
+    }
+
+    static String readRepositoryFile(String path) throws IOException {
+        return Files.readString(repositoryRoot().resolve(path), StandardCharsets.UTF_8);
     }
 
     static Map<String, Object> flatten(String yaml) {

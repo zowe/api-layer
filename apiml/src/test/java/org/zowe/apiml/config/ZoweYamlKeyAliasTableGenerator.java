@@ -62,6 +62,15 @@ public final class ZoweYamlKeyAliasTableGenerator {
         }
     }
 
+    /**
+     * @return every leaf of the apiml-config.json schema as a dotted path relative to
+     *         {@code components.apiml}, the same paths the alias table maps.
+     */
+    static List<String> schemaLeaves(Path schemaJson) throws IOException {
+        JsonNode schema = new ObjectMapper().readTree(Files.readString(schemaJson, StandardCharsets.UTF_8));
+        return flattenSchema(schema);
+    }
+
     public static JsonNode generate(Path startSh, Path schemaJson) throws IOException {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode schema = mapper.readTree(Files.readString(schemaJson, StandardCharsets.UTF_8));

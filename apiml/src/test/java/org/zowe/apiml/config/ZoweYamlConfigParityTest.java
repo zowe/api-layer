@@ -546,15 +546,7 @@ class ZoweYamlConfigParityTest {
     }
 
     private static Path repositoryRoot() {
-        Path current = Path.of("").toAbsolutePath();
-        while (current != null) {
-            if (Files.isRegularFile(current.resolve(THIN_START))
-                && Files.isRegularFile(current.resolve(THIN_COMMON_SCRIPTS))) {
-                return current;
-            }
-            current = current.getParent();
-        }
-        throw new IllegalStateException("Cannot locate the repository root from " + Path.of("").toAbsolutePath());
+        return ZoweYamlDerivationTestSupport.repositoryRoot();
     }
 
     private Map<String, String> flattenEffective(Map<String, Object> effective, String hostname) {
