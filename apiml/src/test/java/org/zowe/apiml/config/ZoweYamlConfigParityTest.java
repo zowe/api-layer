@@ -477,6 +477,17 @@ class ZoweYamlConfigParityTest {
                                               Set<String> referenceProperties) {
         Properties before = new Properties();
         before.putAll(System.getProperties());
+        // The loader sets the Java-classified JVM properties (design Q7) with System.setProperty.
+        // Other tests in the same JVM leave these properties behind: any @AcceptanceTest that boots
+        // the caching layer runs InfinispanConfig.configureClusterProperties
+        // (caching-service .../InfinispanConfig.java) which sets jgroups.bind.port, bind.address,
+        // keyExchange.port, keyExchange.socketTimeout and tcp.diag.enabled. Clear the classified
+        // properties first, so a value the loader sets that happens to equal the leftover value is
+        // still observed as set by the loader and the result does not depend on test order.
+        List<String> javaClassifiedProperties = javaClassifiedProperties();
+        for (String property : javaClassifiedProperties) {
+            System.clearProperty(property);
+        }
         StandardEnvironment environment = new StandardEnvironment();
         Map<String, Object> systemProperties = new LinkedHashMap<>();
         environment.getPropertySources().replace("systemProperties",
@@ -488,6 +499,12 @@ class ZoweYamlConfigParityTest {
             new ZoweYamlEnvironmentPostProcessor(fixtureEnv::get)
                 .postProcessEnvironment(environment, new SpringApplication());
             copyChangedSystemProperties(before, systemProperties);
+            for (String property : javaClassifiedProperties) {
+                String value = System.getProperty(property);
+                if (value != null) {
+                    systemProperties.put(property, value);
+                }
+            }
             ConfigDataEnvironmentPostProcessor.applyTo(environment);
             Map<String, String> effective = new LinkedHashMap<>();
             for (String property : referenceProperties) {
@@ -497,6 +514,16 @@ class ZoweYamlConfigParityTest {
         } finally {
             restoreSystemProperties(before);
         }
+    }
+
+    private static List<String> javaClassifiedProperties() {
+        List<String> properties = new ArrayList<>();
+        for (ZoweYamlJvmSystemProperties.Entry entry : ZoweYamlJvmSystemProperties.entries().values()) {
+            if (entry.target() == ZoweYamlJvmSystemProperties.Target.JAVA) {
+                properties.add(entry.property());
+            }
+        }
+        return properties;
     }
 
     private static void copyChangedSystemProperties(Properties before, Map<String, Object> target) {
