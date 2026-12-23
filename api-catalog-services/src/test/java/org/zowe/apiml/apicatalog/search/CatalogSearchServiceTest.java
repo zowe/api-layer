@@ -52,6 +52,8 @@ class CatalogSearchServiceTest {
         }
         """;
 
+    private static final ApiDocument DOCUMENT_READ = ApiDocument.read(DOCUMENT);
+
     private ContainerService containerService;
     private ApiDocCache apiDocCache;
     private CatalogSearchService underTest;
@@ -117,7 +119,7 @@ class CatalogSearchServiceTest {
         @BeforeEach
         void serviceWithADocument() {
             registered(service("security", "Security Service", "Handles credentials"));
-            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT));
+            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT_READ));
         }
 
         @Test
@@ -184,7 +186,7 @@ class CatalogSearchServiceTest {
         @Test
         void whenTheDocumentCannotBeRead_thenTheServiceIsNotReturned() {
             registered(service("security", "Security Service", "Handles credentials"));
-            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just("<html>not a document</html>"));
+            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(ApiDocument.read("<html>not a document</html>")));
 
             assertTrue(underTest.search("certificates").block().isEmpty());
         }
@@ -209,7 +211,7 @@ class CatalogSearchServiceTest {
         void thenTheOperationsOfOneServiceAreLimited() {
             CatalogSearchService limited = new CatalogSearchService(containerService, apiDocCache, 50, 1);
             registered(service("security", "Security Service", "Handles credentials"));
-            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT));
+            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT_READ));
 
             assertEquals(1, limited.search("certificate").block().get(0).operations().size());
         }
@@ -236,8 +238,8 @@ class CatalogSearchServiceTest {
                 service("certificates", "Certificates", "The certificate service"),
                 service("security", "Security Service", "Handles credentials")
             );
-            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT));
-            when(apiDocCache.defaultApiDoc("certificates")).thenReturn(Mono.just(DOCUMENT));
+            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT_READ));
+            when(apiDocCache.defaultApiDoc("certificates")).thenReturn(Mono.just(DOCUMENT_READ));
 
             List<SearchResult> results = underTest.search("certificates").block();
 

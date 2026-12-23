@@ -10,8 +10,6 @@
 
 package org.zowe.apiml.apicatalog.search;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -21,7 +19,6 @@ import org.zowe.apiml.apicatalog.swagger.ContainerService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,18 +33,18 @@ import java.util.Optional;
  * to offer it. The browser cannot answer that: the catalog it is given holds what each service registered and not
  * its API document, and fetching every document to answer a keystroke would ask every service in the installation
  * for one. The documents pass through here anyway, so the search belongs here, over what the cache beside it holds.
+ * <p>
+ * A search runs on every word a user types, so it reads what the cache kept of each document rather than the
+ * documents themselves: the paths and the operations are read once, when the document is retrieved.
  */
 @Slf4j
 @Service
 public class CatalogSearchService {
 
     private static final int DOCUMENTS_AT_ONCE = 8;
-    private static final List<String> METHODS =
-        List.of("get", "put", "post", "delete", "options", "head", "patch", "trace");
 
     private final ContainerService containerService;
     private final ApiDocCache apiDocCache;
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final int maximumResults;
     private final int maximumOperationsPerService;
 
@@ -105,33 +102,16 @@ public class CatalogSearchService {
     /**
      * The operations of a document that answer to every word, with what they are for.
      */
-    List<SearchResult.Operation> matchingOperations(String document, List<String> words) {
-        JsonNode paths;
-        try {
-            paths = objectMapper.readTree(document).path("paths");
-        } catch (Exception e) {
-            // A document the Catalog could not read is a document nobody can search: the service is still found
-            // by what it registered, which is matched before this.
-            log.debug("An API document could not be read for the search", e);
-            return List.of();
-        }
-
-        List<SearchResult.Operation> found = new ArrayList<>();
-        paths.properties().forEach(path -> METHODS.forEach(method -> {
-            JsonNode operation = path.getValue().path(method);
-            if (operation.isMissingNode() || found.size() >= maximumOperationsPerService) {
-                return;
-            }
-            String summary = textOf(operation, "summary");
-            String description = textOf(operation, "description");
-            String operationId = textOf(operation, "operationId");
-            String tags = tagsOf(operation);
-
-            if (matches(String.join(" ", path.getKey(), summary, description, operationId, tags), words)) {
-                found.add(new SearchResult.Operation(path.getKey(), method, summary.isEmpty() ? description : summary));
-            }
-        }));
-        return found;
+    List<SearchResult.Operation> matchingOperations(ApiDocument document, List<String> words) {
+        return document.operations().stream()
+            .filter(operation -> matches(operation.searchableText(), words))
+            .limit(maximumOperationsPerService)
+            .map(operation -> new SearchResult.Operation(
+                operation.path(),
+                operation.method(),
+                operation.summary().isEmpty() ? operation.description() : operation.summary()
+            ))
+            .toList();
     }
 
     private String registrationTextOf(APIService service) {
@@ -142,16 +122,6 @@ public class CatalogSearchService {
             // What the tile that groups the service says: 'services which demonstrate how to make an API service
             // discoverable' is said there and by none of the services under it.
             Optional.ofNullable(service.getTileDescription()).orElse(""));
-    }
-
-    private String textOf(JsonNode operation, String field) {
-        return operation.path(field).asText("");
-    }
-
-    private String tagsOf(JsonNode operation) {
-        List<String> tags = new ArrayList<>();
-        operation.path("tags").forEach(tag -> tags.add(tag.asText("")));
-        return String.join(" ", tags);
     }
 
     private boolean matches(String text, List<String> words) {
@@ -179,4 +149,5 @@ public class CatalogSearchService {
         }
         return byId.values();
     }
+
 }
