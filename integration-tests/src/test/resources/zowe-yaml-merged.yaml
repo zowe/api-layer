@@ -75,9 +75,10 @@ components:
           enabled: true
         saf:
           urls:
-            # Was provided by the image config /docker/apiml.yml before the loader took precedence.
-            authenticate: https://mock-services:10013/zss/api/v1/saf/authenticate
-            verify: https://mock-services:10013/zss/api/v1/saf/verify
+            # Same values as the image config /docker/apiml.yml; mock-services serves
+            # /zss/saf/authenticate and /zss/saf/verify (SafIdtController).
+            authenticate: https://mock-services:10013/zss/saf/authenticate
+            verify: https://mock-services:10013/zss/saf/verify
       storage:
         # Were CACHING_STORAGE_MODE=infinispan and CACHING_STORAGE_INFINISPAN_STANDALONE=true.
         mode: infinispan

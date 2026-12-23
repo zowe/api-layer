@@ -42,8 +42,8 @@ class ZoweYamlMergedFixtureTest {
         SETTINGS.put("apiml.security.allowTokenRefresh", "true");
         SETTINGS.put("apiml.security.personalAccessToken.enabled", "true");
         SETTINGS.put("apiml.security.oidc.enabled", "true");
-        SETTINGS.put("apiml.security.saf.urls.authenticate", "https://mock-services:10013/zss/api/v1/saf/authenticate");
-        SETTINGS.put("apiml.security.saf.urls.verify", "https://mock-services:10013/zss/api/v1/saf/verify");
+        SETTINGS.put("apiml.security.saf.urls.authenticate", "https://mock-services:10013/zss/saf/authenticate");
+        SETTINGS.put("apiml.security.saf.urls.verify", "https://mock-services:10013/zss/saf/verify");
         SETTINGS.put("apiml.service.corsEnabled", "true");
         SETTINGS.put("apiml.service.corsDefaultAllowedOrigins", "https://localhost:10010,https://localhost2:10010");
         SETTINGS.put("apiml.service.ssl.key-store", "/service/client-cert.p12");
