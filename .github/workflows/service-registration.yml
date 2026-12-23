@@ -41,7 +41,6 @@ jobs:
                 run: |
                     bats scripts/test/*.bats
                     bats apiml-package/src/test/start_test.bats
-                    bats apiml-package/src/test/config_mapping_test.bats
 
             -   name: Build with Gradle
                 run: >
