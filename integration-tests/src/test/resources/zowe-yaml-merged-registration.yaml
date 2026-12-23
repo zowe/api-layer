@@ -1,0 +1,93 @@
+# Merged zowe.yaml fixture for the local service-registration harness (#5168 design D1/D3).
+#
+# FullApiMediationLayer starts apiml through apiml-package/src/main/resources/bin/start.sh.
+# Since the launcher is a thin JVM launcher (AC 5) it no longer maps ZWE_configs_* variables,
+# so every setting that used to be passed as ZWE_configs_* in
+# integration-tests/src/test/resources/environment-configuration.yml lives here and reaches
+# apiml through ZWE_CLI_PARAMETER_CONFIG.
+#
+# The paths are relative to the repository root, which is the working directory
+# RunningService.startWithScript gives start.sh.
+zowe:
+  verifyCertificates: STRICT
+components:
+  apiml:
+    port: 10010
+    # Was ZWE_configs_debug=false -> logging profile "info".
+    debug: false
+    # Was ZWE_configs_server_ssl_enabled=true (via the legacy components.gateway namespace).
+    server:
+      ssl:
+        enabled: true
+      # Were ZWE_configs_server_maxConnectionsPerRoute / ZWE_configs_server_maxTotalConnections.
+      maxConnectionsPerRoute: 10
+      maxTotalConnections: 100
+    # Were ZWE_configs_certificate_keystore_* / ZWE_configs_certificate_truststore_*.
+    certificate:
+      keystore:
+        file: keystore/service/service.keystore.p12
+        type: PKCS12
+        password: password
+        alias: localhost
+      truststore:
+        file: keystore/service/service.truststore.p12
+        type: PKCS12
+        password: password
+    # Were ZWE_configs_telemetry_enabled / _service_namespace /
+    # _attributes_deployment_environment_name. The OpenTelemetry exporter protocol and endpoint
+    # come from the OTEL_EXPORTER_OTLP_PROTOCOL / OTEL_EXPORTER_OTLP_ENDPOINT environment
+    # variables of the Register matrix (environment ranks above this file).
+    telemetry:
+      enabled: true
+      service:
+        namespace: GITHUB_SERVICE_REGISTRATION_IT
+      attributes:
+        deployment:
+          environment:
+            name: TEST
+    apiml:
+      internal:
+        discovery:
+          # Was ZWE_configs_internal_discovery_port=10011.
+          port: 10011
+      connection:
+        # Was ZWE_configs_apiml_connection_timeout=10000.
+        timeout: 10000
+      health:
+        # Was ZWE_configs_apiml_health_protected=false.
+        protected: false
+      catalog:
+        # Was ZWE_configs_apiml_catalog_serviceId=apicatalog (read by GatewayHealthIndicator).
+        serviceId: apicatalog
+      service:
+        # Was ZWE_configs_apiml_service_corsEnabled=true.
+        corsEnabled: true
+      security:
+        # Was ZWE_configs_apiml_security_enableStrictUrlValidation=false.
+        enableStrictUrlValidation: false
+        # Was ZWE_configs_apiml_security_useInternalMapper=false.
+        useInternalMapper: false
+        x509:
+          # Was ZWE_configs_apiml_security_x509_enabled=true.
+          enabled: true
+        authorization:
+          # Were ZWE_configs_apiml_security_authorization_provider and the legacy
+          # ZWE_components_gateway_apiml_security_authorization_provider (both "endpoint";
+          # the components.apiml key is the supported one, the legacy duplicate is dropped).
+          provider: endpoint
+        auth:
+          # Was ZWE_configs_apiml_security_auth_provider=zosmf.
+          provider: zosmf
+          zosmf:
+            # Were ZWE_configs_apiml_security_auth_zosmf_serviceId=mockzosmf and
+            # ZWE_configs_apiml_security_auth_zosmf_jwtAutoconfiguration=JWT.
+            serviceId: mockzosmf
+            jwtAutoconfiguration: JWT
+          jwt:
+            # Was ZWE_configs_apiml_security_auth_jwt_customAuthHeader=customJwtHeader.
+            customAuthHeader: customJwtHeader
+          passticket:
+            # Were ZWE_configs_apiml_security_auth_passticket_customUserHeader /
+            # _customAuthHeader.
+            customUserHeader: customUserHeader
+            customAuthHeader: customPassticketHeader

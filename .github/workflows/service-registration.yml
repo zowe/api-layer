@@ -87,8 +87,11 @@ jobs:
 
             -   name: Run startup check for API ML (OpenTelemetry ${{ matrix.otel.protocol }})
                 env:
-                    ZWE_configs_telemetry_exporter_protocol: ${{ matrix.otel.protocol }}
-                    ZWE_configs_telemetry_exporter_endpoint: ${{ matrix.otel.endpoint }}
+                    # Spring environment-variable names of the telemetry exporter settings in the
+                    # merged zowe.yaml fixture; environment variables rank above the merged file
+                    # (#5168 design D1).
+                    OTEL_EXPORTER_OTLP_PROTOCOL: ${{ matrix.otel.protocol }}
+                    OTEL_EXPORTER_OTLP_ENDPOINT: ${{ matrix.otel.endpoint }}
                 run: >
                     ./gradlew runStartUpCheckWithOpenTelemetry --info --scan -Denvironment.startServices=true
 

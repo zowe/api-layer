@@ -58,6 +58,50 @@ class ZoweYamlMergedFixtureTest {
         SETTINGS.put("server.ssl.trustStore", "/service/service.truststore.p12");
     }
 
+    /**
+     * Effective settings of the merged fixture the local service-registration harness passes to
+     * apiml (the values that used to be ZWE_configs_* environment variables).
+     */
+    private static final Map<String, String> REGISTRATION_SETTINGS = new LinkedHashMap<>();
+
+    static {
+        REGISTRATION_SETTINGS.put("apiml.service.port", "10010");
+        REGISTRATION_SETTINGS.put("apiml.internal-discovery.port", "10011");
+        REGISTRATION_SETTINGS.put("apiml.service.hostname", "localhost");
+        REGISTRATION_SETTINGS.put("apiml.discovery.allPeersUrls", "https://localhost:10011/eureka/");
+        REGISTRATION_SETTINGS.put("apiml.discovery.staticApiDefinitionsDirectories", "config/local/api-defs");
+        REGISTRATION_SETTINGS.put("apiml.security.allowedDomains",
+            "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
+        REGISTRATION_SETTINGS.put("server.ssl.enabled", "true");
+        REGISTRATION_SETTINGS.put("server.ssl.keyStore", "keystore/service/service.keystore.p12");
+        REGISTRATION_SETTINGS.put("server.ssl.keyStorePassword", "password");
+        REGISTRATION_SETTINGS.put("server.ssl.keyAlias", "localhost");
+        REGISTRATION_SETTINGS.put("server.ssl.trustStore", "keystore/service/service.truststore.p12");
+        REGISTRATION_SETTINGS.put("apiml.service.ssl.key-store", "keystore/service/service.keystore.p12");
+        REGISTRATION_SETTINGS.put("server.maxConnectionsPerRoute", "10");
+        REGISTRATION_SETTINGS.put("server.maxTotalConnections", "100");
+        REGISTRATION_SETTINGS.put("apiml.connection.timeout", "10000");
+        REGISTRATION_SETTINGS.put("apiml.health.protected", "false");
+        REGISTRATION_SETTINGS.put("apiml.catalog.serviceId", "apicatalog");
+        REGISTRATION_SETTINGS.put("apiml.service.corsEnabled", "true");
+        REGISTRATION_SETTINGS.put("apiml.security.enableStrictUrlValidation", "false");
+        REGISTRATION_SETTINGS.put("apiml.security.useInternalMapper", "false");
+        REGISTRATION_SETTINGS.put("apiml.security.x509.enabled", "true");
+        REGISTRATION_SETTINGS.put("apiml.security.authorization.provider", "endpoint");
+        REGISTRATION_SETTINGS.put("apiml.security.auth.provider", "zosmf");
+        REGISTRATION_SETTINGS.put("apiml.security.auth.zosmf.serviceId", "mockzosmf");
+        REGISTRATION_SETTINGS.put("apiml.security.auth.zosmf.jwtAutoconfiguration", "JWT");
+        REGISTRATION_SETTINGS.put("apiml.security.auth.jwt.customAuthHeader", "customJwtHeader");
+        REGISTRATION_SETTINGS.put("apiml.security.auth.passticket.customUserHeader", "customUserHeader");
+        REGISTRATION_SETTINGS.put("apiml.security.auth.passticket.customAuthHeader", "customPassticketHeader");
+        REGISTRATION_SETTINGS.put("otel.sdk.disabled", "false");
+        REGISTRATION_SETTINGS.put("otel.resource.attributes.service.namespace",
+            "GITHUB_SERVICE_REGISTRATION_IT");
+        REGISTRATION_SETTINGS.put("otel.resource.attributes.deployment.environment.name", "TEST");
+        REGISTRATION_SETTINGS.put("otel.exporter.otlp.protocol", "http/protobuf");
+        REGISTRATION_SETTINGS.put("otel.exporter.otlp.endpoint", "http://localhost:4318");
+    }
+
     @Test
     void givenTheMergedFixture_whenTheLoaderReadsItWithTheQ8RuntimeEnvironment_thenTheITJobSettingsTakeEffect()
         throws Exception {
@@ -81,6 +125,41 @@ class ZoweYamlMergedFixtureTest {
             for (Map.Entry<String, String> setting : SETTINGS.entrySet()) {
                 assertEquals(setting.getValue(), environmentObject.getProperty(setting.getKey()),
                     "Fixture setting " + setting.getKey());
+            }
+        } finally {
+            for (Map.Entry<String, String> entry : previous.entrySet()) {
+                if (entry.getValue() == null) {
+                    System.clearProperty(entry.getKey());
+                } else {
+                    System.setProperty(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+    }
+
+    @Test
+    void givenTheRegistrationFixture_whenTheLoaderReadsItWithTheQ8RuntimeEnvironment_thenTheHarnessSettingsTakeEffect()
+        throws Exception {
+        Path fixture = ZoweYamlDerivationTestSupport.repositoryRoot()
+            .resolve("integration-tests/src/test/resources/zowe-yaml-merged-registration.yaml");
+        Map<String, String> environment = new LinkedHashMap<>();
+        environment.put(ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixture.toString());
+        environment.put("ZWE_haInstance_hostname", "localhost");
+        environment.put("ZWE_DISCOVERY_SERVICES_LIST", "https://localhost:10011/eureka/");
+        environment.put("ZWE_STATIC_DEFINITIONS_DIR", "config/local/api-defs");
+        environment.put("ZWE_ALLOWED_DOMAINS", "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
+
+        Map<String, String> previous = new LinkedHashMap<>();
+        for (String property : ZoweYamlJvmSystemProperties.entries().keySet()) {
+            previous.put(property, System.getProperty(property));
+        }
+        try {
+            StandardEnvironment environmentObject = new StandardEnvironment();
+            new ZoweYamlEnvironmentPostProcessor(environment::get)
+                .postProcessEnvironment(environmentObject, new SpringApplication());
+            for (Map.Entry<String, String> setting : REGISTRATION_SETTINGS.entrySet()) {
+                assertEquals(setting.getValue(), environmentObject.getProperty(setting.getKey()),
+                    "Registration fixture setting " + setting.getKey());
             }
         } finally {
             for (Map.Entry<String, String> entry : previous.entrySet()) {

@@ -18,6 +18,9 @@ import org.zowe.apiml.util.config.ConfigReader;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -30,6 +33,14 @@ import java.util.Optional;
 
 @Slf4j
 public class FullApiMediationLayer {
+
+    /**
+     * Merged zowe.yaml the thin start.sh launcher no longer translates from ZWE_configs_*
+     * variables (#5168 design D1/D3); the apiml process reads it through
+     * ZWE_CLI_PARAMETER_CONFIG.
+     */
+    private static final String CLI_CONFIG_VARIABLE = "ZWE_CLI_PARAMETER_CONFIG";
+    private static final String MERGED_CONFIG_RESOURCE = "/zowe-yaml-merged-registration.yaml";
 
     private RunningService mockZosmfService;
     private RunningService discoverableClientService;
@@ -92,8 +103,7 @@ public class FullApiMediationLayer {
     public void start() {
         try {
             var apimlEnv = new HashMap<>(env);
-            apimlEnv.put("ZWE_configs_port", "10010");
-            apimlEnv.put("ZWE_configs_internal_discovery_port", "10011");
+            apimlEnv.put(CLI_CONFIG_VARIABLE, mergedConfigPath());
             apimlService.startWithScript("apiml-package/src/main/resources/bin", apimlEnv);
             System.setProperty("centralGateway.instances", "0");
 
@@ -104,6 +114,19 @@ public class FullApiMediationLayer {
             log.info("Services started");
         } catch (IOException ex) {
             log.error("error while starting services: {}", ex.getMessage(), ex.getCause());
+        }
+    }
+
+    private static String mergedConfigPath() {
+        URL resource = FullApiMediationLayer.class.getResource(MERGED_CONFIG_RESOURCE);
+        if (resource == null) {
+            throw new IllegalStateException("Missing merged zowe.yaml fixture " + MERGED_CONFIG_RESOURCE
+                + " on the test classpath");
+        }
+        try {
+            return Path.of(resource.toURI()).toString();
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("Cannot resolve the merged zowe.yaml fixture " + resource, e);
         }
     }
 
