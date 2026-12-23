@@ -95,11 +95,14 @@ final class ZoweYamlLoggingDerivation {
     }
 
     String profiles() {
-        // start.sh:358-360,375,379-398,420-430
+        // start.sh:174-177,358-360,375,379-398,420-430
         String profiles = ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("spring_profiles_active"),
             context.gateway("spring_profiles_active"),
             "");
+        if (context.zos()) {
+            profiles = addProfile(profiles, "zos"); // start.sh:174-177
+        }
         profiles = addProfile(profiles, ZoweYamlDerivationContext.firstNonEmpty(
             context.configs("logging_level"),
             context.gateway("logging_level"),

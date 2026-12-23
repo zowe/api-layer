@@ -38,3 +38,8 @@ Two checked-in files account for differences:
 
 The test fails on any difference not covered by the exceptions file and on any stale
 exception entry.
+
+The fixtures run on Linux only. Both the reference launcher (`uname` != `OS/390`,
+`start.sh:174-177`) and the loader (`os.name` != `z/OS`) omit the `zos` Spring profile
+there, so the z/OS branch of `spring.profiles.active` is not covered by parity; it is
+covered by `ZoweYamlLoggingDerivationTest` with an injected `os.name`.

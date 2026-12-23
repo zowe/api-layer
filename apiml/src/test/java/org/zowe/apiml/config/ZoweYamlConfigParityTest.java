@@ -73,6 +73,12 @@ import static org.junit.jupiter.api.Assertions.fail;
  * JVM system-property classification (design Q7; those stay in the thin launcher and are
  * added to the parity check in S3a). Entries of the exceptions file that match no actual
  * difference fail as stale.</p>
+ *
+ * <p>The parity fixtures run on Linux only, where both the reference launcher
+ * ({@code uname} != {@code OS/390}, {@code start.sh:174-177}) and the loader
+ * ({@code os.name} != {@code z/OS}) omit the {@code zos} Spring profile, so the z/OS
+ * branch of {@code spring.profiles.active} cannot be covered here; it is covered by
+ * {@code ZoweYamlLoggingDerivationTest} with an injected {@code os.name}.</p>
  */
 @DisabledOnOs(OS.WINDOWS)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

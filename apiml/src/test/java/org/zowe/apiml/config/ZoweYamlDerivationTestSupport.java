@@ -41,6 +41,12 @@ final class ZoweYamlDerivationTestSupport {
         return new ZoweYamlDerivationContext(flatten(yaml), environment::get);
     }
 
+    static ZoweYamlDerivationContext context(String yaml, Map<String, String> environment, String osName) {
+        return new ZoweYamlDerivationContext(flatten(yaml), environment::get,
+            ZoweYamlRuntimeEnvironmentAllowlist.get(),
+            name -> "os.name".equals(name) ? osName : null);
+    }
+
     static Map<String, Object> derive(String yaml, Map<String, String> environment) {
         return ZoweYamlDerivedProperties.derive(flatten(yaml), environment::get);
     }

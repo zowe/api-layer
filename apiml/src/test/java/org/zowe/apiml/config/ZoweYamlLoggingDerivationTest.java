@@ -150,4 +150,55 @@ class ZoweYamlLoggingDerivationTest {
         assertEquals("base,extra,debug", properties.get("spring.profiles.active"));
     }
 
+    @Test
+    void givenZosOsAndConfiguredProfiles_whenProfilesDerived_thenZosProfileIsAddedAfterThemAndBeforeTheLevel() {
+        ZoweYamlDerivationContext context = ZoweYamlDerivationTestSupport.context("""
+            components:
+              apiml:
+                spring:
+                  profiles:
+                    active: base
+            """, Map.of("ZWE_haInstance_hostname", "myhost"), "z/OS");
+
+        assertEquals("base,zos,info", new ZoweYamlLoggingDerivation(context).profiles());
+        assertEquals("base,zos,info", new ZoweYamlAttlsDerivation(context).derive().get("spring.profiles.active"));
+    }
+
+    @Test
+    void givenZosOsWithoutConfiguredProfiles_whenProfilesDerived_thenZosProfilePrecedesTheLevel() {
+        ZoweYamlDerivationContext context = ZoweYamlDerivationTestSupport.context("""
+            zowe:
+              externalDomains:
+                - myhost
+            """, Map.of("ZWE_haInstance_hostname", "myhost"), "z/OS");
+
+        assertEquals("zos,info", new ZoweYamlLoggingDerivation(context).profiles());
+    }
+
+    @Test
+    void givenZosOsAndDebugEnabled_whenProfilesDerived_thenZosProfileKeepsReferenceOrder() {
+        ZoweYamlDerivationContext context = ZoweYamlDerivationTestSupport.context("""
+            components:
+              apiml:
+                debug: true
+                logging:
+                  level: warn
+            """, Map.of("ZWE_haInstance_hostname", "myhost"), "z/OS");
+
+        assertEquals("zos,warn,debug", new ZoweYamlLoggingDerivation(context).profiles());
+    }
+
+    @Test
+    void givenNonZosOs_whenProfilesDerived_thenNoZosProfileIsAdded() {
+        ZoweYamlDerivationContext context = ZoweYamlDerivationTestSupport.context("""
+            components:
+              apiml:
+                spring:
+                  profiles:
+                    active: base
+            """, Map.of("ZWE_haInstance_hostname", "myhost"), "Linux");
+
+        assertEquals("base,info", new ZoweYamlLoggingDerivation(context).profiles());
+    }
+
 }

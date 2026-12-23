@@ -52,6 +52,7 @@ final class ZoweYamlDerivationContext {
     private final Map<String, String> zosmf = new LinkedHashMap<>();
     private final Function<String, String> environment;
     private final ZoweYamlRuntimeEnvironmentAllowlist envAllowlist;
+    private final Function<String, String> systemProperties;
 
     ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment) {
         this(flattened, environment, ZoweYamlRuntimeEnvironmentAllowlist.get());
@@ -59,8 +60,15 @@ final class ZoweYamlDerivationContext {
 
     ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment,
                               ZoweYamlRuntimeEnvironmentAllowlist envAllowlist) {
+        this(flattened, environment, envAllowlist, System::getProperty);
+    }
+
+    ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment,
+                              ZoweYamlRuntimeEnvironmentAllowlist envAllowlist,
+                              Function<String, String> systemProperties) {
         this.environment = environment;
         this.envAllowlist = envAllowlist;
+        this.systemProperties = systemProperties;
         if (flattened == null) {
             return;
         }
@@ -172,6 +180,15 @@ final class ZoweYamlDerivationContext {
     boolean attlsServer() {
         // apiml-common-scripts.sh:135-137
         return "true".equals(zowe("network_server_tls_attls"));
+    }
+
+    /**
+     * z/OS detection. The reference launcher probes {@code uname} = {@code OS/390}
+     * ({@code start.sh:174-177}); the JVM on z/OS reports {@code os.name} {@code z/OS}
+     * (same rule as {@code ZosSystemInformation.isRunningOnZos}).
+     */
+    boolean zos() {
+        return "z/OS".equals(systemProperties.apply("os.name"));
     }
 
     boolean attlsClient() {
