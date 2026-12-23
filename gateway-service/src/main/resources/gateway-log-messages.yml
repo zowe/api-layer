@@ -87,6 +87,34 @@ messages:
       reason: "The gateway could not complete the OpenID Connect login."
       action: "Start a new login attempt. If the problem persists, ask your administrator to check the API ML authentication logs using the request ID."
 
+    - key: org.zowe.apiml.gateway.mcp.issuerNotConfigured
+      number: ZWEAG725
+      type: WARNING
+      text: "Protected Resource Metadata cannot be provided for MCP-enabled service '%s' because the OIDC issuer is not configured."
+      reason: "The service is registered as MCP-enabled, but 'apiml.security.oidc.issuer' is not set on the Gateway."
+      action: "Configure 'components.gateway.apiml.security.oidc.issuer' (or 'components.apiml.apiml.security.oidc.issuer')."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationScheme
+      number: ZWEAG726
+      type: WARNING
+      text: "MCP routing is unavailable for service '%s' with scheme '%s'. Requests to the service are rejected."
+      reason: "MCP is disabled or the registered service instances have invalid or inconsistent authentication settings."
+      action: "Check apiml.features.mcp.enabled and all service registrations. Use a transformation scheme or configure bypass with apiml.mcp.authentication=oidc for native validation."
+
+    - key: org.zowe.apiml.gateway.mcp.unsupportedAuthenticationSchemeRejected
+      number: ZWEAG727
+      type: ERROR
+      text: "The gateway rejected the request to service '%s' because MCP routing is unavailable for scheme '%s'."
+      reason: "MCP is disabled or the gateway cannot determine a supported authentication mode for all instances."
+      action: "Ask the administrator to check the MCP feature flag and service authentication settings."
+
+    - key: org.zowe.apiml.gateway.mcp.audienceNotConfigured
+      number: ZWEAG728
+      type: WARNING
+      text: "MCP-enabled service '%s' is registered, but 'apiml.security.oidc.aud' is not configured. Access tokens are accepted without audience validation."
+      reason: "The API ML does not validate the audience of the access tokens, so a token issued for another resource can be accepted by the MCP-enabled service."
+      action: "Configure 'apiml.security.oidc.aud' with the audience of the access tokens issued for the MCP-enabled services."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

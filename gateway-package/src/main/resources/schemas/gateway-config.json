@@ -43,6 +43,21 @@
             "type": "object",
             "description": "Zowe API ML specific properties.",
             "properties": {
+                "features": {
+                    "type": "object",
+                    "properties": {
+                        "mcp": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "default": false,
+                                    "description": "Enables MCP support. Set consistently on Gateway and ZAAS. The gateway rejects requests to MCP-marked services when disabled."
+                                }
+                            }
+                        }
+                    }
+                },
                 "connection": {
                     "type": "object",
                     "properties": {
@@ -381,6 +396,10 @@
                                 "aud": {
                                     "type": "string",
                                     "description": "Required audience for accepted OIDC."
+                                },
+                                "issuer": {
+                                    "type": "string",
+                                    "description": "OIDC issuer URL used as the authorization server in RFC 9728 Protected Resource Metadata."
                                 },
                                 "enabled": {
                                     "type": "boolean",

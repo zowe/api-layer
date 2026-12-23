@@ -77,6 +77,8 @@ public class PassticketFilterFactory extends AbstractAuthSchemeFactory<Passticke
             Optional.ofNullable(response).map(TicketResponse::getUserId).ifPresent(otelContext::userId);
             Optional.ofNullable(response).map(TicketResponse::getDistributedIds).ifPresent(otelContext::distributedIds);
             Optional.ofNullable(response).map(TicketResponse::getAuthSourceType).ifPresent(otelContext::authSourceType);
+            String agentId = Optional.ofNullable(response).map(TicketResponse::getAgentId).orElse(null);
+            recordAgentIdentity(exchange, agentId);
 
             request = cleanHeadersOnAuthSuccess(exchange);
 
