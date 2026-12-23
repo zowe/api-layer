@@ -59,6 +59,7 @@ public class Endpoints {
     public static final String DISCOVERABLE_CLIENT_REQUEST_INFO = "/discoverableclient/api/v1/request";
     public static final String DISCOVERABLE_WS_HEADER = "/discoverableclient/ws/v1/header";
     public static final String DISCOVERABLE_WS_UPPERCASE = "/discoverableclient/ws/v1/uppercase";
+    public static final String DISCOVERABLE_WS_PARTIAL_ECHO = "/discoverableclient/ws/v1/partial-echo";
     public static final String DISCOVERABLE_STOMP = "/discoverableclient/ws/v1/stomp";
     public static final String DISCOVERABLE_GET_FILE = "/discoverableclient/api/v1/get-file";
     public static final String DISCOVERABLE_MULTIPART = "/discoverableclient/api/v1/multipart";
