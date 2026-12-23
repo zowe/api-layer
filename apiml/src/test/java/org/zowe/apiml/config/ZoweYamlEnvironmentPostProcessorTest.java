@@ -292,6 +292,36 @@ class ZoweYamlEnvironmentPostProcessorTest {
     }
 
     @Test
+    void givenOnlyLegacyNamespaceSet_whenDerivedPropertiesCoverTheSpringNames_thenEachLegacyKeyWarnsOnceAndTheValueIsUnchanged() throws Exception {
+        ConfigurableEnvironment environment = process(Map.of(
+            ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("legacy-derived.yaml")));
+
+        assertEquals("https://legacy/zss", environment.getProperty("apiml.security.x509.externalMapperUrl"));
+        assertEquals("true", environment.getProperty("apiml.service.corsEnabled"));
+        assertEquals("false", environment.getProperty("server.ssl.enabled"));
+        assertEquals("legacy-user", environment.getProperty("apiml.discovery.userid"));
+        assertEquals("legacy-pass", environment.getProperty("apiml.discovery.password"));
+        List<String> warnings = messages(Level.WARN);
+        assertEquals(5, warnings.size(), warnings.toString());
+        assertLegacyWarning(warnings, "components.gateway.apiml.security.x509.externalMapperUrl",
+            "components.apiml.apiml.security.x509.externalMapperUrl");
+        assertLegacyWarning(warnings, "components.gateway.apiml.service.corsEnabled",
+            "components.apiml.apiml.service.corsEnabled");
+        assertLegacyWarning(warnings, "components.gateway.server.ssl.enabled",
+            "components.apiml.server.ssl.enabled");
+        assertLegacyWarning(warnings, "components.discovery.apiml.discovery.userid",
+            "components.apiml.apiml.discovery.userid");
+        assertLegacyWarning(warnings, "components.discovery.apiml.discovery.password",
+            "components.apiml.apiml.discovery.password");
+    }
+
+    private static void assertLegacyWarning(List<String> warnings, String legacyKey, String replacementKey) {
+        List<String> matching = warnings.stream().filter(message -> message.contains(legacyKey + " ")).toList();
+        assertEquals(1, matching.size(), "Expected one warning for " + legacyKey + ": " + warnings);
+        assertTrue(matching.get(0).contains(replacementKey), matching.get(0));
+    }
+
+    @Test
     void givenNeitherLegacyNamespaceSet_whenComponentsApimlSuppliesTheValue_thenNoLegacyWarningIsLogged() throws Exception {
         ConfigurableEnvironment environment = process(Map.of(
             ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixturePath("neither.yaml")));

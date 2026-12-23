@@ -117,8 +117,10 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
 
         Map<String, Object> componentsApiml = subtree(flattened, APIML_PREFIX);
         Map<String, Object> primary = buildComponentsApimlProperties(componentsApiml);
-        primary.putAll(ZoweYamlDerivedProperties.derive(flattened, environmentVariableLookup));
+        // Legacy namespace keys are suppressed only by explicit components.apiml keys, never by
+        // derived defaults, so a legacy-only key still lands in its namespace source and warns once.
         Set<String> supplied = new HashSet<>(primary.keySet());
+        primary.putAll(ZoweYamlDerivedProperties.derive(flattened, environmentVariableLookup));
         Map<String, Map<String, Object>> legacyProperties = buildLegacyProperties(flattened, supplied);
 
         String anchor = "systemEnvironment";
