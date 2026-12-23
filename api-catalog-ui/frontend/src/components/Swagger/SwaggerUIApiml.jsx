@@ -282,7 +282,11 @@ export default class SwaggerUIApiml extends Component {
                 AdvancedFilterPlugin,
                 CustomizedSnippedGenerator(getCodeSnippet(service, selectedVersion)),
             ],
-            filter: endpointSelected ? true : filterText || true,
+            // The words the service was found by seed the filter box, so the operations that answered the search are
+            // the ones on screen. The filter matches every word across path, summary, description, operationId and
+            // tags - the same way the Catalog's search does - so it keeps what the search matched. An endpoint
+            // opened directly has nothing to filter on: Swagger UI opens it and expands it on its own.
+            filter: endpointSelected || !filterText ? true : filterText,
             ...(endpointSelected && { docExpansion: 'none' }),
         };
 
