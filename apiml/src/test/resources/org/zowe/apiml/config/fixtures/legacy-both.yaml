@@ -1,0 +1,11 @@
+components:
+  apiml:
+    apiml:
+      security:
+        auth:
+          provider: saf
+  gateway:
+    apiml:
+      security:
+        auth:
+          provider: zosmf
