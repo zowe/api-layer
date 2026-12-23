@@ -321,7 +321,10 @@ jobs:
                     # apiml is configured only through the merged zowe.yaml fixture (ZWE_CLI_PARAMETER_CONFIG).
                     # The other ZWE_* variables are the runtime values zwe computes and exports at runtime
                     # (design Q8); they are not settings in zowe.yaml. The image's /docker/apiml.yml stays.
+                    # The test JVM runs on the runner host and registers VirtualService instances as
+                    # testrunner on ephemeral ports; host-gateway makes that name resolve from this container.
                     docker run -d --name apiml --hostname apiml --network apiml-it \
+                        --add-host testrunner:host-gateway \
                         -p 10010:10010 -p 10011:10011 -p 6310:6310 \
                         --memory 640m --memory-swap 640m \
                         -v "${GITHUB_WORKSPACE}/integration-tests/src/test/resources/zowe-yaml-merged.yaml:/docker/merged-zowe.yaml:ro" \
