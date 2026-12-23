@@ -1,0 +1,1315 @@
+{
+  "reference": "apiml-package/src/main/resources/bin/start.sh@861094c1717dba3ab632d72e37c072e756a0579e",
+  "aliases": [
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.useVirtualThreads",
+      "springKey": "org.infinispan.threads.virtual",
+      "line": 453,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.useVirtualThreads",
+      "springKey": "org.infinispan.threads.virtual",
+      "line": 453,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.useVirtualThreads"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.useVirtualThreads",
+      "springKey": "org.infinispan.threads.virtual",
+      "line": 453,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.useVirtualThreads",
+      "springKey": "jgroups.thread.virtual",
+      "line": 453,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.useVirtualThreads",
+      "springKey": "jgroups.thread.virtual",
+      "line": 453,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.useVirtualThreads"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.useVirtualThreads",
+      "springKey": "jgroups.thread.virtual",
+      "line": 453,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.attributes.deployment.environment.name",
+      "springKey": "otel.resource.attributes.deployment.environment.name",
+      "line": 463,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.service.name",
+      "springKey": "otel.resource.attributes.service.name",
+      "line": 466,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.service.namespace",
+      "springKey": "otel.resource.attributes.service.namespace",
+      "line": 469,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.attributes.zos.sysplex.name",
+      "springKey": "otel.resource.attributes.zos.sysplex.name",
+      "line": 472,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.attributes.zos.smf.id",
+      "springKey": "otel.resource.attributes.zos.smf.id",
+      "line": 475,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.attributes.mainframe.lpar.name",
+      "springKey": "otel.resource.attributes.mainframe.lpar.name",
+      "line": 478,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.gateway.registry.cachePeriodSec",
+      "springKey": "apiml.gateway.cachePeriodSec",
+      "line": 514,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.cachePeriodSec",
+      "springKey": "apiml.gateway.cachePeriodSec",
+      "line": 514,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.gateway.registry.maxSimultaneousRequests",
+      "springKey": "apiml.gateway.maxSimultaneousRequests",
+      "line": 516,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.maxSimultaneousRequests",
+      "springKey": "apiml.gateway.maxSimultaneousRequests",
+      "line": 516,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.gateway.registry.refreshIntervalMs",
+      "springKey": "apiml.gateway.refresh-interval-ms",
+      "line": 520,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.refreshIntervalMs",
+      "springKey": "apiml.gateway.refresh-interval-ms",
+      "line": 520,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.gateway.registry.metadataKeyAllowList",
+      "springKey": "apiml.gateway.registry.metadata-key-allow-list",
+      "line": 522,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.metadataKeyAllowList",
+      "springKey": "apiml.gateway.registry.metadata-key-allow-list",
+      "line": 522,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "internal.discovery.address",
+      "springKey": "apiml.internal-discovery.address",
+      "line": 526,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "zowe.network.server.listenAddresses",
+      "springKey": "apiml.internal-discovery.address",
+      "line": 526,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.internal.discovery.port",
+      "springKey": "apiml.internal-discovery.port",
+      "line": 527,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "internal.discovery.port",
+      "springKey": "apiml.internal-discovery.port",
+      "line": 527,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.internal.discovery.port"
+    },
+    {
+      "namespace": "discovery",
+      "sourceKey": "port",
+      "springKey": "apiml.internal-discovery.port",
+      "line": 527,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.security.allowtokenrefresh",
+      "springKey": "apiml.security.allowTokenRefresh",
+      "line": 532,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.allowtokenrefresh",
+      "springKey": "apiml.security.allowTokenRefresh",
+      "line": 532,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.security.x509.certificatesUrl",
+      "springKey": "apiml.security.x509.certificatesUrls",
+      "line": 576,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.certificatesUrl",
+      "springKey": "apiml.security.x509.certificatesUrls",
+      "line": 576,
+      "fallbackDepth": 3,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apimlId",
+      "springKey": "apiml.service.apimlId",
+      "line": 582,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apimlId",
+      "springKey": "apiml.service.apimlId",
+      "line": 582,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.security.x509.enabled",
+      "springKey": "apiml.service.forwardClientCertEnabled",
+      "line": 587,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.enabled",
+      "springKey": "apiml.service.forwardClientCertEnabled",
+      "line": 587,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "port",
+      "springKey": "apiml.service.port",
+      "line": 589,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "port",
+      "springKey": "apiml.service.port",
+      "line": 589,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.initialHosts",
+      "springKey": "caching.storage.infinispan.initialHosts",
+      "line": 603,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.initialHosts",
+      "springKey": "caching.storage.infinispan.initialHosts",
+      "line": 603,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.initialHosts"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.initialHosts",
+      "springKey": "caching.storage.infinispan.initialHosts",
+      "line": 603,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.standalone",
+      "springKey": "caching.storage.infinispan.standalone",
+      "line": 604,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.standalone",
+      "springKey": "caching.storage.infinispan.standalone",
+      "line": 604,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.standalone"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.standalone",
+      "springKey": "caching.storage.infinispan.standalone",
+      "line": 604,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.mode",
+      "springKey": "caching.storage.mode",
+      "line": 605,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.mode",
+      "springKey": "caching.storage.mode",
+      "line": 605,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.mode"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.mode",
+      "springKey": "caching.storage.mode",
+      "line": 605,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.maxQueryKeys",
+      "springKey": "caching.storage.maxQueryKeys",
+      "line": 606,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.maxQueryKeys",
+      "springKey": "caching.storage.maxQueryKeys",
+      "line": 606,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.maxQueryKeys"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.maxQueryKeys",
+      "springKey": "caching.storage.maxQueryKeys",
+      "line": 606,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.distributedSyncTimeoutSecs",
+      "springKey": "caching.storage.infinispan.distributedSyncTimeoutSecs",
+      "line": 607,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.distributedSyncTimeoutSecs",
+      "springKey": "caching.storage.infinispan.distributedSyncTimeoutSecs",
+      "line": 607,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.distributedSyncTimeoutSecs"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.distributedSyncTimeoutSecs",
+      "springKey": "caching.storage.infinispan.distributedSyncTimeoutSecs",
+      "line": 607,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.numSegments",
+      "springKey": "caching.storage.infinispan.numSegments",
+      "line": 608,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.numSegments",
+      "springKey": "caching.storage.infinispan.numSegments",
+      "line": 608,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.numSegments"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.numSegments",
+      "springKey": "caching.storage.infinispan.numSegments",
+      "line": 608,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.revocationStore.maxCount",
+      "springKey": "caching.storage.infinispan.revocationStore.maxCount",
+      "line": 609,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.revocationStore.maxCount",
+      "springKey": "caching.storage.infinispan.revocationStore.maxCount",
+      "line": 609,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.revocationStore.maxCount"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.revocationStore.maxCount",
+      "springKey": "caching.storage.infinispan.revocationStore.maxCount",
+      "line": 609,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.revocationStore.sizeWarningThreshold",
+      "springKey": "caching.storage.infinispan.revocationStore.sizeWarningThreshold",
+      "line": 610,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.revocationStore.sizeWarningThreshold",
+      "springKey": "caching.storage.infinispan.revocationStore.sizeWarningThreshold",
+      "line": 610,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.revocationStore.sizeWarningThreshold"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.revocationStore.sizeWarningThreshold",
+      "springKey": "caching.storage.infinispan.revocationStore.sizeWarningThreshold",
+      "line": 610,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "sslDebug",
+      "springKey": "javax.net.debug",
+      "line": 617,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "sslDebug",
+      "springKey": "javax.net.debug",
+      "line": 617,
+      "fallbackDepth": 1,
+      "deprecated": false
+    },
+    {
+      "namespace": "discovery",
+      "sourceKey": "sslDebug",
+      "springKey": "javax.net.debug",
+      "line": 617,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.jgroups.host",
+      "springKey": "jgroups.bind.address",
+      "line": 619,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.jgroups.host",
+      "springKey": "jgroups.bind.address",
+      "line": 619,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.jgroups.host"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.host",
+      "springKey": "jgroups.bind.address",
+      "line": 619,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.jgroups.port",
+      "springKey": "jgroups.bind.port",
+      "line": 620,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.jgroups.port",
+      "springKey": "jgroups.bind.port",
+      "line": 620,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.jgroups.port"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.port",
+      "springKey": "jgroups.bind.port",
+      "line": 620,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.jgroups.keyExchange.port",
+      "springKey": "jgroups.keyExchange.port",
+      "line": 621,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.jgroups.keyExchange.port",
+      "springKey": "jgroups.keyExchange.port",
+      "line": 621,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.jgroups.keyExchange.port"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.keyExchange.port",
+      "springKey": "jgroups.keyExchange.port",
+      "line": 621,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.jgroups.keyExchange.socketTimeout",
+      "springKey": "jgroups.keyExchange.socketTimeout",
+      "line": 622,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.jgroups.keyExchange.socketTimeout",
+      "springKey": "jgroups.keyExchange.socketTimeout",
+      "line": 622,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.jgroups.keyExchange.socketTimeout"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.keyExchange.socketTimeout",
+      "springKey": "jgroups.keyExchange.socketTimeout",
+      "line": 622,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "apiml.storage.infinispan.jgroups.tcp.diag.enabled",
+      "springKey": "jgroups.tcp.diag.enabled",
+      "line": 623,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "storage.infinispan.jgroups.tcp.diag.enabled",
+      "springKey": "jgroups.tcp.diag.enabled",
+      "line": 623,
+      "fallbackDepth": 1,
+      "deprecated": true,
+      "replacementKey": "apiml.storage.infinispan.jgroups.tcp.diag.enabled"
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.tcp.diag.enabled",
+      "springKey": "jgroups.tcp.diag.enabled",
+      "line": 623,
+      "fallbackDepth": 2,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.exporter.endpoint",
+      "springKey": "otel.exporter.otlp.endpoint",
+      "line": 625,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.exporter.protocol",
+      "springKey": "otel.exporter.otlp.protocol",
+      "line": 626,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.logs.exporter",
+      "springKey": "otel.logs.exporter",
+      "line": 627,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.metrics.exporter",
+      "springKey": "otel.metrics.exporter",
+      "line": 628,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "telemetry.traces.exporter",
+      "springKey": "otel.traces.exporter",
+      "line": 630,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "zowe.network.server.listenAddresses",
+      "springKey": "server.address",
+      "line": 631,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "configs",
+      "sourceKey": "server.webSocket.requestBufferSize",
+      "springKey": "spring.cloud.gateway.server.webflux.httpclient.websocket.max-frame-payload-length",
+      "line": 649,
+      "fallbackDepth": 0,
+      "deprecated": false
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.webSocket.requestBufferSize",
+      "springKey": "spring.cloud.gateway.server.webflux.httpclient.websocket.max-frame-payload-length",
+      "line": 649,
+      "fallbackDepth": 1,
+      "deprecated": false
+    }
+  ],
+  "legacySources": [
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.useVirtualThreads",
+      "springKey": "org.infinispan.threads.virtual",
+      "line": 453
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.useVirtualThreads",
+      "springKey": "jgroups.thread.virtual",
+      "line": 453
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.customStyle.backgroundColor",
+      "springKey": "apiml.catalog.customStyle.backgroundColor",
+      "line": 498
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.customStyle.docLink",
+      "springKey": "apiml.catalog.customStyle.docLink",
+      "line": 499
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.customStyle.fontFamily",
+      "springKey": "apiml.catalog.customStyle.fontFamily",
+      "line": 500
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.customStyle.headerColor",
+      "springKey": "apiml.catalog.customStyle.headerColor",
+      "line": 501
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.customStyle.logo",
+      "springKey": "apiml.catalog.customStyle.logo",
+      "line": 502
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.customStyle.textColor",
+      "springKey": "apiml.catalog.customStyle.textColor",
+      "line": 503
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.customStyle.titlesColor",
+      "springKey": "apiml.catalog.customStyle.titlesColor",
+      "line": 504
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.catalog.hide.serviceInfo",
+      "springKey": "apiml.catalog.hide.serviceInfo",
+      "line": 505
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.connection.idleConnectionTimeoutSeconds",
+      "springKey": "apiml.connection.idleConnectionTimeoutSeconds",
+      "line": 506
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.connection.timeout",
+      "springKey": "apiml.connection.timeout",
+      "line": 507
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.connection.timeToLive",
+      "springKey": "apiml.connection.timeToLive",
+      "line": 508
+    },
+    {
+      "namespace": "discovery",
+      "sourceKey": "apiml.discovery.serviceIdPrefixReplacer",
+      "springKey": "apiml.discovery.serviceIdPrefixReplacer",
+      "line": 511
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.cachePeriodSec",
+      "springKey": "apiml.gateway.cachePeriodSec",
+      "line": 514
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.maxSimultaneousRequests",
+      "springKey": "apiml.gateway.maxSimultaneousRequests",
+      "line": 516
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.rateLimiterCapacity",
+      "springKey": "apiml.gateway.rateLimiterCapacity",
+      "line": 517
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.rateLimiterRefillDuration",
+      "springKey": "apiml.gateway.rateLimiterRefillDuration",
+      "line": 518
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.rateLimiterTokens",
+      "springKey": "apiml.gateway.rateLimiterTokens",
+      "line": 519
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.refreshIntervalMs",
+      "springKey": "apiml.gateway.refresh-interval-ms",
+      "line": 520
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.enabled",
+      "springKey": "apiml.gateway.registry.enabled",
+      "line": 521
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.registry.metadataKeyAllowList",
+      "springKey": "apiml.gateway.registry.metadata-key-allow-list",
+      "line": 522
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.servicesToDisableRetry",
+      "springKey": "apiml.gateway.servicesToDisableRetry",
+      "line": 523
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.gateway.servicesToLimitRequestRate",
+      "springKey": "apiml.gateway.servicesToLimitRequestRate",
+      "line": 524
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.health.protected",
+      "springKey": "apiml.health.protected",
+      "line": 525
+    },
+    {
+      "namespace": "discovery",
+      "sourceKey": "port",
+      "springKey": "apiml.internal-discovery.port",
+      "line": 527
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.allowtokenrefresh",
+      "springKey": "apiml.security.allowTokenRefresh",
+      "line": 532
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.auth.jwt.customAuthHeader",
+      "springKey": "apiml.security.auth.jwt.customAuthHeader",
+      "line": 534
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.auth.passticket.customAuthHeader",
+      "springKey": "apiml.security.auth.passticket.customAuthHeader",
+      "line": 535
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.auth.passticket.customUserHeader",
+      "springKey": "apiml.security.auth.passticket.customUserHeader",
+      "line": 536
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.auth.provider",
+      "springKey": "apiml.security.auth.provider",
+      "line": 537
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.auth.zosmf.jwtAutoconfiguration",
+      "springKey": "apiml.security.auth.zosmf.jwtAutoconfiguration",
+      "line": 538
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.auth.zosmf.serviceId",
+      "springKey": "apiml.security.auth.zosmf.serviceId",
+      "line": 539
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.authorization.endpoint.enabled",
+      "springKey": "apiml.security.authorization.endpoint.enabled",
+      "line": 540
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.authorization.endpoint.url",
+      "springKey": "apiml.security.authorization.endpoint.url",
+      "line": 541
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.authorization.provider",
+      "springKey": "apiml.security.authorization.provider",
+      "line": 542
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.authorization.resourceClass",
+      "springKey": "apiml.security.authorization.resourceClass",
+      "line": 543
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.authorization.resourceNamePrefix",
+      "springKey": "apiml.security.authorization.resourceNamePrefix",
+      "line": 544
+    },
+    {
+      "namespace": "api-catalog",
+      "sourceKey": "apiml.security.domains.allowAnyApiDocUrl",
+      "springKey": "apiml.security.domains.allowAnyApiDocUrl",
+      "line": 545
+    },
+    {
+      "namespace": "discovery",
+      "sourceKey": "apiml.security.domains.onlyWarn",
+      "springKey": "apiml.security.domains.onlyWarn",
+      "line": 546
+    },
+    {
+      "namespace": "discovery",
+      "sourceKey": "apiml.security.domains.portValidationDisabled",
+      "springKey": "apiml.security.domains.portValidationDisabled",
+      "line": 547
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.enableStrictUrlValidation",
+      "springKey": "apiml.security.enableStrictUrlValidation",
+      "line": 548
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.jwtInitializerTimeout",
+      "springKey": "apiml.security.jwtInitializerTimeout",
+      "line": 549
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.jwtVerificationKeyAliases",
+      "springKey": "apiml.security.jwtVerificationKeyAliases",
+      "line": 550
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.enabled",
+      "springKey": "apiml.security.oidc.enabled",
+      "line": 551
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.identityMapperUrl",
+      "springKey": "apiml.security.oidc.identityMapperUrl",
+      "line": 552
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.identityMapperUser",
+      "springKey": "apiml.security.oidc.identityMapperUser",
+      "line": 553
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.jwks.refreshInternalHours",
+      "springKey": "apiml.security.oidc.jwks.refreshInternalHours",
+      "line": 554
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.jwks.uri",
+      "springKey": "apiml.security.oidc.jwks.uri",
+      "line": 555
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.registry",
+      "springKey": "apiml.security.oidc.registry",
+      "line": 556
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.userIdField",
+      "springKey": "apiml.security.oidc.userIdField",
+      "line": 557
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.userInfo.uri",
+      "springKey": "apiml.security.oidc.userInfo.uri",
+      "line": 558
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.oidc.validationType",
+      "springKey": "apiml.security.oidc.validationType",
+      "line": 559
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.personalAccessToken.enabled",
+      "springKey": "apiml.security.personalAccessToken.enabled",
+      "line": 560
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.personalAccessToken.maxScopes",
+      "springKey": "apiml.security.personalAccessToken.maxScopes",
+      "line": 561
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.personalAccessToken.cutoverDate",
+      "springKey": "apiml.security.personalAccessToken.cutoverDate",
+      "line": 562
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.personalAccessToken.cutoverSkewAllowanceSeconds",
+      "springKey": "apiml.security.personalAccessToken.cutoverSkewAllowanceSeconds",
+      "line": 563
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.personalAccessToken.revocationLookupBatchKeys",
+      "springKey": "apiml.security.personalAccessToken.revocationLookupBatchKeys",
+      "line": 564
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.personalAccessToken.revokeRuleSkewAllowanceMillis",
+      "springKey": "apiml.security.personalAccessToken.revokeRuleSkewAllowanceMillis",
+      "line": 565
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.rauditx.oidcSourceUserPaths",
+      "springKey": "apiml.security.rauditx.oidcSourceUserPaths",
+      "line": 566
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.rauditx.onOidcUserIsMapped",
+      "springKey": "apiml.security.rauditx.onOidcUserIsMapped",
+      "line": 567
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.saf.provider",
+      "springKey": "apiml.security.saf.provider",
+      "line": 568
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.saf.urls.authenticate",
+      "springKey": "apiml.security.saf.urls.authenticate",
+      "line": 569
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.saf.urls.verify",
+      "springKey": "apiml.security.saf.urls.verify",
+      "line": 570
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.secFetch.enabled",
+      "springKey": "apiml.security.secFetch.enabled",
+      "line": 571
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.useInternalMapper",
+      "springKey": "apiml.security.useInternalMapper",
+      "line": 574
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.acceptForwardedCert",
+      "springKey": "apiml.security.x509.acceptForwardedCert",
+      "line": 575
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.certificatesUrls",
+      "springKey": "apiml.security.x509.certificatesUrls",
+      "line": 576
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.certificatesUrl",
+      "springKey": "apiml.security.x509.certificatesUrls",
+      "line": 576
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.enabled",
+      "springKey": "apiml.security.x509.enabled",
+      "line": 577
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.externalMapperUrl",
+      "springKey": "apiml.security.x509.externalMapperUrl",
+      "line": 578
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.externalMapperUser",
+      "springKey": "apiml.security.x509.externalMapperUser",
+      "line": 579
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.registry.allowedUsers",
+      "springKey": "apiml.security.x509.registry.allowedUsers",
+      "line": 580
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apimlId",
+      "springKey": "apiml.service.apimlId",
+      "line": 582
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.service.corsAllowedMethods",
+      "springKey": "apiml.service.corsAllowedMethods",
+      "line": 583
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.service.corsEnabled",
+      "springKey": "apiml.service.corsEnabled",
+      "line": 584
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.service.corsDefaultAllowedOrigins",
+      "springKey": "apiml.service.corsDefaultAllowedOrigins",
+      "line": 585
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.service.corsDefaultAllowedHeaders",
+      "springKey": "apiml.service.corsDefaultAllowedHeaders",
+      "line": 586
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "apiml.security.x509.enabled",
+      "springKey": "apiml.service.forwardClientCertEnabled",
+      "line": 587
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "port",
+      "springKey": "apiml.service.port",
+      "line": 589
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.initialHosts",
+      "springKey": "caching.storage.infinispan.initialHosts",
+      "line": 603
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.standalone",
+      "springKey": "caching.storage.infinispan.standalone",
+      "line": 604
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.mode",
+      "springKey": "caching.storage.mode",
+      "line": 605
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.maxQueryKeys",
+      "springKey": "caching.storage.maxQueryKeys",
+      "line": 606
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.distributedSyncTimeoutSecs",
+      "springKey": "caching.storage.infinispan.distributedSyncTimeoutSecs",
+      "line": 607
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.numSegments",
+      "springKey": "caching.storage.infinispan.numSegments",
+      "line": 608
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.revocationStore.maxCount",
+      "springKey": "caching.storage.infinispan.revocationStore.maxCount",
+      "line": 609
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.revocationStore.sizeWarningThreshold",
+      "springKey": "caching.storage.infinispan.revocationStore.sizeWarningThreshold",
+      "line": 610
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "sslDebug",
+      "springKey": "javax.net.debug",
+      "line": 617
+    },
+    {
+      "namespace": "discovery",
+      "sourceKey": "sslDebug",
+      "springKey": "javax.net.debug",
+      "line": 617
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.host",
+      "springKey": "jgroups.bind.address",
+      "line": 619
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.port",
+      "springKey": "jgroups.bind.port",
+      "line": 620
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.keyExchange.port",
+      "springKey": "jgroups.keyExchange.port",
+      "line": 621
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.keyExchange.socketTimeout",
+      "springKey": "jgroups.keyExchange.socketTimeout",
+      "line": 622
+    },
+    {
+      "namespace": "caching-service",
+      "sourceKey": "storage.infinispan.jgroups.tcp.diag.enabled",
+      "springKey": "jgroups.tcp.diag.enabled",
+      "line": 623
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.maxConnectionsPerRoute",
+      "springKey": "server.maxConnectionsPerRoute",
+      "line": 632
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.maxTotalConnections",
+      "springKey": "server.maxTotalConnections",
+      "line": 633
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.ssl.enabled",
+      "springKey": "server.ssl.enabled",
+      "line": 636
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.webSocket.asyncWriteTimeout",
+      "springKey": "server.webSocket.asyncWriteTimeout",
+      "line": 646
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.webSocket.connectTimeout",
+      "springKey": "server.webSocket.connectTimeout",
+      "line": 647
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.webSocket.maxIdleTimeout",
+      "springKey": "server.webSocket.maxIdleTimeout",
+      "line": 648
+    },
+    {
+      "namespace": "gateway",
+      "sourceKey": "server.webSocket.requestBufferSize",
+      "springKey": "spring.cloud.gateway.server.webflux.httpclient.websocket.max-frame-payload-length",
+      "line": 649
+    }
+  ]
+}
