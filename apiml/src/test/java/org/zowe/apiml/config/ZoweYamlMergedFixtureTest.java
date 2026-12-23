@@ -39,7 +39,11 @@ class ZoweYamlMergedFixtureTest {
         SETTINGS.put("apiml.security.auth.passticket.customAuthHeader", "customPassticketHeader");
         SETTINGS.put("apiml.security.auth.zosmf.serviceId", "mockzosmf");
         SETTINGS.put("apiml.security.authorization.provider", "dummy");
+        SETTINGS.put("apiml.security.useInternalMapper", "false");
         SETTINGS.put("apiml.security.x509.enabled", "true");
+        SETTINGS.put("apiml.security.x509.externalMapperUrl",
+            "https://mock-services:10013/zss/api/v1/certificate/x509/map");
+        SETTINGS.put("apiml.security.x509.externalMapperUser", "ZWESVUSR");
         SETTINGS.put("apiml.security.allowTokenRefresh", "true");
         SETTINGS.put("apiml.security.personalAccessToken.enabled", "true");
         SETTINGS.put("apiml.security.oidc.enabled", "true");

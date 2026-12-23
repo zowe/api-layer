@@ -61,6 +61,10 @@ components:
           # endpoint -> dummy and ends on the dummy provider (mock-saf.yml). Set that explicit
           # provider so the container picks the same one.
           provider: dummy
+        # Was unset in CITests (standalone), where application.yml sets it to false. The loader
+        # derives the start.sh default true, which selects X509NativeMapper and its z/OS-only
+        # JNI library.
+        useInternalMapper: false
         allowtokenrefresh: true
         personalAccessToken:
           enabled: true
@@ -80,6 +84,14 @@ components:
         x509:
           # Was APIML_SECURITY_X509_ENABLED=true.
           enabled: true
+          # Was unset in CITests (standalone), where useDummyCNMapper=true maps the certificate CN
+          # directly. The loader always derives a non-empty externalMapperUrl (start.sh parity),
+          # which disables both CN mappers, so point it at the mock-services certificate mapper
+          # (X509MapperController, same CN mapping including unknownuser/unknown_user rejected).
+          externalMapperUrl: https://mock-services:10013/zss/api/v1/certificate/x509/map
+          # Was unset in CITests (standalone); the external mapper needs a user to create its
+          # token. Loader default (start.sh parity) is ZWESVUSR.
+          externalMapperUser: ZWESVUSR
         saf:
           urls:
             # Same values as the image config /docker/apiml.yml; mock-services serves
