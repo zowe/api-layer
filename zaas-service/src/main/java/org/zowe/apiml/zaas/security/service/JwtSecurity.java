@@ -20,6 +20,7 @@ import com.nimbusds.jose.JWSVerifier;
 import com.nimbusds.jose.crypto.ECDSAVerifier;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
 import jakarta.annotation.PostConstruct;
+import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jose4j.jwk.JsonWebKey;
@@ -79,6 +80,7 @@ public class JwtSecurity {
     private Optional<JsonWebKey> jwkPublicKey = Optional.empty();
 
     private final Providers providers;
+    @Getter
     private final ZosmfListener zosmfListener;
     private final String zosmfServiceId;
 
@@ -365,14 +367,6 @@ public class JwtSecurity {
                 }
             }, Duration.ofMinutes(1).toMillis()
         );
-    }
-
-    /**
-     * Only for unit testing
-     */
-    @VisibleForTesting
-    public ZosmfListener getZosmfListener() {
-        return zosmfListener;
     }
 
     public class ZosmfListener {

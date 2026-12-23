@@ -37,7 +37,6 @@ import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocTransformationException;
 import org.zowe.apiml.apicatalog.swagger.SecuritySchemeSerializer;
 import org.zowe.apiml.config.ApiInfo;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.product.instance.ServiceAddress;
 import org.zowe.apiml.product.routing.RoutedService;
@@ -53,8 +52,8 @@ public class ApiDocV3Service extends AbstractApiDocService<OpenAPI, PathItem> {
     @Value("${gateway.scheme.external:https}")
     private String scheme;
 
-    public ApiDocV3Service(ApplicationInfo applicationInfo, GatewayClient gatewayClient) {
-        super(applicationInfo, gatewayClient);
+    public ApiDocV3Service(GatewayClient gatewayClient) {
+        super(gatewayClient);
     }
 
     public String transformApiDoc(String serviceId, ApiDocInfo apiDocInfo) {
@@ -82,12 +81,10 @@ public class ApiDocV3Service extends AbstractApiDocService<OpenAPI, PathItem> {
         boolean hidden = isHidden(openAPI.getTags());
 
         /**
-         * When microservices are in place it is necessary to use path updates, it basically adds into the swagger
-         * routing. In case of modulith it is not wanted. The paths are the final one (REST calls does not use Gateway).
-         * One specific case is microservices and API Catalog. Even the api doc is downloaded locally it has to be
-         * handled by Gateway, so the routes should be added.
+         * Services are called through the Gateway, so the paths in the API doc have to be rewritten to the
+         * gateway routes unless the service is local or only bypass routes are defined.
          */
-        if (!isDefinedOnlyBypassRoutes(apiDocInfo) && !(apiDocInfo.isLocal() && applicationInfo.isModulith())) {
+        if (!isDefinedOnlyBypassRoutes(apiDocInfo) && !apiDocInfo.isLocal()) {
             updatePaths(openAPI, serviceId, apiDocInfo, hidden);
             updateServer(openAPI);
         }

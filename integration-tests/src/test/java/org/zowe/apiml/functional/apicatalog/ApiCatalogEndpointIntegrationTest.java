@@ -38,7 +38,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -54,8 +53,6 @@ import static org.zowe.apiml.util.http.HttpRequestUtils.getUriFromGateway;
 @CatalogTest
 @TestInstance(Lifecycle.PER_CLASS)
 class ApiCatalogEndpointIntegrationTest implements TestWithStartedInstances {
-
-    private static final boolean IS_MODULITH_ENABLED = Boolean.parseBoolean(System.getProperty("environment.modulith"));
 
     private static final String GET_ALL_CONTAINERS_ENDPOINT = "/apicatalog/api/v1/containers";
     private static final String GET_CONTAINER_BY_ID_ENDPOINT = "/apicatalog/api/v1/containers/apimediationlayer";
@@ -79,9 +76,8 @@ class ApiCatalogEndpointIntegrationTest implements TestWithStartedInstances {
         unauthorizedGatewayToken = gatewayToken(UNAUTHORIZED_USERNAME, UNAUTHORIZED_PASSWORD);
 
         GatewayServiceConfiguration gatewayServiceConfiguration = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration();
-        int port = gatewayServiceConfiguration.getExternalPort();
-        Stream.of(gatewayServiceConfiguration.getHost().split(","))
-            .forEach(host -> baseHosts.add(host + ":" + port));
+        gatewayServiceConfiguration.getHosts()
+            .forEach(host -> baseHosts.add(host + ":" + gatewayServiceConfiguration.getPortForHost(host)));
     }
 
     @Nested
@@ -130,7 +126,7 @@ class ApiCatalogEndpointIntegrationTest implements TestWithStartedInstances {
         @Nested
         class ThenResponseOk {
 
-            private static final String BASIC_SCHEME = IS_MODULITH_ENABLED ? "LoginBasicAuth" : "BasicAuthorization";
+            private static final String BASIC_SCHEME = "LoginBasicAuth";
 
             @Test
                 // Functional

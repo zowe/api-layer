@@ -43,8 +43,6 @@ apiml:
             maxScopes: 64
             cutoverDate:
             cutoverSkewAllowanceSeconds: 300
-            revocationLookupFailureThreshold: 5
-            revocationLookupCircuitOpenMillis: 10000
             revocationLookupBatchKeys: 66
             revokeRuleSkewAllowanceMillis: 60000
         useInternalMapper: false
@@ -209,7 +207,6 @@ logging:
         org.apache: WARN  #org.apache.catalina, org.apache.coyote, org.apache.tomcat
         org.apache.http.conn.ssl.DefaultHostnameVerifier: DEBUG #logs only SSLException
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
-        org.ehcache: WARN
         org.springframework: WARN
         org.springframework.cloud.client.loadbalancer.reactive.[ReactorLoadBalancerClientAutoConfiguration$ReactorLoadBalancerClientRibbonWarnLogger]: ERROR
         org.springframework.context.support.[PostProcessorRegistrationDelegate$BeanPostProcessorChecker]: ERROR
@@ -246,7 +243,6 @@ logging:
         org.apache.tomcat.util.net.jsse.JSSESupport: INFO
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
         org.apache.http.conn.ssl.DefaultHostnameVerifier: DEBUG #logs only SSLException
-        org.ehcache: DEBUG
         org.springframework.cloud.netflix.zuul.filters.post.SendErrorFilter: INFO
         org.springframework.context.support.[PostProcessorRegistrationDelegate$BeanPostProcessorChecker]: DEBUG
         org.springframework.boot.web.embedded.tomcat.TomcatWebServer: INFO

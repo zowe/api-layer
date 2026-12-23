@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-import static org.zowe.apiml.util.config.ConfigReader.IS_MODULITH_ENABLED;
 
 //TODO this class doesn't lend itself well to switching of configurations.
 //attls is integrated in a kludgy way, and deserves a rewrite
@@ -32,13 +31,8 @@ import static org.zowe.apiml.util.config.ConfigReader.IS_MODULITH_ENABLED;
 @Slf4j
 public class FullApiMediationLayer {
 
-    private RunningService discoveryService;
-    private RunningService gatewayService;
-    private RunningService apiCatalogService;
-    private RunningService cachingService;
     private RunningService mockZosmfService;
     private RunningService discoverableClientService;
-    private RunningService zaasService;
     private RunningService apimlService;
 
     private ProcessBuilder nodeJsBuilder;
@@ -53,17 +47,8 @@ public class FullApiMediationLayer {
     private FullApiMediationLayer() {
         env = ConfigReader.environmentConfiguration().getInstanceEnv();
 
-        if (IS_MODULITH_ENABLED) {
-            prepareApiml();
-        } else {
-            prepareGateway();
-            prepareDiscovery();
-            prepareCaching();
-            prepareZaas();
-        }
-
+        prepareApiml();
         prepareMockServices();
-        prepareCatalog();
         prepareDiscoverableClient();
         prepareNodeJsSampleApp();
     }
@@ -83,29 +68,6 @@ public class FullApiMediationLayer {
         nodeJsBuilder = builder1.inheritIO();
     }
 
-    private void prepareDiscovery() {
-        discoveryService = new RunningService("discovery", "discovery-service/build/libs", null, null);
-    }
-
-    private void prepareGateway() {
-        gatewayService = new RunningService("gateway", "gateway-service/build/libs", null, null);
-    }
-
-    private void prepareCatalog() {
-        apiCatalogService = new RunningService("apicatalog", "api-catalog-services/build/libs", null, null);
-    }
-
-    public void prepareCaching() {
-        cachingService = new RunningService("cachingservice", "caching-service/build/libs", null, null);
-    }
-
-    public void prepareZaas() {
-        zaasService = new RunningService("zaas", "zaas-service/build/libs", null, null);
-    }
-
-    /**
-     * Modulith
-     */
     public void prepareApiml() {
         apimlService = new RunningService("apiml", "apiml/build/libs", null, null);
     }
@@ -129,28 +91,10 @@ public class FullApiMediationLayer {
 
     public void start() {
         try {
-            if (IS_MODULITH_ENABLED) {
-                var apimlModulithEnv = new HashMap<>(env);
-                apimlModulithEnv.put("ZWE_configs_port", "10010");
-                apimlModulithEnv.put("ZWE_configs_internal_discovery_port", "10011");
-                apimlService.startWithScript("apiml-package/src/main/resources/bin", apimlModulithEnv);
-            } else {
-                var discoveryEnv = new HashMap<>(env);
-                discoveryEnv.put("ZWE_configs_port", "10011");
-                discoveryService.startWithScript("discovery-package/src/main/resources/bin", discoveryEnv);
-                var gatewayEnv = new HashMap<>(env);
-                gatewayEnv.put("ZWE_configs_port", "10010");
-                gatewayService.startWithScript("gateway-package/src/main/resources/bin", gatewayEnv);
-                var catalogEnv = new HashMap<>(env);
-                catalogEnv.put("ZWE_configs_port", "10014");
-                apiCatalogService.startWithScript("api-catalog-package/src/main/resources/bin", catalogEnv);
-                var cachingEnv = new HashMap<>(env);
-                cachingEnv.put("ZWE_configs_port", "10016");
-                cachingService.startWithScript("caching-service-package/src/main/resources/bin", cachingEnv);
-                var zaasEnv = new HashMap<>(env);
-                zaasEnv.put("ZWE_configs_port", "10023");
-                zaasService.startWithScript("zaas-package/src/main/resources/bin", zaasEnv);
-            }
+            var apimlEnv = new HashMap<>(env);
+            apimlEnv.put("ZWE_configs_port", "10010");
+            apimlEnv.put("ZWE_configs_internal_discovery_port", "10011");
+            apimlService.startWithScript("apiml-package/src/main/resources/bin", apimlEnv);
             System.setProperty("centralGateway.instances", "0");
 
             nodeJsSampleApp = nodeJsBuilder.start();
@@ -185,15 +129,7 @@ public class FullApiMediationLayer {
                 nodeJsSampleApp.destroy();
             }
 
-            if  (IS_MODULITH_ENABLED) {
-                apimlService.stop();
-            } else {
-                discoveryService.stop();
-                gatewayService.stop();
-                apiCatalogService.stop();
-                cachingService.stop();
-                zaasService.stop();
-            }
+            apimlService.stop();
         } catch (Exception e) {
             e.printStackTrace();
         }

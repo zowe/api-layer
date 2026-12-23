@@ -8,7 +8,6 @@ gatewayServiceConfiguration:
     host: localhost
     port: 10010
     internalPorts: 10010
-    externalPort: 10010
     instances: 1
     servicesEndpoint: gateway/api/v1/services
     bucketCapacity: 20
@@ -16,18 +15,14 @@ gatewayServiceConfiguration:
 centralGatewayServiceConfiguration:
     scheme: https
     host: localhost
-    port: 10199
-zaasConfiguration:
-    scheme: https
-    host: localhost
-    port: 10023
+    port: 10010
 discoveryServiceConfiguration:
     scheme: https
     user: user
     password: user
     host: localhost
     additionalHost: localhost
-    additionalPort: 10021
+    additionalPort: 10011
     port: 10011
     instances: 1
 discoverableClientConfiguration:
@@ -40,7 +35,7 @@ apiCatalogServiceConfiguration:
     scheme: https
     url:
     host: localhost
-    port: 10014
+    port: 10010
     instances: 1
 cachingServiceConfiguration:
     url:
@@ -49,7 +44,6 @@ tlsConfiguration:
     keyPassword: password
     keyStoreType: PKCS12
     keyStore: ../keystore/service/service.keystore.p12
-    serverKeyStore: ../keystore/service/service.keystore.p12
     clientKeystore: ../keystore/client/client-certs.p12
     clientCN: APIMTST
     keyStorePassword: password
@@ -70,7 +64,7 @@ safIdtConfiguration:
     enabled: true
 instanceEnv:
     # Try to avoid adding quotes to the values of these env variables
-    ZWE_ALLOWED_DOMAINS: localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com,testrunner:*
+    ZWE_ALLOWED_DOMAINS: localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com
     CMMN_LB: build/libs/api-layer-lite-lib-all/BOOT-INF/lib/
     ZWE_haInstance_hostname: localhost
     ZOWE_PREFIX: ZWE
@@ -96,7 +90,6 @@ instanceEnv:
     ZWE_configs_server_internal_enabled: true
     ZWE_configs_debug: false
     ZWE_configs_apiml_catalog_serviceId: apicatalog
-    ZWE_configs_storage_size: 100
     ZWE_zowe_verifyCertificates: true
     ZWE_components_gateway_server_ssl_enabled: true
     ZWE_configs_apiml_security_auth_jwt_customAuthHeader: customJwtHeader
@@ -108,5 +101,8 @@ instanceEnv:
     ZWE_configs_apiml_security_useInternalMapper: false
     # set the value to "authentication" if you want to test the sticky session load balancing
     APIML_SERVICE_CUSTOMMETADATA_APIML_LB_TYPE: headerRequest
-    APIML_SERVICE_IPADDRESS: 127.0.0.1
     MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "*"
+    ZWE_configs_telemetry_enabled: true
+    ZWE_configs_telemetry_service_namespace: GITHUB_SERVICE_REGISTRATION_IT
+    ZWE_configs_telemetry_attributes_deployment_environment_name: TEST
+    OTEL_METRIC_EXPORT_INTERVAL: 30000

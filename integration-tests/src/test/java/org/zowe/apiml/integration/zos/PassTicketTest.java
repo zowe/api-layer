@@ -53,12 +53,10 @@ class PassTicketTest implements TestWithStartedInstances {
     private static final String USERNAME = ENVIRONMENT_CONFIGURATION.getCredentials().getUser();
     private static final String APPLICATION_NAME = DISCOVERABLE_CLIENT_CONFIGURATION.getApplId();
 
-    private static final String ZAAS_PASSTICKET_PATH = "/zaas/api/v1/auth/ticket";
     private static final String GATEWAY_PASSTICKET_PATH = "/gateway/api/v1/auth/ticket";
 
     private static final String COOKIE = "apimlAuthenticationToken";
     private URI url = HttpRequestUtils.getUriFromGateway(ROUTED_PASSTICKET);
-    private static final boolean IS_MODULITH_ENABLED = Boolean.parseBoolean(System.getProperty("environment.modulith"));
 
     @BeforeEach
     void setUp() {
@@ -124,12 +122,7 @@ class PassTicketTest implements TestWithStartedInstances {
 
             @Test
             void givenNoToken() {
-                String expectedMessage;
-                if (!IS_MODULITH_ENABLED) {
-                    expectedMessage = "No authorization token provided for URL '" + ZAAS_PASSTICKET_PATH + "'";
-                } else {
-                    expectedMessage = "No authorization token provided for URL '" + GATEWAY_PASSTICKET_PATH + "'";
-                }
+                String expectedMessage = "No authorization token provided for URL '" + GATEWAY_PASSTICKET_PATH + "'";
 
                 given()
                     .contentType(JSON)

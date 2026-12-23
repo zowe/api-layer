@@ -42,11 +42,6 @@ dist
 eggs
 parts
 bin
-!gateway-package/src/main/resources/bin
-!api-catalog-package/src/main/resources/bin
-!discovery-package/src/main/resources/bin
-!caching-service-package/src/main/resources/bin
-!zaas-package/src/main/resources/bin
 !apiml-package/src/main/resources/bin
 var
 sdist
@@ -95,28 +90,15 @@ api-catalog-ui/frontend/debug.log
 debug.log
 api-layer.tar.gz
 
-# EHCache
-gateway-service/**/*.data
-gateway-service/**/*.index
-.ehcache-diskstore.lock
 gateway-service/jwt*.tmp
 
-# zowe-api-dev
-.api-dev
-.zowe-api-dev
-user-zowe-api*.json
-lastJob.json
 invalidated*.data
 invalidated*.index
 
-onboarding-enabler-micronaut/target/
-onboarding-enabler-micronaut/out/
 onboarding-enabler-nodejs-sample-app/tools/
 onboarding-enabler-nodejs/coverage/
 onboarding-enabler-nodejs/lib/
 file/
-
-zowe-cli-id-federation-plugin/*.jcl
 
 data/*
 index/*
@@ -141,3 +123,9 @@ otel/otel-collector/export/*.json
 zaas-client/src/test/resources/localhost.keystore.p12
 zaas-client/src/test/resources/localhost.truststore.p12
 common-service-core/src/test/resources/jwt-public-key.pub
+
+# Infinispan data directory written when a test/run starts from the repo root.
+apiml/caching-service/
+
+# Scratch mount points the integration-test compose stacks bind to /api-defs.
+docker/integration-tests/*/api-defs/

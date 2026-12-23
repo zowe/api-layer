@@ -12,15 +12,12 @@ package org.zowe.apiml.gateway.config;
 
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.jose4j.lang.HashUtil;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cloud.gateway.filter.headers.XForwardedHeadersFilter;
@@ -60,30 +57,22 @@ import org.springframework.security.web.server.context.NoOpServerSecurityContext
 import org.springframework.security.web.server.firewall.StrictServerWebExchangeFirewall;
 import org.springframework.security.web.server.header.XFrameOptionsServerHttpHeadersWriter;
 import org.springframework.security.web.server.savedrequest.CookieServerRequestCache;
-import org.springframework.security.web.server.util.matcher.OrServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.PathPatternParserServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.util.UriComponentsBuilder;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.gateway.config.oidc.ClientConfiguration;
 import org.zowe.apiml.gateway.config.oidc.OidcAuthenticationFailureHandler;
 import org.zowe.apiml.gateway.controllers.GatewayExceptionHandler;
 import org.zowe.apiml.gateway.filters.proxyheaders.AdditionalRegistrationGatewayRegistry;
 import org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter;
-import org.zowe.apiml.gateway.filters.security.AuthExceptionHandlerReactive;
-import org.zowe.apiml.gateway.filters.security.BasicAuthFilter;
-import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
-import org.zowe.apiml.gateway.service.BasicAuthProvider;
 import org.zowe.apiml.gateway.service.TokenProvider;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.product.eureka.web.MetadataValidator;
 import org.zowe.apiml.security.HttpsConfig;
 import org.zowe.apiml.security.common.auth.saf.SafAuthorizationManager;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
-import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
-import org.zowe.apiml.security.common.config.CustomHstsServerHttpHeadersWriter;
 import org.zowe.apiml.security.common.config.SafSecurityConfigurationProperties;
 import org.zowe.apiml.security.common.util.X509Util;
 import reactor.core.publisher.Mono;
@@ -101,10 +90,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers.pathMatchers;
 import static org.zowe.apiml.constants.ApimlConstants.DEFAULT_ALLOWED_DOMAINS;
-import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
-import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
 import static org.zowe.apiml.security.SecurityUtils.COOKIE_AUTH_NAME;
 
 
@@ -122,8 +108,6 @@ public class WebSecurity {
     public static final String COOKIE_RETURN_URL = "oidc_return_url";
 
     private static final String APPLICATION = "/application/**";
-    private static final String APPLICATION_VERSION_GW = "/gateway/version";
-    private static final String APPLICATION_VERSION_GW_ROUTE = "/gateway/api/v1/version";
 
     private static final Pattern CLIENT_REG_ID = Pattern.compile("^" + CONTEXT_PATH + "/login/oauth2/code/([^/]+)$");
     private static final Predicate<HttpCookie> HAS_VALUE = cookie -> cookie != null && StringUtils.isNotEmpty(cookie.getValue());
@@ -131,7 +115,6 @@ public class WebSecurity {
     private static final List<String> COOKIES = Arrays.asList(COOKIE_NONCE, COOKIE_STATE, COOKIE_RETURN_URL, COOKIE_CODE_VERIFIER);
 
     public static final String OAUTH_2_AUTHORIZATION = CONTEXT_PATH + "/oauth2/authorization/**";
-    public static final String OAUTH_2_AUTHORIZATION_BASE_URI = CONTEXT_PATH + "/oauth2/authorization/";
     public static final String OAUTH_2_AUTHORIZATION_URI = CONTEXT_PATH + "/oauth2/authorization/{registrationId}";
     public static final String OAUTH_2_REDIRECT_URI = CONTEXT_PATH + "/login/oauth2/code/**";
     public static final String OAUTH_2_REDIRECT_LOGIN_URI = CONTEXT_PATH + "/login/oauth2/code/{registrationId}";
@@ -156,7 +139,6 @@ public class WebSecurity {
     private final ClientConfiguration clientConfiguration;
 
     private final TokenProvider tokenProvider;
-    private final BasicAuthProvider basicAuthProvider;
 
     private final ApplicationContext applicationContext;
 
@@ -216,7 +198,6 @@ public class WebSecurity {
         return http
             .headers(headers -> headers
                 .hsts(ServerHttpSecurity.HeaderSpec.HstsSpec::disable)
-                .writer(new CustomHstsServerHttpHeadersWriter())
                 .frameOptions(spec -> spec.mode(XFrameOptionsServerHttpHeadersWriter.Mode.SAMEORIGIN)))
             .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
             .securityMatcher(ServerWebExchangeMatchers.pathMatchers(OAUTH_2_AUTHORIZATION, OAUTH_2_REDIRECT_URI))
@@ -414,7 +395,6 @@ public class WebSecurity {
         return http
             .headers(headers -> headers
                 .hsts(ServerHttpSecurity.HeaderSpec.HstsSpec::disable)
-                .writer(new CustomHstsServerHttpHeadersWriter())
                 .frameOptions(spec -> spec.mode(XFrameOptionsServerHttpHeadersWriter.Mode.SAMEORIGIN)))
             .x509(x509 -> x509
                 .principalExtractor(X509Util.x509PrincipalExtractor())
@@ -435,54 +415,6 @@ public class WebSecurity {
     @Bean
     SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager(SafResourceAccessVerifying safResourceAccessVerifying) {
         return new SafAuthorizationManager<>(safResourceAccessVerifying, "ZOWE", "APIML.DEBUG", "CONTROL");
-    }
-
-    @Bean
-    @Order(1)
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    SecurityWebFilterChain securityWebFilterChain(
-        ServerHttpSecurity http,
-        AuthConfigurationProperties authConfigurationProperties,
-        AuthExceptionHandlerReactive authExceptionHandlerReactive,
-        SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager
-    ) {
-        return defaultSecurityConfig(http)
-            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(
-                REGISTRY_PATH,
-                REGISTRY_PATH + "/**",
-                SERVICES_SHORT_URL,
-                SERVICES_SHORT_URL + "/**",
-                SERVICES_FULL_URL,
-                SERVICES_FULL_URL + "/**",
-                APPLICATION,
-                APPLICATION_VERSION_GW,
-                APPLICATION_VERSION_GW_ROUTE
-            ))
-            .authorizeExchange(authorizeExchangeSpec -> {
-                    if (!isHealthEndpointProtected) {
-                        authorizeExchangeSpec
-                            .pathMatchers("/application/info", "/application/version", "/application/health", APPLICATION_VERSION_GW, APPLICATION_VERSION_GW_ROUTE)
-                            .permitAll();
-                    }
-                }
-            )
-            .authorizeExchange(exchange -> exchange.matchers(
-                    new OrServerWebExchangeMatcher(
-                        pathMatchers(HttpMethod.GET, APPLICATION),
-                        pathMatchers(HttpMethod.HEAD, APPLICATION)
-                    ))
-                .authenticated()
-            )
-            .authorizeExchange(exchange -> exchange.matchers(pathMatchers(APPLICATION))
-                .access(actuatorAuthorizationManager)
-            )
-            .authorizeExchange(authorizeExchangeSpec ->
-                authorizeExchangeSpec
-                    .anyExchange().authenticated()
-            )
-            .addFilterAfter(new TokenAuthFilter(tokenProvider, authConfigurationProperties, authExceptionHandlerReactive), SecurityWebFiltersOrder.AUTHENTICATION)
-            .addFilterAfter(new BasicAuthFilter(basicAuthProvider), SecurityWebFiltersOrder.AUTHENTICATION)
-            .build();
     }
 
     @Bean
@@ -666,21 +598,17 @@ public class WebSecurity {
     @RequiredArgsConstructor
     static class ApimlStrictServerWebExchangeFirewall extends StrictServerWebExchangeFirewall {
 
-        private static final String[] BASE_PATH_MICROSERVICES = {
+        private static final String[] BASE_PATHS = {
             "/gateway",
             "/application",
             "/images",
-            "/v3/api-docs"
+            "/v3/api-docs",
+            "/apicatalog",
+            "/cachingservice"
         };
-
-        private static final String[] BASE_PATHS_MODULITH = ArrayUtils.addAll(BASE_PATH_MICROSERVICES, "/apicatalog",
-            "/cachingservice");
 
         @Value("${server.port}")
         private int gatewayPort;
-
-        @Autowired
-        private ApplicationInfo applicationInfo;
 
         private final StrictServerWebExchangeFirewall nonRoutingFirewall;
 
@@ -702,16 +630,12 @@ public class WebSecurity {
         }
 
         boolean isPathToRoute(ServerHttpRequest request) {
-            if (applicationInfo.isModulith()) {
-                // check if the request is to DS on the internal port
-                if (request.getLocalAddress().getPort() != gatewayPort) {
-                    return false;
-                }
-
-                return isPathToRoute(request, BASE_PATHS_MODULITH);
+            // check if the request is to DS on the internal port
+            if (request.getLocalAddress().getPort() != gatewayPort) {
+                return false;
             }
 
-            return isPathToRoute(request, BASE_PATH_MICROSERVICES);
+            return isPathToRoute(request, BASE_PATHS);
         }
 
 

@@ -206,7 +206,6 @@ logging:
         org.apache.http.conn.ssl.DefaultHostnameVerifier: DEBUG #logs only SSLException
         org.apache.tomcat.util.net.jsse: INFO
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
-        org.ehcache: WARN
         org.springdoc: WARN
         org.springframework: WARN
         org.springframework.boot.web.embedded.tomcat.TomcatWebServer: INFO

@@ -12,7 +12,6 @@ package org.zowe.apiml.zaas.cache;
 
 import lombok.RequiredArgsConstructor;
 import org.zowe.apiml.cache.Storage;
-import org.zowe.apiml.caching.model.KeyValue;
 import org.zowe.apiml.security.HttpsConfig;
 
 import java.util.Collection;
@@ -27,14 +26,14 @@ public class LocalCachingClient implements CachingClient {
     private final HttpsConfig httpsConfig;
 
     @Override
-    public void create(CachingServiceClient.KeyValue kv) {
+    public void create(CachingClient.KeyValue kv) {
 
         var serviceId = getServiceId();
-        storage.create(serviceId, new KeyValue(kv.getKey(), kv.getValue()));
+        storage.create(serviceId, new org.zowe.apiml.caching.model.KeyValue(kv.getKey(), kv.getValue()));
     }
 
     @Override
-    public void appendList(String mapKey, CachingServiceClient.KeyValue kv) {
+    public void appendList(String mapKey, CachingClient.KeyValue kv) {
         storage.storeMapItem(getServiceId(), mapKey, convert(kv));
     }
 
@@ -71,12 +70,12 @@ public class LocalCachingClient implements CachingClient {
     }
 
     @Override
-    public CachingServiceClient.KeyValue read(String key) {
+    public CachingClient.KeyValue read(String key) {
         return convert(storage.read(getServiceId(), key));
     }
 
     @Override
-    public void update(CachingServiceClient.KeyValue kv) {
+    public void update(CachingClient.KeyValue kv) {
         storage.update(getServiceId(), convert(kv));
     }
 
@@ -85,12 +84,12 @@ public class LocalCachingClient implements CachingClient {
         storage.delete(getServiceId(), key);
     }
 
-    KeyValue convert(CachingServiceClient.KeyValue kv) {
-        return new KeyValue(kv.getKey(), kv.getValue(), kv.getTtlSeconds());
+    org.zowe.apiml.caching.model.KeyValue convert(CachingClient.KeyValue kv) {
+        return new org.zowe.apiml.caching.model.KeyValue(kv.getKey(), kv.getValue(), kv.getTtlSeconds());
     }
 
-    CachingServiceClient.KeyValue convert(KeyValue kv) {
-        return new CachingServiceClient.KeyValue(kv.getKey(), kv.getValue());
+    CachingClient.KeyValue convert(org.zowe.apiml.caching.model.KeyValue kv) {
+        return new CachingClient.KeyValue(kv.getKey(), kv.getValue());
     }
 
     String getServiceId() {

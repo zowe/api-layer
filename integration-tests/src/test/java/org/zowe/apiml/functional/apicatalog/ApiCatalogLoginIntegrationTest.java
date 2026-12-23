@@ -25,25 +25,16 @@ import java.net.URI;
 
 import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
-import static org.apache.http.HttpStatus.*;
-import static org.hamcrest.CoreMatchers.equalTo;
-import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.core.Is.is;
-import static org.hamcrest.core.IsNot.not;
-import static org.junit.jupiter.api.Assumptions.assumeFalse;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import static org.zowe.apiml.security.SecurityUtils.readPassword;
 
 @GeneralAuthenticationTest
 class ApiCatalogLoginIntegrationTest implements TestWithStartedInstances {
 
-    private static final boolean IS_MODULITH_ENABLED = Boolean.parseBoolean(System.getProperty("environment.modulith"));
-
     private static final String API_PREFIX = "/api/v1";
     private static final String GATEWAY_SERVICE_ID = "/gateway";
     private static final String CATALOG_SERVICE_ID = "/apicatalog";
     private static final String LOGIN_ENDPOINT = "/auth/login";
-    private static final String COOKIE_NAME = "apimlAuthenticationToken";
     private static final String USERNAME = ConfigReader.environmentConfiguration().getCredentials().getUser();
     private static final String PASSWORD = new String(readPassword(ConfigReader.environmentConfiguration().getCredentials().getPassword()));
     private static final String INVALID_USERNAME = "incorrectUser";
@@ -58,72 +49,7 @@ class ApiCatalogLoginIntegrationTest implements TestWithStartedInstances {
     }
 
     @Nested
-    class Microservices {
-
-        @BeforeEach
-        void checkIfMicroserviceIsAvailable() {
-            assumeFalse(IS_MODULITH_ENABLED, "This test runs only on micro-services deployment");
-        }
-
-        //@formatter:off
-        @Test
-        void doLoginWithValidBodyLoginRequest() {
-            LoginRequest loginRequest = new LoginRequest(USERNAME, PASSWORD.toCharArray());
-
-            given()
-                .contentType(JSON)
-                .body(loginRequest)
-            .when()
-                .post(LOGIN_ENDPOINT_URL_CATALOG)
-            .then()
-                .statusCode(is(SC_NO_CONTENT))
-                .cookie(COOKIE_NAME, not(is(emptyString())))
-                .extract().detailedCookie(COOKIE_NAME);
-        }
-
-        @Test
-        void doLoginWithInvalidCredentialsInLoginRequest() {
-            String expectedMessage = "Invalid username or password for URL '" + CATALOG_SERVICE_ID + LOGIN_ENDPOINT + "'";
-
-            LoginRequest loginRequest = new LoginRequest(INVALID_USERNAME, INVALID_PASSWORD.toCharArray());
-
-            given()
-                .contentType(JSON)
-                .body(loginRequest)
-            .when()
-                .post(LOGIN_ENDPOINT_URL_CATALOG)
-            .then()
-                .statusCode(is(SC_UNAUTHORIZED))
-                .body(
-                    "messages.find { it.messageNumber == 'ZWEAS120E' }.messageContent", equalTo(expectedMessage)
-                );
-        }
-
-        @Test
-        void doLoginWithoutCredentials() {
-            String expectedMessage = "Authorization header is missing, or the request body is missing or invalid for URL '" +
-                CATALOG_SERVICE_ID + LOGIN_ENDPOINT + "'";
-
-            given()
-            .when()
-                .post(LOGIN_ENDPOINT_URL_CATALOG)
-            .then()
-                .statusCode(is(SC_BAD_REQUEST))
-                .body(
-                    "messages.find { it.messageNumber == 'ZWEAS121E' }.messageContent", equalTo(expectedMessage)
-                );
-        }
-        //@formatter:on
-
-    }
-
-    @Nested
-    class Modulith {
-
-        @BeforeEach
-        void checkIfModulithIsAvailable() {
-            assumeTrue(IS_MODULITH_ENABLED, "Test expected to run on modulith mode");
-        }
+    class LoginRedirect {
 
         //@formatter:off
         @Test

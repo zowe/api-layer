@@ -1,41 +1,39 @@
 eureka:
-  ssl: false
-  host: localhost
-  ipAddress: 127.0.0.1
-  port: "10011"
-  servicePath: /eureka/apps/
-  maxRetries: 30
-  requestRetryDelay: 1000
-  registryFetchInterval: 5
+    ssl: true
+    host: localhost
+    ipAddress: 127.0.0.1
+    port: 10011
+    servicePath: '/eureka'
+    maxRetries: 30
+    requestRetryDelay: 1000
+    registryFetchInterval: 5
 instance:
-  app: ${serviceId}
-  vipAddress: ${serviceId}
-  instanceId: localhost:hwexpress:10039
-  homePageUrl: ${homePageRelativeUrl}
-  hostname: localhost
-  ipAddr: 127.0.0.1
-  secureVipAddress: ${serviceId}
-  port:
-    $: "10039"
-    "@enabled": false
-  securePort:
-    $: "10039"
-    "@enabled": true
-  dataCenterInfo:
-    "@class": com.test
-    name: Test
-  metadata:
-    apiml.catalog.tile.id: samplenodeservice
-    apiml.catalog.tile.title: Zowe TEST
-    apiml.catalog.tile.description: test
-    apiml.catalog.tile.version: 1.1.1
-    apiml.routes.api_v1.gatewayUrl: ${routes.gatewayUrl}
-    apiml.routes.api_v1.serviceUrl: ${routes.serviceUrl}
-    apiml.apiInfo.0.apiId: test.test
-    apiml.apiInfo.0.gatewayUrl: ${routes.gatewayUrl}
-    apiml.apiInfo.0.swaggerUrl: http://localhost:10039/swagger.json
-    apiml.service.title: Test Service
-    apiml.service.description: a service for testing
+    app: pythonservice
+    scheme: https
+    vipAddress: pythonservice
+    instanceId: localhost:pythonservice:10018
+    homePageUrl: https://localhost:10018/pythonservice
+    hostName: 'localhost'
+    ipAddr: '127.0.0.1'
+    port: 10018
+    securePort: 10018
+    secureVipAddress: pythonservice
+    statusPageUrl: https://localhost:10018/pythonservice/application/info
+    healthCheckUrl: https://localhost:10018/pythonservice/application/health
+    nonSecurePortEnabled': false
+    securePortEnabled: true
+    metadata:
+        apiml.catalog.tile.id: 'cademoapps'
+        apiml.catalog.tile.title: 'Sample Python Hello World'
+        apiml.catalog.tile.description: 'Applications Hello'
+        apiml.routes.api_v1.gatewayUrl: "api/v1"
+        apiml.routes.api_v1.serviceUrl: "/pythonservice"
+        apiml.apiInfo.0.apiId: org.zowe.pythonservice
+        apiml.apiInfo.0.gatewayUrl: "api/v1"
+        apiml.apiInfo.0.swaggerUrl: https://localhost:10018/pythonservice/apidoc
+        apiml.apiInfo.0.version: 1.0.0
+        apiml.service.title: 'Zowe Sample Python Service'
+        apiml.service.description: 'Sample API services to demonstrate Python Onboarding Enabler'
 ssl:
   certificate: ssl/localhost.keystore.cer
   keyStore: ssl/localhost.keystore.cer

@@ -56,7 +56,7 @@ The following tools are required to build and develop the API Mediation Layer:
    npm install -g concurrently@^6.0.0
    ```
 
-3. Run all service on your local machine:
+3. Start API ML, the discoverable client and mock services locally:
 
   ```sh
    npm run api-layer
@@ -71,7 +71,7 @@ These steps require docker or equivalent
     Example:
 
     ```shell
-        ./gradlew :apiml:jibDockerBuild :api-catalog-services:jibDockerBuild :caching-service:jibDockerBuild -Pzowe.docker.debug=true
+        ./gradlew :apiml:jibDockerBuild -Pzowe.docker.debug=true
     ```
 
     **Note:** zowe.docker.debug enables Java remote debugging port
@@ -92,7 +92,7 @@ The API Mediation Layer can also use dummy credentials for development purposes.
 
   ### Configure `dummy` credentials provider
 
-  Modify [gateway-service.yml](/config/local/gateway-service.yml)
+  Modify [apiml-service.yml](/config/local/apiml-service.yml)
 
   ```yaml
         apiml:
@@ -138,13 +138,11 @@ For guidelines to onboard services, see [Zowe Docs#Onboarding Overview](https://
 | Core Service - Discovery Service   | [Zowe Docs](https://docs.zowe.org/stable/getting-started/overview.html#api-mediation-layer)       |
 | Core Service - Gateway Service     | [Zowe Docs](https://docs.zowe.org/stable/getting-started/overview.html#api-mediation-layer)       |
 | APIML SDK - Java Enabler           | [Zowe Docs](https://docs.zowe.org/stable/extend/extend-apiml/onboard-plain-java-enabler)          |
-| APIML SDK - Micronaut Enabler      | [Zowe Docs](https://docs.zowe.org/stable/extend/extend-apiml/onboard-micronaut-enabler)           |
 | APIML SDK - Node.js Enabler        | [Zowe Docs](https://docs.zowe.org/stable/extend/extend-apiml/onboard-nodejs-enabler)              |
 | APIML SDK - Python Enabler         | [Zowe Docs](https://docs.zowe.org/stable/extend/extend-apiml/onboard-python-enabler)              |
 | APIML SDK - Spring Enabler         | [Zowe Docs](https://docs.zowe.org/stable/extend/extend-apiml/onboard-spring-boot-enabler)         |
 | APIML SDK - ZAAS Client            | [Zowe Docs](https://docs.zowe.org/stable/extend/extend-apiml/api-mediation-security/#zaas-client) | |
 | Sample Service - Spring Enabler    | [README](onboarding-enabler-spring-sample-app/README.md)                                          |
-| Sample Service - Micronaut Enabler | [README](onboarding-enabler-micronaut-sample-app/README.md)                                       |
 | Sample Service - NodeJS Enabler    | [README](onboarding-enabler-nodejs-sample-app/README.md)                                          |
 | Sample Service - Python Enabler    | [README](onboarding-enabler-python-sample-app/README.md)                                          |
 

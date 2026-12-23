@@ -20,15 +20,15 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.reactive.server.WebTestClient;
 
-@WebFluxTest(controllers = ImageControllerMicroservice.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
-@ContextConfiguration(classes = ImageControllerMicroservice.class)
+@WebFluxTest(controllers = ImageController.class, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@ContextConfiguration(classes = ImageController.class)
 class ImageControllerTest {
 
     @Autowired
     private WebTestClient webTestClient;
 
     @Autowired
-    private ImageControllerMicroservice imageController;
+    private ImageController imageController;
 
     @Nested
     class GivenImageEndpointRequest {
@@ -39,7 +39,7 @@ class ImageControllerTest {
             void thenDownloadImage() {
                 ReflectionTestUtils.setField(imageController, "image", "src/test/resources/api-catalog.png");
 
-                webTestClient.get().uri("/apicatalog/custom-logo").exchange()
+                webTestClient.get().uri("/apicatalog/api/v1/custom-logo").exchange()
                     .expectStatus().isOk()
                     .expectHeader().contentType(MediaType.IMAGE_PNG);
             }
@@ -51,12 +51,12 @@ class ImageControllerTest {
             void thenDownloadImage() {
                 ReflectionTestUtils.setField(imageController, "image", "src/test/resources/api-catalog.jpeg");
 
-                webTestClient.get().uri("/apicatalog/custom-logo").exchange()
+                webTestClient.get().uri("/apicatalog/api/v1/custom-logo").exchange()
                     .expectStatus().isOk()
                     .expectHeader().contentType(MediaType.IMAGE_JPEG);
                 ReflectionTestUtils.setField(imageController, "image", "src/test/resources/api-catalog.jpg");
 
-                webTestClient.get().uri("/apicatalog/custom-logo").exchange()
+                webTestClient.get().uri("/apicatalog/api/v1/custom-logo").exchange()
                     .expectStatus().isOk()
                     .expectHeader().contentType(MediaType.IMAGE_JPEG);
             }
@@ -68,7 +68,7 @@ class ImageControllerTest {
             void thenDownloadImage() {
                 ReflectionTestUtils.setField(imageController, "image", "src/test/resources/api-catalog.svg");
 
-                webTestClient.get().uri("/apicatalog/custom-logo").exchange()
+                webTestClient.get().uri("/apicatalog/api/v1/custom-logo").exchange()
                     .expectStatus().isOk()
                     .expectHeader().contentType(MediaType.valueOf("image/svg+xml"));
             }
@@ -78,7 +78,7 @@ class ImageControllerTest {
         void thenReturnFileNotFound() {
             ReflectionTestUtils.setField(imageController, "image", "wrong/path/img.png");
 
-            webTestClient.get().uri("/apicatalog/custom-logo").exchange()
+            webTestClient.get().uri("/apicatalog/api/v1/custom-logo").exchange()
                 .expectStatus().isNotFound();
         }
 

@@ -26,12 +26,10 @@ import org.zowe.apiml.util.config.*;
 import org.zowe.apiml.util.requests.Endpoints;
 
 import java.io.Serializable;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.stream.Collectors;
 
 import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
@@ -52,8 +50,7 @@ import static org.zowe.apiml.util.config.ConfigReader.environmentConfiguration;
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CachingServiceTests {
 
-    private static final boolean IS_MODULITH_ENABLED = Boolean.getBoolean("environment.modulith");
-    private static final String SERVLET_PATH = IS_MODULITH_ENABLED ? "" : "/cachingservice";
+    private static final String SERVLET_PATH = "";
 
     private static final String SERVICE = "service";
     private static final String KEY = "aCacheKey" + new Random().nextInt();
@@ -115,10 +112,10 @@ class CachingServiceTests {
 
         KEY_VALUE.setServiceId(SERVICE);
 
-        assumeTrue(cachingServiceConfiguration.getHost() != null);
-        baseUrls = Arrays.stream(cachingServiceConfiguration.getHost().split("[,;]"))
-            .map(host -> String.format("%s://%s:%d", cachingServiceConfiguration.getScheme(), host, cachingServiceConfiguration.getPort()))
-            .collect(Collectors.toList());
+        assumeTrue(cachingServiceConfiguration.getFirstHost() != null);
+        baseUrls = cachingServiceConfiguration.getHosts().stream()
+            .map(host -> String.format("%s://%s:%d", cachingServiceConfiguration.getScheme(), host, cachingServiceConfiguration.getPortForHost(host)))
+            .toList();
         baseUrls = baseUrls.subList(0, Integer.getInteger("caching.instances", baseUrls.size()));
         assumeTrue(baseUrls.size() > 1, "This test requires multiple instances of Caching service.");
         credentials = ConfigReader.environmentConfiguration().getCredentials();

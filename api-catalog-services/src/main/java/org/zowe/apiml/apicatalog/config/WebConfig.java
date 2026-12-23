@@ -10,38 +10,25 @@
 
 package org.zowe.apiml.apicatalog.config;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.CacheControl;
 import org.springframework.web.reactive.config.ResourceHandlerRegistry;
 import org.springframework.web.reactive.config.WebFluxConfigurer;
-import org.springframework.web.reactive.function.server.RouterFunction;
-import org.springframework.web.reactive.function.server.ServerResponse;
-import org.zowe.apiml.config.ApplicationInfo;
-import reactor.core.publisher.Mono;
 
-import java.net.URI;
 import java.time.Duration;
 
-import static org.springframework.web.reactive.function.server.RequestPredicates.GET;
-import static org.springframework.web.reactive.function.server.RouterFunctions.route;
 
 @Configuration("catalogWebConfig")
 @ComponentScan("org.zowe.apiml.product.web")
-@RequiredArgsConstructor
 @SuppressWarnings("squid:S1192") // using same literals increase the readability
 @Slf4j
 public class WebConfig implements WebFluxConfigurer {
 
-    private final ApplicationInfo applicationInfo;
-
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String prefix = applicationInfo.isModulith() ? "/apicatalog/ui/v1" : "/apicatalog";
+        String prefix = "/apicatalog/ui/v1";
 
         registry
             .addResourceHandler(prefix + "/*")
@@ -60,18 +47,6 @@ public class WebConfig implements WebFluxConfigurer {
             .addResourceHandler(prefix + "/resources/**")
             .setCacheControl(CacheControl.maxAge(Duration.ofDays(365L)))
             .addResourceLocations("/resources/", "/resources/static/", "/resources/templates/");
-    }
-
-    private Mono<ServerResponse> redirect(String path) {
-        return ServerResponse.permanentRedirect(URI.create(path)).build();
-    }
-
-    @Bean
-    @ConditionalOnMissingBean(name = "modulithConfig")
-    public RouterFunction<ServerResponse> redirectRouteMicroservice() {
-        return route(GET("/"), req -> redirect("/apicatalog"))
-            .and(route(GET("/apicatalog"), req -> redirect("/apicatalog/")))
-            .and(route(GET("/apicatalog/"), req -> redirect("/apicatalog/index.html")));
     }
 
 }

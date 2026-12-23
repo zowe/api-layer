@@ -23,6 +23,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.TestContextManager;
@@ -140,6 +141,74 @@ class ExtensionsLoaderTest {
                         publisher.publishEvent(event);
                         verify(extensionsLoader).onApplicationEvent(event);
                         verify(registry, never()).registerBeanDefinition(anyString(), any());
+                    }
+                }
+            }
+
+            @Nested
+            class AndSingleArgumentConstructorIsUsed {
+
+                @Test
+                void itRegistersExtensionBeans() {
+                    when(reader.getBasePackages()).thenReturn(new String[]{ "org.zowe" });
+                    var loader = new ExtensionsLoader(reader);
+
+                    try (var context = new GenericApplicationContext()) {
+                        loader.onApplicationEvent(new ApplicationContextInitializedEvent(mock(SpringApplication.class), new String[0], context));
+
+                        assertTrue(context.containsBeanDefinition("customBean"));
+                    }
+                }
+            }
+
+            @Nested
+            class AndExcludeFilterIsProvided {
+
+                @Test
+                void itDoesNotRegisterExcludedBeans() {
+                    when(reader.getBasePackages()).thenReturn(new String[]{ "org.zowe" });
+                    var loader = new ExtensionsLoader(reader, (metadata, factory) ->
+                        metadata.getClassMetadata().getClassName().equals(CustomBean.class.getName()));
+
+                    try (var context = new GenericApplicationContext()) {
+                        loader.onApplicationEvent(new ApplicationContextInitializedEvent(mock(SpringApplication.class), new String[0], context));
+
+                        assertFalse(context.containsBeanDefinition("customBean"));
+                    }
+                }
+            }
+
+            @Nested
+            class AndNoPackagesAreConfigured {
+
+                @Test
+                void itDoesNotRegisterBeans() {
+                    when(reader.getBasePackages()).thenReturn(new String[0]);
+                    var loader = new ExtensionsLoader(reader);
+
+                    try (var context = new GenericApplicationContext()) {
+                        loader.onApplicationEvent(new ApplicationContextInitializedEvent(mock(SpringApplication.class), new String[0], context));
+
+                        assertEquals(0, context.getBeanDefinitionCount());
+                    }
+                }
+            }
+
+            @Nested
+            class AndScanFails {
+
+                @Test
+                void itDoesNotPropagateTheException() {
+                    when(reader.getBasePackages()).thenReturn(new String[]{ "org.zowe" });
+                    var loader = new ExtensionsLoader(reader, (metadata, factory) -> {
+                        throw new IllegalStateException("scan failure");
+                    });
+
+                    try (var context = new GenericApplicationContext()) {
+                        assertDoesNotThrow(() -> loader.onApplicationEvent(
+                            new ApplicationContextInitializedEvent(mock(SpringApplication.class), new String[0], context)));
+
+                        assertEquals(0, context.getBeanDefinitionCount());
                     }
                 }
             }

@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The modulith home page is a Thymeleaf template rendered on Reactor's JVM-wide {@code boundedElastic}
+ * The API ML home page is a Thymeleaf template rendered on Reactor's JVM-wide {@code boundedElastic}
  * pool, and template resolution used to go through the calling thread's context class loader. A worker
  * thread created while an earlier Tomcat web application was running keeps that application's (stopped)
  * class loader, which turned the home page into a 500 with

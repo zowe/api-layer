@@ -103,6 +103,117 @@ teardown() {
 # Tests for start.sh
 ################################################################################
 
+# Capture the actual arguments supplied to Java without inheriting local configuration.
+capture_mapping_arguments() {
+    cat > "${ZWE_java_home}/bin/java" << 'MOCK_JAVA'
+#!/bin/sh
+printf '%s\n' "$@" > "${JAVA_ARGUMENTS_FILE}"
+MOCK_JAVA
+    cd "${PROJECT_ROOT}"
+    run env -i PATH="${PATH}" \
+        JAVA_ARGUMENTS_FILE="${TEST_TEMP_DIR}/java-arguments" \
+        LAUNCH_COMPONENT="${TEST_TEMP_DIR}" \
+        ZWE_java_home="${ZWE_java_home}" \
+        "$@" "${APIML_DIR}/start.sh"
+    [ "$status" -eq 0 ]
+    [ -f "${TEST_TEMP_DIR}/java-arguments" ]
+}
+
+assert_mapping_argument() {
+    grep -Fxq -- "-D$1=$2" "${TEST_TEMP_DIR}/java-arguments"
+}
+
+catalog_settings() {
+    local prefix="$1"
+    CATALOG_SETTINGS=(
+        "${prefix}_customStyle_backgroundColor=#003366"
+        "${prefix}_customStyle_docLink=https://example.org/docs"
+        "${prefix}_customStyle_fontFamily=Arial"
+        "${prefix}_customStyle_headerColor=#112233"
+        "${prefix}_customStyle_logo=/brand/logo.svg"
+        "${prefix}_customStyle_textColor=#445566"
+        "${prefix}_customStyle_titlesColor=#778899"
+        "${prefix}_hide_serviceInfo=true"
+    )
+}
+
+assert_catalog_settings() {
+    assert_mapping_argument apiml.catalog.customStyle.backgroundColor '#003366'
+    assert_mapping_argument apiml.catalog.customStyle.docLink https://example.org/docs
+    assert_mapping_argument apiml.catalog.customStyle.fontFamily Arial
+    assert_mapping_argument apiml.catalog.customStyle.headerColor '#112233'
+    assert_mapping_argument apiml.catalog.customStyle.logo /brand/logo.svg
+    assert_mapping_argument apiml.catalog.customStyle.textColor '#445566'
+    assert_mapping_argument apiml.catalog.customStyle.titlesColor '#778899'
+    assert_mapping_argument apiml.catalog.hide.serviceInfo true
+}
+
+@test "apiml-start: Catalog mappings use the api-catalog component settings" {
+    catalog_settings ZWE_components_api_catalog_apiml_catalog
+    capture_mapping_arguments "${CATALOG_SETTINGS[@]}"
+    assert_catalog_settings
+}
+
+@test "apiml-start: Catalog mappings fall back to APIML settings" {
+    catalog_settings ZWE_configs_apiml_catalog
+    capture_mapping_arguments "${CATALOG_SETTINGS[@]}"
+    assert_catalog_settings
+}
+
+@test "apiml-start: Catalog component mappings override APIML settings including explicit false" {
+    catalog_settings ZWE_components_api_catalog_apiml_catalog
+    capture_mapping_arguments "${CATALOG_SETTINGS[@]}" \
+        ZWE_configs_apiml_catalog_customStyle_logo=/fallback/logo.svg \
+        ZWE_configs_apiml_catalog_hide_serviceInfo=true \
+        ZWE_components_api_catalog_apiml_catalog_hide_serviceInfo=false
+    assert_mapping_argument apiml.catalog.customStyle.logo /brand/logo.svg
+    assert_mapping_argument apiml.catalog.hide.serviceInfo false
+}
+
+@test "apiml-start: registry mappings use Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_gateway_registry_maxSimultaneousRequests=73 \
+        ZWE_components_gateway_apiml_gateway_registry_refreshIntervalMs=9876 \
+        ZWE_components_gateway_apiml_gateway_registry_metadataKeyAllowList=audit.key,example.key
+    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 73
+    assert_mapping_argument apiml.gateway.refresh-interval-ms 9876
+    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list audit.key,example.key
+}
+
+@test "apiml-start: registry mappings fall back to APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_gateway_registry_maxSimultaneousRequests=51 \
+        ZWE_configs_apiml_gateway_registry_refreshIntervalMs=8765 \
+        ZWE_configs_apiml_gateway_registry_metadataKeyAllowList=apiml.key
+    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 51
+    assert_mapping_argument apiml.gateway.refresh-interval-ms 8765
+    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list apiml.key
+}
+
+@test "apiml-start: Gateway registry mappings take precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_gateway_registry_maxSimultaneousRequests=73 \
+        ZWE_components_gateway_apiml_gateway_registry_refreshIntervalMs=9876 \
+        ZWE_components_gateway_apiml_gateway_registry_metadataKeyAllowList=gateway.key \
+        ZWE_configs_apiml_gateway_registry_maxSimultaneousRequests=51 \
+        ZWE_configs_apiml_gateway_registry_refreshIntervalMs=8765 \
+        ZWE_configs_apiml_gateway_registry_metadataKeyAllowList=apiml.key
+    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 73
+    assert_mapping_argument apiml.gateway.refresh-interval-ms 9876
+    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list gateway.key
+}
+
+@test "apiml-start: Catalog and registry mappings retain defaults when unset" {
+    capture_mapping_arguments
+    for setting in backgroundColor docLink fontFamily headerColor logo textColor titlesColor; do
+        assert_mapping_argument "apiml.catalog.customStyle.${setting}" ''
+    done
+    assert_mapping_argument apiml.catalog.hide.serviceInfo false
+    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 20
+    assert_mapping_argument apiml.gateway.refresh-interval-ms 30000
+    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list ''
+}
+
 @test "apiml-start: When apiml.debug=true, then debug profile is active and logging to file enabled" {
     export ZWE_configs_debug=true
     run "${APIML_DIR}/start.sh"
@@ -431,4 +542,160 @@ teardown() {
     [ "${logToFile}" = "true" ]
     [ "${onlyDebugToFile}" = "false" ]
     [ "${loggersLevel}" = "-Dlogging.level.org.zowe.apiml.security.HttpsFactory=TRACE -Dlogging.level.org.zowe.apiml.security.HttpsFactory=ERROR -Dlogging.level.org.apache.http=INFO " ]
+}
+
+@test "apiml-start: Discovery mappings use the legacy Discovery component settings" {
+    capture_mapping_arguments \
+        ZWE_components_discovery_apiml_discovery_serviceIdPrefixReplacer=component-replacer \
+        ZWE_components_discovery_apiml_security_domains_onlyWarn=true \
+        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=true \
+        ZWE_components_discovery_port=17553
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer component-replacer
+    assert_mapping_argument apiml.security.domains.onlyWarn true
+    assert_mapping_argument apiml.security.domains.portValidationDisabled true
+    assert_mapping_argument apiml.internal-discovery.port 17553
+}
+
+@test "apiml-start: Discovery mappings fall back to APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_discovery_serviceIdPrefixReplacer=config-replacer \
+        ZWE_configs_apiml_security_domains_onlyWarn=true \
+        ZWE_configs_apiml_security_domains_portValidationDisabled=true \
+        ZWE_configs_internal_discovery_port=18553
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer config-replacer
+    assert_mapping_argument apiml.security.domains.onlyWarn true
+    assert_mapping_argument apiml.security.domains.portValidationDisabled true
+    assert_mapping_argument apiml.internal-discovery.port 18553
+}
+
+@test "apiml-start: Discovery component mappings override APIML settings including explicit false" {
+    capture_mapping_arguments \
+        ZWE_components_discovery_apiml_discovery_serviceIdPrefixReplacer=component-replacer \
+        ZWE_components_discovery_apiml_security_domains_onlyWarn=false \
+        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=false \
+        ZWE_components_discovery_port=19553 \
+        ZWE_configs_apiml_discovery_serviceIdPrefixReplacer=config-replacer \
+        ZWE_configs_apiml_security_domains_onlyWarn=true \
+        ZWE_configs_apiml_security_domains_portValidationDisabled=true \
+        ZWE_configs_internal_discovery_port=28553
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer component-replacer
+    assert_mapping_argument apiml.security.domains.onlyWarn false
+    assert_mapping_argument apiml.security.domains.portValidationDisabled false
+    assert_mapping_argument apiml.internal-discovery.port 19553
+}
+
+@test "apiml-start: Discovery mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer ''
+    assert_mapping_argument apiml.security.domains.onlyWarn false
+    assert_mapping_argument apiml.security.domains.portValidationDisabled false
+    assert_mapping_argument apiml.internal-discovery.port 7553
+}
+
+@test "apiml-start: Caching mappings use the legacy Caching Service component settings" {
+    capture_mapping_arguments \
+        ZWE_components_caching_service_storage_infinispan_initialHosts=localhost[7099] \
+        ZWE_components_caching_service_storage_infinispan_standalone=true \
+        ZWE_components_caching_service_storage_mode=infinispan \
+        ZWE_components_caching_service_storage_maxQueryKeys=12 \
+        ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs=99 \
+        ZWE_components_caching_service_storage_infinispan_numSegments=64 \
+        ZWE_components_caching_service_storage_infinispan_revocationStore_maxCount=1000 \
+        ZWE_components_caching_service_storage_infinispan_revocationStore_sizeWarningThreshold=500
+    assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7099]'
+    assert_mapping_argument caching.storage.infinispan.standalone true
+    assert_mapping_argument caching.storage.mode infinispan
+    assert_mapping_argument caching.storage.maxQueryKeys 12
+    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 99
+    assert_mapping_argument caching.storage.infinispan.numSegments 64
+    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 1000
+    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 500
+}
+
+@test "apiml-start: Caching mappings fall back to APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_storage_infinispan_initialHosts=localhost[7100] \
+        ZWE_configs_storage_infinispan_standalone=true \
+        ZWE_configs_storage_mode=infinispan \
+        ZWE_configs_storage_maxQueryKeys=24 \
+        ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs=199 \
+        ZWE_configs_storage_infinispan_numSegments=128 \
+        ZWE_configs_storage_infinispan_revocationStore_maxCount=2000 \
+        ZWE_configs_storage_infinispan_revocationStore_sizeWarningThreshold=1000
+    assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7100]'
+    assert_mapping_argument caching.storage.infinispan.standalone true
+    assert_mapping_argument caching.storage.mode infinispan
+    assert_mapping_argument caching.storage.maxQueryKeys 24
+    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 199
+    assert_mapping_argument caching.storage.infinispan.numSegments 128
+    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 2000
+    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 1000
+}
+
+@test "apiml-start: Caching component mappings override APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_caching_service_storage_infinispan_standalone=false \
+        ZWE_configs_storage_infinispan_standalone=true
+    assert_mapping_argument caching.storage.infinispan.standalone false
+}
+
+@test "apiml-start: JGroups mappings use the legacy Caching Service component settings" {
+    capture_mapping_arguments \
+        ZWE_components_caching_service_storage_infinispan_jgroups_host=10.0.0.1 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_port=7700 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port=7701 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout=6000 \
+        ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled=true
+    assert_mapping_argument jgroups.bind.address 10.0.0.1
+    assert_mapping_argument jgroups.bind.port 7700
+    assert_mapping_argument jgroups.keyExchange.port 7701
+    assert_mapping_argument jgroups.keyExchange.socketTimeout 6000
+    assert_mapping_argument jgroups.tcp.diag.enabled true
+}
+
+@test "apiml-start: JGroups mappings fall back to APIML settings and defaults" {
+    capture_mapping_arguments \
+        ZWE_configs_storage_infinispan_jgroups_host=10.0.0.2 \
+        ZWE_configs_storage_infinispan_jgroups_port=7800 \
+        ZWE_configs_storage_infinispan_jgroups_keyExchange_port=7801 \
+        ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout=7000 \
+        ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled=true
+    assert_mapping_argument jgroups.bind.address 10.0.0.2
+    assert_mapping_argument jgroups.bind.port 7800
+    assert_mapping_argument jgroups.keyExchange.port 7801
+    assert_mapping_argument jgroups.keyExchange.socketTimeout 7000
+    assert_mapping_argument jgroups.tcp.diag.enabled true
+}
+
+@test "apiml-start: Caching storage mappings retain defaults when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument caching.storage.infinispan.initialHosts ''
+    assert_mapping_argument caching.storage.infinispan.standalone false
+    assert_mapping_argument caching.storage.mode infinispan
+    assert_mapping_argument caching.storage.maxQueryKeys 66
+    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 360
+    assert_mapping_argument caching.storage.infinispan.numSegments 256
+    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 100000
+    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 50000
+    assert_mapping_argument jgroups.bind.address localhost
+    assert_mapping_argument jgroups.bind.port 7600
+    assert_mapping_argument jgroups.keyExchange.port 7601
+    assert_mapping_argument jgroups.keyExchange.socketTimeout 5000
+    assert_mapping_argument jgroups.tcp.diag.enabled false
+}
+
+@test "apiml-start: Virtual threads use the legacy Caching Service component setting" {
+    capture_mapping_arguments ZWE_components_caching_service_storage_infinispan_useVirtualThreads=true
+    assert_mapping_argument org.infinispan.threads.virtual true
+    assert_mapping_argument jgroups.thread.virtual true
+}
+
+@test "apiml-start: Virtual threads fall back to the APIML setting and default to false" {
+    capture_mapping_arguments ZWE_configs_storage_infinispan_useVirtualThreads=true
+    assert_mapping_argument org.infinispan.threads.virtual true
+    assert_mapping_argument jgroups.thread.virtual true
+
+    capture_mapping_arguments
+    assert_mapping_argument org.infinispan.threads.virtual false
+    assert_mapping_argument jgroups.thread.virtual false
 }

@@ -53,7 +53,7 @@ We are using [cypress](https://github.com/cypress-io/cypress) to control headles
 
 to run e2e tests follow these steps:
 
-1. Have some running instance to test (for example local instance `npm run api-layer-ci` from the repository root or some remote instance)
+1. Have some running instance to test (for example local instance `npm run api-layer` from the repository root or some remote instance)
 
 2. Run the e2e tests
    
@@ -64,7 +64,7 @@ to run e2e tests follow these steps:
     - against real instance:
   
 
-    ./gradlew api-catalog-ui:npmE2ECI -Dcredentials.user=${USERID} -Dcredentials.password=${PASSWORD} -Ddiscovery.host=${HOST} -Ddiscovery.port=${DISCOVERY_PORT} -Ddiscovery.scheme=${DISCOVERY_SCHEME} -Ddiscovery.instances=${DISCOVERY_NUM_INSTANCES} -Dgateway.instances=${GATEWAY_NUM_INSTANCES} -Dgateway.host=${HOST} -Dgateway.port=${GATEWAY_PORT} -Dgateway.externalPort=${GATEWAY_PORT} -Dgateway.internalPorts=${GATEWAY_PORT} -Dgateway.scheme=https
+    ./gradlew api-catalog-ui:npmE2ECI -Dcredentials.user=${USERID} -Dcredentials.password=${PASSWORD} -Ddiscovery.host=${HOST} -Ddiscovery.port=${DISCOVERY_PORT} -Ddiscovery.scheme=${DISCOVERY_SCHEME} -Ddiscovery.instances=${DISCOVERY_NUM_INSTANCES} -Dgateway.instances=${GATEWAY_NUM_INSTANCES} -Dgateway.host=${HOST} -Dgateway.port=${GATEWAY_PORT} -Dgateway.internalPorts=${GATEWAY_PORT} -Dgateway.scheme=https
 
 **Note:** coverage is not collected from e2e tests
 

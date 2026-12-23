@@ -9,7 +9,7 @@ on:
                 default: false
                 required: false
             service:
-                description: 'Enter a service name for which to create an image. The name must match a directory in /containers. E.g. gateway-service or discovery-service. If skipped, images will be created for all services.'
+                description: 'Enter a service name for which to create an image. The name must match a directory in /containers (apiml-service). If skipped, images will be created for all services.'
                 type: string
                 default: 'all'
                 required: false
@@ -38,6 +38,9 @@ on:
 
 env:
     IMAGE_BASE_DIR: ./containers
+    # The apiml container directory is containers/apiml-service, but the image is published
+    # as ompzowe/apiml (docker-prepare adds the ompzowe/ prefix to image-name).
+    IMAGE_NAME: apiml
     SNAPSHOT_POSTFIX: "-SNAPSHOT"
     JOB_ID: ${{ github.run_id }}-${{ github.run_number }}
 
@@ -46,7 +49,7 @@ jobs:
     create-image-all-services-amd64:
         strategy:
             matrix:
-                service: [ discovery-service, api-catalog-services, caching-service, gateway-service, zaas-service, apiml-service ]
+                service: [ apiml-service ]
                 os: [ ubuntu, ubi ]
         runs-on: ubuntu-latest
         if: ${{ inputs.service == 'all' }}
@@ -60,14 +63,14 @@ jobs:
                 with:
                     versionOverride: ${{ inputs.version }}
 
-            -   uses: zowe-actions/shared-actions/docker-prepare@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+            -   uses: zowe-actions/shared-actions/docker-prepare@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 timeout-minutes: 15
                 with:
                     registry-user: ${{ secrets.registry-user }}
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ matrix.service }}
-                    image-name: ${{ matrix.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
                     cpu-arch: amd64
                     # Used only for UBI
@@ -76,7 +79,7 @@ jobs:
                     redhat-registry-password: ${{ secrets.redhat-registry-password }}
 
             -   name: Build amd64
-                uses: zowe-actions/shared-actions/docker-build-local@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+                uses: zowe-actions/shared-actions/docker-build-local@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 with:
                     build-arg-list: ${{ matrix.BUILD_ARG_LIST }}
                 timeout-minutes: 60
@@ -96,7 +99,7 @@ jobs:
         strategy:
             max-parallel: 1
             matrix:
-                service: [ discovery-service, api-catalog-services, caching-service, gateway-service, zaas-service, apiml-service ]
+                service: [ apiml-service ]
                 os: [ ubuntu, ubi ]
         runs-on: ubuntu-latest
         if: ${{ inputs.service == 'all' }}
@@ -110,14 +113,14 @@ jobs:
                 with:
                     versionOverride: ${{ inputs.version }}
 
-            -   uses: zowe-actions/shared-actions/docker-prepare@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+            -   uses: zowe-actions/shared-actions/docker-prepare@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 timeout-minutes: 15
                 with:
                     registry-user: ${{ secrets.registry-user }}
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ matrix.service }}
-                    image-name: ${{ matrix.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
                     cpu-arch: s390x
                     # Used only for UBI
@@ -126,7 +129,7 @@ jobs:
                     redhat-registry-password: ${{ secrets.redhat-registry-password }}
 
             -   name: Build s390x
-                uses: zowe-actions/shared-actions/docker-build-zlinux@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+                uses: zowe-actions/shared-actions/docker-build-zlinux@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 with:
                     zlinux-host: ${{ secrets.zlinux-host }}
                     zlinux-ssh-user: ${{ secrets.zlinux-ssh-user }}
@@ -156,7 +159,7 @@ jobs:
             - create-image-all-services-s390x
         strategy:
             matrix:
-                service: [ discovery-service, api-catalog-services, caching-service, gateway-service, zaas-service, apiml-service ]
+                service: [ apiml-service ]
                 os: [ ubuntu, ubi ]
         runs-on: ubuntu-latest
         if: ${{ inputs.service == 'all' }}
@@ -170,17 +173,17 @@ jobs:
                 with:
                     versionOverride: ${{ inputs.version }}
 
-            -   uses: zowe-actions/shared-actions/docker-prepare@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+            -   uses: zowe-actions/shared-actions/docker-prepare@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 timeout-minutes: 15
                 with:
                     registry-user: ${{ secrets.registry-user }}
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ matrix.service }}
-                    image-name: ${{ matrix.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
 
-            -   uses: zowe-actions/shared-actions/docker-manifest@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+            -   uses: zowe-actions/shared-actions/docker-manifest@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 with:
                     linux-distro: ${{ matrix.os }}
                     cpu-arch-list: "amd64 s390x"
@@ -215,14 +218,14 @@ jobs:
                 with:
                     versionOverride: ${{ inputs.version }}
 
-            -   uses: zowe-actions/shared-actions/docker-prepare@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+            -   uses: zowe-actions/shared-actions/docker-prepare@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 timeout-minutes: 15
                 with:
                     registry-user: ${{ secrets.registry-user }}
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ inputs.service }}
-                    image-name: ${{ inputs.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
                     cpu-arch: ${{ matrix.arch }}
                     # Used only for UBI
@@ -232,14 +235,14 @@ jobs:
 
             -   name: Build amd64
                 if: matrix.arch == 'amd64'
-                uses: zowe-actions/shared-actions/docker-build-local@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+                uses: zowe-actions/shared-actions/docker-build-local@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 with:
                     build-arg-list: ${{ matrix.BUILD_ARG_LIST }}
                 timeout-minutes: 60
 
             -   name: Build s390x
                 if: matrix.arch == 's390x'
-                uses: zowe-actions/shared-actions/docker-build-zlinux@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+                uses: zowe-actions/shared-actions/docker-build-zlinux@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 with:
                     zlinux-host: ${{ secrets.zlinux-host }}
                     zlinux-ssh-user: ${{ secrets.zlinux-ssh-user }}
@@ -281,17 +284,17 @@ jobs:
                 with:
                     versionOverride: ${{ inputs.version }}
 
-            -   uses: zowe-actions/shared-actions/docker-prepare@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+            -   uses: zowe-actions/shared-actions/docker-prepare@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 timeout-minutes: 15
                 with:
                     registry-user: ${{ secrets.registry-user }}
                     registry-password: ${{ secrets.registry-password }}
                     release: ${{ !inputs.forceNoRelease && !endsWith(steps.setup.outputs.imageVersion, env.SNAPSHOT_POSTFIX) }}
                     base-directory: ${{ env.IMAGE_BASE_DIR }}/${{ inputs.service }}
-                    image-name: ${{ inputs.service }}
+                    image-name: ${{ env.IMAGE_NAME }}
                     linux-distro: ${{ matrix.os }}
 
-            -   uses: zowe-actions/shared-actions/docker-manifest@77d7d9b50e60fedc8132b5e5eb6d611c4e483416 # main
+            -   uses: zowe-actions/shared-actions/docker-manifest@be9a557203e3b69aa263dd985c6149a34b1c773b # main
                 with:
                     linux-distro: ${{ matrix.os }}
                     cpu-arch-list: "amd64 s390x"

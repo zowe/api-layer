@@ -12,7 +12,6 @@ package org.zowe.apiml.gateway.caching;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.cache.Storage;
 import org.zowe.apiml.caching.model.KeyValue;
@@ -21,19 +20,12 @@ import reactor.core.publisher.Mono;
 import static reactor.core.publisher.Mono.empty;
 
 /**
- * {@code CachingServiceClientApi} is the internal implementation of {@link CachingServiceClient}
- * <p>
- * Unlike {@code CachingServiceClientRest}, which makes HTTP requests to the Caching service, it directly uses the storage methods.
- * </p>
- * <p>
- * This bean is only active when {@code modulithConfig} is present in the Spring context.
- * </p>
+ * {@code CachingServiceClientApi} is the internal implementation of {@link CachingServiceClient}.
+ * It directly uses the storage methods instead of making HTTP requests to the Caching service.
  *
  * @see CachingServiceClient
- * @see CachingServiceClientRest
  */
 @Component
-@ConditionalOnBean(name = "modulithConfig")
 @Slf4j
 @RequiredArgsConstructor
 public class CachingServiceClientApi implements CachingServiceClient {

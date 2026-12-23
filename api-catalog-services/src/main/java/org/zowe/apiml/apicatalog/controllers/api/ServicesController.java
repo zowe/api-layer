@@ -17,8 +17,6 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +40,8 @@ import java.util.stream.StreamSupport;
  */
 @Slf4j
 @Tag(name = "API Catalog")
+@RestController
+@RequestMapping("/apicatalog/api/v1/")
 @RequiredArgsConstructor
 public class ServicesController {
 
@@ -71,7 +71,6 @@ public class ServicesController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
-    @ResponseBody
     public Mono<ResponseEntity<List<APIContainer>>> getAllAPIContainers() throws ContainerStatusRetrievalException {
         try {
             Iterable<APIContainer> allContainers = containerService.getAllContainers();
@@ -106,7 +105,6 @@ public class ServicesController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
-    @ResponseBody
     public Mono<ResponseEntity<List<APIContainer>>> getAPIContainerById(@PathVariable(value = "id") String id) throws ContainerStatusRetrievalException {
         APIContainer containerById;
         try {
@@ -169,7 +167,6 @@ public class ServicesController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
-    @ResponseBody
     public Mono<ResponseEntity<APIService>> getAPIServicesById(@PathVariable(value = "id") String id) {
 
         var service = containerService.getService(id);
@@ -218,24 +215,3 @@ public class ServicesController {
 
 }
 
-@RestController
-@RequestMapping("/apicatalog/api/v1/")
-@ConditionalOnBean(name = "modulithConfig")
-class ServicesControllerModulith extends ServicesController {
-
-    public ServicesControllerModulith(ContainerService containerService, ApiDocService apiDocService) {
-        super(containerService, apiDocService);
-    }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/")
-@ConditionalOnMissingBean(name = "modulithConfig")
-class ServicesControllerMicroservice extends ServicesController {
-
-    public ServicesControllerMicroservice(ContainerService containerService, ApiDocService apiDocService) {
-        super(containerService, apiDocService);
-    }
-
-}

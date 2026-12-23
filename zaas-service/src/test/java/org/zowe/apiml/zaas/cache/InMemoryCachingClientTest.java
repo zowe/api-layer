@@ -56,7 +56,7 @@ class InMemoryCachingClientTest {
 
     @Test
     void testCreate() {
-        var kv = new CachingServiceClient.KeyValue("key1", "value1");
+        var kv = new CachingClient.KeyValue("key1", "value1");
 
         cachingClient.create(kv);
 
@@ -66,7 +66,7 @@ class InMemoryCachingClientTest {
 
     @Test
     void testUpdate() {
-        var kv = new CachingServiceClient.KeyValue("key2", "value2");
+        var kv = new CachingClient.KeyValue("key2", "value2");
 
         cachingClient.update(kv);
 
@@ -95,7 +95,7 @@ class InMemoryCachingClientTest {
 
     @Test
     void testAppendList() {
-        var kv = new CachingServiceClient.KeyValue("listKey", "item1");
+        var kv = new CachingClient.KeyValue("listKey", "item1");
 
         cachingClient.appendList("listMap", kv);
 

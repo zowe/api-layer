@@ -709,30 +709,13 @@
                     "type": "object",
                     "description": "Storage configuration for Caching service",
                     "properties": {
-                        "evictionStrategy": {
-                            "type": "string",
-                            "description": "Strategy for caching entries eviction.",
-                            "enum": [
-                                "reject",
-                                "removeOldest"
-                            ],
-                            "default": "reject"
-                        },
                         "mode": {
                             "type": "string",
                             "description": "Type of storge in caching service.",
                             "enum": [
-                                "inMemory",
-                                "VSAM",
-                                "redis",
                                 "infinispan"
                             ],
                             "default": "infinispan"
-                        },
-                        "size": {
-                            "type": "integer",
-                            "description": "The number of records stored before the eviction strategy is initiated",
-                            "default": 10000
                         },
                         "maxQueryKeys": {
                             "type": "integer",
@@ -744,6 +727,11 @@
                             "type": "object",
                             "description": "Use Infinispan as the selected storage solution",
                             "properties": {
+                                "standalone": {
+                                    "type": "boolean",
+                                    "description": "Use persistent local Infinispan caches without cluster discovery or replication. Enable only for a single API ML instance. JGroups settings and initialHosts are ignored when enabled.",
+                                    "default": false
+                                },
                                 "distributedSyncTimeoutSecs": {
                                     "type": "integer",
                                     "description": "How long (in seconds) a cluster-wide operation may take before Infinispan gives up on it.",
@@ -834,34 +822,8 @@
                                     "default": "localhost[7600]"
                                 }
                             }
-                        },
-                        "vsam": {
-                            "type": "object",
-                            "deprecated": true,
-                            "description": "When storage is selected as VSAM",
-                            "properties": {
-                                "name": {
-                                    "type": "string",
-                                    "description": "The ZFile filename of created VSAM."
-                                },
-                                "keyLength": {
-                                    "type": "integer",
-                                    "description": "The VsamKey length",
-                                    "default": 128
-                                },
-                                "recordLength": {
-                                    "type": "integer",
-                                    "description": "The record length.",
-                                    "default": 4096
-                                },
-                                "encoding": {
-                                    "type": "string",
-                                    "description": "The character encoding.",
-                                    "default": "IBM-1047"
-                                }
-                            }
                         }
-                    }
+}
                 }
             }
         },

@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.controllers.api;
 
+import org.zowe.apiml.apicatalog.config.CatalogTestMessageConfig;
 import org.apache.http.HttpStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,7 +25,7 @@ import org.zowe.apiml.apicatalog.controllers.handlers.StaticAPIRefreshController
 import org.zowe.apiml.apicatalog.controllers.handlers.StaticDefinitionControllerExceptionHandler;
 import org.zowe.apiml.apicatalog.exceptions.ServiceNotFoundException;
 import org.zowe.apiml.apicatalog.staticapi.StaticAPIResponse;
-import org.zowe.apiml.apicatalog.staticapi.StaticRegistrationServiceRest;
+import org.zowe.apiml.apicatalog.staticapi.StaticRegistrationService;
 import org.zowe.apiml.apicatalog.staticapi.StaticDefinitionGenerator;
 import reactor.core.publisher.Mono;
 
@@ -34,22 +35,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 @ContextConfiguration(classes = {
-    StaticAPIRefreshControllerMicroservice.class,
-    StaticDefinitionControllerMicroservice.class,
+    StaticAPIRefreshController.class,
+    StaticDefinitionController.class,
     StaticAPIRefreshControllerExceptionHandler.class,
     StaticDefinitionControllerExceptionHandler.class,
-    BeanConfig.class
+    BeanConfig.class,
+    CatalogTestMessageConfig.class
 })
-@WebFluxTest(controllers = {StaticAPIRefreshControllerMicroservice.class, StaticDefinitionControllerMicroservice.class}, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
+@WebFluxTest(controllers = {StaticAPIRefreshController.class, StaticDefinitionController.class}, excludeAutoConfiguration = ReactiveWebSecurityAutoConfiguration.class)
 class StaticAPIRefreshControllerTest {
 
-    private static final String API_REFRESH_ENDPOINT = "/apicatalog/static-api/refresh";
+    private static final String API_REFRESH_ENDPOINT = "/apicatalog/api/v1/static-api/refresh";
 
     @Autowired
     private WebTestClient webTestClient;
 
     @MockitoBean
-    private StaticRegistrationServiceRest staticServiceRest;
+    private StaticRegistrationService staticServiceRest;
 
     @MockitoBean
     private StaticDefinitionGenerator staticDefinitionGenerator;

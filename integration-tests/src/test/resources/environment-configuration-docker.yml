@@ -5,10 +5,9 @@ credentials:
     clientUser: APIMTST
 gatewayServiceConfiguration:
     scheme: https
-    host: gateway-service
+    host: apiml
     port: 10010
     internalPorts: 10010
-    externalPort: 10010
     instances: 1
     servicesEndpoint: gateway/api/v1/services
     bucketCapacity: 20
@@ -17,16 +16,12 @@ centralGatewayServiceConfiguration:
     scheme: https
     host: central-gateway-service
     port: 10010
-zaasConfiguration:
-    scheme: https
-    host: zaas-service
-    port: 10023
 discoveryServiceConfiguration:
     scheme: https
     user: user
     password: user
-    host: discovery-service
-    additionalHost: discovery-service-2
+    host: apiml
+    additionalHost: apiml
     additionalPort: 10011
     port: 10011
     instances: 1
@@ -39,8 +34,8 @@ discoverableClientConfiguration:
 apiCatalogServiceConfiguration:
     scheme: https
     url:
-    host: api-catalog-services
-    port: 10014
+    host: apiml
+    port: 10010
     instances: 1
 cachingServiceConfiguration:
     url:

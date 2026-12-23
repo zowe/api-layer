@@ -10,14 +10,19 @@
 
 package org.zowe.apiml.zaas.cache;
 
+import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.Data;
+
 import java.util.Collection;
 import java.util.Map;
 
 public interface CachingClient {
 
-    void create(CachingServiceClient.KeyValue kv);
+    void create(CachingClient.KeyValue kv);
 
-    void appendList(String mapKey, CachingServiceClient.KeyValue kv);
+    void appendList(String mapKey, CachingClient.KeyValue kv);
 
     /**
      * Reads every map in full.
@@ -51,9 +56,47 @@ public interface CachingClient {
 
     void evictRules(String key);
 
-    CachingServiceClient.KeyValue read(String key);
+    CachingClient.KeyValue read(String key);
 
-    void update(CachingServiceClient.KeyValue kv);
+    void update(CachingClient.KeyValue kv);
 
     void delete(String key);
+
+        /**
+         * Data POJO that represents entry in caching service
+         */
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        @Data
+        public static class KeyValue {
+
+            private final String key;
+            private final String value;
+
+            /**
+             * Requested lifespan of the entry, in seconds.
+             */
+            private final Long ttlSeconds;
+
+            public KeyValue() {
+                this("", "", null);
+            }
+
+            public KeyValue(String key, String value) {
+                this(key, value, null);
+            }
+
+            @JsonCreator
+            public KeyValue(
+                @JsonProperty("key") String key,
+                @JsonProperty("value") String value,
+                @JsonProperty("ttlSeconds") Long ttlSeconds
+            ) {
+                this.key = key;
+                this.value = value;
+                this.ttlSeconds = ttlSeconds;
+            }
+
+        }
+
+
 }

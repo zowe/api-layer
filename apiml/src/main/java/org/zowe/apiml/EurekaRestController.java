@@ -76,7 +76,7 @@ import static reactor.core.publisher.Mono.just;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping(path = "/eureka", produces = {"application/xml", "application/json"})
-@DependsOn("modulithConfig")
+@DependsOn("apimlConfig")
 @Slf4j
 public class EurekaRestController {
 

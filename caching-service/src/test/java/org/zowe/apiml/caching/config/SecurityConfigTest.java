@@ -17,6 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -43,6 +44,7 @@ public class SecurityConfigTest {
     }
 
     @Nested
+    @DirtiesContext
     @TestPropertySource(
         properties = {
             "apiml.service.ssl.verifySslCertificatesOfServices=true"
@@ -101,7 +103,8 @@ public class SecurityConfigTest {
                 .get(getUri(hostname, port))
                 .then()
                 .log().ifValidationFails()
-                .statusCode(HttpStatus.FORBIDDEN.value());
+                .statusCode(HttpStatus.FORBIDDEN.value())
+                .header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         }
 
         @Test
@@ -114,7 +117,8 @@ public class SecurityConfigTest {
                 .get(getUri(hostname, port))
                 .then()
                 .log().ifValidationFails()
-                .statusCode(HttpStatus.OK.value());
+                .statusCode(HttpStatus.OK.value())
+                .header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
         }
     }
 }

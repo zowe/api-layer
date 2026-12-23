@@ -41,7 +41,7 @@ import static reactor.core.publisher.Mono.*;
 class LoadBalancerCacheTest {
 
     @Mock
-    private CachingServiceClientRest cachingServiceClient;
+    private CachingServiceClient cachingServiceClient;
 
     @Mock
     private Map<String, LoadBalancerCacheRecord> map;

@@ -101,7 +101,7 @@ class ActuatorConfigTest {
             "apiml.security.auth.provider=dummy"
         }
     )
-    @ActiveProfiles({"default", "test", "ApimlModulithAcceptanceTest"})
+    @ActiveProfiles({"default", "test", "ApimlAcceptanceTest"})
     @DirtiesContext
     @SpringBootTest(
         classes = {
@@ -174,7 +174,7 @@ class ActuatorConfigTest {
     }
 
     @Nested
-    @ActiveProfiles({"test", "debug", "ApimlModulithAcceptanceTest"})
+    @ActiveProfiles({"test", "debug", "ApimlAcceptanceTest"})
     @TestPropertySource(
         properties = {
             "server.ssl.keyStore=../keystore/service/service.keystore.p12",
@@ -271,7 +271,7 @@ class ActuatorConfigTest {
     }
 
     @Nested
-    @ActiveProfiles({"test", "debug", "debug-control", "ApimlModulithAcceptanceTest"})
+    @ActiveProfiles({"test", "debug", "debug-control", "ApimlAcceptanceTest"})
     @TestPropertySource(
         properties = {
             "server.ssl.keyStore=../keystore/service/service.keystore.p12",

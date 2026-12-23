@@ -11,7 +11,6 @@
 package org.zowe.apiml.security.common.auth;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.servlet.http.HttpServletRequest;
 import org.apache.hc.client5.http.utils.Base64;
 import org.apache.hc.core5.http.HttpHeaders;
 import org.junit.jupiter.api.Test;
@@ -26,45 +25,32 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
-import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
-import org.zowe.apiml.product.config.NonModulithApplicationInfoConfig;
 import org.zowe.apiml.security.common.auth.saf.SafMethodSecurityExpressionRoot;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessDummy;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import org.zowe.apiml.security.common.config.SafSecurityConfigurationProperties;
-import org.zowe.apiml.security.common.content.BasicContentFilter;
-import org.zowe.apiml.security.common.error.AuthExceptionHandler;
-import org.zowe.apiml.security.common.error.ResourceAccessExceptionHandler;
-import org.zowe.apiml.security.common.handler.FailedAuthenticationHandler;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = SafMethodSecurityExpressionControllerTest.TestController.class)
 @ContextConfiguration(classes = {
-    NonModulithApplicationInfoConfig.class,
     SecurityControllerExceptionHandler.class,
     SafMethodSecurityExpressionControllerTest.SecurityConfiguration.class,
     SafSecurityConfigurationProperties.class,
@@ -134,29 +120,10 @@ class SafMethodSecurityExpressionControllerTest {
         }
 
         @Bean
-        ResourceAccessExceptionHandler resourceAccessExceptionHandler() {
-            return new ResourceAccessExceptionHandler(messageService(), objectMapper());
-        }
-
-        @Bean
-        AuthExceptionHandler authExceptionHandler(ApplicationInfo applicationInfo) {
-            return new AuthExceptionHandler(messageService(), objectMapper(), applicationInfo);
-        }
-
-        @Bean
-        FailedAuthenticationHandler failedAuthenticationHandler(AuthExceptionHandler authExceptionHandler) {
-            return new FailedAuthenticationHandler(authExceptionHandler);
-        }
-
-        @Bean
-        SecurityFilterChain filterChain(
-            HttpSecurity http,
-            FailedAuthenticationHandler failedAuthenticationHandler,
-            ResourceAccessExceptionHandler resourceAccessExceptionHandler
-        ) {
+        SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
             return http
                 .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
-                .with(new CustomSecurityFilters(failedAuthenticationHandler, resourceAccessExceptionHandler), Customizer.withDefaults())
+                .httpBasic(Customizer.withDefaults())
                 .build();
         }
 
@@ -166,35 +133,6 @@ class SafMethodSecurityExpressionControllerTest {
             SafResourceAccessVerifying safResourceAccessVerifying
         ) {
             return new SafMethodSecurityExpressionRoot(safSecurityConfigurationProperties, safResourceAccessVerifying);
-        }
-
-        private class CustomSecurityFilters extends AbstractHttpConfigurer<CustomSecurityFilters, HttpSecurity> {
-            private final FailedAuthenticationHandler failedAuthenticationHandler;
-            private final ResourceAccessExceptionHandler resourceAccessExceptionHandler;
-
-            public CustomSecurityFilters(
-                FailedAuthenticationHandler failedAuthenticationHandler,
-                ResourceAccessExceptionHandler resourceAccessExceptionHandler
-            ) {
-                this.failedAuthenticationHandler = failedAuthenticationHandler;
-                this.resourceAccessExceptionHandler = resourceAccessExceptionHandler;
-            }
-
-            @Override
-            public void configure(HttpSecurity http) {
-                AuthenticationManager authenticationManager = http.getSharedObject(AuthenticationManager.class);
-
-                http.addFilterBefore(new BasicContentFilter(
-                    authenticationManager,
-                    failedAuthenticationHandler,
-                    resourceAccessExceptionHandler
-                ) {
-                    // test provider does not support char[] as credentials. This replaces it with a String
-                    public Optional<AbstractAuthenticationToken> extractContent(HttpServletRequest request) {
-                        return super.extractContent(request).map(a -> new UsernamePasswordAuthenticationToken(a.getPrincipal(), new String((char[]) a.getCredentials())));
-                    }
-                }, UsernamePasswordAuthenticationFilter.class);
-            }
         }
 
         @Autowired

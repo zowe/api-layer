@@ -18,10 +18,7 @@ import io.restassured.specification.RequestSpecification;
 import org.apache.commons.lang3.StringUtils;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.DisabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -43,16 +40,13 @@ import static org.apache.http.HttpStatus.SC_OK;
 import static org.apache.http.HttpStatus.SC_UNAUTHORIZED;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.core.Is.is;
-import static org.junit.jupiter.api.Assertions.fail;
 import static org.zowe.apiml.util.http.HttpRequestUtils.getUriFromGateway;
 
 @GeneralAuthenticationTest
 @Slf4j
 class ApiCatalogAuthenticationTest {
 
-    private static final boolean IS_MODULITH_ENABLED = Boolean.getBoolean("environment.modulith");
-
-    private static final String UNAUTHENTICATED_ERROR_NUMBER = IS_MODULITH_ENABLED ? "ZWEAG120E" : "ZWEAS120E";
+    private static final String UNAUTHENTICATED_ERROR_NUMBER = "ZWEAG120E";
 
     private final static String PASSWORD = ConfigReader.environmentConfiguration().getCredentials().getPassword();
     private final static String USERNAME = ConfigReader.environmentConfiguration().getCredentials().getUser();
@@ -64,8 +58,6 @@ class ApiCatalogAuthenticationTest {
 
     private static final String CATALOG_APIDOC_ENDPOINT = "/apidoc/discoverableclient/zowe.apiml.discoverableclient.rest v1.0.0";
     private static final String CATALOG_STATIC_REFRESH_ENDPOINT = "/static-api/refresh";
-    private static final String CATALOG_APPLICATION_ENDPOINT = "/application";
-    private static final String CATALOG_HEALTH_ENDPOINT = "/application/health";
     private final static String COOKIE = "apimlAuthenticationToken";
     private final static String BASIC_AUTHENTICATION_PREFIX = "Basic";
     private final static String INVALID_USERNAME = "incorrectUser";
@@ -90,19 +82,13 @@ class ApiCatalogAuthenticationTest {
             Arguments.of(CATALOG_STATIC_REFRESH_ENDPOINT, (Request) (when, endpoint) -> when.post(getUriFromGateway(CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + endpoint)))
         );
 
-        if (!IS_MODULITH_ENABLED) {
-            arguments.add(
-                Arguments.of(CATALOG_APPLICATION_ENDPOINT, (Request) (when, endpoint) -> when.get(getUriFromGateway(CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + endpoint)))
-            );
-        }
-
         return arguments.stream();
     }
 
     static Stream<Arguments> requestsToTestWithCertificate() {
         return Stream.of(
-            Arguments.of(CATALOG_SERVICE_ID_PATH + (IS_MODULITH_ENABLED ? CATALOG_PREFIX : "") + CATALOG_APIDOC_ENDPOINT, (Request) (when, endpoint) -> when.get(apiCatalogServiceUrl + endpoint)),
-            Arguments.of(CATALOG_SERVICE_ID_PATH + (IS_MODULITH_ENABLED ? CATALOG_PREFIX : "") + CATALOG_STATIC_REFRESH_ENDPOINT, (Request) (when, endpoint) -> when.post(apiCatalogServiceUrl + endpoint))
+            Arguments.of(CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + CATALOG_APIDOC_ENDPOINT, (Request) (when, endpoint) -> when.get(apiCatalogServiceUrl + endpoint)),
+            Arguments.of(CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + CATALOG_STATIC_REFRESH_ENDPOINT, (Request) (when, endpoint) -> when.post(apiCatalogServiceUrl + endpoint))
         );
     }
 
@@ -115,7 +101,7 @@ class ApiCatalogAuthenticationTest {
         var apiCatalogInstances = DiscoveryUtils.getInstances(CATALOG_SERVICE_ID);
         if (StringUtils.isEmpty(apiCatalogServiceUrl)) {
             apiCatalogServiceUrl = apiCatalogInstances.stream()
-                .filter(catalogInstance -> catalogInstance.getPort() == catalogConfig.getPort())
+                .filter(catalogInstance -> catalogInstance.getPort() == catalogConfig.getPortForHost(catalogInstance.getHostName()))
                 .findFirst()
                 .map(i -> String.format("%s", i.getUrl()).replace("https://", "http://").replace("http://", ConfigReader.environmentConfiguration().getApiCatalogServiceConfiguration().getScheme() + "://"))
                 .orElseThrow(() -> new RuntimeException("Cannot determine API Catalog service from Discovery"));
@@ -186,7 +172,7 @@ class ApiCatalogAuthenticationTest {
             @ParameterizedTest(name = "givenNoAuthentication {index} {0}")
             @MethodSource("org.zowe.apiml.functional.apicatalog.ApiCatalogAuthenticationTest#requestsToTest")
             void givenNoAuthentication(String endpoint, Request request) {
-                String expectedMessage = "Invalid username or password for URL '" + CATALOG_SERVICE_ID_PATH + (IS_MODULITH_ENABLED ? CATALOG_PREFIX : "") + endpoint + "'";
+                String expectedMessage = "Invalid username or password for URL '" + CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + endpoint + "'";
 
                 request.execute(
                         given()
@@ -207,9 +193,9 @@ class ApiCatalogAuthenticationTest {
             @ParameterizedTest(name = "givenInvalidBasicAuthentication {index} {0}")
             @MethodSource("org.zowe.apiml.functional.apicatalog.ApiCatalogAuthenticationTest#requestsToTest")
             void givenInvalidBasicAuthentication(String endpoint, Request request) {
-                String expectedMessage = "Invalid username or password for URL '" + CATALOG_SERVICE_ID_PATH + (IS_MODULITH_ENABLED ? CATALOG_PREFIX : "") + endpoint + "'";
+                String expectedMessage = "Invalid username or password for URL '" + CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + endpoint + "'";
                 String expectedMessageNumber = UNAUTHENTICATED_ERROR_NUMBER;
-                if ("saf".equalsIgnoreCase(AUTH_PROVIDER) && IS_MODULITH_ENABLED) {
+                if ("saf".equalsIgnoreCase(AUTH_PROVIDER)) {
                     expectedMessage = "The platform returned error: " + PlatformPwdErrno.EINVAL.shortErrorName + ": " + PlatformPwdErrno.EINVAL.explanation;
                     expectedMessageNumber = "ZWEAT416E";
                 }
@@ -338,66 +324,6 @@ class ApiCatalogAuthenticationTest {
                         .onFailMessage("On Gateway URL: " + endpoint);
                 }
             }
-        }
-
-        @Test
-        @DisabledIfSystemProperty(
-            disabledReason = "In Modulith, API Catalog does not have its own /application/** endpoints",
-            named = "environment.modulith",
-            matches = "true"
-        )
-        void givenOnlyValidCertificate_whenAccessNotCertificateAuthedRoute_thenReturnUnauthorized() {
-            try {
-                given()
-                    .config(SslContext.clientCertApiml)
-                .when()
-                    .get(apiCatalogServiceUrl + CATALOG_SERVICE_ID_PATH + CATALOG_APPLICATION_ENDPOINT)
-                .then()
-                    .statusCode(HttpStatus.UNAUTHORIZED.value());
-            } catch (Exception e) {
-                fail("Failure to GET " + apiCatalogServiceUrl + CATALOG_SERVICE_ID_PATH + CATALOG_APPLICATION_ENDPOINT);
-            }
-
-        }
-
-    }
-
-    @Test
-    @DisplayName("This test needs to run against catalog service instance that has application/health endpoint authentication enabled.")
-    @DisabledIfSystemProperty(
-        disabledReason = "In Modulith, API Catalog does not have its own /application/** endpoints",
-        named = "environment.modulith",
-        matches = "true"
-    )
-    void thenDoNotAuthenticate() {
-        try {
-            given()
-            .when()
-                .get(apiCatalogServiceUrl + CATALOG_SERVICE_ID_PATH + CATALOG_HEALTH_ENDPOINT)
-            .then()
-                .statusCode(is(SC_UNAUTHORIZED));
-        } catch (Exception e) {
-            fail("Failure to GET " + apiCatalogServiceUrl + CATALOG_SERVICE_ID_PATH + CATALOG_HEALTH_ENDPOINT, e);
-        }
-    }
-
-    @Test
-    @DisplayName("This test needs to run against catalog service instance that has application/health endpoint authentication provided.")
-    @DisabledIfSystemProperty(
-        disabledReason = "In Modulith, API Catalog does not have its own /application/** endpoints",
-        named = "environment.modulith",
-        matches = "true"
-    )
-    void thenAuthenticateTheRequest() {
-        try {
-            given()
-                .auth().basic(USERNAME, PASSWORD)
-            .when()
-                .get(apiCatalogServiceUrl + CATALOG_SERVICE_ID_PATH + CATALOG_HEALTH_ENDPOINT)
-            .then()
-                .statusCode(is(SC_OK));
-        } catch (Exception e) {
-            fail("Failure to GET " + apiCatalogServiceUrl + CATALOG_SERVICE_ID_PATH + CATALOG_HEALTH_ENDPOINT, e);
         }
 
     }

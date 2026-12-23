@@ -10,6 +10,8 @@
 
 package org.zowe.apiml;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -24,6 +26,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.*;
 import org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -34,24 +37,24 @@ import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authentication.HttpStatusServerEntryPoint;
 import org.springframework.security.web.server.authentication.logout.HttpStatusReturningServerLogoutSuccessHandler;
 import org.springframework.security.web.server.authorization.AuthorizationContext;
+import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
 import org.springframework.security.web.server.header.XFrameOptionsServerHttpHeadersWriter;
 import org.springframework.security.web.server.util.matcher.AndServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.NegatedServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.OrServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher.MatchResult;
-import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.filter.*;
 import org.zowe.apiml.gateway.filters.security.AuthExceptionHandlerReactive;
 import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
 import org.zowe.apiml.handler.FailedAuthenticationWebHandler;
 import org.zowe.apiml.handler.LocalTokenProvider;
+import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.security.common.auth.saf.SafAuthorizationManager;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
-import org.zowe.apiml.security.common.config.CustomHstsServerHttpHeadersWriter;
 import org.zowe.apiml.security.common.filter.CategorizeCertsWebFilter;
 import org.zowe.apiml.security.common.token.OIDCProvider;
 import org.zowe.apiml.security.common.util.X509Util;
@@ -63,6 +66,8 @@ import org.zowe.apiml.zaas.security.mapping.AuthenticationMapper;
 import org.zowe.apiml.zaas.security.query.TokenAuthenticationProvider;
 import reactor.core.publisher.Mono;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -148,7 +153,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * This chain is only applicable for the Discovery Service connector in the API ML modulith
+     * Applies only to the Discovery Service connector.
      * Secures the /eureka/** API endpoints with an explicit exclusion for /eureka (homepage)
      *
      * @param http
@@ -162,7 +167,7 @@ public class WebSecurityConfig {
                 discoveryPortMatcher,
                 pathMatchers("/eureka/**"),
                 notInUnauthenticatedPaths,
-                exchange -> exchange.getRequest().getURI().getPath().startsWith("/eureka/") ? MatchResult.match() : MatchResult.notMatch() // Prevents matching /eureka (mapping for homepage in modulith)
+                exchange -> exchange.getRequest().getURI().getPath().startsWith("/eureka/") ? MatchResult.match() : MatchResult.notMatch() // Prevents matching /eureka (mapping for homepage in API ML)
             ))
             .authorizeExchange(authorizeExchangeSpec -> authorizeExchangeSpec.anyExchange().authenticated())
             .formLogin(ServerHttpSecurity.FormLoginSpec::disable);
@@ -177,23 +182,17 @@ public class WebSecurityConfig {
     }
 
     /**
-     * This chain is only applicable for the Discovery Service connector in the API ML modulith
-     * Secures the /discovery/** API endpoints
-     *
-     * @param http
-     * @param authConfigurationProperties
-     * @param authExceptionHandlerReactive
-     * @return
+     * Protect the static definitions controller on both connectors. Other discovery paths
+     * on the gateway can belong to a registered service named discovery.
      */
     @Bean
     @Order(1)
     SecurityWebFilterChain discoveryServiceBasicAuthOrTokenOrCertFilterChain(ServerHttpSecurity http,
                                                                              AuthConfigurationProperties authConfigurationProperties, AuthExceptionHandlerReactive authExceptionHandlerReactive) {
         http
-            .securityMatcher(new AndServerWebExchangeMatcher(
-                discoveryPortMatcher,
-                notInUnauthenticatedPaths,
-                pathMatchers("/discovery/**")
+            .securityMatcher(new OrServerWebExchangeMatcher(
+                pathMatchers(StaticDefinitionsRefreshRestController.STATIC_API_PATH),
+                new AndServerWebExchangeMatcher(discoveryPortMatcher, pathMatchers("/discovery/**"))
             ))
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
             .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
@@ -267,7 +266,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * This chain is only applicable for the Discovery Service connector in the API ML modulith
+     * Applies only to the Discovery Service connector.
      *
      * @param http
      * @return
@@ -278,7 +277,6 @@ public class WebSecurityConfig {
         http
             .headers(headers -> headers
                 .hsts(ServerHttpSecurity.HeaderSpec.HstsSpec::disable)
-                .writer(new CustomHstsServerHttpHeadersWriter())
             )
             .securityMatcher(new AndServerWebExchangeMatcher(
                 discoveryPortMatcher,
@@ -318,7 +316,6 @@ public class WebSecurityConfig {
         http
             .headers(headers -> headers
                 .hsts(ServerHttpSecurity.HeaderSpec.HstsSpec::disable)
-                .writer(new CustomHstsServerHttpHeadersWriter())
             )
             .securityMatcher(pathMatchers(APPLICATION_HEALTH, APPLICATION_GW_VERSION, APPLICATION_GW_VERSION_ROUTE, APPLICATION_INFO, APPLICATION_VERSION))
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
@@ -480,8 +477,8 @@ public class WebSecurityConfig {
      * The request is fulfilled by the filter chain only, there is no controller to handle it.
      * Order of custom filters:
      * - CategorizeCertsWebFilter - checks for forwarded client certificate and put it into a custom request attribute
+     * - BasicLoginFilter - attempts to log in a user using basic authentication, generates access token and stops the chain on success, reply with the token
      * - X509AuthFilter - attempts to log in a user using forwarded client certificate, generates access token and stops the chain on success, reply with the token
-     * - ShouldBeAlreadyAuthenticatedFilter - stops filter chain if none of the authentications was successful
      */
     @Bean
     SecurityWebFilterChain accessTokenFilter(ServerHttpSecurity http) {
@@ -617,7 +614,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * Secures the API Catalog's apidoc and static-api refresh endpoints in the modulith.
+     * Secures the API Catalog's apidoc and static-api refresh endpoints in API ML.
      * These endpoints additionally support x509 client certificate authentication.
      * Unauthenticated requests receive a WWW-Authenticate: Basic header.
      */
@@ -625,7 +622,7 @@ public class WebSecurityConfig {
     SecurityWebFilterChain apiCatalogCertEndpoints(ServerHttpSecurity http,
                                                    AuthConfigurationProperties authConfigurationProperties,
                                                    AuthExceptionHandlerReactive authExceptionHandlerReactive,
-                                                   ServerAuthenticationEntryPoint serverAuthenticationEntryPoint) {
+                                                   ServerAuthenticationEntryPoint catalogEntryPoint) {
         http
             .securityMatcher(pathMatchers(
                 "/apicatalog/api/v1/apidoc/**",
@@ -634,9 +631,7 @@ public class WebSecurityConfig {
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
             .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
-            .exceptionHandling(eh -> eh.authenticationEntryPoint(
-                catalogEntryPoint(serverAuthenticationEntryPoint)
-            ));
+            .exceptionHandling(eh -> eh.authenticationEntryPoint(catalogEntryPoint));
 
         if (verifySslCertificatesOfServices) {
             http.x509(x509 -> x509
@@ -653,7 +648,7 @@ public class WebSecurityConfig {
     }
 
     /**
-     * Secures the API Catalog's remaining protected endpoints in the modulith.
+     * Secures the API Catalog's remaining protected endpoints in API ML.
      * Supports authentication via JWT token, basic credentials, and OIDC token (when enabled).
      * The OIDC filter runs before TokenAuthFilter; on successful OIDC auth it strips the token
      * from the request so TokenAuthFilter does not reject the non-APIML JWT.
@@ -662,7 +657,7 @@ public class WebSecurityConfig {
     SecurityWebFilterChain apiCatalogAuthenticatedEndpoints(ServerHttpSecurity http,
                                                             AuthConfigurationProperties authConfigurationProperties,
                                                             AuthExceptionHandlerReactive authExceptionHandlerReactive,
-                                                            ServerAuthenticationEntryPoint serverAuthenticationEntryPoint) {
+                                                            ServerAuthenticationEntryPoint catalogEntryPoint) {
         http
             .securityMatcher(pathMatchers(
                 "/apicatalog/api/v1/static-api/**",
@@ -674,9 +669,7 @@ public class WebSecurityConfig {
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
             .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
-            .exceptionHandling(eh -> eh.authenticationEntryPoint(
-                catalogEntryPoint(serverAuthenticationEntryPoint)
-            ));
+            .exceptionHandling(eh -> eh.authenticationEntryPoint(catalogEntryPoint));
 
         addOidcFilterIfEnabled(http, authConfigurationProperties);
 
@@ -687,10 +680,21 @@ public class WebSecurityConfig {
         return http.build();
     }
 
-    private ServerAuthenticationEntryPoint catalogEntryPoint(ServerAuthenticationEntryPoint delegate) {
+    @Bean
+    ServerAuthenticationEntryPoint catalogEntryPoint(MessageService messageService, ObjectMapper mapper) {
         return (exchange, exception) -> {
-            exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, ApimlConstants.BASIC_AUTHENTICATION_PREFIX);
-            return delegate.commence(exchange, exception);
+            var response = exchange.getResponse();
+            var path = URLDecoder.decode(exchange.getRequest().getPath().value(), StandardCharsets.UTF_8);
+            var message = messageService.createMessage("org.zowe.apiml.security.login.invalidCredentials", path).mapToView();
+            response.setStatusCode(HttpStatus.UNAUTHORIZED);
+            response.getHeaders().set(HttpHeaders.WWW_AUTHENTICATE, ApimlConstants.BASIC_AUTHENTICATION_PREFIX);
+            response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+            try {
+                var buffer = response.bufferFactory().wrap(mapper.writeValueAsBytes(message));
+                return response.writeWith(Mono.just(buffer));
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Cannot serialize the error message about invalid credentials", e);
+            }
         };
     }
 
@@ -728,20 +732,42 @@ public class WebSecurityConfig {
     @Bean
     @Order(0)
     SecurityWebFilterChain apiCatalogUiSecurityFilterChain(ServerHttpSecurity http) {
-        return http
-            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(
-                "/apicatalog/ui/v1/index.html"
+        return publicCatalogSecurity(http)
+            .securityMatcher(pathMatchers("/apicatalog/ui/v1/index.html"))
+            .build();
+    }
+
+    @Bean
+    @Order(7)
+    SecurityWebFilterChain apiCatalogPublicEndpoints(ServerHttpSecurity http) {
+        return publicCatalogSecurity(http)
+            .securityMatcher(pathMatchers(GET,
+                "/",
+                "/apicatalog/api/v1",
+                "/apicatalog/api/v1/",
+                "/apicatalog/api/v1/static/**",
+                "/apicatalog/api/v1/favicon.ico",
+                "/apicatalog/api/v1/v3/api-docs",
+                "/apicatalog/api/v1/index.html",
+                "/apicatalog/api/v1/application/info",
+                "/apicatalog/api/v1/oidc/provider"
             ))
+            .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
+            .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .build();
+    }
+
+    private ServerHttpSecurity publicCatalogSecurity(ServerHttpSecurity http) {
+        return http
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .headers(headers -> headers
                 .hsts(ServerHttpSecurity.HeaderSpec.HstsSpec::disable)
-                .writer(new CustomHstsServerHttpHeadersWriter())
                 .frameOptions(spec -> spec.mode(XFrameOptionsServerHttpHeadersWriter.Mode.SAMEORIGIN))
                 .contentSecurityPolicy(csp -> csp
                     .policyDirectives("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; frame-ancestors 'self';")
                 )
             )
-            .authorizeExchange(exchanges -> exchanges.anyExchange().permitAll())
-            .build();
+            .authorizeExchange(exchanges -> exchanges.anyExchange().permitAll());
     }
 }

@@ -42,17 +42,6 @@ project(":api-catalog-ui") {
     }
 }
 
-project(":zowe-cli-id-federation-plugin") {
-    sonar {
-        properties {
-            property "sonar.sources", "src"
-            property "sonar.tests", "__tests__"
-            property "sonar.javascript.lcov.reportPaths", "__tests__/__results__/unit/coverage/lcov.info"
-            property "sonar.exclusions", "**/*index.ts, **/*healthCheck.Handler.ts"
-        }
-    }
-}
-
 project(":discoverable-client") {
     sonar {
         skipProject = true
@@ -83,12 +72,6 @@ project(":onboarding-enabler-python-sample-app") {
     }
 }
 
-project(":onboarding-enabler-micronaut-sample-app") {
-    sonar {
-        skipProject = true
-    }
-}
-
 project(":onboarding-enabler-spring-sample-app") {
     sonar {
         skipProject = true
@@ -109,27 +92,6 @@ project(":apiml-package") {
 }
 
 // Packaging project; sonar does not apply
-project(":api-catalog-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
-project(":discovery-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
-project(":caching-service-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
 project(":apiml-common-lib-package") {
     sonar {
         skipProject = true
@@ -138,20 +100,6 @@ project(":apiml-common-lib-package") {
 
 // Packaging project; sonar does not apply
 project(":apiml-sample-extension-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project: sonar does not apply
-project(":gateway-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project: sonar does not apply
-project(":zaas-package") {
     sonar {
         skipProject = true
     }

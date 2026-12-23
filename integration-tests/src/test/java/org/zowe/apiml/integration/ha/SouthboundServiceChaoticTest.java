@@ -18,7 +18,9 @@ import org.zowe.apiml.util.requests.JsonResponse;
 import org.zowe.apiml.util.requests.ha.HADiscoverableClientRequests;
 import org.zowe.apiml.util.requests.ha.HAGatewayRequests;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.apache.http.HttpStatus.SC_OK;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -40,7 +42,12 @@ public class SouthboundServiceChaoticTest {
             @Test
             void routeViaGatewayToTheOtherInstance() {
                 assumeTrue(haDiscoverableClientRequests.existing() > 1);
+                assertThat(haDiscoverableClientRequests.up(0), is(true));
+
                 haDiscoverableClientRequests.shutdown(0);
+                await("first discoverable client to shut down").atMost(30, SECONDS)
+                    .untilAsserted(() -> assertThat(haDiscoverableClientRequests.up(0), is(false)));
+
                 JsonResponse result = haGatewayRequests.route(0, Endpoints.DISCOVERABLE_GREET);
                 assertThat(result.getStatus(), is(SC_OK));
             }

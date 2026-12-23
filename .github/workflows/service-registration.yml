@@ -2,11 +2,11 @@ name: Verify that all services can register
 
 on:
     push:
-        branches: [ v2.x.x, v3.x.x ]
+        branches: [ v2.x.x, v3.x.x, v4.x.x ]
         paths-ignore:
             - '**.md'
     pull_request:
-        branches: [ v2.x.x, v3.x.x ]
+        branches: [ v2.x.x, v3.x.x, v4.x.x ]
         paths-ignore:
             - '**.md'
     workflow_dispatch:
@@ -21,7 +21,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                javaVersion: ['17', '21', '25']
+                javaVersion: ['21', '25']
 
         steps:
             -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -39,7 +39,7 @@ jobs:
 
             -   name: Run shell script tests
                 run: |
-                    bats scripts/test/start_test.bats
+                    bats scripts/test/*.bats
                     bats apiml-package/src/test/start_test.bats
 
             -   name: Build with Gradle
@@ -59,6 +59,14 @@ jobs:
     Register:
         runs-on: ubuntu-latest
         timeout-minutes: 20
+        strategy:
+            fail-fast: false
+            matrix:
+                otel:
+                    -   protocol: http/protobuf
+                        endpoint: https://localhost:4318
+                    -   protocol: grpc
+                        endpoint: https://localhost:4317
         env:
             EUREKA_INSTANCE_IPADDRESS: 127.0.0.1
         steps:
@@ -72,18 +80,17 @@ jobs:
                 run: >
                     ./gradlew clean build -x test -x npmTest -x npmInstall -x npmBuild --info --scan
 
-            -   name: Run startup check for microservices
-                run: >
-                    ./gradlew runStartUpCheck --info --scan -Denvironment.startServices=true
-
             -   name: Start OpenTelemetry containers
                 run: |
                     cd otel
                     sh/start_containers.sh
 
-            -   name: Run startup check for modulith
+            -   name: Run startup check for API ML (OpenTelemetry ${{ matrix.otel.protocol }})
+                env:
+                    ZWE_configs_telemetry_exporter_protocol: ${{ matrix.otel.protocol }}
+                    ZWE_configs_telemetry_exporter_endpoint: ${{ matrix.otel.endpoint }}
                 run: >
-                    ./gradlew runStartUpCheckWithOpenTelemetry --info --scan -Denvironment.startServices=true -Denvironment.modulith=true -Denvironment.config=-modulith
+                    ./gradlew runStartUpCheckWithOpenTelemetry --info --scan -Denvironment.startServices=true
 
             -   name: Validate telemetry data and stop containers
                 if: always()
@@ -95,7 +102,7 @@ jobs:
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
                 if: always()
                 with:
-                    name: Register-${{ env.JOB_ID }}
+                    name: Register-${{ env.JOB_ID }}-${{ strategy.job-index }}
                     path: |
                         */build/reports/**
                         otel/**

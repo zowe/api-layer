@@ -73,7 +73,7 @@ public class FailedAuthenticationWebHandler implements ServerAuthenticationFailu
         try {
             handler.handleException(requestUri, consumer, addHeader, exception);
         } catch (ServletException e) {
-            // This should never happen in modulith mode, but handler declares ServletException in its signature
+            // This should never happen in API ML, but handler declares ServletException in its signature
             throw new RuntimeException(e);
         }
         DataBuffer dataBuffer = buffer.get();

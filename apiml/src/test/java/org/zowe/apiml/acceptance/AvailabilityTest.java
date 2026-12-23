@@ -32,7 +32,7 @@ import static org.hamcrest.Matchers.notNullValue;
  */
 @AcceptanceTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
-@ActiveProfiles({ "test", "ApimlModulithAcceptanceTest", "AvailabilityTest" })
+@ActiveProfiles({ "test", "ApimlAcceptanceTest", "AvailabilityTest" })
 @TestPropertySource(
     properties = {
         "apiml.health.protected=false",

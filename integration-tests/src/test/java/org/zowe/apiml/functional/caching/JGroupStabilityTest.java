@@ -16,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpHeaders;
 import org.apache.http.HttpResponse;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.conn.ssl.NoopHostnameVerifier;
 import org.apache.http.impl.client.CloseableHttpClient;
@@ -55,19 +56,19 @@ import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * The purpose of this test is a complex test of the Infinispan implementation in both apiml and caching service.
+ * The purpose of this test is a complex test of the Infinispan implementation in API ML.
  * The aim is to verify Infinispan is configured well because in the past there was a configuration that was not
  * stable. It was possible to establish a cluster and test the application but in case of an interruption it completely
  * stopped working. For example in case of a network or performance issue.
  *
- * The test starts two instances of a service (caching or apiml) via start.sh and waits until Infinispan is connected
+ * The test starts two instances of API ML via start.sh and waits until Infinispan is connected
  * to each other. To verify it, the health endpoint is used (it checks only the caching part, other indicators are not
  * relevant for this test). When the cluster is stablished we simulate an issue by pausing one of the processes. After
  * disconnecting the status of service becomes down, so we resume the process (simulating solving an issue) and waiting
  * for cluster recovery. This recovery phase was failing in the past.
  *
- * Because there are two configuration of Infinispan (AT-TLS and regular one) the test is parametrized to verify all
- * combinations.
+ * Because there are two configuration of Infinispan (AT-TLS and regular one) the test is parametrized to verify both
+ * of them.
  *
  * It is possible to test with more than 2 instances by simply adding another base port in {@link #BASE_PORTS}. But is should
  * be covered by integration test org.zowe.apiml.integration.ha.CachingServiceTests.
@@ -81,6 +82,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 class JGroupStabilityTest {
 
     private static final int[] BASE_PORTS = {17000, 27000};
+
+    // A paused service (kill -STOP) keeps its listening sockets open but never answers, so
+    // a health check without timeouts blocks forever. Awaitility only enforces its timeout
+    // between condition evaluations, so that blocked call hung the whole test until the CI
+    // job was cancelled. Bounded timeouts turn a non-answering node into a normal failed
+    // check that the existing awaitility windows can evaluate.
+    private static final int HEALTH_CONNECT_TIMEOUT_MS = 5_000;
+    private static final int HEALTH_SOCKET_TIMEOUT_MS = 30_000;
 
     private static ExecutorService executorService;
 
@@ -117,17 +126,15 @@ class JGroupStabilityTest {
         return is(cachingServiceList, CachingService::isDown);
     }
 
-    @ParameterizedTest(name = "Environment setup -> isModulith: {0}; isAttls: {1}")
+    @ParameterizedTest(name = "Environment setup -> isAttls: {0}")
     @CsvSource({
-        "false,false",
-        "false,true",
-        "true,false",
-        "true,true"
+        "false",
+        "true"
     })
-    void givenTwoInstances_whenOneHasADelay_thenClusterIsRebuilt(boolean isModulith, boolean isAttls) {
+    void givenTwoInstances_whenOneHasADelay_thenClusterIsRebuilt(boolean isAttls) {
         // prepare list of services to be started
         var cachingServices = IntStream.range(0, BASE_PORTS.length)
-            .mapToObj(index -> new CachingService(index, isModulith, isAttls))
+            .mapToObj(index -> new CachingService(index, isAttls))
             .toList();
 
         try {
@@ -137,7 +144,7 @@ class JGroupStabilityTest {
             // wait till all services are ready
             await()
                 .pollDelay(20, TimeUnit.SECONDS)
-                .timeout(isModulith ? 3 : 5, TimeUnit.MINUTES)
+                .timeout(3, TimeUnit.MINUTES)
                 .until(() -> isUp(cachingServices));
 
             // pause the first process to simulate an issue (not responding service)
@@ -220,7 +227,6 @@ class JGroupStabilityTest {
     static class CachingService {
 
         private final int index;
-        private final boolean isModulith;
         private final boolean isAttls;
 
         private Process serviceProcess;
@@ -228,7 +234,7 @@ class JGroupStabilityTest {
 
         public void start() {
             int basePort = BASE_PORTS[index];
-            String service = isModulith ? "apiml" : "caching-service";
+            String service = "apiml";
 
             log.info("Starting {} on ports based on {}", service, basePort);
 
@@ -238,8 +244,8 @@ class JGroupStabilityTest {
             env.put("ZWE_java_home", javaHome);
             env.put("JAVA_HOME", javaHome);
 
-            env.put("ZWE_haInstance_id", "localhost_" + (isModulith ? "Single" : "Multi") + "_" + (isAttls ? "Attls" : "NativeTls") + "_" + (index + 1));
-            env.put("logbackService", (isModulith ? "ZWEAGW" : "ZWEACS") + (index + 1));
+            env.put("ZWE_haInstance_id", "localhost_" + (isAttls ? "Attls" : "NativeTls") + "_" + (index + 1));
+            env.put("logbackService", "ZWEAGW" + (index + 1));
             env.put("LAUNCH_COMPONENT", service + "/build/libs");
 
             env.put("ZWE_configs_port", String.valueOf(basePort + 25));
@@ -264,13 +270,11 @@ class JGroupStabilityTest {
 
             env.put("ZWE_ALLOWED_DOMAINS", "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
 
-            if (isModulith) {
-                env.put("CMMN_LB", "build/libs/api-layer-lite-lib-all.jar");
-                env.put("ZWE_configs_internal_discovery_port", String.valueOf(basePort + 1));
-                env.put("ZWE_configs_apiml_security_authorization_provider", "dummy");
-                env.put("ZWE_configs_apiml_security_auth_provider", "saf");
-                env.put("ZWE_DISCOVERY_SERVICES_LIST", Arrays.stream(BASE_PORTS).mapToObj(bp -> "https://localhost:" + (bp + 1) + "/eureka/").collect(Collectors.joining(",")));
-            }
+            env.put("CMMN_LB", "build/libs/api-layer-lite-lib-all.jar");
+            env.put("ZWE_configs_internal_discovery_port", String.valueOf(basePort + 1));
+            env.put("ZWE_configs_apiml_security_authorization_provider", "dummy");
+            env.put("ZWE_configs_apiml_security_auth_provider", "saf");
+            env.put("ZWE_DISCOVERY_SERVICES_LIST", Arrays.stream(BASE_PORTS).mapToObj(bp -> "https://localhost:" + (bp + 1) + "/eureka/").collect(Collectors.joining(",")));
 
             ProcessBuilder builder = new ProcessBuilder(service + "-package/src/main/resources/bin/start.sh");
             builder.environment().putAll(env);
@@ -342,15 +346,23 @@ class JGroupStabilityTest {
 
         public boolean isUp() {
             int basePort = BASE_PORTS[index];
-            HttpGet request = new HttpGet("https://localhost:" + (basePort + 25) + (isModulith ? "" : "/cachingservice") + "/application/health");
+            HttpGet request = new HttpGet("https://localhost:" + (basePort + 25) + "/application/health");
             request.addHeader(HttpHeaders.ACCEPT, MediaType.APPLICATION_JSON_VALUE);
-            try (CloseableHttpClient client = HttpClients.custom().setSSLContext(ignoreSslContext()).setSSLHostnameVerifier(new NoopHostnameVerifier()).build()) {
+            try (CloseableHttpClient client = HttpClients.custom()
+                .setDefaultRequestConfig(RequestConfig.custom()
+                    .setConnectTimeout(HEALTH_CONNECT_TIMEOUT_MS)
+                    .setConnectionRequestTimeout(HEALTH_CONNECT_TIMEOUT_MS)
+                    .setSocketTimeout(HEALTH_SOCKET_TIMEOUT_MS)
+                    .build())
+                .setSSLContext(ignoreSslContext())
+                .setSSLHostnameVerifier(new NoopHostnameVerifier())
+                .build()) {
                 final HttpResponse response = client.execute(request);
                 final String jsonResponse = EntityUtils.toString(response.getEntity());
                 log.trace("URI: {}, JsonResponse is {}", request.getURI().toString(), jsonResponse);
 
                 if (StringUtils.isNotEmpty(jsonResponse)) {
-                    var status = JsonPath.parse(jsonResponse).read(isModulith ? "components.infinispan.status" : "components.caching.details.infinispan.cluster.status", String.class);
+                    var status = JsonPath.parse(jsonResponse).read("components.infinispan.status", String.class);
                     boolean isUp = "UP".equals(status);
                     if (!isUp) {
                         log.warn("URI: {}, JsonResponse is {}", request.getURI().toString(), jsonResponse);

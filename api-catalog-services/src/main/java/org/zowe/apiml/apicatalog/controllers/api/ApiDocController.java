@@ -21,8 +21,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.openapitools.openapidiff.core.OpenApiCompare;
 import org.openapitools.openapidiff.core.model.ChangedOpenApi;
 import org.openapitools.openapidiff.core.output.HtmlRender;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -42,6 +40,8 @@ import static org.apache.hc.core5.http.HttpStatus.SC_OK;
  */
 @Slf4j
 @Tag(name = "API Documentation")
+@RestController
+@RequestMapping("/apicatalog/api/v1/apidoc")
 @RequiredArgsConstructor
 public class ApiDocController {
 
@@ -68,7 +68,6 @@ public class ApiDocController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred"),
     })
-    @ResponseBody
     public Mono<ResponseEntity<String>> getApiDocInfo(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId,
@@ -101,7 +100,6 @@ public class ApiDocController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred"),
     })
-    @ResponseBody
     public Mono<ResponseEntity<String>> getDefaultApiDocInfo(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId) {
@@ -126,7 +124,6 @@ public class ApiDocController {
         @ApiResponse(responseCode = "404", description = "URI not found"),
         @ApiResponse(responseCode = "500", description = "An unexpected condition occurred")
     })
-    @ResponseBody
     public Mono<ResponseEntity<String>> getApiDiff(
         @Parameter(name = "serviceId", description = "The unique identifier of the registered service", required = true, example = "apicatalog")
         @PathVariable(value = "serviceId") String serviceId,
@@ -166,24 +163,3 @@ public class ApiDocController {
 
 }
 
-@RestController
-@RequestMapping("/apicatalog/api/v1/apidoc")
-@ConditionalOnBean(name = "modulithConfig")
-class ApiDocControllerModulith extends ApiDocController {
-
-    public ApiDocControllerModulith(ApiDocService apiDocService) {
-        super(apiDocService);
-    }
-
-}
-
-@RestController
-@RequestMapping("/apicatalog/apidoc")
-@ConditionalOnMissingBean(name = "modulithConfig")
-class ApiDocControllerMicroservice extends ApiDocController {
-
-    public ApiDocControllerMicroservice(ApiDocService apiDocService) {
-        super(apiDocService);
-    }
-
-}

@@ -38,9 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Modulith counterpart of {@code org.zowe.apiml.gateway.acceptance.corsTests.GatewayCorsTest}.
- */
 @NestedTestConfiguration(EnclosingConfiguration.OVERRIDE)
 class GatewayCorsTest {
 

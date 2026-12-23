@@ -1,53 +1,8 @@
-buildscript {
-    repositories mavenRepositories
-    dependencies {
-        classpath libs.spring.boot.gradle.plugin
-        classpath libs.jgit
-    }
-}
-
-plugins {
-    alias(libs.plugins.gradle.git.properties)
-}
-
 normalization {
     runtimeClasspath {
         ignore("**/*git.properties*")
         ignore("**/*build-info.properties*")
     }
-}
-
-apply plugin: 'org.springframework.boot'
-apply plugin: 'com.google.cloud.tools.jib'
-apply from: "../gradle/jib.gradle"
-
-def applicationPort = '10016'
-def javaAgentPort = '6306'
-def debugPort = '5126'
-def componentName = "caching-service"
-
-setJib(componentName, javaAgentPort, debugPort, applicationPort)
-
-springBoot {
-    // This statement tells the Gradle Spring Boot plugin to generate a file
-    // build/resources/main/META-INF/build-info.properties that is picked up by Spring Boot to display
-    // via /info endpoint
-    buildInfo {
-        properties {
-            // Generate extra build info:
-            additional = [
-                by: System.properties['user.name'],
-                operatingSystem: "${System.properties['os.name']} (${System.properties['os.version']})",
-                number: System.getenv('BUILD_NUMBER') ? System.getenv('BUILD_NUMBER') : "n/a",
-                machine: InetAddress.localHost.hostName
-            ]
-        }
-    }
-}
-
-gitProperties {
-    dotGitDirectory = project.rootProject.layout.projectDirectory.dir(".git")
-    gitPropertiesDir = new File("${project.rootDir}/${name}/build/resources/main/META-INF")
 }
 
 configurations.all {
@@ -65,15 +20,14 @@ dependencies {
     implementation libs.spring.boot.starter.security
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.cache
+    implementation libs.spring.boot.jackson2
     implementation libs.spring.doc.webflux.ui
-    implementation libs.spring.retry
     implementation libs.eureka.jersey.client
 
     implementation libs.bundles.infinispan
 
     implementation libs.janino
     implementation libs.jakarta.servlet.api
-    implementation libs.lettuce
 
     testImplementation(testFixtures(project(":apiml-common")))
 
@@ -88,12 +42,10 @@ dependencies {
     testAnnotationProcessor libs.lombok
 }
 
-jar {
-    enabled true
-    archiveClassifier = ""
-}
-
 test {
+    // Clustered tests start a single node, so limit discovery to one second.
+    systemProperty 'jgroups.join_timeout', '1000'
+
     // ApimlSslKeyExchangeTest asserts on the text of OS/JVM network errors
     // ("Connection refused", "Address already in use"). Those strings come from the OS
     // strerror() via the process LC_MESSAGES locale, not from the JVM locale, so on a machine
@@ -109,32 +61,8 @@ test {
     environment 'LC_MESSAGES', 'C'
 }
 
-bootRun {
-    if (project.hasProperty('args')) {
-        args project.args.split(',')
-    }
-
-    jvmArgs([
-        '--add-opens=java.base/java.nio.channels.spi=ALL-UNNAMED',
-        '--add-opens=java.base/sun.nio.ch=ALL-UNNAMED',
-        '--add-opens=java.base/java.io=ALL-UNNAMED',
-        '--add-opens=java.base/java.util=ALL-UNNAMED',
-        '--add-opens=java.base/java.util.concurrent=ALL-UNNAMED',
-        '--add-opens=java.base/java.lang.invoke=ALL-UNNAMED',
-        '--add-opens=java.base/java.lang.reflect=ALL-UNNAMED',
-        '--add-opens=java.base/javax.net.ssl=ALL-UNNAMED',
-        '--add-opens=java.base/java.net=ALL-UNNAMED'
-    ])
-
-    debugOptions {
-        port = 5016
-        suspend = false
-        server = true
-    }
-
-    workingDir = project.rootDir
-
-    systemProperties = System.properties
+tasks.withType(JavaCompile).configureEach {
+    // The Spring Boot plugin added -parameters; these modules are plain libraries now, but Spring 6.1
+    // no longer reads parameter names from the local variable table, so keep the flag.
+    options.compilerArgs.add('-parameters')
 }
-
-bootJar.archiveFileName = bootJar.archiveBaseName.get() + ".jar"
