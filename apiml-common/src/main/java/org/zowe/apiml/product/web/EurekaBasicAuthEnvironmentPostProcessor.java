@@ -27,10 +27,10 @@ import java.util.stream.Collectors;
 /**
  * When TLS validation of services is disabled ({@code apiml.security.ssl.verifySslCertificatesOfServices=false}) the
  * client certificate of a service cannot be trusted, therefore the Discovery Service requires HTTP basic authentication
- * instead of client certificate authentication. The Netflix Eureka client performs basic authentication only when the
- * credentials are present in the service URL, so this post processor embeds the configured Discovery Service
+ * instead of client certificate authentication. This post processor embeds the configured Discovery Service
  * credentials ({@code apiml.discovery.userid} / {@code apiml.discovery.password}) into
- * {@code eureka.client.serviceUrl.defaultZone}.
+ * {@code apiml.registry.client.serviceUrl.defaultZone}. The legacy
+ * {@code eureka.client.serviceUrl.defaultZone} name is still read when the new property is absent.
  * <p>
  * When TLS validation is enabled (the default) or the credentials are not configured, the environment is left untouched.
  */
@@ -40,7 +40,8 @@ public class EurekaBasicAuthEnvironmentPostProcessor implements EnvironmentPostP
     static final String VERIFY_CERTIFICATES_PROPERTY = "apiml.security.ssl.verifySslCertificatesOfServices";
     static final String EUREKA_USERID_PROPERTY = "apiml.discovery.userid";
     static final String EUREKA_PASSWORD_PROPERTY = "apiml.discovery.password";
-    static final String DEFAULT_ZONE_PROPERTY = "eureka.client.serviceUrl.defaultZone";
+    static final String DEFAULT_ZONE_PROPERTY = "apiml.registry.client.serviceUrl.defaultZone";
+    static final String LEGACY_DEFAULT_ZONE_PROPERTY = "eureka.client.serviceUrl.defaultZone";
     static final String PROPERTY_SOURCE_NAME = "apimlEurekaBasicAuth";
 
     @Override
@@ -53,6 +54,9 @@ public class EurekaBasicAuthEnvironmentPostProcessor implements EnvironmentPostP
         String userid = environment.getProperty(EUREKA_USERID_PROPERTY);
         String password = environment.getProperty(EUREKA_PASSWORD_PROPERTY);
         String defaultZone = environment.getProperty(DEFAULT_ZONE_PROPERTY);
+        if (defaultZone == null) {
+            defaultZone = environment.getProperty(LEGACY_DEFAULT_ZONE_PROPERTY);
+        }
         if (StringUtils.isAnyBlank(defaultZone, userid, password)) {
             log.debug("Skipping Eureka basic auth credential injection: one or more of {}, {}, {} is not set",
                 DEFAULT_ZONE_PROPERTY, EUREKA_USERID_PROPERTY, EUREKA_PASSWORD_PROPERTY);

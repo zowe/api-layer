@@ -10,25 +10,27 @@
 
 package org.zowe.apiml.eurekaservice.client;
 
-import com.netflix.appinfo.ApplicationInfoManager;
-import com.netflix.discovery.AbstractDiscoveryClientOptionalArgs;
-import com.netflix.discovery.EurekaClient;
-import com.netflix.discovery.EurekaClientConfig;
-import com.netflix.discovery.shared.transport.jersey.TransportClientFactories;
+import org.zowe.apiml.registry.client.RegistryClient;
+import org.zowe.apiml.registry.client.RegistryTransport;
+import org.zowe.apiml.registry.model.ServiceInstance;
 
 /**
- * Hide the actual code for obtaining the Eureka Client behind interface to simplify testing.
+ * Hide the actual code for obtaining the registry client behind interface to simplify testing.
+ * <p>
+ * The name is kept from the Eureka-based enabler, but this is a <b>breaking change</b> in the enabler's public
+ * API: the method used to return Netflix's {@code EurekaClient} and now returns the API ML
+ * {@link RegistryClient}, and its parameters changed with it. Third-party implementations of this interface do
+ * not keep compiling; they must be updated to the new signature (see {@code ApiMediationClient#getRegistryClient}
+ * for the migration notes). There is no deprecated bridge because the Netflix types are no longer on the
+ * enabler's classpath.
  */
 public interface EurekaClientProvider {
     /**
-     * Provide a Eureka Client based on the provided configuration parameters.
-     * @param applicationInfoManager Information about the running application
-     * @param config Configuration for the Eureka
-     * @param args Relevant filters for Eureka
+     * Provide a registry client based on the provided configuration parameters.
+     *
+     * @param transport the transport to the Discovery Service
+     * @param self      this service's own registration
      * @return Valid client for the Discovery service
      */
-    EurekaClient client(ApplicationInfoManager applicationInfoManager,
-                        final EurekaClientConfig config,
-                        TransportClientFactories<?> transportClientFactories,
-                        AbstractDiscoveryClientOptionalArgs<?> args);
+    RegistryClient client(RegistryTransport transport, ServiceInstance self);
 }

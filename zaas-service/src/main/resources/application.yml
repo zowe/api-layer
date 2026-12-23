@@ -8,7 +8,6 @@ logbackServiceName: ZWEAZS1
 logging:
     level:
         org.springframework.cloud.client.discovery.DiscoveryClient: OFF
-        com.netflix.discovery.shared.transport.decorator.RedirectingEurekaHttpClient: OFF
 
 apiml:
     service:
@@ -17,7 +16,7 @@ apiml:
         hostname: localhost  # Hostname that is advertised in Eureka. Contains the actual hostname of the instance.
                              # Default is valid only for localhost
         port: 10023  # Default port name for ZAAS
-        # The apiml.service.ipAddress was replaced by eureka.instance.ipAddress. Because the value must remain unset (null) to allow eureka fallback
+        # The apiml.service.ipAddress was replaced by apiml.registry.instance.ipAddress. Because the value must remain unset (null) to allow the registry's fallback
         # its native ip address discovery the field cannot just reference a value from another due to spring limitation in processing properties from yml file.
         scheme: https  # "https" or "http"
         preferIpAddress: false
@@ -147,7 +146,7 @@ management:
     endpoint:
         health:
             showDetails: always
-eureka:
+apiml.registry:
     instance:
         instanceId: ${apiml.service.hostname}:${apiml.service.id}:${apiml.service.port}
         hostname: ${apiml.service.hostname}
@@ -200,9 +199,6 @@ spring.config.activate.on-profile: info
 logging:
     level:
         ROOT: INFO
-        com.netflix: WARN
-        com.netflix.discovery: ERROR
-        com.netflix.config: ERROR
         javax.net.ssl: ERROR
         org.apache: WARN  #org.apache.catalina, org.apache.coyote, org.apache.tomcat
         org.apache.http.conn.ssl.DefaultHostnameVerifier: DEBUG #logs only SSLException
@@ -235,15 +231,13 @@ management:
 logging:
     level:
         ROOT: INFO
-        com.netflix: DEBUG
-        com.netflix.config: ERROR
+        org.zowe.apiml.registry: DEBUG
         javax.net.ssl: ERROR
         org.apache.http: DEBUG
         org.apache.tomcat.util.net: DEBUG
         org.apache.tomcat.util.net.jsse.JSSESupport: INFO
         org.apache.tomcat.util.net.SSLUtilBase: ERROR
         org.apache.http.conn.ssl.DefaultHostnameVerifier: DEBUG #logs only SSLException
-        org.springframework.cloud.netflix.zuul.filters.post.SendErrorFilter: INFO
         org.springframework.context.support.[PostProcessorRegistrationDelegate$BeanPostProcessorChecker]: DEBUG
         org.springframework.boot.web.embedded.tomcat.TomcatWebServer: INFO
         org.springframework.security: DEBUG
@@ -300,7 +294,7 @@ apiml:
         scheme: http
         nonSecurePortEnabled: true
         securePortEnabled: false
-eureka:
+apiml.registry:
     instance:
         securePortEnabled: false
         metadata-map:

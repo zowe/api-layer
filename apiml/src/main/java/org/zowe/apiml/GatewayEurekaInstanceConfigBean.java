@@ -10,19 +10,22 @@
 
 package org.zowe.apiml;
 
+import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.cloud.commons.util.InetUtils;
-import org.springframework.cloud.netflix.eureka.EurekaInstanceConfigBean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
-@Component
-@ConfigurationProperties("apiml.gateway.eureka.instance")
-@Primary
-public class GatewayEurekaInstanceConfigBean extends EurekaInstanceConfigBean {
+import java.util.HashMap;
+import java.util.Map;
 
-    public GatewayEurekaInstanceConfigBean(InetUtils inetUtils) {
-        super(inetUtils);
-    }
+@Component
+@ConfigurationProperties("apiml.gateway.registry.instance")
+@Data
+public class GatewayEurekaInstanceConfigBean {
+
+    /**
+     * Gets the metadata name/value pairs associated with this instance. This information
+     * is sent to the registry and can be used by other instances.
+     */
+    private Map<String, String> metadataMap = new HashMap<>();
 
 }

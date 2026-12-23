@@ -21,8 +21,8 @@ import org.zowe.apiml.message.core.MessageService;
 
 import java.io.IOException;
 
-import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
-import static org.apache.http.HttpHeaders.CONTENT_TYPE;
+import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 /**
  * Hides Eureka endpoints on the external gateway port.
@@ -42,7 +42,7 @@ public class HideInternalEndpointsFilter extends PreFluxFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
         if (isInternalEndpoint(request.getRequestURI())) {
-            response.addHeader(CONTENT_TYPE, APPLICATION_JSON);
+            response.addHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE);
             response.getOutputStream().print(error404Message);
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         } else {

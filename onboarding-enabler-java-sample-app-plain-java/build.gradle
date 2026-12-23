@@ -18,6 +18,6 @@ jar {
     }
 }
 
-jar.dependsOn(project(':onboarding-enabler-java').jar)
-jar.dependsOn(project(':common-service-core').jar)
-jar.dependsOn(project(':apiml-utility').jar)
+// The fat jar reads every entry of the runtime classpath, so depend on the whole collection: hand-listing the
+// project jars misses whatever the enabler starts to depend on (it now pulls in the registry client).
+jar.dependsOn(configurations.runtimeClasspath)

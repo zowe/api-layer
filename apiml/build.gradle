@@ -68,12 +68,10 @@ dependencies {
     implementation libs.swagger2.parser
     implementation libs.swagger3.parser
     implementation libs.bundles.jaxb
-    implementation libs.spring.cloud.starter.eureka.client
     implementation libs.spring.boot.jackson2
-    implementation libs.spring.cloud.starter.eureka.server
-    implementation libs.archaius.core // Spring Cloud Netflix 5.0.x excludes archaius-core; eureka-core still needs it.
     implementation libs.spring.cloud.starter.gateway
     implementation libs.spring.boot.starter.actuator
+    implementation libs.spring.boot.starter.cache
     implementation libs.spring.boot.starter.security
     implementation libs.spring.boot.starter.security.oauth2.client
     implementation libs.nimbus.jose.jwt
@@ -94,6 +92,7 @@ dependencies {
     testImplementation libs.reactor.test
     testImplementation libs.rest.assured
     testImplementation libs.rest.assured.web.test.client
+    testImplementation libs.http.client5
     testImplementation libs.java.websocket // WebSocket client used by the acceptance test
     testImplementation libs.opentelemetry.sdk.testing
     testImplementation libs.opentelemetry.sdk.extension.autoconfigure.spi

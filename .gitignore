@@ -124,6 +124,7 @@ zaas-client/src/test/resources/localhost.keystore.p12
 zaas-client/src/test/resources/localhost.truststore.p12
 common-service-core/src/test/resources/jwt-public-key.pub
 
+# Runtime state written by a locally started Caching Service (StandaloneStateTracker's marker, caches).
 # Infinispan data directory written when a test/run starts from the repo root.
 apiml/caching-service/
 

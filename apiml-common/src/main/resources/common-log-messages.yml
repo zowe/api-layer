@@ -32,14 +32,14 @@ messages:
       type: ERROR
       text: "Socket read timeout has repeatedly reached the maximum retry count (%s). %s will be dropped as a permanent error."
       reason: "Peer replication did not receive a response before the configured read timeout for the maximum number of retries."
-      action: "Verify the peer Discovery Service is reachable and responsive. If the condition persists, increase eureka.server.peer-node-read-timeout-ms. The peer will catch up through periodic registry synchronization."
+      action: "Verify the peer Discovery Service is reachable and responsive. If the condition persists, increase apiml.registry.server.peer-node-read-timeout-ms. The peer will catch up through periodic registry synchronization."
 
     - key: org.zowe.apiml.common.peerReplicationReadTimeout
       number: ZWEAO108
       type: ERROR
       text: "Peer replication socket read timeout occurred: %s. The replication task will be retried later."
       reason: "The peer Discovery Service did not respond before the configured read timeout."
-      action: "If the timeout continues, verify the peer Discovery Service is reachable and responsive, and consider increasing eureka.server.peer-node-read-timeout-ms."
+      action: "If the timeout continues, verify the peer Discovery Service is reachable and responsive, and consider increasing apiml.registry.server.peer-node-read-timeout-ms."
 
     # HTTP,Protocol messages
     # 400-499

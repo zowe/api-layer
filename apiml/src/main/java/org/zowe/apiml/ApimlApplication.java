@@ -14,7 +14,6 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.cache.autoconfigure.metrics.CacheMetricsAutoConfiguration;
 import org.springframework.boot.security.oauth2.client.autoconfigure.reactive.ReactiveOAuth2ClientAutoConfiguration;
-import org.springframework.cloud.netflix.eureka.server.EurekaController;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
 import org.zowe.apiml.enable.EnableApiDiscovery;
@@ -39,7 +38,6 @@ import static org.zowe.apiml.extension.ZoweRuntimeEnvironment.defaultEnv;
             type = FilterType.ASSIGNABLE_TYPE,
             classes = {
                 EnableApiDiscoveryConfig.class,
-                EurekaController.class,
                 RegisterToApiLayer.class
             }
         ),

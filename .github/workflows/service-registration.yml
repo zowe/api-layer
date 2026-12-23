@@ -68,7 +68,7 @@ jobs:
                     -   protocol: grpc
                         endpoint: https://localhost:4317
         env:
-            EUREKA_INSTANCE_IPADDRESS: 127.0.0.1
+            APIML_REGISTRY_INSTANCE_IPADDRESS: 127.0.0.1
         steps:
             -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
                 with:

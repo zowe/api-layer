@@ -1,7 +1,7 @@
 # for back-compatibility
 spring.profiles.group.attls: attlsServer,attlsClient
 
-eureka:
+apiml.registry:
     instance:
         instanceId: ${apiml.service.hostname}:${apiml.service.id}:${apiml.service.port}
         hostname: ${apiml.service.hostname}
@@ -108,7 +108,7 @@ apiml:
         discoveryServiceUrls: https://localhost:10011/eureka/
         forwardClientCertEnabled: true
         hostname: localhost
-        # The apiml.service.ipAddress was replaced by eureka.instance.ipAddress. Because the value must remain unset (null) to allow eureka fallback
+        # The apiml.service.ipAddress was replaced by apiml.registry.instance.ipAddress. Because the value must remain unset (null) to allow the registry's fallback
         # its native ip address discovery the field cannot just reference a value from another due to spring limitation in processing properties from yml file.
         id: ${spring.application.name}
         ignoredHeadersWhenCorsEnabled: Access-Control-Request-Method,Access-Control-Request-Headers,Origin
@@ -298,7 +298,7 @@ apiml:
         securePortEnabled: false
         discoveryServiceUrls: http://localhost:10011/eureka/
 
-eureka:
+apiml.registry:
     instance:
         metadata-map:
             apiml:

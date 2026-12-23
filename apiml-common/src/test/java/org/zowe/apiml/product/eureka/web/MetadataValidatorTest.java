@@ -10,34 +10,26 @@
 
 package org.zowe.apiml.product.eureka.web;
 
-import com.netflix.appinfo.InstanceInfo;
 import org.assertj.core.util.Arrays;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.HashSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.Mockito.lenient;
 
-@ExtendWith(MockitoExtension.class)
 class MetadataValidatorTest {
 
-    @Mock
-    private InstanceInfo instanceInfo;
+    private static final String INSTANCE_ID = "test-instance";
 
     private MetadataValidator metadataValidator;
 
     @BeforeEach
     void setUp() {
-        lenient().when(instanceInfo.getSecurePort()).thenReturn(8080);
-        metadataValidator = new MetadataValidator(instanceInfo, null, null, false, false);
+        metadataValidator = new MetadataValidator(INSTANCE_ID, null, null, false, false);
     }
 
     @ParameterizedTest

@@ -31,7 +31,7 @@ server:
         trustStore: keystore/service/service.truststore.p12
         trustStorePassword: password
 
-eureka:
+apiml.registry:
     client:
         instanceInfoReplicationIntervalSeconds: 30
         registryFetchIntervalSeconds: 30

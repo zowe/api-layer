@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Component
-@ConfigurationProperties("apiml.caching.eureka.instance")
+@ConfigurationProperties("apiml.caching.registry.instance")
 @Data
 public class CachingServiceEurekaInstanceConfigBean {
 

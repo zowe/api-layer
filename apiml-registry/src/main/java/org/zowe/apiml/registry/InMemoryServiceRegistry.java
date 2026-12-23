@@ -1,0 +1,705 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+package org.zowe.apiml.registry;
+
+import lombok.extern.slf4j.Slf4j;
+import org.zowe.apiml.registry.internal.MeasuredRate;
+import org.zowe.apiml.registry.model.ActionType;
+import org.zowe.apiml.registry.model.Application;
+import org.zowe.apiml.registry.model.Applications;
+import org.zowe.apiml.registry.model.InstanceStatus;
+import org.zowe.apiml.registry.model.Lease;
+import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.policy.SelfPreservation;
+import org.zowe.apiml.registry.policy.StatusOverridePolicy;
+import org.zowe.apiml.registry.spi.RegistrationInterceptor;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Random;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongSupplier;
+
+/**
+ * In-memory service registry.
+ * <p>
+ * Everything the Eureka-based implementation achieved with reflection, subclass overrides and a ThreadLocal
+ * counter correction is a first-class property here. Specifically:
+ * <ul>
+ *     <li>Static registrations get a {@link Lease.Kind#PERMANENT} lease instead of an anonymous Lease subclass
+ *         whose {@code isExpired()} was hardcoded to false.</li>
+ *     <li>Static registrations are excluded from the renew-threshold count by
+ *         {@link RegistrationKind#countsTowardsRenewThreshold()}, replacing the {@code RENEW_CORRECTION}
+ *         ThreadLocal that nudged Eureka's private counter on the way past.</li>
+ *     <li>APIML's own instances are counted honestly rather than by adding a constant 2 to the renewal count.</li>
+ *     <li>The delta queue, response invalidation and status overrides are ordinary fields rather than private
+ *         Eureka state reached through {@code Field.setAccessible(true)}.</li>
+ * </ul>
+ * Thread safety: the instance map is concurrent and the mutating operations synchronise on {@link #lock} where
+ * they touch more than one field, which is what keeps the renew-threshold accounting consistent with the map.
+ */
+@Slf4j
+public class InMemoryServiceRegistry implements ServiceRegistry {
+
+    private static final long RENEWAL_WINDOW_MS = 60_000L;
+
+    private final RegistrySettings config;
+    private final StatusOverridePolicy statusPolicy;
+    private final SelfPreservation selfPreservation;
+    private final List<RegistrationInterceptor> interceptors;
+    private final List<RegistryListener> listeners = new CopyOnWriteArrayList<>();
+    private final LongSupplier clock;
+
+    /** appName (upper case) -> instanceId -> entry. */
+    private final Map<String, Map<String, Entry>> registry = new ConcurrentHashMap<>();
+
+    /** Operator-set status overrides, keyed by instance id, surviving re-registration by design. */
+    private final Map<String, InstanceStatus> statusOverrides = new ConcurrentHashMap<>();
+
+    private final Deque<Change> recentChanges = new ArrayDeque<>();
+    private final AtomicLong version = new AtomicLong(1);
+    private final MeasuredRate renewals;
+
+    private final Object lock = new Object();
+    private volatile int expectedClientsSendingRenews;
+    private volatile boolean openForTraffic;
+
+    private record Entry(ServiceInstance instance, Lease lease, RegistrationKind kind) {
+    }
+
+    private record Change(long at, String appName, String instanceId) {
+    }
+
+    public InMemoryServiceRegistry(RegistrySettings config) {
+        this(config, List.of(), System::currentTimeMillis);
+    }
+
+    public InMemoryServiceRegistry(
+        RegistrySettings config,
+        List<RegistrationInterceptor> interceptors,
+        LongSupplier clock
+    ) {
+        this.config = config;
+        this.statusPolicy = new StatusOverridePolicy();
+        this.selfPreservation = new SelfPreservation(config);
+        this.interceptors = interceptors.stream()
+            .sorted(Comparator.comparingInt(RegistrationInterceptor::order))
+            .toList();
+        this.clock = clock;
+        this.renewals = new MeasuredRate(RENEWAL_WINDOW_MS, clock.getAsLong());
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Mutation
+    // ---------------------------------------------------------------------------------------------------------
+
+    /**
+     * Rejects a registration that cannot be stored or reported on the wire.
+     * <p>
+     * Checked before the interceptors and before any map is touched: Eureka answered 400 for a registration
+     * missing instanceId, hostName, ipAddr, appName or dataCenterInfo, and this registry must not create an
+     * empty application map for junk it is about to refuse (or store an entry keyed on a null instance id).
+     *
+     * @throws IllegalArgumentException with the missing field named, mapped to HTTP 400 by the adapters
+     */
+    private static ServiceInstance validateRegistration(ServiceInstance instance) {
+        if (instance == null) {
+            throw new IllegalArgumentException("Registration body is empty");
+        }
+        requireField(instance.instanceId(), "instanceId");
+        requireField(instance.appName(), "appName");
+        requireField(instance.hostName(), "hostName");
+        requireField(instance.ipAddr(), "ipAddr");
+        if (instance.dataCenterInfo() == null) {
+            throw new IllegalArgumentException("Registration is missing dataCenterInfo");
+        }
+        return instance;
+    }
+
+    private static void requireField(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Registration is missing " + name);
+        }
+    }
+
+    @Override
+    public void register(ServiceInstance instance, RegistrationKind kind) {
+        ServiceInstance incoming = applyInterceptors(validateRegistration(instance), kind);
+
+        long now = clock.getAsLong();
+        String appName = key(incoming.appName());
+
+        synchronized (lock) {
+            // Inside the lock: a concurrent cancel of the last instance removes the application map, and a map
+            // computed outside the lock would then be orphaned - the instance stored into it would vanish.
+            Map<String, Entry> instances = registry.computeIfAbsent(appName, name -> new ConcurrentHashMap<>());
+            Entry existing = instances.get(incoming.instanceId());
+
+            // Eureka's stale-registration guard. A registrant whose lastDirtyTimestamp is older than the copy we
+            // already hold is a delayed or retried message, not a newer state; letting it overwrite the newer
+            // copy puts a dead endpoint set or a stale status back into rotation after a partition heals. The
+            // fresh copy is kept and the arrival still counts as a sign of life, so its lease is renewed.
+            if (existing != null
+                && existing.instance().lastDirtyTimestamp() > incoming.lastDirtyTimestamp()) {
+                keepFresherCopy(instances, existing, appName, kind, now);
+                return;
+            }
+
+            expectedClientsSendingRenews += expectedRenewalsDelta(existing, kind);
+            InstanceStatus effectiveOverride = seedStatusOverride(incoming);
+
+            InstanceStatus resolved = statusPolicy.resolve(
+                incoming,
+                existing == null ? null : existing.instance(),
+                kind.fromPeer(),
+                statusOverrides
+            );
+
+            Lease lease = kind.permanentLease()
+                ? Lease.permanent(now)
+                : leaseFor(incoming, now, existing, kind);
+
+            ServiceInstance stored = incoming.toBuilder()
+                .status(resolved)
+                .overriddenStatus(effectiveOverride == null ? InstanceStatus.UNKNOWN : effectiveOverride)
+                .lease(lease)
+                .actionType(ActionType.ADDED)
+                .lastUpdatedTimestamp(now)
+                .build();
+
+            instances.put(stored.instanceId(), new Entry(stored, lease, kind));
+            recordChange(now, appName, stored.instanceId(), !kind.fromPeer());
+            publish(new RegistryEvent.InstanceRegistered(stored, kind, kind.fromPeer()));
+        }
+    }
+
+    private ServiceInstance applyInterceptors(ServiceInstance instance, RegistrationKind kind) {
+        ServiceInstance result = instance;
+        if (kind.subjectToInterceptors()) {
+            for (RegistrationInterceptor interceptor : interceptors) {
+                result = interceptor.intercept(result);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Handles a stale registration: the copy already held is kept, and only its lease is renewed. Caller holds
+     * {@code lock}.
+     */
+    private void keepFresherCopy(Map<String, Entry> instances, Entry existing, String appName,
+                                 RegistrationKind kind, long now) {
+        Lease lease = existing.kind().permanentLease()
+            ? Lease.permanent(now)
+            : leaseFor(existing.instance(), now, existing, existing.kind());
+        ServiceInstance kept = existing.instance().toBuilder().lease(lease).build();
+        instances.put(kept.instanceId(), new Entry(kept, lease, existing.kind()));
+        renewals.increment(now);
+        publish(new RegistryEvent.InstanceRenewed(appName, kept.instanceId(), kind.fromPeer()));
+    }
+
+    /**
+     * A brand-new dynamic or replicated instance raises the expected renewal rate. A static one must not, or its
+     * silence would drag the observed rate below the threshold and suspend eviction for everyone. An existing id
+     * whose registration kind changes has to move the counter with it, or a STATIC -> DYNAMIC change leaves an
+     * expected renewal nobody sends and a DYNAMIC -> STATIC one removes one that is still being sent - inflating
+     * or disabling eviction for everyone. Caller holds {@code lock} and applies the returned delta.
+     */
+    private int expectedRenewalsDelta(Entry existing, RegistrationKind kind) {
+        if (expectedClientsSendingRenews <= 0) {
+            return 0;
+        }
+        boolean willCount = kind.countsTowardsRenewThreshold();
+        if (existing == null) {
+            return willCount ? 1 : 0;
+        }
+        if (existing.kind().countsTowardsRenewThreshold() == willCount) {
+            return 0;
+        }
+        return willCount ? 1 : -1;
+    }
+
+    /**
+     * An override carried in on the registration seeds the map, but never displaces one already set - an
+     * operator's decision outlives a service restart.
+     *
+     * @return the override in effect for the instance after seeding, or null when there is none
+     */
+    private InstanceStatus seedStatusOverride(ServiceInstance incoming) {
+        InstanceStatus carried = incoming.overriddenStatus();
+        if (carried != null && carried != InstanceStatus.UNKNOWN) {
+            statusOverrides.putIfAbsent(incoming.instanceId(), carried);
+        }
+        return statusOverrides.get(incoming.instanceId());
+    }
+
+    /**
+     * Builds the lease for a dynamic registration, carrying over {@code serviceUpTimestamp} from any lease being
+     * replaced so that "how long has this been up" survives a re-registration - matching Eureka.
+     * <p>
+     * A permanent lease never arrives here for a local STATIC or SELF registration; but one can arrive in a
+     * replicated registration, because the owner registered the instance as static and the copy carries its
+     * permanent lease on the wire. Applying that duration verbatim would give the peer a renewable lease of
+     * ~50 days for an instance the owner will stop heartbeating the moment it dies, and would count it as an
+     * expected client that never renews - both leaving a dead node's statics UP on the peer indefinitely and
+     * skewing self-preservation. The peer therefore holds the copy on the ordinary lease cadence: the owner's
+     * replicated heartbeats keep it alive, and it expires like any other instance when they stop.
+     */
+    private Lease leaseFor(ServiceInstance incoming, long now, Entry existing, RegistrationKind kind) {
+        Lease requested = incoming.lease();
+        boolean permanentRequest = requested != null
+            && (requested.permanent() || requested.durationSecs() >= Lease.PERMANENT_DURATION_SECS);
+        int duration = requested == null || (kind.fromPeer() && permanentRequest)
+            ? config.defaultLeaseDurationSecs()
+            : requested.durationSecs();
+        int interval = requested == null || (kind.fromPeer() && permanentRequest)
+            ? config.defaultRenewalIntervalSecs()
+            : requested.renewalIntervalSecs();
+        long serviceUp = existing != null ? existing.lease().serviceUpTimestamp() : now;
+
+        return Lease.builder()
+            .kind(Lease.Kind.RENEWABLE)
+            .durationSecs(duration <= 0 ? config.defaultLeaseDurationSecs() : duration)
+            .renewalIntervalSecs(interval <= 0 ? config.defaultRenewalIntervalSecs() : interval)
+            .registrationTimestamp(now)
+            .lastRenewalTimestamp(now)
+            .serviceUpTimestamp(serviceUp)
+            .build();
+    }
+
+    @Override
+    public boolean renew(String appName, String instanceId, boolean fromPeer) {
+        long now = clock.getAsLong();
+        String app = key(appName);
+        synchronized (lock) {
+            // Looked up and written under the same lock: a lookup-then-put races a concurrent cancel of the last
+            // instance, which removes the application map and would leave the put either throwing or
+            // resurrecting the entry in a detached map.
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+
+            Lease renewed = entry.lease().renewedAt(now);
+            // A renewal is also the moment an override applied while the instance was away takes effect.
+            InstanceStatus override = statusOverrides.get(instanceId);
+            ServiceInstance updated = entry.instance().toBuilder()
+                .lease(renewed)
+                .overriddenStatus(override == null ? InstanceStatus.UNKNOWN : override)
+                .build();
+
+            instances.put(instanceId, new Entry(updated, renewed, entry.kind()));
+            renewals.increment(now);
+            publish(new RegistryEvent.InstanceRenewed(app, instanceId, fromPeer));
+            return true;
+        }
+    }
+
+    @Override
+    public boolean cancel(String appName, String instanceId, boolean fromPeer) {
+        return internalCancel(appName, instanceId, fromPeer, false);
+    }
+
+    private boolean internalCancel(String appName, String instanceId, boolean fromPeer, boolean expired) {
+        long now = clock.getAsLong();
+        String app = key(appName);
+        Map<String, Entry> instances = registry.get(app);
+        if (instances == null) {
+            return false;
+        }
+
+        synchronized (lock) {
+            Entry existing = instances.get(instanceId);
+            if (existing == null) {
+                return false;
+            }
+            if (fromPeer && existing.kind().permanentLease()) {
+                // A peer's copy of a static or self registration is not authoritative over the owner's own
+                // definition: a replicated cancel for it (Eureka never replicated evictions, and a peer that
+                // evicted its copy must not remove ours) is acknowledged and ignored.
+                log.debug("Ignoring a replicated cancel of static instance {}/{}", app, instanceId);
+                return true;
+            }
+            Entry removed = instances.remove(instanceId);
+            if (removed.kind().countsTowardsRenewThreshold() && expectedClientsSendingRenews > 0) {
+                expectedClientsSendingRenews--;
+            }
+            // The override is intentionally retained: an operator's OUT_OF_SERVICE must still apply if the
+            // instance comes back. Eureka behaves the same way.
+            if (instances.isEmpty()) {
+                registry.remove(app, instances);
+            }
+            recordChange(now, app, instanceId, !fromPeer);
+            publish(new RegistryEvent.InstanceCancelled(app, instanceId, fromPeer, expired));
+            return true;
+        }
+    }
+
+    @Override
+    public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer) {
+        long now = clock.getAsLong();
+        String app = key(appName);
+        synchronized (lock) {
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+            statusOverrides.put(instanceId, status);
+
+            ServiceInstance updated = entry.instance().toBuilder()
+                .overriddenStatus(status)
+                .status(status)
+                .lastUpdatedTimestamp(now)
+                .actionType(ActionType.MODIFIED)
+                .build();
+            instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
+            recordChange(now, app, instanceId, !fromPeer);
+            publish(new RegistryEvent.StatusChanged(app, instanceId, status, fromPeer));
+            return true;
+        }
+    }
+
+    @Override
+    public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer) {
+        long now = clock.getAsLong();
+        String app = key(appName);
+        synchronized (lock) {
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+            statusOverrides.remove(instanceId);
+
+            InstanceStatus restored = revertTo == null ? InstanceStatus.UNKNOWN : revertTo;
+            ServiceInstance updated = entry.instance().toBuilder()
+                .overriddenStatus(InstanceStatus.UNKNOWN)
+                .status(restored)
+                .lastUpdatedTimestamp(now)
+                .actionType(ActionType.MODIFIED)
+                .build();
+            instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
+            recordChange(now, app, instanceId, !fromPeer);
+            // Its own event, not StatusChanged: a peer must remove the override it holds rather than store the
+            // restored status as a new override (which would mask its own later DOWN/OUT_OF_SERVICE reports).
+            publish(new RegistryEvent.StatusOverrideCleared(app, instanceId, restored, fromPeer));
+            return true;
+        }
+    }
+
+    @Override
+    public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata) {
+        long now = clock.getAsLong();
+        String app = key(appName);
+        synchronized (lock) {
+            Map<String, Entry> instances = registry.get(app);
+            Entry entry = instances == null ? null : instances.get(instanceId);
+            if (entry == null) {
+                return false;
+            }
+            Map<String, String> merged = new TreeMap<>(entry.instance().metadata());
+            merged.putAll(metadata);
+
+            // The interceptor chain runs here too. It used to run only on registration, which left this the one
+            // write path that could put an address into the registry without the domain allow list ever seeing it:
+            // a client that registered a conformant instance could then PUT any URL into its own metadata. Eureka's
+            // own metadata resource validated through this chain because it updated the instance and re-registered
+            // it, and dropping that is what turned DiscoverableClientIntegrationTest's allow-list case from a
+            // rejection into a 200.
+            //
+            // Interceptors may transform the instance as well as refuse it, so the result - not the candidate - is
+            // what gets stored, exactly as in register().
+            ServiceInstance candidate = entry.instance().toBuilder()
+                .metadata(merged)
+                .lastUpdatedTimestamp(now)
+                .actionType(ActionType.MODIFIED)
+                .build();
+            ServiceInstance accepted = candidate;
+            for (RegistrationInterceptor interceptor : interceptors) {
+                accepted = interceptor.intercept(accepted);
+            }
+
+            instances.put(instanceId, new Entry(accepted, entry.lease(), entry.kind()));
+            recordChange(now, app, instanceId, true);
+            // Published so the change is replicated to peers and surfaced to listeners; without it a metadata
+            // update (gatewayUrl, serviceUrl) stayed node-local while the client believed it was applied.
+            publish(new RegistryEvent.MetadataChanged(app, instanceId, false));
+            return true;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Eviction
+    // ---------------------------------------------------------------------------------------------------------
+
+    @Override
+    public boolean evictionAllowed() {
+        return selfPreservation.evictionAllowed(expectedClientsSendingRenews, renewals.lastCount(clock.getAsLong()));
+    }
+
+    @Override
+    public int evict(long additionalLeaseMs) {
+        if (!evictionAllowed()) {
+            return 0;
+        }
+        long now = clock.getAsLong();
+
+        List<Entry> expired = new ArrayList<>();
+        for (Map<String, Entry> instances : registry.values()) {
+            for (Entry entry : instances.values()) {
+                if (entry.lease().expired(now, additionalLeaseMs)) {
+                    expired.add(entry);
+                }
+            }
+        }
+        if (expired.isEmpty()) {
+            return 0;
+        }
+
+        int limit = selfPreservation.evictionLimit(size());
+        int toEvict = Math.min(expired.size(), limit);
+        if (toEvict <= 0) {
+            return 0;
+        }
+
+        // Evict in random order. Iterating the map in order would empty one application entirely before touching
+        // the next, so a partial eviction would take out a whole service rather than thinning several - this
+        // spreads the damage while the eviction limit holds the rest back.
+        Random random = new Random(now);
+        int evicted = 0;
+        for (int i = 0; i < toEvict; i++) {
+            int next = i + random.nextInt(expired.size() - i);
+            Entry chosen = expired.get(next);
+            expired.set(next, expired.get(i));
+            expired.set(i, chosen);
+            if (internalCancel(chosen.instance().appName(), chosen.instance().instanceId(), false, true)) {
+                evicted++;
+            }
+        }
+        return evicted;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Reads
+    // ---------------------------------------------------------------------------------------------------------
+
+    @Override
+    public long version() {
+        return version.get();
+    }
+
+    @Override
+    public void adoptVersion(long incoming) {
+        // A peer's version is a Lamport timestamp: take the max, never move backwards, so re-delivered or
+        // out-of-order replication items cannot duplicate or roll back the counter.
+        version.accumulateAndGet(incoming, Math::max);
+    }
+
+    @Override
+    public Applications applications() {
+        List<Application> apps = new ArrayList<>();
+        // Sorted so that repeated reads of an unchanged registry produce identical bytes, which is what makes
+        // apps__hashcode and client-side caching behave predictably.
+        Map<String, Map<String, Entry>> sorted = new TreeMap<>(registry);
+        for (Map.Entry<String, Map<String, Entry>> app : sorted.entrySet()) {
+            List<ServiceInstance> instances = new ArrayList<>();
+            new TreeMap<>(app.getValue()).values().forEach(entry -> instances.add(entry.instance()));
+            if (!instances.isEmpty()) {
+                apps.add(new Application(app.getKey(), instances));
+            }
+        }
+        return new Applications(apps, version.get(), Applications.computeHashCode(apps));
+    }
+
+    @Override
+    public Applications delta() {
+        long now = clock.getAsLong();
+        Map<String, List<ServiceInstance>> byApp = new LinkedHashMap<>();
+
+        synchronized (recentChanges) {
+            recentChanges.removeIf(change -> now - change.at() > config.deltaRetentionMs());
+            for (Change change : recentChanges) {
+                Entry entry = lookup(change.appName(), change.instanceId());
+                ServiceInstance instance = entry != null
+                    ? entry.instance()
+                    // Gone from the registry, so the change was a removal: report it as DELETED so clients drop it
+                    // rather than silently keeping a stale entry until their next full fetch.
+                    : ServiceInstance.builder()
+                        .instanceId(change.instanceId())
+                        .appName(change.appName())
+                        .actionType(ActionType.DELETED)
+                        .status(InstanceStatus.DOWN)
+                        .lastUpdatedTimestamp(change.at())
+                        .build();
+                byApp.computeIfAbsent(change.appName(), name -> new ArrayList<>()).add(instance);
+            }
+        }
+
+        List<Application> apps = new ArrayList<>();
+        byApp.forEach((name, instances) -> apps.add(new Application(name, instances)));
+        // The hashcode describes the whole registry, not the delta - it is how a client checks whether applying
+        // the delta left it consistent, so it must be computed from the full set.
+        return new Applications(apps, version.get(), applications().appsHashCode());
+    }
+
+    @Override
+    public Optional<Application> application(String appName) {
+        Map<String, Entry> instances = registry.get(key(appName));
+        if (instances == null || instances.isEmpty()) {
+            return Optional.empty();
+        }
+        List<ServiceInstance> list = new ArrayList<>();
+        new TreeMap<>(instances).values().forEach(entry -> list.add(entry.instance()));
+        return Optional.of(new Application(key(appName), list));
+    }
+
+    @Override
+    public Optional<ServiceInstance> instance(String appName, String instanceId) {
+        return Optional.ofNullable(lookup(appName, instanceId)).map(Entry::instance);
+    }
+
+    @Override
+    public List<ServiceInstance> byVipAddress(String vipAddress) {
+        return matching(vipAddress, ServiceInstance::vipAddress);
+    }
+
+    @Override
+    public List<ServiceInstance> bySecureVipAddress(String secureVipAddress) {
+        return matching(secureVipAddress, ServiceInstance::secureVipAddress);
+    }
+
+    private List<ServiceInstance> matching(String address, java.util.function.Function<ServiceInstance, String> get) {
+        if (address == null) {
+            return List.of();
+        }
+        List<ServiceInstance> found = new ArrayList<>();
+        for (Application application : applications().applications()) {
+            for (ServiceInstance instance : application.instances()) {
+                if (address.equalsIgnoreCase(get.apply(instance))) {
+                    found.add(instance);
+                }
+            }
+        }
+        return found;
+    }
+
+    @Override
+    public int size() {
+        int total = 0;
+        for (Map<String, Entry> instances : registry.values()) {
+            total += instances.size();
+        }
+        return total;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Lifecycle
+    // ---------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void openForTraffic(int expectedClients) {
+        synchronized (lock) {
+            this.expectedClientsSendingRenews = expectedClients;
+            this.openForTraffic = true;
+        }
+        publish(new RegistryEvent.RegistryAvailable());
+    }
+
+    public boolean isOpenForTraffic() {
+        return openForTraffic;
+    }
+
+    /** Exposed for the health endpoint and for the self-preservation tests. */
+    public int expectedClientsSendingRenews() {
+        return expectedClientsSendingRenews;
+    }
+
+    public long renewalsInLastMinute() {
+        return renewals.lastCount(clock.getAsLong());
+    }
+
+    public int renewalThresholdPerMinute() {
+        return selfPreservation.renewalThresholdPerMinute(expectedClientsSendingRenews);
+    }
+
+    @Override
+    public void addListener(RegistryListener listener) {
+        listeners.add(listener);
+    }
+
+    // ---------------------------------------------------------------------------------------------------------
+    // Internals
+    // ---------------------------------------------------------------------------------------------------------
+
+    private Entry lookup(String appName, String instanceId) {
+        Map<String, Entry> instances = registry.get(key(appName));
+        return instances == null ? null : instances.get(instanceId);
+    }
+
+    /**
+     * appName is upper-cased on the wire by the Java enabler, so the registry keys on the upper-case form.
+     * {@code Locale.ROOT} rather than the default locale: under a Turkish locale {@code "discovery".toUpperCase()}
+     * is {@code "DİSCOVERY"} (dotted capital I), which matches neither the stored key nor any lookup.
+     */
+    private static String key(String appName) {
+        return appName == null ? "" : appName.toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * Records a change for the delta view, and advances the version for a change this node originated.
+     * <p>
+     * A change that arrived from a peer already carries the origin's version; bumping the counter again on
+     * receipt would make the same converged state report a different version on each node (the origin counts
+     * every write it made, while a peer sees the re-registrations the replication queue de-duplicated as a
+     * single item), so the startup check comparing the version across Discovery nodes could never pass.
+     */
+    private void recordChange(long now, String appName, String instanceId, boolean local) {
+        if (local) {
+            version.incrementAndGet();
+        }
+        synchronized (recentChanges) {
+            recentChanges.removeIf(change ->
+                now - change.at() > config.deltaRetentionMs()
+                    || (change.appName().equals(appName) && change.instanceId().equals(instanceId)));
+            recentChanges.addLast(new Change(now, appName, instanceId));
+        }
+    }
+
+    /**
+     * Notifies every listener of a state change.
+     * <p>
+     * A throwing listener is logged and skipped rather than propagated. Every caller runs this while holding
+     * {@link #lock} after the state has already changed, so letting the exception out reported a 500 for a write
+     * that had been applied - and skipped every listener after the one that threw, including replication.
+     */
+    private void publish(RegistryEvent event) {
+        for (RegistryListener listener : listeners) {
+            try {
+                listener.onRegistryEvent(event);
+            } catch (RuntimeException e) {
+                log.warn("A registry listener {} failed to handle {}: {}", listener.getClass().getName(),
+                    event.getClass().getSimpleName(), e.getMessage(), e);
+            }
+        }
+    }
+
+}

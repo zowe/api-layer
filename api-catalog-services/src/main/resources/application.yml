@@ -50,7 +50,7 @@ apiml:
     service:
         id: apicatalog
         hostname: localhost
-        # The apiml.service.ipAddress was replaced by eureka.instance.ipAddress. Because the value must remain unset (null) to allow eureka fallback
+        # The apiml.service.ipAddress was replaced by apiml.registry.instance.ipAddress. Because the value must remain unset (null) to allow the registry's fallback
         # to its native ip address discovery the field cannot just reference a value from another due to spring limitation in processing properties from yml file.
         port: 10014
         scheme: https
@@ -119,7 +119,7 @@ server:
         whitelabel:
             enabled: false
 
-eureka:
+apiml.registry:
     instance:
         instanceId: ${apiml.service.hostname}:${apiml.service.id}:${apiml.service.port}
         hostname: ${apiml.service.hostname}
@@ -264,7 +264,7 @@ server:
     ssl:
         enabled: false
 
-eureka:
+apiml.registry:
     instance:
         secureHealthCheckUrl: http://${apiml.service.hostname}:${apiml.service.port}/apicatalog/application/health
         metadata-map:
@@ -284,7 +284,7 @@ server:
     attlsClient:
         enabled: true
 
-eureka:
+apiml.registry:
     instance:
         securePort: 0
         nonSecurePortEnabled: true
