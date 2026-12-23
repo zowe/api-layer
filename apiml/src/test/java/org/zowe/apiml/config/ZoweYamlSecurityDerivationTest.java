@@ -244,4 +244,215 @@ class ZoweYamlSecurityDerivationTest {
             derive(configsPlural, Map.of()).get("apiml.security.x509.certificatesUrls"));
     }
 
+    @Test
+    void givenSecuritySettingsUnset_whenDerived_thenReferenceDefaultsAreUsed() {
+        Map<String, Object> properties = derive("""
+            zowe:
+              externalDomains:
+                - localhost
+            """, Map.of());
+
+        assertEquals("false", properties.get("apiml.security.allowTokenRefresh"));
+        assertEquals("", properties.get("apiml.security.auth.jwt.customAuthHeader"));
+        assertEquals("", properties.get("apiml.security.auth.passticket.customAuthHeader"));
+        assertEquals("", properties.get("apiml.security.auth.passticket.customUserHeader"));
+        assertEquals("zosmf", properties.get("apiml.security.auth.provider"));
+        assertEquals("jwt", properties.get("apiml.security.auth.zosmf.jwtAutoconfiguration"));
+        assertEquals("ibmzosmf", properties.get("apiml.security.auth.zosmf.serviceId"));
+        assertEquals("false", properties.get("apiml.security.authorization.endpoint.enabled"));
+        assertEquals("native", properties.get("apiml.security.authorization.provider"));
+        assertEquals("ZOWE", properties.get("apiml.security.authorization.resourceClass"));
+        assertEquals("APIML.", properties.get("apiml.security.authorization.resourceNamePrefix"));
+        assertEquals("false", properties.get("apiml.security.domains.allowAnyApiDocUrl"));
+        assertEquals("false", properties.get("apiml.security.domains.onlyWarn"));
+        assertEquals("false", properties.get("apiml.security.domains.portValidationDisabled"));
+        assertEquals("true", properties.get("apiml.security.enableStrictUrlValidation"));
+        assertEquals("5", properties.get("apiml.security.jwtInitializerTimeout"));
+        assertEquals("", properties.get("apiml.security.jwtVerificationKeyAliases"));
+        assertEquals("false", properties.get("apiml.security.oidc.enabled"));
+        assertEquals("ZWESVUSR", properties.get("apiml.security.oidc.identityMapperUser"));
+        assertEquals("1", properties.get("apiml.security.oidc.jwks.refreshInternalHours"));
+        assertEquals("", properties.get("apiml.security.oidc.jwks.uri"));
+        assertEquals("", properties.get("apiml.security.oidc.registry"));
+        assertEquals("sub", properties.get("apiml.security.oidc.userIdField"));
+        assertEquals("", properties.get("apiml.security.oidc.userInfo.uri"));
+        assertEquals("JWK", properties.get("apiml.security.oidc.validationType"));
+        assertEquals("false", properties.get("apiml.security.personalAccessToken.enabled"));
+        assertEquals("64", properties.get("apiml.security.personalAccessToken.maxScopes"));
+        assertEquals("", properties.get("apiml.security.personalAccessToken.cutoverDate"));
+        assertEquals("300", properties.get("apiml.security.personalAccessToken.cutoverSkewAllowanceSeconds"));
+        assertEquals("66", properties.get("apiml.security.personalAccessToken.revocationLookupBatchKeys"));
+        assertEquals("60000", properties.get("apiml.security.personalAccessToken.revokeRuleSkewAllowanceMillis"));
+        assertEquals("sub", properties.get("apiml.security.rauditx.oidcSourceUserPaths"));
+        assertEquals("false", properties.get("apiml.security.rauditx.onOidcUserIsMapped"));
+        assertEquals("rest", properties.get("apiml.security.saf.provider"));
+        assertEquals("true", properties.get("apiml.security.secFetch.enabled"));
+        assertEquals("true", properties.get("apiml.security.useInternalMapper"));
+        assertEquals("false", properties.get("apiml.security.x509.acceptForwardedCert"));
+        assertEquals("false", properties.get("apiml.security.x509.enabled"));
+        assertEquals("ZWESVUSR", properties.get("apiml.security.x509.externalMapperUser"));
+        assertEquals("", properties.get("apiml.security.x509.registry.allowedUsers"));
+        assertEquals("false", properties.get("apiml.service.forwardClientCertEnabled"));
+    }
+
+    @Test
+    void givenSecuritySettingsConfigured_whenDerived_thenComponentValuesWinOverDefaults() {
+        Map<String, Object> properties = derive("""
+            zowe:
+              externalDomains:
+                - localhost
+              setup:
+                security:
+                  users:
+                    zowe: CUSTOMUSR
+            components:
+              apiml:
+                apiml:
+                  security:
+                    allowtokenrefresh: true
+                    auth:
+                      jwt:
+                        customAuthHeader: X-JWT
+                      passticket:
+                        customAuthHeader: X-PASS
+                        customUserHeader: X-USER
+                      zosmf:
+                        jwtAutoconfiguration: jwt2
+                        serviceId: zosmf2
+                    authorization:
+                      endpoint:
+                        enabled: true
+                        url: https://auth.example.com/zss
+                      provider: endpoint
+                      resourceClass: ZOWE2
+                      resourceNamePrefix: APIML2.
+                    domains:
+                      allowAnyApiDocUrl: true
+                      onlyWarn: true
+                      portValidationDisabled: true
+                    enableStrictUrlValidation: false
+                    jwtInitializerTimeout: 9
+                    jwtVerificationKeyAliases: alias1,alias2
+                    oidc:
+                      enabled: true
+                      identityMapperUser: OIDCUSR
+                      jwks:
+                        refreshInternalHours: 3
+                        uri: https://oidc.example.com/jwks
+                      registry: https://oidc.example.com/registry
+                      userIdField: preferred_username
+                      userInfo:
+                        uri: https://oidc.example.com/userinfo
+                      validationType: JWKS
+                    personalAccessToken:
+                      enabled: true
+                      maxScopes: 32
+                      cutoverDate: '2026-01-01'
+                      cutoverSkewAllowanceSeconds: 120
+                      revocationLookupBatchKeys: 33
+                      revokeRuleSkewAllowanceMillis: 30000
+                    rauditx:
+                      oidcSourceUserPaths: sub,email
+                      onOidcUserIsMapped: true
+                    saf:
+                      provider: saf
+                      urls:
+                        authenticate: https://saf.example.com/auth
+                        verify: https://saf.example.com/verify
+                    secFetch:
+                      enabled: false
+                    useInternalMapper: false
+                    x509:
+                      acceptForwardedCert: true
+                      enabled: true
+                      externalMapperUrl: https://mapper.example.com/x509
+                      externalMapperUser: MAPUSR
+                      registry:
+                        allowedUsers: user1,user2
+            """, Map.of());
+
+        assertEquals("true", properties.get("apiml.security.allowTokenRefresh"));
+        assertEquals("X-JWT", properties.get("apiml.security.auth.jwt.customAuthHeader"));
+        assertEquals("X-PASS", properties.get("apiml.security.auth.passticket.customAuthHeader"));
+        assertEquals("X-USER", properties.get("apiml.security.auth.passticket.customUserHeader"));
+        assertEquals("jwt2", properties.get("apiml.security.auth.zosmf.jwtAutoconfiguration"));
+        assertEquals("zosmf2", properties.get("apiml.security.auth.zosmf.serviceId"));
+        assertEquals("true", properties.get("apiml.security.authorization.endpoint.enabled"));
+        assertEquals("https://auth.example.com/zss", properties.get("apiml.security.authorization.endpoint.url"));
+        assertEquals("endpoint", properties.get("apiml.security.authorization.provider"));
+        assertEquals("ZOWE2", properties.get("apiml.security.authorization.resourceClass"));
+        assertEquals("APIML2.", properties.get("apiml.security.authorization.resourceNamePrefix"));
+        assertEquals("true", properties.get("apiml.security.domains.allowAnyApiDocUrl"));
+        assertEquals("true", properties.get("apiml.security.domains.onlyWarn"));
+        assertEquals("true", properties.get("apiml.security.domains.portValidationDisabled"));
+        assertEquals("false", properties.get("apiml.security.enableStrictUrlValidation"));
+        assertEquals("9", properties.get("apiml.security.jwtInitializerTimeout"));
+        assertEquals("alias1,alias2", properties.get("apiml.security.jwtVerificationKeyAliases"));
+        assertEquals("true", properties.get("apiml.security.oidc.enabled"));
+        assertEquals("OIDCUSR", properties.get("apiml.security.oidc.identityMapperUser"));
+        assertEquals("3", properties.get("apiml.security.oidc.jwks.refreshInternalHours"));
+        assertEquals("https://oidc.example.com/jwks", properties.get("apiml.security.oidc.jwks.uri"));
+        assertEquals("https://oidc.example.com/registry", properties.get("apiml.security.oidc.registry"));
+        assertEquals("preferred_username", properties.get("apiml.security.oidc.userIdField"));
+        assertEquals("https://oidc.example.com/userinfo", properties.get("apiml.security.oidc.userInfo.uri"));
+        assertEquals("JWKS", properties.get("apiml.security.oidc.validationType"));
+        assertEquals("true", properties.get("apiml.security.personalAccessToken.enabled"));
+        assertEquals("32", properties.get("apiml.security.personalAccessToken.maxScopes"));
+        assertEquals("2026-01-01", properties.get("apiml.security.personalAccessToken.cutoverDate"));
+        assertEquals("120", properties.get("apiml.security.personalAccessToken.cutoverSkewAllowanceSeconds"));
+        assertEquals("33", properties.get("apiml.security.personalAccessToken.revocationLookupBatchKeys"));
+        assertEquals("30000", properties.get("apiml.security.personalAccessToken.revokeRuleSkewAllowanceMillis"));
+        assertEquals("sub,email", properties.get("apiml.security.rauditx.oidcSourceUserPaths"));
+        assertEquals("true", properties.get("apiml.security.rauditx.onOidcUserIsMapped"));
+        assertEquals("saf", properties.get("apiml.security.saf.provider"));
+        assertEquals("https://saf.example.com/auth", properties.get("apiml.security.saf.urls.authenticate"));
+        assertEquals("https://saf.example.com/verify", properties.get("apiml.security.saf.urls.verify"));
+        assertEquals("false", properties.get("apiml.security.secFetch.enabled"));
+        assertEquals("false", properties.get("apiml.security.useInternalMapper"));
+        assertEquals("true", properties.get("apiml.security.x509.acceptForwardedCert"));
+        assertEquals("true", properties.get("apiml.security.x509.enabled"));
+        assertEquals("https://mapper.example.com/x509", properties.get("apiml.security.x509.externalMapperUrl"));
+        assertEquals("MAPUSR", properties.get("apiml.security.x509.externalMapperUser"));
+        assertEquals("user1,user2", properties.get("apiml.security.x509.registry.allowedUsers"));
+        assertEquals("true", properties.get("apiml.service.forwardClientCertEnabled"));
+    }
+
+    @Test
+    void givenLegacyNamespaces_whenSecurityValuesUnset_thenTheySupplyTheReferenceFallbacks() {
+        Map<String, Object> properties = derive("""
+            zowe:
+              externalDomains:
+                - localhost
+              setup:
+                security:
+                  users:
+                    zowe: ZOWEUSR
+            components:
+              gateway:
+                apiml:
+                  security:
+                    auth:
+                      jwt:
+                        customAuthHeader: LEGACY-JWT
+              discovery:
+                apiml:
+                  security:
+                    domains:
+                      onlyWarn: true
+                      portValidationDisabled: true
+              api-catalog:
+                apiml:
+                  security:
+                    domains:
+                      allowAnyApiDocUrl: true
+            """, Map.of());
+
+        assertEquals("LEGACY-JWT", properties.get("apiml.security.auth.jwt.customAuthHeader"));
+        assertEquals("true", properties.get("apiml.security.domains.onlyWarn"));
+        assertEquals("true", properties.get("apiml.security.domains.portValidationDisabled"));
+        assertEquals("true", properties.get("apiml.security.domains.allowAnyApiDocUrl"));
+        assertEquals("ZOWEUSR", properties.get("apiml.security.oidc.identityMapperUser"));
+        assertEquals("ZOWEUSR", properties.get("apiml.security.x509.externalMapperUser"));
+    }
+
 }

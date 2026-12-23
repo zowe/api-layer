@@ -28,6 +28,7 @@ import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,6 +44,26 @@ class ZoweYamlEnvironmentPostProcessorTest {
 
     private Logger postProcessorLogger;
     private ListAppender<ILoggingEvent> logAppender;
+    private final Map<String, String> derivedJvmSystemPropertiesBefore = new LinkedHashMap<>();
+
+    @BeforeEach
+    void rememberDerivedJvmSystemProperties() {
+        for (String property : ZoweYamlJvmSystemProperties.entries().keySet()) {
+            derivedJvmSystemPropertiesBefore.put(property, System.getProperty(property));
+        }
+    }
+
+    @AfterEach
+    void restoreDerivedJvmSystemProperties() {
+        for (Map.Entry<String, String> entry : derivedJvmSystemPropertiesBefore.entrySet()) {
+            if (entry.getValue() == null) {
+                System.clearProperty(entry.getKey());
+            } else {
+                System.setProperty(entry.getKey(), entry.getValue());
+            }
+        }
+        derivedJvmSystemPropertiesBefore.clear();
+    }
 
     @BeforeEach
     void attachLogAppender() {
