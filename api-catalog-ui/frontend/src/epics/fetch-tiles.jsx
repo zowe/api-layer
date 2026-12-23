@@ -164,13 +164,15 @@ const createFetchTilesEpic =
                             map((ajaxResponse) => {
                                 const { response } = ajaxResponse;
                                 if (response === null || response.length === 0) {
-                                    return fetchFailedAction(
-                                        action.payload?.length > 0
-                                            ? new Error(
-                                                  `Could not retrieve details for ID: ${action.payload}`
-                                              )
-                                            : new Error(`Could not retrieve any items`)
-                                    );
+                                    // The gateway answers 204 with no body when nothing is onboarded: an empty
+                                    // catalog is an answer, not a failure. Only a lookup for one named service
+                                    // that came back empty is one.
+                                    if (action.payload?.length > 0) {
+                                        return fetchFailedAction(
+                                            new Error(`Could not retrieve details for ID: ${action.payload}`)
+                                        );
+                                    }
+                                    return fetchSuccessAction([]);
                                 }
                                 return fetchSuccessAction(response);
                             }),

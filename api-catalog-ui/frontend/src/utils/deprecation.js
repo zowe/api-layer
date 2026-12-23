@@ -9,10 +9,11 @@
  */
 
 /**
- * The keys a path item may hold that are not operations. Everything else under a path is a method.
- * See the OpenAPI Path Item Object; the list is identical in Swagger 2 and OpenAPI 3.
+ * The keys a path item may hold that are operations. Counting every other object-valued key instead
+ * counted vendor extensions such as `x-...` as operations, which skewed the count they were meant to
+ * be shown beside.
  */
-const NON_OPERATION_KEYS = new Set(['$ref', 'summary', 'description', 'servers', 'parameters']);
+const OPERATION_KEYS = new Set(['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace']);
 
 /**
  * Count how many operations an API document marks as deprecated.
@@ -46,7 +47,7 @@ export default function countDeprecatedOperations(apiDoc) {
             return;
         }
         Object.entries(pathItem).forEach(([key, operation]) => {
-            if (NON_OPERATION_KEYS.has(key) || operation === null || typeof operation !== 'object') {
+            if (!OPERATION_KEYS.has(key) || operation === null || typeof operation !== 'object') {
                 return;
             }
             total += 1;

@@ -12,6 +12,13 @@ import {describe, expect, it} from '@jest/globals';
 import DetailPage from './DetailPage';
 import {BrowserRouter, Route, Routes} from "react-router";
 import {renderWithProviders} from "../../helpers/test-utils";
+import {setupStore} from "../../helpers/detail-page-store";
+import {
+    fetchNewService,
+    fetchServiceStop,
+    fetchTilesStart,
+    fetchTilesStop,
+} from "../../actions/catalog-tile-actions";
 import '@testing-library/jest-dom';
 
 Object.defineProperty(global, 'performance', {
@@ -216,6 +223,45 @@ describe('>>> Detailed Page component tests', () => {
             </BrowserRouter>
         );
         expect(fetchServiceStop).toHaveBeenCalled();
+    });
+
+    it('should show a service the catalog already holds, and keep it while the catalog poll restarts', () => {
+        // Regression: the catalog poll was started before the service was asked for, and it emptied the
+        // tiles first, so opening a service from the dashboard fell back to the spinner for data the
+        // store already held. The service effect now runs as a layout effect, ahead of the poll, and
+        // the poll no longer clears the service on screen.
+        const catalogService = { ...tile.services[0], serviceId: 'mockServiceId' };
+        const tiles = [{ ...tile, services: [catalogService] }];
+        const store = setupStore({
+            tilesReducer: {
+                tiles,
+                service: {},
+                serviceLoading: false,
+                serviceFetching: false,
+                error: null,
+            },
+        });
+
+        renderWithProviders(
+            <BrowserRouter>
+                <Routes>
+                    <Route path="*" element={<DetailPage
+                        tiles={tiles}
+                        authentication={{}}
+                        fetchTilesStart={() => store.dispatch(fetchTilesStart())}
+                        fetchTilesStop={() => store.dispatch(fetchTilesStop())}
+                        fetchNewService={(id) => store.dispatch(fetchNewService(id))}
+                        fetchServiceStop={() => store.dispatch(fetchServiceStop())}
+                    />}/>
+                </Routes>
+            </BrowserRouter>,
+            { store }
+        );
+
+        const state = store.getState().tilesReducer;
+        expect(state.service).toEqual(catalogService);
+        expect(state.serviceLoading).toBeFalsy();
+        expect(state.serviceFetching).toBe(true);
     });
 
 

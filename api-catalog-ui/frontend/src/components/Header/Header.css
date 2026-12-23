@@ -32,7 +32,9 @@
     background-color: #5691f0;
 }
 
-.header span.MuiTypography-root {
+/* Scoped to this header by a class of its own: keyed on `.header` it also matched the `.header` div of
+   the service page, which turned the deprecation warning text white on its cream background. */
+.app-header span.MuiTypography-root {
     border-radius: 50px;
     color: var(--apiml-surface);
 }

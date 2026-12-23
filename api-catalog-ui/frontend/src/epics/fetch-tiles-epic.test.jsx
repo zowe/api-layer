@@ -246,11 +246,12 @@ test('it should not poll while the tab is hidden, and refresh as soon as it is l
     }
 });
 
-test('it should not crash when the catalog is empty and no payload was given', () => {
-    // Regression: the gateway answers 204 with an empty body when nothing is onboarded. The epic
-    // read action.payload.length, but the dashboard dispatches fetchTilesStart() with no payload,
-    // so this threw a TypeError above retryWhen and turned a legitimate empty catalog into a
-    // 55-second retry storm followed by a generic failure.
+test('it should treat an empty catalog as an empty catalog, not as a failure', () => {
+    // Regression: the gateway answers 204 with an empty body when nothing is onboarded. The epic read
+    // action.payload.length, but the dashboard dispatches fetchTilesStart() with no payload, so this
+    // threw a TypeError above retryWhen and turned a legitimate empty catalog into a 55-second retry
+    // storm followed by a generic failure. It is now an answer with no tiles, which is what lets the
+    // dashboard say that nothing is registered.
     const ts = createTestScheduler(deepEquals);
     const dependencies = {
         ajax: jest.fn(() => of({ response: [] })),
@@ -263,5 +264,6 @@ test('it should not crash when the catalog is empty and no payload was given', (
     let emitted = null;
     actual.subscribe({ next: (action) => { emitted = action; } });
     expect(() => ts.flush()).not.toThrow();
-    expect(emitted?.type).toBe(fetchTilesFailed(new Error('x')).type);
+    expect(emitted?.type).toBe(fetchTilesSuccess([]).type);
+    expect(emitted?.payload).toEqual([]);
 });

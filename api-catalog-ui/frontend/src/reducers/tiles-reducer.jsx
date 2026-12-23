@@ -73,9 +73,11 @@ const tilesReducer = (state = tilesReducerDefaultState, action = {}) => {
                 serviceFetching: false,
             };
         case FETCH_TILES_REQUEST:
+            // The service on screen is not the catalog poll's to drop: clearing it here took the
+            // service the detail page had just shown out from under the page on every mount.
             return {
+                ...state,
                 tiles: [],
-                services: state.services,
                 id: action.payload,
                 tilesLoading: true,
                 error: null,
