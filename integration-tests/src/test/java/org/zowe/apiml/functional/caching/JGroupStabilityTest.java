@@ -264,8 +264,9 @@ class JGroupStabilityTest {
             env.put("logbackService", "ZWEAGW" + (index + 1));
             env.put("LAUNCH_COMPONENT", service + "/build/libs");
 
-            // The thin start.sh no longer maps ZWE_configs_* variables (#5168 design D1/D3):
-            // the apiml settings live in the merged fixture passed through ZWE_CLI_PARAMETER_CONFIG.
+            // The thin start.sh no longer maps the legacy ZWE configuration variables
+            // (#5168 design D1/D3): the apiml settings live in the merged fixture passed
+            // through ZWE_CLI_PARAMETER_CONFIG.
             env.put("ZWE_CLI_PARAMETER_CONFIG", mergedConfigPath(index));
             env.put("ZWE_zowe_workspaceDirectory", Paths.get(".").toAbsolutePath().normalize().toString());
             env.put("attlsEnabledOnInfinispanTest", isAttls ? "true" : "false");
