@@ -48,14 +48,28 @@ class ZoweYamlMergedFixtureTest {
         SETTINGS.put("apiml.service.corsEnabled", "true");
         SETTINGS.put("apiml.service.corsDefaultAllowedOrigins", "https://localhost:10010,https://localhost2:10010");
         SETTINGS.put("apiml.service.ssl.key-store", "/service/client-cert.p12");
+        SETTINGS.put("apiml.service.ssl.key-store-password", "password");
+        SETTINGS.put("apiml.service.ssl.key-password", "password");
+        SETTINGS.put("apiml.service.ssl.key-alias", "localhost");
         SETTINGS.put("apiml.service.ssl.trust-store", "/service/service.truststore.p12");
+        SETTINGS.put("apiml.service.ssl.trust-store-password", "password");
+        SETTINGS.put("apiml.security.ssl.verifySslCertificatesOfServices", "true");
+        SETTINGS.put("apiml.security.oidc.identityMapperUser", "ZWESVUSR");
+        SETTINGS.put("apiml.security.oidc.identityMapperUrl", "https://apiml:7554/zss/api/v1/certificate/dn");
+        SETTINGS.put("apiml.security.oidc.registry", "");
+        SETTINGS.put("apiml.security.oidc.jwks.uri", "");
         SETTINGS.put("apiml.gateway.servicesToLimitRequestRate", "discoverableclient");
         SETTINGS.put("apiml.gateway.servicesToDisableRetry", "discoverableclient");
         SETTINGS.put("apiml.gateway.cookieNameForRateLimit", "apimlAuthenticationToken");
+        SETTINGS.put("server.address", "0.0.0.0");
         SETTINGS.put("server.max-http-request-header-size", "16348");
         SETTINGS.put("spring.cloud.gateway.server.webflux.httpclient.websocket.max-frame-payload-length", "3145728");
+        SETTINGS.put("server.ssl.keyAlias", "localhost");
+        SETTINGS.put("server.ssl.keyPassword", "password");
         SETTINGS.put("server.ssl.keyStore", "/service/server-only.p12");
+        SETTINGS.put("server.ssl.keyStorePassword", "password");
         SETTINGS.put("server.ssl.trustStore", "/service/service.truststore.p12");
+        SETTINGS.put("server.ssl.trustStorePassword", "password");
     }
 
     /**
