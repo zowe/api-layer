@@ -38,6 +38,7 @@ class ZoweYamlMergedFixtureTest {
         SETTINGS.put("apiml.security.auth.passticket.customUserHeader", "customUserHeader");
         SETTINGS.put("apiml.security.auth.passticket.customAuthHeader", "customPassticketHeader");
         SETTINGS.put("apiml.security.auth.zosmf.serviceId", "mockzosmf");
+        SETTINGS.put("apiml.security.authorization.provider", "dummy");
         SETTINGS.put("apiml.security.x509.enabled", "true");
         SETTINGS.put("apiml.security.allowTokenRefresh", "true");
         SETTINGS.put("apiml.security.personalAccessToken.enabled", "true");

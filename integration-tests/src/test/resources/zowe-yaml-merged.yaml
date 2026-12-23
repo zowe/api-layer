@@ -54,6 +54,13 @@ components:
         servicesToDisableRetry: discoverableclient
         cookieNameForRateLimit: apimlAuthenticationToken
       security:
+        authorization:
+          # The loader always derives apiml.security.authorization.provider (start.sh parity
+          # default: native), which shadows the image config and cannot load off z/OS. CITests
+          # (standalone) runs with no provider configured, so its bean factory walks native ->
+          # endpoint -> dummy and ends on the dummy provider (mock-saf.yml). Set that explicit
+          # provider so the container picks the same one.
+          provider: dummy
         allowtokenrefresh: true
         personalAccessToken:
           enabled: true
