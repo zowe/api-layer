@@ -28,9 +28,12 @@ import org.zowe.apiml.gateway.filters.InMemoryRateLimiter;
 import org.zowe.apiml.gateway.filters.InMemoryRateLimiterFilterFactory;
 import org.zowe.apiml.gateway.filters.KeyResolver;
 import org.zowe.apiml.gateway.filters.RateLimitConfiguration;
+import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
+import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.product.routing.RoutedService;
 import reactor.core.publisher.Mono;
 
@@ -339,7 +342,7 @@ class RateLimiterServiceIsolationTest {
             ReflectionTestUtils.setField(rateLimiter, "timeMeter", timeMeter);
 
             KeyResolver keyResolver = mock(KeyResolver.class);
-            when(keyResolver.resolve(any())).thenAnswer(invocation -> {
+            when(keyResolver.resolve(any(), any())).thenAnswer(invocation -> {
                 ServerWebExchange exchange = invocation.getArgument(0);
                 return Mono.just(Optional.ofNullable(exchange.getRequest().getHeaders().getFirst("X-Caller")).orElse(""));
             });
@@ -356,7 +359,8 @@ class RateLimiterServiceIsolationTest {
                 Collections.emptyList(),
                 Collections.emptyList(),
                 Collections.emptyList(),
-                Collections.emptyList()
+                Collections.emptyList(),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "", new McpFeatureProperties(true))
             );
             routeLocator.otelDisabled = true;
             routeLocator.servicesToLimitRequestRateProperty = servicesToLimit;

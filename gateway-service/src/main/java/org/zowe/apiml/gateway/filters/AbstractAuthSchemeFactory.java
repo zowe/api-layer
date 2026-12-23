@@ -16,6 +16,7 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.Strings;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
@@ -25,7 +26,9 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
 import org.zowe.apiml.gateway.service.InstanceInfoService;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
 import org.zowe.apiml.security.common.util.X509Util;
@@ -39,6 +42,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -142,6 +146,20 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
     protected final InstanceInfoService instanceInfoService;
     protected final MessageService messageService;
 
+    private boolean mcpEnabled;
+
+    @Autowired
+    void configureMcp(McpFeatureProperties properties) {
+        mcpEnabled = properties.enabled();
+    }
+
+    protected void recordAgentIdentity(ServerWebExchange exchange, String agentId) {
+        // A separately deployed ZAAS may have the feature enabled even when this gateway does not.
+        if (mcpEnabled) {
+            McpAgentIdentity.record(exchange, agentId);
+        }
+    }
+
     protected AbstractAuthSchemeFactory(Class<T> configClazz, InstanceInfoService instanceInfoService, MessageService messageService) {
         super(configClazz);
         this.instanceInfoService = instanceInfoService;
@@ -170,10 +188,34 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
     protected abstract Mono<Void> processResponse(ServerWebExchange clientCallBuilder, GatewayFilterChain chain, AuthorizationResponse<R> response);
 
     protected RequestCredentials.RequestCredentialsBuilder createRequestCredentials(ServerWebExchange exchange, T config) {
+        return createRequestCredentials(exchange, config.getServiceId(), error ->
+            exchange.getResponse().getHeaders().add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + error.getMessage()));
+    }
+
+    /**
+     * Extracts the credentials of a routed request (credential cookies, credential headers and
+     * the client certificate) into the form the authentication scheme transforms forward to ZAAS.
+     * Also used to validate the credentials of a request for the caller identity without issuing
+     * any token or pass ticket.
+     *
+     * @param exchange  the request exchange carrying the credentials
+     * @param serviceId ID of the service the request is routed to
+     * @return builder pre-filled with the credentials of the request
+     */
+    public static RequestCredentials.RequestCredentialsBuilder createRequestCredentials(ServerWebExchange exchange, String serviceId) {
+        return createRequestCredentials(exchange, serviceId, error ->
+            log.debug("Invalid client certificate in request. Error message: {}", error.getMessage()));
+    }
+
+    private static RequestCredentials.RequestCredentialsBuilder createRequestCredentials(
+        ServerWebExchange exchange,
+        String serviceId,
+        Consumer<CertificateEncodingException> onCertificateError
+    ) {
         var headers = exchange.getRequest().getHeaders();
 
         var zaasRequestBuilder = RequestCredentials.builder()
-            .serviceId(config.getServiceId());
+            .serviceId(serviceId);
 
         // get all current cookies
         List<HttpCookie> cookies = CookieUtil.readCookies(headers).toList();
@@ -194,7 +236,7 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
                 zaasRequestBuilder.x509Certificate(encodedCertificate);
             }
         } catch (CertificateEncodingException e) {
-            exchange.getResponse().getHeaders().add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + e.getMessage());
+            onCertificateError.accept(e);
         }
 
         zaasRequestBuilder.requestURI(exchange.getRequest().getURI().toString());
@@ -239,6 +281,18 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
     protected ServerHttpRequest cleanHeadersOnAuthSuccess(ServerWebExchange exchange) {
         OtelRequestContext.of(exchange).authenticationSuccess();
 
+        return removeClientCredentials(exchange);
+    }
+
+    /**
+     * Removes from the request all headers and cookies related to the authentication of the caller.
+     * The credentials established by the Gateway for the service are not touched, they are added
+     * by the authentication scheme after this method.
+     *
+     * @param exchange exchange of the user request resent to a service
+     * @return mutated request without the credentials of the caller
+     */
+    static ServerHttpRequest removeClientCredentials(ServerWebExchange exchange) {
         return exchange.getRequest().mutate().headers(headers -> {
             // get all current cookies
             List<HttpCookie> cookies = CookieUtil.readCookies(headers).toList();

@@ -27,4 +27,24 @@ describe('>>> ErrorDialog component tests', () => {
         const wrapper = shallow(<ErrorDialog refreshedStaticApisError={null} clearError={jest.fn()} />);
         expect(wrapper.find('DialogBody').exists()).toEqual(false);
     });
+
+    it('should not expose raw exception details when error has no status or messageNumber', () => {
+        const rawError = new Error('Sensitive internal parse failure');
+        const wrapper = shallow(<ErrorDialog refreshedStaticApisError={rawError} clearError={jest.fn()} />);
+        const text = wrapper.find('[data-testid="dialog-content"]').text();
+        expect(text).toEqual('(ZWEAD702E) A problem occurred while parsing a static API definition file');
+        expect(text).not.toContain('Sensitive internal parse failure');
+    });
+
+    it('should not expose raw messageContent for unmapped message numbers', () => {
+        const unmappedError = {
+            messageContent: 'Internal stack or SQL detail',
+            messageNumber: 'ZWEZZ999E',
+            messageType: 'ERROR',
+        };
+        const wrapper = shallow(<ErrorDialog refreshedStaticApisError={unmappedError} clearError={jest.fn()} />);
+        const text = wrapper.find('[data-testid="dialog-content"]').text();
+        expect(text).toEqual('(ZWEZZ999E) An unexpected error occurred.');
+        expect(text).not.toContain('Internal stack or SQL detail');
+    });
 });

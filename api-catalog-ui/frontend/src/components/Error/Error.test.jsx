@@ -23,12 +23,12 @@ describe('>>> Error component tests', () => {
     });
 
     it('Should display the dialog and the error message for Ajax error', () => {
-        const errorResponse = '404 : Fetch Failure';
+        const errorResponse = '404 : An unexpected error occurred.';
         const ajaxError = new AjaxError(
             'API Error',
             {
                 status: 404,
-                response: { message: 'Fetch Failure' },
+                response: { message: 'An unexpected error occurred.' },
                 responseType: 'json',
             },
             null

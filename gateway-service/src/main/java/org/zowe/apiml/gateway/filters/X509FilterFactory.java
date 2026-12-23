@@ -57,12 +57,20 @@ public class X509FilterFactory extends AbstractGatewayFilterFactory<X509FilterFa
                 X509Certificate[] certificates = exchange.getRequest().getSslInfo().getPeerCertificates();
                 if (certificates != null && certificates.length > 0) {
                     otelRequestContext.authSourceType("CLIENT_CERT");
-                    ServerHttpRequest request = exchange.getRequest().mutate().headers(headers -> {
+                    ServerHttpRequest baseRequest = config.isStripClientCredentials()
+                        ? AbstractAuthSchemeFactory.removeClientCredentials(exchange)
+                        : exchange.getRequest();
+                    ServerHttpRequest request = baseRequest.mutate().headers(headers -> {
                         try {
-                            exchange.getAttributes().put(HTTP_CLIENT_USE_CLIENT_CERTIFICATE, Boolean.TRUE);
                             setHeader(headers, config.getHeaders().split(","), certificates[0]);
+                            exchange.getAttributes().put(HTTP_CLIENT_USE_CLIENT_CERTIFICATE, Boolean.TRUE);
                         } catch (CertificateEncodingException | InvalidNameException e) {
-                            headers.add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + e.getMessage());
+                            if (config.isStripClientCredentials()) {
+                                // The MCP failure filter checks the response. Keep certificate details private.
+                                exchange.getResponse().getHeaders().set(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate");
+                            } else {
+                                headers.add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + e.getMessage());
+                            }
                         }
                     }).build();
                     return chain.filter(exchange.mutate().request(request).build());
@@ -113,12 +121,27 @@ public class X509FilterFactory extends AbstractGatewayFilterFactory<X509FilterFa
     public static class Config {
         private String headers;
 
+        /**
+         * When {@code true}, the credentials of the caller (authorization header, authentication
+         * cookies and forwarded certificates) are removed from the request before it is forwarded
+         * to the service. Used for gateway-managed MCP authentication.
+         */
+        private boolean stripClientCredentials;
+
         public String getHeaders() {
             return headers;
         }
 
         public void setHeaders(String headers) {
             this.headers = headers;
+        }
+
+        public boolean isStripClientCredentials() {
+            return stripClientCredentials;
+        }
+
+        public void setStripClientCredentials(boolean stripClientCredentials) {
+            this.stripClientCredentials = stripClientCredentials;
         }
 
     }

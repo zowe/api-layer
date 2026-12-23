@@ -142,7 +142,8 @@ task runLocalIntegrationTests(type: Test) {
             'ChaoticHATest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
+            'InfinispanJGroupStabilityTest',
+            'RateLimitTest'
         )
     }
     outputs.upToDateWhen { false }
@@ -164,7 +165,8 @@ task runAllIntegrationTestsNormal(type: Test) {
             'ChaoticHATest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
+            'InfinispanJGroupStabilityTest',
+            'RateLimitTest'
         )
 
     }
@@ -222,6 +224,7 @@ task runAllIntegrationTestsForZoweNonHaTestingOnZos(type: Test) {
             'GatewayCentralRegistry',
             'SafIdTokenTest',
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest',
             'zOSMFEncodingTest'
         )
@@ -325,6 +328,7 @@ task runAllIntegrationTestsForZoweModulithNonHaTestingOnZos(type: Test) {
             'ZaasTest', // These tests require ZAAS as a separate service with its own port and specific paths that are not part of the public API
             'NonModulithTest',
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest',
             'zOSMFEncodingTest'
         )
@@ -414,7 +418,8 @@ task runAllIntegrationTestsForZoweTesting(type: Test) {
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
             'NotForMainframeTest',
-            'InfinispanJGroupStabilityTest'
+            'InfinispanJGroupStabilityTest',
+            'RateLimitTest'
         )
     }
     outputs.upToDateWhen { false }
@@ -446,7 +451,8 @@ task runCITests(type: Test) {
             'ChaoticHATest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
+            'InfinispanJGroupStabilityTest',
+            'RateLimitTest'
         )
     }
 }
@@ -485,6 +491,7 @@ task runContainerModulithTests(type: Test) {
             'ApiCatalogStandaloneTest',
             'NonModulithTest',
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest'
         )
     }
@@ -521,6 +528,7 @@ task runContainerTests(type: Test) {
             'GatewayCentralRegistry',
             'ZaasTest',
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest'
         )
     }
@@ -602,6 +610,25 @@ task runDiscoveryBasicAuthTests(type: Test) {
     useJUnitPlatform {
         includeTags(
             'DiscoveryBasicAuthTest'
+        )
+    }
+}
+
+task runRateLimitTests(type: Test) {
+    group "integration tests"
+    description "Run the rate limiter tests against a deployment with the rate limiter enabled"
+
+    outputs.cacheIf { false }
+    // A retry runs inside the same refill interval against the already consumed buckets: it either
+    // fails with a misleading 429 or passes by crossing the refill boundary and hides the failure.
+    retry {
+        maxRetries = 0
+    }
+
+    systemProperties System.getProperties()
+    useJUnitPlatform {
+        includeTags(
+            'RateLimitTest'
         )
     }
 }

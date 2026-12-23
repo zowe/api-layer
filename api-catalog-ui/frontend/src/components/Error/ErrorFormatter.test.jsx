@@ -80,6 +80,20 @@ describe('>>> ErrorFormatter tests', () => {
         expect(formattedError.props.children[4]).toContain('Invalid Credentials');
     });
 
+    it('should not throw when error has no nested error payload', () => {
+        const error = {
+            id: 'id',
+            timestamp: 'timestamp',
+            key: 'org.zowe.apiml.security.invalidUsername',
+            text: 'an error',
+            messageType: {
+                levelStr: 'ERROR',
+            },
+        };
+        const formattedError = formatError(error);
+        expect(formattedError.props.children).toContain('org.zowe.apiml.security.invalidUsername : an error');
+    });
+
     it('should format generic message', () => {
         const error = {
             id: 'id',

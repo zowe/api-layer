@@ -13,9 +13,6 @@ package org.zowe.apiml.gateway.caching;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.netflix.appinfo.InstanceInfo;
-import com.netflix.discovery.EurekaClient;
-import com.netflix.discovery.shared.Application;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -23,6 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.gateway.caching.LoadBalancerCache.LoadBalancerCacheRecord;
 import reactor.core.publisher.Mono;
@@ -47,7 +46,7 @@ class LoadBalancerCacheTest {
     private Map<String, LoadBalancerCacheRecord> map;
 
     @Mock
-    private EurekaClient eurekaClient;
+    private DiscoveryClient discoveryClient;
 
     private LoadBalancerCache loadBalancerCache;
 
@@ -55,7 +54,7 @@ class LoadBalancerCacheTest {
 
     @BeforeEach
     void setUp() {
-        loadBalancerCache = new LoadBalancerCache(eurekaClient, cachingServiceClient);
+        loadBalancerCache = new LoadBalancerCache(discoveryClient, cachingServiceClient);
         ReflectionTestUtils.setField(loadBalancerCache, "localCache", map);
     }
 
@@ -67,10 +66,7 @@ class LoadBalancerCacheTest {
 
             @BeforeEach
             void setUp() {
-                var application = mock(Application.class);
-                var instanceInfo = mock(InstanceInfo.class);
-                when(eurekaClient.getApplication("cachingservice")).thenReturn(application);
-                when(application.getInstances()).thenReturn(Collections.singletonList(instanceInfo));
+                when(discoveryClient.getInstances("cachingservice")).thenReturn(Collections.singletonList(mock(ServiceInstance.class)));
             }
 
             @AfterEach
@@ -187,9 +183,7 @@ class LoadBalancerCacheTest {
 
             @BeforeEach
             void setUp() {
-                var application = mock(Application.class);
-                when(eurekaClient.getApplication("cachingservice")).thenReturn(application);
-                when(application.getInstances()).thenReturn(Collections.emptyList());
+                when(discoveryClient.getInstances("cachingservice")).thenReturn(Collections.emptyList());
             }
 
             @Nested

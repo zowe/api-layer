@@ -38,6 +38,21 @@
             "type": "object",
             "description": "Zowe API ML specific properties",
             "properties": {
+                "features": {
+                    "type": "object",
+                    "properties": {
+                        "mcp": {
+                            "type": "object",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "default": false,
+                                    "description": "Enables MCP support. Set consistently on Gateway and ZAAS. The gateway rejects requests to MCP-marked services when disabled."
+                                }
+                            }
+                        }
+                    }
+                },
                 "catalog": {
                     "type": "object",
                     "description": "API Catalog customization",
@@ -135,6 +150,21 @@
                         "rateLimiterRefillDuration":{
                             "type": "integer",
                             "description": "Sets the time interval (in minutes) at which new requests (or tokens) are added.",
+                            "default": 1
+                        },
+                        "rateLimiterAnonymousCapacity":{
+                            "type": "integer",
+                            "description": "Defines the total number of requests without a validated identity that can be allowed at one time for each limited service.",
+                            "default": 100
+                        },
+                        "rateLimiterAnonymousTokens":{
+                            "type": "integer",
+                            "description": "Defines the number of requests without a validated identity that are added to the aggregate allowance of each limited service at regular intervals.",
+                            "default": 100
+                        },
+                        "rateLimiterAnonymousRefillDuration":{
+                            "type": "integer",
+                            "description": "Sets the time interval (in minutes) at which new requests (or tokens) are added to the aggregate allowance of each limited service for requests without a validated identity.",
                             "default": 1
                         },
                         "servicesToLimitRequestRate":{
@@ -374,6 +404,16 @@
                                 }
                             ]
                         },
+                        "forwardHeader": {
+                            "type": "object",
+                            "description": "Forward header configuration.",
+                            "properties": {
+                                "trustedProxies": {
+                                    "type": "string",
+                                    "description": "IP address regular expression pattern used to identify trusted proxies from which X-Forwarded-* headers are accepted and forwarded. The rate limiter uses it to find the client address of a request without a validated identity."
+                                }
+                            }
+                        },
                         "x509": {
                             "type": "object",
                             "description": "Client certificate configuration.",
@@ -448,6 +488,10 @@
                                 "aud": {
                                     "type": "string",
                                     "description": "Required audience for accepted OIDC."
+                                },
+                                "issuer": {
+                                    "type": "string",
+                                    "description": "OIDC issuer URL used as the authorization server in RFC 9728 Protected Resource Metadata."
                                 },
                                 "enabled": {
                                     "type": "boolean",

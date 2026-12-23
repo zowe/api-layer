@@ -75,8 +75,10 @@ import org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeade
 import org.zowe.apiml.gateway.filters.security.AuthExceptionHandlerReactive;
 import org.zowe.apiml.gateway.filters.security.BasicAuthFilter;
 import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
+import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.service.BasicAuthProvider;
 import org.zowe.apiml.gateway.service.TokenProvider;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.product.eureka.web.MetadataValidator;
 import org.zowe.apiml.security.HttpsConfig;
@@ -427,6 +429,23 @@ public class WebSecurity {
     @Order(Ordered.LOWEST_PRECEDENCE)
     SecurityWebFilterChain defaultSecurityWebFilterChain(ServerHttpSecurity http) {
         return defaultSecurityConfig(http).build();
+    }
+
+    /**
+     * Unauthenticated RFC 9728 Protected Resource Metadata endpoint of MCP-enabled services.
+     */
+    @ConditionalOnMcpEnabled
+    @Bean
+    @Order(0)
+    @ConditionalOnMissingBean(name = "modulithConfig")
+    SecurityWebFilterChain protectedResourceMetadataSecurityFilterChain(ServerHttpSecurity http) {
+        return http
+            .securityMatcher(pathMatchers(McpProperties.PROTECTED_RESOURCE_METADATA_PATH + "/**"))
+            .csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .authorizeExchange(exchange -> exchange.anyExchange().permitAll())
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+            .build();
     }
 
     @Bean

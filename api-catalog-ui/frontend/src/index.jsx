@@ -38,10 +38,9 @@ import './styles/tokens.css';
 import('./index.css');
 
 function errorHandler(error, getState, lastAction, dispatch) {
-    log.error(error);
-    log.debug('current state', getState());
-    log.debug('last action was', lastAction);
-    dispatch(sendError(`Action: ${lastAction.type} => ${error.message}`));
+    log.error('An unexpected application error occurred.');
+    log.debug('current state', getState())
+    dispatch(sendError('An unexpected error occurred.'));
 }
 
 // do not save authentication errors

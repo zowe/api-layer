@@ -98,6 +98,11 @@ public abstract class AbstractTokenFilterFactory<T extends AbstractTokenFilterFa
                 ).build();
                 exchange = exchange.mutate().request(request).build();
             }
+            if (request != null) {
+                // the identity of the validated access token is recorded only after a successful authentication
+                String agentId = Optional.ofNullable(responseBody).map(ZaasTokenResponse::getAgentId).orElse(null);
+                recordAgentIdentity(exchange, agentId);
+            }
             if (failureHeader.isPresent()) {
                 if (request != null) {
                     request = request.mutate().headers(httpHeaders -> httpHeaders.add(ApimlConstants.AUTH_FAIL_HEADER, failureHeader.get())).build();

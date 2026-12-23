@@ -44,14 +44,13 @@ function DetailPage({
     }, []);
     useEffect(() => {
         if (!serviceId || !serviceId['*']) {
-            console.error("No valid serviceId found:", serviceId);
+            console.error("No valid serviceId found");
             return;
         }
 
         fetchNewService(serviceId['*']);
 
         if (fetchServiceError) {
-            console.warn("Service fetch error:", fetchServiceError);
             fetchServiceStop();
             setError(formatError(fetchServiceError));
         }

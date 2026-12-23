@@ -50,7 +50,7 @@ export function refreshedStaticApi() {
                         } catch {
                             errorJson = {
                                 messageNumber: 'ZWEAD702E',
-                                messageContent: text || res.statusText,
+                                messageContent: 'An unexpected error occurred.',
                                 messageType: 'ERROR'
                             };
                         }
@@ -62,19 +62,19 @@ export function refreshedStaticApi() {
             })
             .then((data) => {
                 fetchHandler(data)
-                    .catch((errors) => {
-                        console.log(`refresh static apis returned warnings: ${JSON.stringify(errors)}`)
+                    .catch(() => {
+                        console.warn('refresh static apis returned warnings');
                     })
                     .then(_ => dispatch(refreshStaticApisSuccess()));
             })
             .catch((error) => {
-                console.error("Error refreshing static APIs:", error);
+                console.error('Error refreshing static APIs');
                 if (error.messageNumber) {
                     dispatch(refreshStaticApisError(error));
                 } else {
                     dispatch(refreshStaticApisError({
                         messageNumber: 'ZWEAD703E',
-                        messageContent: error.message || 'Network error',
+                        messageContent: 'Network error',
                         messageType: 'ERROR'
                     }));
                 }
