@@ -20,19 +20,25 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.bootstrap.DefaultBootstrapContext;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.logging.DeferredLogFactory;
+import org.springframework.boot.logging.DeferredLogs;
+import org.springframework.boot.support.EnvironmentPostProcessorsFactory;
 import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
+import java.lang.reflect.Constructor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -147,6 +153,23 @@ class ZoweYamlEnvironmentPostProcessorLoggingTest {
                 + " from ZWE_CLI_PARAMETER_CONFIG=" + config)
                 && message.endsWith("No configuration loaded, startup continues.")),
             "The parse failure WARN line is missing from the log: " + messages);
+    }
+
+    @Test
+    void givenTheProductionLoader_whenSpringInstantiatesIt_thenItGetsTheDeferredLogFactory() {
+        // Spring Boot picks a constructor by parameter count and prefers the no-argument one
+        // when the class offers it, which would silently restore the static logger whose
+        // messages are lost. Keep the deferred log constructor the only public one.
+        Constructor<?>[] publicConstructors = ZoweYamlEnvironmentPostProcessor.class.getConstructors();
+        assertEquals(1, publicConstructors.length,
+            "ZoweYamlEnvironmentPostProcessor must expose exactly one public constructor");
+        assertEquals(List.of(DeferredLogFactory.class), List.of(publicConstructors[0].getParameterTypes()));
+
+        List<org.springframework.boot.EnvironmentPostProcessor> processors =
+            EnvironmentPostProcessorsFactory.fromSpringFactories(getClass().getClassLoader())
+                .getEnvironmentPostProcessors(new DeferredLogs(), new DefaultBootstrapContext());
+        assertTrue(processors.stream().anyMatch(ZoweYamlEnvironmentPostProcessor.class::isInstance),
+            "The loader must be instantiated from META-INF/spring.factories: " + processors);
     }
 
     /**

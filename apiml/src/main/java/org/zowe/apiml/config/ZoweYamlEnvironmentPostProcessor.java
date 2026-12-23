@@ -70,14 +70,12 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
     private final Function<String, String> environmentVariableLookup;
     private final ZoweYamlKeyAliases keyAliases;
 
-    public ZoweYamlEnvironmentPostProcessor() {
-        this(logForDirectUse());
-    }
-
     /**
      * Constructor Spring Boot uses when the post-processor is loaded from
      * {@code META-INF/spring.factories}: the log defers every message until the logging
-     * system is initialized.
+     * system is initialized. This is the only public constructor on purpose - Spring Boot
+     * picks a constructor by parameter count and would otherwise be free to fall back to a
+     * no-argument constructor whose logger drops every message.
      */
     public ZoweYamlEnvironmentPostProcessor(DeferredLogFactory deferredLogFactory) {
         this(deferredLogFactory.getLog(ZoweYamlEnvironmentPostProcessor.class));
