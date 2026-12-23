@@ -145,6 +145,10 @@ final class ZoweYamlDerivationContext {
         return gateway.get(key);
     }
 
+    String gatewayList(String key) {
+        return joinedList(gateway, key);
+    }
+
     String discovery(String key) {
         return discovery.get(key);
     }

@@ -67,9 +67,9 @@ final class ZoweYamlGatewayDerivation {
             "apiml_gateway_registry_enabled", "false"));
         properties.put("apiml.gateway.registry.metadata-key-allow-list", configOrDefault(
             "apiml_gateway_registry_metadataKeyAllowList", ""));
-        properties.put("apiml.gateway.servicesToDisableRetry", configOrDefault(
+        properties.put("apiml.gateway.servicesToDisableRetry", configListOrDefault(
             "apiml_gateway_servicesToDisableRetry", ""));
-        properties.put("apiml.gateway.servicesToLimitRequestRate", configOrDefault(
+        properties.put("apiml.gateway.servicesToLimitRequestRate", configListOrDefault(
             "apiml_gateway_servicesToLimitRequestRate", ""));
         properties.put("apiml.health.protected", configOrDefault("apiml_health_protected", "true"));
 
@@ -167,6 +167,14 @@ final class ZoweYamlGatewayDerivation {
         // The reference pattern is ZWE_configs_<key>:-ZWE_components_gateway_<key>:-<default>
         String value = ZoweYamlDerivationContext.firstNonEmpty(
             context.configs(configKey), context.gateway(configKey));
+        return value == null ? defaultValue : value;
+    }
+
+    private String configListOrDefault(String configKey, String defaultValue) {
+        // apiml-config.json declares the key as an array: a YAML list is joined with ","
+        // by zwe's Flattener, and Spring flattening emits only key[n] entries.
+        String value = ZoweYamlDerivationContext.firstNonEmpty(
+            context.configsList(configKey), context.gatewayList(configKey));
         return value == null ? defaultValue : value;
     }
 

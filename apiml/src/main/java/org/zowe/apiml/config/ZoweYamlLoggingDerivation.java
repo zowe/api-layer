@@ -53,7 +53,7 @@ final class ZoweYamlLoggingDerivation {
     private Map<String, Object> loggerLevels() {
         // start.sh:405-412: entries are comma (or whitespace) separated logger=level pairs.
         Map<String, Object> levels = new LinkedHashMap<>();
-        String raw = context.configs("logging_loggerLevels");
+        String raw = context.configsList("logging_loggerLevels");
         if (raw == null || raw.isEmpty()) {
             return levels;
         }

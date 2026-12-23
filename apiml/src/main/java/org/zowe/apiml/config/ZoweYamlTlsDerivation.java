@@ -92,20 +92,20 @@ final class ZoweYamlTlsDerivation {
     }
 
     String serverCiphers() {
-        // apiml-common-scripts.sh:231
+        // apiml-common-scripts.sh:231; zowe.network.*.tls.ciphers are arrays in the zowe schema
         return ZoweYamlDerivationContext.firstNonEmpty(
-            context.configs("zowe_network_server_tls_ciphers"),
-            context.gateway("zowe_network_server_tls_ciphers"),
-            context.zowe("network_server_tls_ciphers"),
+            context.configsList("zowe_network_server_tls_ciphers"),
+            context.gatewayList("zowe_network_server_tls_ciphers"),
+            context.zoweList("network_server_tls_ciphers"),
             DEFAULT_CIPHERS);
     }
 
     String clientCiphers(String serverCiphers) {
         // apiml-common-scripts.sh:235
         return ZoweYamlDerivationContext.firstNonEmpty(
-            context.configs("zowe_network_client_tls_ciphers"),
-            context.gateway("zowe_network_client_tls_ciphers"),
-            context.zowe("network_client_tls_ciphers"),
+            context.configsList("zowe_network_client_tls_ciphers"),
+            context.gatewayList("zowe_network_client_tls_ciphers"),
+            context.zoweList("network_client_tls_ciphers"),
             serverCiphers);
     }
 
