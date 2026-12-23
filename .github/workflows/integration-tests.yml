@@ -760,17 +760,6 @@ jobs:
                     image-prefix: ${{ needs.ResolveImageRefs.outputs.registry }}
                     image-tag: ${{ env.JOB_ID }}
 
-            -   name: Setup Docker
-                if: ${{ false }} # Debug of containers
-                run: |
-                    apt update
-                    apt install -y apt-transport-https ca-certificates curl software-properties-common
-                    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | apt-key add -
-                    add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/ubuntu focal stable"
-                    apt update
-                    apt-cache policy docker-ce
-                    apt install -y docker-ce
-
             -   name: Run Startup Check
                 if: always()
                 run: >
@@ -790,11 +779,6 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
-            -   name: Get Container Logs
-                if: ${{ false }} # Debug of containers
-                run: |
-                    docker ps -a
-                    docker ps -q | xargs -L 1 docker logs
             -   name: Correct Permisions
                 run: |
                     chmod 755 -R .gradle
@@ -833,17 +817,6 @@ jobs:
                     image-prefix: ${{ needs.ResolveImageRefs.outputs.registry }}
                     image-tag: ${{ env.JOB_ID }}
 
-            -   name: Setup Docker
-                if: ${{ false }} # Debug of containers
-                run: |
-                    apt update
-                    apt install -y apt-transport-https ca-certificates curl software-properties-common
-                    curl -fsSL https://download.docker.com/linux/ubuntu/gpg | apt-key add -
-                    add-apt-repository "deb [arch=amd64] https://download.docker.com/linux/ubuntu focal stable"
-                    apt update
-                    apt-cache policy docker-ce
-                    apt install -y docker-ce
-
             -   name: Run Startup Check
                 if: always()
                 run: >
@@ -861,11 +834,6 @@ jobs:
                 env:
                     ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
                     ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
-            -   name: Get Container Logs
-                if: ${{ false }} # Debug of containers
-                run: |
-                    docker ps -a
-                    docker ps -q | xargs -L 1 docker logs
             -   name: Correct Permisions
                 run: |
                     chmod 755 -R .gradle
@@ -995,8 +963,8 @@ jobs:
                 if: failure()
                 shell: bash
                 run: |
-                    apt update
-                    apt install -y apt-transport-https ca-certificates curl software-properties-common
+                    # curl ships with the GitHub-hosted runner image; the job no longer runs in a
+                    # root container, so it must not apt-get anything here.
                     # Validate against the service CA restored earlier in this job instead of
                     # skipping verification (-k): the generated certificates carry these
                     # hostnames in their SAN, so a successful request also proves TLS works.
