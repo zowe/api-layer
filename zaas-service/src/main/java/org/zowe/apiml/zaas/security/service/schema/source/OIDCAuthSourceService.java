@@ -83,7 +83,8 @@ public class OIDCAuthSourceService extends TokenAuthSourceService implements Ini
             String token = oidcAuthSource.getRawSource();
             if (StringUtils.isNotBlank(token)) {
                 log.debug("Validating OIDC token.");
-                if (oidcProvider.isValid(token)) {
+                String resource = oidcAuthSource.getMcpResource();
+                if (resource == null ? oidcProvider.isValid(token) : oidcProvider.isValid(token, resource)) {
                     log.debug("OIDC token is valid, set the distributed id to the auth source.");
                     return extractUserId(oidcAuthSource);
                 }
@@ -117,7 +118,7 @@ public class OIDCAuthSourceService extends TokenAuthSourceService implements Ini
         }
         log.debug("Calling identity mapper to retrieve mainframe user id.");
         String mappedUser = mapper.mapToMainframeUserId(oidcAuthSource);
-        if (StringUtils.isEmpty(mappedUser)) {
+        if (StringUtils.isBlank(mappedUser)) {
             log.debug("No mainframe user id retrieved. Cancel parsing of OIDC token.");
             throw new NoMainframeIdentityException("No mainframe identity found.", oidcAuthSource.getRawSource(), true);
         }

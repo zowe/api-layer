@@ -38,8 +38,8 @@ public final class McpUnauthorizedResponder {
      * @param exchange current exchange
      * @param serviceId registered service ID for a header route, null for a path route
      */
-    public static void recordRequestPath(ServerWebExchange exchange, String serviceId) {
-        exchange.getAttributes().computeIfAbsent(ORIGINAL_REQUEST_PATH_ATTRIBUTE, key -> {
+    public static String recordRequestPath(ServerWebExchange exchange, String serviceId) {
+        return (String) exchange.getAttributes().computeIfAbsent(ORIGINAL_REQUEST_PATH_ATTRIBUTE, key -> {
             String path = exchange.getRequest().getPath().pathWithinApplication().value();
             if (serviceId != null) {
                 String prefix = "/" + serviceId;

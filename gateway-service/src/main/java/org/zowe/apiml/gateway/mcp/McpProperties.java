@@ -61,7 +61,11 @@ public class McpProperties {
      * @return external URL under which the resource is exposed
      */
     public String getResourceUrl(String serviceId, String restOfPath) {
-        return normalizeBaseUrl() + "/" + serviceId + normalizePath(restOfPath);
+        return getResourceUrlForRequestPath("/" + serviceId + normalizePath(restOfPath));
+    }
+
+    public String getResourceUrlForRequestPath(String requestPath) {
+        return normalizeBaseUrl() + normalizePath(requestPath);
     }
 
     /**

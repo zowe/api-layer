@@ -25,6 +25,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.security.common.error.ServiceNotAccessibleException;
 import org.zowe.apiml.ticket.TicketRequest;
@@ -92,7 +93,11 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
             .onErrorResume(e -> callNext.apply(new ServiceNotAccessibleException(SERVICE_IS_UNAVAILABLE_MESSAGE)));
     }
 
-    private <R> Mono<AbstractAuthSchemeFactory.AuthorizationResponse<R>> call(Class<R> responseClass, Function<ServiceInstance, WebClient.RequestHeadersSpec<?>> requestBuilder) {
+    private <R> Mono<AbstractAuthSchemeFactory.AuthorizationResponse<R>> call(
+        ServerWebExchange exchange,
+        Class<R> responseClass,
+        Function<ServiceInstance, WebClient.RequestHeadersSpec<?>> requestBuilder
+    ) {
         return discoveryClient.getInstances(CoreService.ZAAS.getServiceId())
             .collectList()
             .flatMap(zaasInstances -> {
@@ -102,6 +107,12 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
                 }
 
                 return requestWithHa(responseClass, i, requestBuilder,  new AtomicReference<>(Optional.empty()))
+                    // Older ZAAS instances can silently skip audience validation. Require acknowledgement.
+                    .filter(response -> {
+                        String resource = exchange.getAttribute(McpCredentialFilterFactory.RESOURCE_ATTRIBUTE);
+                        return resource == null || response.getBody() == null
+                            || response.getHeaders().header(ApimlConstants.HEADER_MCP_RESOURCE).contains(resource);
+                    })
                     .switchIfEmpty(Mono.just(new AbstractAuthSchemeFactory.AuthorizationResponse<>(null,null)));
             });
     }
@@ -137,7 +148,7 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
     public Mono<AbstractAuthSchemeFactory.AuthorizationResponse<TicketResponse>> passticket(RequestCredentials requestCredentials, ServerWebExchange exchange) {
         try {
             var jsonBody = WRITER.writeValueAsString(new TicketRequest(requestCredentials.getApplId()));
-            return call(
+            return call(exchange,
                 TicketResponse.class,
                 instance -> createRequest(
                     requestCredentials,
@@ -156,7 +167,7 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
     public Mono<AbstractAuthSchemeFactory.AuthorizationResponse<ZaasTokenResponse>> safIdt(RequestCredentials requestCredentials, ServerWebExchange exchange) {
         try {
             String jsonBody = WRITER.writeValueAsString(new TicketRequest(requestCredentials.getApplId()));
-            return call(
+            return call(exchange,
                 ZaasTokenResponse.class,
                 instance -> createRequest(
                     requestCredentials,
@@ -174,7 +185,7 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
 
     @Override
     public Mono<AbstractAuthSchemeFactory.AuthorizationResponse<ZaasTokenResponse>> zosmf(RequestCredentials requestCredentials, ServerWebExchange exchange) {
-        return call(
+        return call(exchange,
             ZaasTokenResponse.class,
             instance -> createRequest(
                 requestCredentials,
@@ -186,7 +197,7 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
 
     @Override
     public Mono<AbstractAuthSchemeFactory.AuthorizationResponse<ZaasTokenResponse>> zoweJwt(RequestCredentials requestCredentials, ServerWebExchange exchange) {
-        return call(
+        return call(exchange,
             ZaasTokenResponse.class,
             instance -> createRequest(
                 requestCredentials,
