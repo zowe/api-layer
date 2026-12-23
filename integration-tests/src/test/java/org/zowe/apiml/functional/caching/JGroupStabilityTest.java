@@ -34,13 +34,15 @@ import org.springframework.http.MediaType;
 import javax.net.ssl.*;
 import java.io.*;
 import java.net.Socket;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyManagementException;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
@@ -101,6 +103,20 @@ class JGroupStabilityTest {
     @AfterEach
     void shutdown() {
         executorService.shutdownNow();
+    }
+
+    private static String mergedConfigPath(int index) {
+        String resource = "/zowe-yaml-merged-jgroups-" + (index + 1) + ".yaml";
+        URL url = JGroupStabilityTest.class.getResource(resource);
+        if (url == null) {
+            throw new IllegalStateException("Missing merged zowe.yaml fixture " + resource
+                + " on the test classpath");
+        }
+        try {
+            return Path.of(url.toURI()).toString();
+        } catch (URISyntaxException e) {
+            throw new IllegalStateException("Cannot resolve the merged zowe.yaml fixture " + resource, e);
+        }
     }
 
     private AtomicInteger offset = new AtomicInteger(0);
@@ -248,33 +264,17 @@ class JGroupStabilityTest {
             env.put("logbackService", "ZWEAGW" + (index + 1));
             env.put("LAUNCH_COMPONENT", service + "/build/libs");
 
-            env.put("ZWE_configs_port", String.valueOf(basePort + 25));
-
-            env.put("ZWE_configs_storage_infinispan_jgroups_port", String.valueOf(basePort + 600));
-            env.put("ZWE_configs_storage_infinispan_jgroups_host", "localhost");
-            env.put("ZWE_configs_storage_infinispan_jgroups_keyExchange_port", String.valueOf(basePort + 601));
-            env.put("ZWE_configs_storage_infinispan_initialHosts", Arrays.stream(BASE_PORTS).mapToObj(bp -> "localhost[" + (bp + 600) + "]").collect(Collectors.joining(",")));
-            env.put("ZWE_configs_storage_mode", "infinispan");
+            // The thin start.sh no longer maps ZWE_configs_* variables (#5168 design D1/D3):
+            // the apiml settings live in the merged fixture passed through ZWE_CLI_PARAMETER_CONFIG.
+            env.put("ZWE_CLI_PARAMETER_CONFIG", mergedConfigPath(index));
             env.put("ZWE_zowe_workspaceDirectory", Paths.get(".").toAbsolutePath().normalize().toString());
-
-            env.put("ZWE_zowe_certificate_keystore_file", "keystore/service/service.keystore.p12");
-            env.put("ZWE_zowe_certificate_keystore_password", "password");
-            env.put("ZWE_zowe_certificate_keystore_alias", "localhost");
-            env.put("ZWE_zowe_certificate_key_password", "password");
-
-            env.put("ZWE_zowe_certificate_truststore_file", "keystore/service/service.truststore.p12");
-            env.put("ZWE_zowe_certificate_truststore_password", "password");
-
-            env.put("ZWE_configs_apiml_health_protected", "false");
             env.put("attlsEnabledOnInfinispanTest", isAttls ? "true" : "false");
 
             env.put("ZWE_ALLOWED_DOMAINS", "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
 
             env.put("CMMN_LB", "build/libs/api-layer-lite-lib-all.jar");
-            env.put("ZWE_configs_internal_discovery_port", String.valueOf(basePort + 1));
-            env.put("ZWE_configs_apiml_security_authorization_provider", "dummy");
-            env.put("ZWE_configs_apiml_security_auth_provider", "saf");
-            env.put("ZWE_DISCOVERY_SERVICES_LIST", Arrays.stream(BASE_PORTS).mapToObj(bp -> "https://localhost:" + (bp + 1) + "/eureka/").collect(Collectors.joining(",")));
+            env.put("ZWE_DISCOVERY_SERVICES_LIST", IntStream.of(BASE_PORTS).mapToObj(bp -> "https://localhost:" + (bp + 1) + "/eureka/")
+                .collect(Collectors.joining(",")));
 
             ProcessBuilder builder = new ProcessBuilder(service + "-package/src/main/resources/bin/start.sh");
             builder.environment().putAll(env);

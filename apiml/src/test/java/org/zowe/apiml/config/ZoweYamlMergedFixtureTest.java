@@ -138,6 +138,69 @@ class ZoweYamlMergedFixtureTest {
     }
 
     @Test
+    void givenTheJGroupStabilityFixtures_whenTheLoaderReadsThemWithTheQ8RuntimeEnvironment_thenTheHarnessSettingsTakeEffect()
+        throws Exception {
+        Path root = ZoweYamlDerivationTestSupport.repositoryRoot();
+        Map<String, String> environment = new LinkedHashMap<>();
+        environment.put("ZWE_haInstance_hostname", "localhost");
+        environment.put("ZWE_DISCOVERY_SERVICES_LIST",
+            "https://localhost:17001/eureka/,https://localhost:27001/eureka/");
+        environment.put("ZWE_ALLOWED_DOMAINS",
+            "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
+
+        Map<String, String> previous = new LinkedHashMap<>();
+        for (String property : ZoweYamlJvmSystemProperties.entries().keySet()) {
+            previous.put(property, System.getProperty(property));
+        }
+        try {
+            for (int index = 0; index < 2; index++) {
+                int basePort = index == 0 ? 17000 : 27000;
+                Path fixture = root.resolve("integration-tests/src/test/resources/zowe-yaml-merged-jgroups-"
+                    + (index + 1) + ".yaml");
+                environment.put(ZoweYamlEnvironmentPostProcessor.CLI_CONFIG_VARIABLE, fixture.toString());
+                StandardEnvironment environmentObject = new StandardEnvironment();
+                new ZoweYamlEnvironmentPostProcessor(environment::get)
+                    .postProcessEnvironment(environmentObject, new SpringApplication());
+
+                Map<String, String> expected = new LinkedHashMap<>();
+                expected.put("apiml.service.port", String.valueOf(basePort + 25));
+                expected.put("apiml.internal-discovery.port", String.valueOf(basePort + 1));
+                expected.put("server.ssl.keyStore", "keystore/service/service.keystore.p12");
+                expected.put("server.ssl.keyStorePassword", "password");
+                expected.put("server.ssl.keyAlias", "localhost");
+                expected.put("server.ssl.keyPassword", "password");
+                expected.put("server.ssl.trustStore", "keystore/service/service.truststore.p12");
+                expected.put("server.ssl.trustStorePassword", "password");
+                expected.put("apiml.health.protected", "false");
+                expected.put("apiml.security.authorization.provider", "dummy");
+                expected.put("apiml.security.auth.provider", "saf");
+                expected.put("apiml.discovery.allPeersUrls",
+                    "https://localhost:17001/eureka/,https://localhost:27001/eureka/");
+                expected.put("apiml.security.allowedDomains",
+                    "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
+                expected.put("caching.storage.mode", "infinispan");
+                expected.put("caching.storage.infinispan.initialHosts",
+                    "localhost[17600],localhost[27600]");
+                for (Map.Entry<String, String> setting : expected.entrySet()) {
+                    assertEquals(setting.getValue(), environmentObject.getProperty(setting.getKey()),
+                        "JGroups fixture " + (index + 1) + " setting " + setting.getKey());
+                }
+                assertEquals("localhost", System.getProperty("jgroups.bind.address"));
+                assertEquals(String.valueOf(basePort + 600), System.getProperty("jgroups.bind.port"));
+                assertEquals(String.valueOf(basePort + 601), System.getProperty("jgroups.keyExchange.port"));
+            }
+        } finally {
+            for (Map.Entry<String, String> entry : previous.entrySet()) {
+                if (entry.getValue() == null) {
+                    System.clearProperty(entry.getKey());
+                } else {
+                    System.setProperty(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+    }
+
+    @Test
     void givenTheRegistrationFixture_whenTheLoaderReadsItWithTheQ8RuntimeEnvironment_thenTheHarnessSettingsTakeEffect()
         throws Exception {
         Path fixture = ZoweYamlDerivationTestSupport.repositoryRoot()
