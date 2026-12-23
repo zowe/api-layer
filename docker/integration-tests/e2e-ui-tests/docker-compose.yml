@@ -71,8 +71,10 @@ services:
             - "127.0.0.1:26310:6310"
 
     # Pinned Cypress + Chrome/Firefox/Edge toolchain, invoked on demand via
-    # `docker compose run --rm cypress ...` - see docker/integration-tests/e2e-ui-tests/docker-compose.yml
-    # for why (GH Actions container jobs can't drive docker compose themselves).
+    # `docker compose run --rm cypress ...` (see the "Cypress run API Catalog" step in
+    # .github/workflows/integration-tests.yml). The profile keeps it out of a plain
+    # `docker compose pull`/`up`, and it lives in compose rather than in a container:
+    # job because the job itself drives docker compose on the runner.
     cypress:
         image: cypress/browsers:node-20.11.0-chrome-121.0.6167.85-1-ff-120.0-edge-121.0.2277.83-1
         working_dir: /workspace

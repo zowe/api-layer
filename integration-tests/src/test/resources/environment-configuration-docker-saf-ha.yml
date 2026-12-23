@@ -6,8 +6,7 @@ credentials:
 gatewayServiceConfiguration:
     scheme: https
     host: apiml,apiml-2
-    port: 10010, 20010
-    internalPorts: 10010
+    port: 10010,20010
     instances: 2
     servicesEndpoint: gateway/api/v1/services
     bucketCapacity: 40

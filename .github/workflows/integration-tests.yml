@@ -997,8 +997,11 @@ jobs:
                 run: |
                     apt update
                     apt install -y apt-transport-https ca-certificates curl software-properties-common
-                    curl -k -s https://gateway-service:10010/application/health
-                    curl -k -s https://gateway-service-2:20010/application/health
+                    # Validate against the service CA restored earlier in this job instead of
+                    # skipping verification (-k): the generated certificates carry these
+                    # hostnames in their SAN, so a successful request also proves TLS works.
+                    curl -s --cacert keystore/ca/service-ca.cer https://gateway-service:10010/application/health
+                    curl -s --cacert keystore/ca/service-ca.cer https://gateway-service-2:20010/application/health
 
             -   name: Cypress run API Catalog
                 run: >

@@ -70,10 +70,19 @@ public abstract class ServiceConfiguration {
      */
     public int getPortForHost(String hostToMatch) {
         var hosts = getHosts();
+        if (hosts.isEmpty()) {
+            throw new IllegalArgumentException(
+                "No host configured for service %s, cannot resolve a port for %s".formatted(getServiceId(), hostToMatch));
+        }
+        if (StringUtils.isBlank(this.port)) {
+            throw new IllegalArgumentException(
+                "No port configured for service %s, cannot resolve a port for %s".formatted(getServiceId(), hostToMatch));
+        }
         var ports = Arrays.asList(this.port.split(","));
 
         if (hosts.size() != ports.size()) {
-            throw new IllegalArgumentException("Host and port must have same length");
+            throw new IllegalArgumentException(
+                "Host and port must have same length: hosts=%s, ports=%s".formatted(this.host, this.port));
         }
 
         for (int i = 0; i < hosts.size(); i++) {
