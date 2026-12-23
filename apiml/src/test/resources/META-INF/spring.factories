@@ -1,0 +1,2 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+  org.zowe.apiml.config.ZoweYamlEnvironmentPostProcessorTestLoader

@@ -10,10 +10,12 @@
 
 package org.zowe.apiml.config;
 
-import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.EnvironmentPostProcessor;
 import org.springframework.boot.SpringApplication;
+import org.springframework.boot.logging.DeferredLogFactory;
 import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
@@ -44,8 +46,13 @@ import java.util.function.Function;
  * namespaces ({@code components.gateway}, {@code components.discovery},
  * {@code components.caching-service} and {@code components.api-catalog}) are lower-priority
  * sources and log one deprecation warning per key that actually supplies a value.</p>
+ *
+ * <p>This post-processor runs before {@code LoggingApplicationListener} initializes the logging
+ * system, so a logger obtained here would silently drop every message. Spring Boot therefore
+ * injects a {@link DeferredLogFactory} (constructor injection, the documented way for
+ * {@code EnvironmentPostProcessor}s registered in {@code META-INF/spring.factories}): the
+ * messages are recorded and replayed once logging is initialized.</p>
  */
-@Slf4j
 public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
     public static final String HA_CONFIG_VARIABLE = "ZWE_HA_INSTANCE_CONFIG";
@@ -59,20 +66,51 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
 
     private static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 5;
 
+    private final Log log;
     private final Function<String, String> environmentVariableLookup;
     private final ZoweYamlKeyAliases keyAliases;
 
     public ZoweYamlEnvironmentPostProcessor() {
-        this(System::getenv, ZoweYamlKeyAliases.load());
+        this(logForDirectUse());
+    }
+
+    /**
+     * Constructor Spring Boot uses when the post-processor is loaded from
+     * {@code META-INF/spring.factories}: the log defers every message until the logging
+     * system is initialized.
+     */
+    public ZoweYamlEnvironmentPostProcessor(DeferredLogFactory deferredLogFactory) {
+        this(deferredLogFactory.getLog(ZoweYamlEnvironmentPostProcessor.class));
+    }
+
+    private ZoweYamlEnvironmentPostProcessor(Log log) {
+        this(log, System::getenv, ZoweYamlKeyAliases.load());
+    }
+
+    ZoweYamlEnvironmentPostProcessor(DeferredLogFactory deferredLogFactory,
+                                     Function<String, String> environmentVariableLookup,
+                                     ZoweYamlKeyAliases keyAliases) {
+        this(deferredLogFactory.getLog(ZoweYamlEnvironmentPostProcessor.class),
+            environmentVariableLookup, keyAliases);
     }
 
     ZoweYamlEnvironmentPostProcessor(Function<String, String> environmentVariableLookup) {
-        this(environmentVariableLookup, ZoweYamlKeyAliases.load());
+        this(logForDirectUse(), environmentVariableLookup, ZoweYamlKeyAliases.load());
     }
 
     ZoweYamlEnvironmentPostProcessor(Function<String, String> environmentVariableLookup, ZoweYamlKeyAliases keyAliases) {
+        this(logForDirectUse(), environmentVariableLookup, keyAliases);
+    }
+
+    ZoweYamlEnvironmentPostProcessor(Log log, Function<String, String> environmentVariableLookup,
+                                     ZoweYamlKeyAliases keyAliases) {
+        this.log = log;
         this.environmentVariableLookup = environmentVariableLookup;
         this.keyAliases = keyAliases;
+    }
+
+    private static Log logForDirectUse() {
+        return LogFactory.getLog(ZoweYamlEnvironmentPostProcessor.class);
     }
 
     @Override
@@ -108,8 +146,8 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
         try {
             flattened = readYaml(configPath);
         } catch (RuntimeException e) {
-            log.warn("Cannot parse merged zowe.yaml from {}={}: {}. No configuration loaded, startup continues.",
-                variableName, variableValue, e.getMessage());
+            log.warn("Cannot parse merged zowe.yaml from " + variableName + "=" + variableValue + ": "
+                + e.getMessage() + ". No configuration loaded, startup continues.");
             return;
         }
 
@@ -135,8 +173,8 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
             anchor = sourceName;
         }
 
-        log.info("Loaded merged zowe.yaml from {}: {} keys under components.apiml",
-            configPath, componentsApiml.size());
+        log.info("Loaded merged zowe.yaml from " + configPath + ": " + componentsApiml.size()
+            + " keys under components.apiml");
     }
 
     private Path resolveConfigPath(String variableName, String value) {
@@ -159,8 +197,8 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
     }
 
     private void warnUnreadablePath(String variableName, String value, String reason) {
-        log.warn("Cannot load merged zowe.yaml from {}={}: {}. No configuration loaded, startup continues.",
-            variableName, value, reason);
+        log.warn("Cannot load merged zowe.yaml from " + variableName + "=" + value + ": " + reason
+            + ". No configuration loaded, startup continues.");
     }
 
     private Map<String, Object> readYaml(Path configPath) {
@@ -211,8 +249,8 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
             }
             addProperty(properties, alias.springKey(), componentsApiml.get(alias.sourceKey()));
             if (alias.deprecated() && warnedDeprecatedKeys.add(alias.sourceKey())) {
-                log.warn("Deprecated configuration key components.apiml.{} is used; move it to components.apiml.{}",
-                    alias.sourceKey(), alias.replacementKey());
+                log.warn("Deprecated configuration key components.apiml." + alias.sourceKey()
+                    + " is used; move it to components.apiml." + alias.replacementKey());
             }
         }
         return properties;
@@ -245,8 +283,8 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
                     suppliedByKey = true;
                 }
                 if (suppliedByKey && warnedPaths.add(path)) {
-                    log.warn("Deprecated configuration key components.{}.{} is used; move it to components.apiml.{}",
-                        namespace, path, path);
+                    log.warn("Deprecated configuration key components." + namespace + "." + path
+                        + " is used; move it to components.apiml." + path);
                 }
             }
             if (!properties.isEmpty()) {
