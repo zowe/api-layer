@@ -47,14 +47,19 @@ class ZoweYamlEnvironmentPostProcessorTest {
     private final Map<String, String> derivedJvmSystemPropertiesBefore = new LinkedHashMap<>();
 
     @BeforeEach
-    void rememberDerivedJvmSystemProperties() {
+    void rememberDerivedJvmSystemPropertiesAndAttachLogAppender() {
         for (String property : ZoweYamlJvmSystemProperties.entries().keySet()) {
             derivedJvmSystemPropertiesBefore.put(property, System.getProperty(property));
         }
+        postProcessorLogger = (Logger) LoggerFactory.getLogger(ZoweYamlEnvironmentPostProcessor.class);
+        logAppender = new ListAppender<>();
+        logAppender.start();
+        postProcessorLogger.addAppender(logAppender);
     }
 
     @AfterEach
-    void restoreDerivedJvmSystemProperties() {
+    void detachLogAppenderAndRestoreDerivedJvmSystemProperties() {
+        postProcessorLogger.detachAppender(logAppender);
         for (Map.Entry<String, String> entry : derivedJvmSystemPropertiesBefore.entrySet()) {
             if (entry.getValue() == null) {
                 System.clearProperty(entry.getKey());
@@ -63,19 +68,6 @@ class ZoweYamlEnvironmentPostProcessorTest {
             }
         }
         derivedJvmSystemPropertiesBefore.clear();
-    }
-
-    @BeforeEach
-    void attachLogAppender() {
-        postProcessorLogger = (Logger) LoggerFactory.getLogger(ZoweYamlEnvironmentPostProcessor.class);
-        logAppender = new ListAppender<>();
-        logAppender.start();
-        postProcessorLogger.addAppender(logAppender);
-    }
-
-    @AfterEach
-    void detachLogAppender() {
-        postProcessorLogger.detachAppender(logAppender);
     }
 
     private static String fixturePath(String name) throws Exception {
