@@ -2721,6 +2721,7 @@ jobs:
                     SERVER_MAX_HTTP_REQUEST_HEADER_SIZE: 16348
                     SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_WEBSOCKET_MAXFRAMEPAYLOADLENGTH: 3145728
                     APIML_GATEWAY_SERVICESTOLIMITREQUESTRATE: discoverableclient
+                    APIML_GATEWAY_RATELIMITERCAPACITY: 4
             discoverable-client:
                 image: ${{ needs.ResolveImageRefs.outputs.registry }}/discoverable-client:${{ github.run_id }}-${{ github.run_number }}
                 env:
@@ -2752,6 +2753,7 @@ jobs:
             -   name: Run Rate Limit Tests
                 run: >
                     ENV_CONFIG=docker-modulith ./gradlew :integration-tests:runRateLimitTests --info
+                    -Dgateway.bucketCapacity=4
                     -Ddiscoverableclient.instances=1 -Denvironment.config=-docker-modulith -Denvironment.modulith=true
                     -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
                     -Dtest.hostname=testrunner
