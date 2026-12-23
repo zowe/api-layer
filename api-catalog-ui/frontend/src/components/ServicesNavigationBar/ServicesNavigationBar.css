@@ -1,5 +1,5 @@
 #search_no_results {
-    color: #1d5bbf;
+    color: var(--apiml-accent);
 }
 
 .tabs {
@@ -9,14 +9,14 @@
     align-items: center;
     gap: 10px;
     width: auto;
-    background: var(--white-ffffff, #FFF);
+    background: var(--white-ffffff, var(--apiml-surface));
     box-shadow: 2px 2px 4px 1px rgba(0, 0, 0, 0.25);
 }
 
 #search2 {
     height: 47px;
-    background: #FFFFFF;
-    border: 1px solid #C9C8C5;
+    background: var(--apiml-surface);
+    border: 1px solid var(--apiml-border);
     margin: 5px 14px 9px -1px;
 }
 
@@ -40,8 +40,8 @@
 }
 
 .MuiTab-root :hover {
-    background-color: #efefef;
-    color: #0056B3;
+    background-color: var(--apiml-surface-muted);
+    color: var(--apiml-accent-dark);
     transition: color 100ms ease-out;
 }
 
@@ -78,11 +78,11 @@ span.MuiTab-wrapper {
 }
 
 .custom-tabs .tabs:hover {
-    border: 4px solid #0056B3;
+    border: 4px solid var(--apiml-accent-dark);
 }
 
 .custom-tabs .tabs.Mui-selected {
-    border: 4px solid #0056B3;
+    border: 4px solid var(--apiml-accent-dark);
 }
 
 svg.MuiSvgIcon-root.clear-text-search {

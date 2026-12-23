@@ -8,26 +8,81 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-.wizardForm {
-    padding: 0 12px;
-}
-
 .wizardForm .entry {
-    margin-bottom: 24px;
+    margin-bottom: 16px;
 }
 
 .selector {
     max-width: 300px;
 }
 
-#wizard-navigation {
-    min-height: 20em;
-    margin-left: auto;
+.wizardLayout {
+    display: grid;
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    gap: 1.5rem;
+    align-items: start;
 }
 
-#wizard-navigation > div {
-    margin-left: -20px;
-    max-height: 21em;
+#wizard-navigation {
+    position: sticky;
+    top: 0;
+    max-height: min(27rem, 55vh);
+    overflow-y: auto;
+    border-right: 1px solid var(--apiml-border);
+    padding: 0 12px 0 0;
+}
+
+@media (max-width: 640px) {
+    .wizardLayout {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 1rem;
+    }
+
+    #wizard-navigation {
+        position: static;
+        max-height: 24vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--apiml-border);
+        padding: 0 12px 8px 0;
+    }
+}
+
+#wizard-navigation .wizardStep {
+    width: 100%;
+    text-align: left;
+}
+
+/* The longest label is "DISCOVERY SERVICE URL": let it wrap inside the step column rather than
+   clip it or widen the column. */
+#wizard-navigation .MuiStepLabel-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* The Catalog installs no Material-UI theme, so the step markers would come out in the library's
+   default indigo and red. Hold them to the Catalog's own accent and danger colours. */
+#wizard-navigation .MuiStepIcon-active,
+#wizard-navigation .MuiStepIcon-completed {
+    color: var(--apiml-accent);
+}
+
+#wizard-navigation .MuiStepLabel-label.MuiStepLabel-active {
+    color: var(--apiml-text);
+}
+
+#wizard-navigation .MuiStepIcon-root.Mui-error,
+#wizard-navigation .MuiStepLabel-label.Mui-error,
+#wizard-navigation .wizardStepProblem {
+    color: var(--apiml-danger);
+}
+
+.wizardFieldsPanel {
+    min-width: 0;
+}
+
+.wizardYamlPanel {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .yamlContainer {
@@ -63,7 +118,7 @@ label.wCheckBox {
 }
 
 label.wCheckBox span:last-child {
-    color: #58606e;
+    color: var(--apiml-text-muted);
 }
 .wizardTooltip {
     width: 100%;
@@ -75,12 +130,18 @@ label.wCheckBox span:last-child {
     white-space: pre-wrap;
 }
 
-.readyTab {
-    margin-right: 10px;
-    font-weight: 800;
+/* The closing action of the wizard carries the Catalog accent rather than Material-UI's unthemed
+   grey, so that the step the user is meant to take next is the one that stands out. */
+#wizard-done-button {
+    background-color: var(--apiml-accent);
+    color: var(--apiml-surface);
 }
 
-#wizard-done-button:disabled {
+#wizard-done-button:hover {
+    background-color: var(--apiml-accent-dark);
+}
+
+#wizard-back-button:disabled {
     cursor: none;
     color: rgb(175, 186, 204);
     outline: currentcolor none 0px;
@@ -92,7 +153,7 @@ label.wCheckBox span:last-child {
 }
 
 .entry span.MuiTypography-root {
-    color: #58606e;
+    color: var(--apiml-text-muted);
     font-size: 0.875em;
     font-family: "Open Sans",-apple-system,system-ui,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif,"Apple Color Emoji","Segoe UI Emoji","Segoe UI Symbol";
 }
@@ -161,8 +222,8 @@ label.MuiFormLabel-root.MuiInputLabel-root.MuiInputLabel-formControl.MuiInputLab
     width: 8em;
     height: 2em;
     cursor: pointer;
-    color: #3272d9;
-    background-color: #ffffff;
+    color: var(--apiml-link);
+    background-color: var(--apiml-surface);
     font-size: 16px;
     font-weight: 200;
     border: 1px solid #ccc;
@@ -172,4 +233,41 @@ label.MuiFormLabel-root.MuiInputLabel-root.MuiInputLabel-formControl.MuiInputLab
 
 #yaml-file-text {
     color: rgba(0, 0, 0, 0.85);
+}
+
+/* Wizard field: the question is a sentence, so it is a real label above the input rather than a
+   notch cut into the outlined border. Keeps the text readable and the border unbroken. */
+.wizardField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wizardFieldLabel {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    color: rgba(0, 0, 0, 0.7);
+}
+
+/* What a step writes, shown under its fields: an aid while filling them in, so it stays quieter
+   than the fields themselves and never takes width away from them. */
+.wizardStepYaml {
+    margin-top: 16px;
+    padding: 8px 12px;
+    border-left: 2px solid var(--apiml-accent);
+    background-color: var(--apiml-surface-sunken);
+    overflow-x: auto;
+}
+
+.MuiTypography-root.wizardStepYamlLabel {
+    color: var(--apiml-text-muted);
+    font-weight: 600;
+}
+
+.wizardStepYaml pre {
+    margin: 4px 0 0;
+    font-size: 12px;
+    white-space: pre-wrap;
+    word-break: break-word;
 }

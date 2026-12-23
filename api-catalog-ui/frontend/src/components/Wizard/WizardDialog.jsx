@@ -8,17 +8,24 @@
  * Copyright Contributors to the Zowe Project.
  */
 import * as YAML from 'yaml';
-import { Component } from 'react';
-import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, IconButton } from '@material-ui/core';
+import { Component, createRef } from 'react';
+import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, Button } from '@material-ui/core';
 import WizardNavigationContainer from './WizardComponents/WizardNavigationContainer';
 
 export default class WizardDialog extends Component {
     constructor(props) {
         super(props);
+        this.contentRef = createRef();
         this.nextSave = this.nextSave.bind(this);
         this.showFile = this.showFile.bind(this);
         this.fillInputs = this.fillInputs.bind(this);
         this.renderDoneButtonText = this.renderDoneButtonText.bind(this);
+    }
+
+    componentDidUpdate(previousProps) {
+        if (previousProps.selectedCategory !== this.props.selectedCategory && this.contentRef.current) {
+            this.contentRef.current.scrollTop = 0;
+        }
     }
 
     /**
@@ -82,14 +89,17 @@ export default class WizardDialog extends Component {
     };
 
     /**
-     * Displays either Next or Save, depending whether the user is at the last stage or not.
+     * Advance one step, or finish the wizard when the last step is already on screen.
      */
     nextSave = () => {
-        const { selectedCategory, navsObj, nextWizardCategory, validateInput } = this.props;
+        const { selectedCategory, navsObj, nextWizardCategory, validateInput, assertAuthorization } = this.props;
         if (selectedCategory < Object.keys(navsObj).length) {
             validateInput(Object.keys(navsObj)[selectedCategory], false);
             nextWizardCategory();
             if (selectedCategory === Object.keys(navsObj).length - 1) {
+                // The YAML step is next: check the same things the stepper checks when that step
+                // is reached by clicking it, so that the closing button offers Save when it can.
+                assertAuthorization();
                 const navNamesArr = Object.keys(this.props.navsObj);
                 navNamesArr.forEach((navName) => {
                     this.props.validateInput(navName, false);
@@ -98,6 +108,21 @@ export default class WizardDialog extends Component {
         } else {
             this.doneWizard();
         }
+    };
+
+    /**
+     * Step back, validating the step that is being left so its state in the stepper stays honest.
+     */
+    previousStep = () => {
+        const { selectedCategory, navsObj, validateInput, changeWizardCategory } = this.props;
+        if (selectedCategory <= 0) {
+            return;
+        }
+        const navNamesArr = Object.keys(navsObj);
+        if (selectedCategory < navNamesArr.length) {
+            validateInput(navNamesArr[selectedCategory], false);
+        }
+        changeWizardCategory(selectedCategory - 1);
     };
 
     /**
@@ -407,13 +432,13 @@ export default class WizardDialog extends Component {
 
     render() {
         const { wizardIsOpen, enablerName, selectedCategory, navsObj, updateUploadedYamlTitle } = this.props;
-        const size = selectedCategory === Object.keys(navsObj).length ? 'large' : 'medium';
-        const disable = selectedCategory !== Object.keys(navsObj).length;
+        const lastStep = Object.keys(navsObj).length;
+        const maxWidth = selectedCategory === lastStep ? 'lg' : 'md';
         return (
             <div className="dialog">
-                <Dialog id="wizard-dialog" open={wizardIsOpen} size={size}>
+                <Dialog id="wizard-dialog" open={wizardIsOpen} maxWidth={maxWidth} fullWidth scroll="paper">
                     <DialogTitle>Onboard a New API Using {enablerName}</DialogTitle>
-                    <DialogContent>
+                    <DialogContent ref={this.contentRef}>
                         <DialogContentText>
                             This wizard will guide you through creating a correct YAML for your application.
                         </DialogContentText>
@@ -440,26 +465,27 @@ export default class WizardDialog extends Component {
                         <WizardNavigationContainer />
                     </DialogContent>
                     <DialogActions>
-                        <IconButton
+                        <Button
                             id="wizard-cancel-button"
                             size="medium"
                             onClick={() => {
                                 this.closeWizard();
                                 updateUploadedYamlTitle('');
                             }}
-                            style={{ borderRadius: '0.1875em' }}
                         >
                             Cancel
-                        </IconButton>
-                        <IconButton
-                            id="wizard-done-button"
+                        </Button>
+                        <Button
+                            id="wizard-back-button"
                             size="medium"
-                            onClick={this.nextSave}
-                            disabled={disable}
-                            style={{ borderRadius: '0.1875em' }}
+                            onClick={this.previousStep}
+                            disabled={selectedCategory === 0}
                         >
-                            {this.renderDoneButtonText()}
-                        </IconButton>
+                            Back
+                        </Button>
+                        <Button id="wizard-done-button" size="medium" variant="contained" onClick={this.nextSave}>
+                            {selectedCategory === lastStep ? this.renderDoneButtonText() : 'Next'}
+                        </Button>
                     </DialogActions>
                 </Dialog>
             </div>

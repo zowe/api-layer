@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 import { Component } from 'react';
-import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, IconButton } from '@material-ui/core';
+import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, Button } from '@material-ui/core';
 import * as YAML from 'yaml';
 
 class ConfirmDialog extends Component {
@@ -35,12 +35,12 @@ class ConfirmDialog extends Component {
                     </DialogContentText>
                 </DialogContent>
                 <DialogActions>
-                    <IconButton onClick={confirmStaticDefOverride} size="medium">
+                    <Button onClick={confirmStaticDefOverride} size="medium">
                         No, I'll change my serviceId
-                    </IconButton>
-                    <IconButton onClick={this.override} size="medium">
+                    </Button>
+                    <Button onClick={this.override} size="medium">
                         Yes, overwrite
-                    </IconButton>
+                    </Button>
                 </DialogActions>
             </Dialog>
         );

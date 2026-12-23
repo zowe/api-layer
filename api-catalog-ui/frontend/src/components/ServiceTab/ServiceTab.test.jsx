@@ -10,10 +10,12 @@
 
 import {screen} from '@testing-library/react';
 import ServiceTab from './ServiceTab';
+import { MemoryRouter, useSearchParams } from 'react-router';
 import {renderWithProviders} from "../../helpers/test-utils";
 import '@testing-library/jest-dom';
 import userEvent from "@testing-library/user-event";
 import ServiceVersionDiffContainer from '../ServiceVersionDiff/ServiceVersionDiffContainer';
+import SwaggerContainer from '../Swagger/SwaggerContainer';
 import GraphQLUIApiml from '../GraphQL/GraphQLUIApiml'
 
 const service = {
@@ -83,7 +85,7 @@ jest.mock("../Swagger/SwaggerContainer", () => ({
 
 jest.mock("../ServiceVersionDiff/ServiceVersionDiffContainer", () => ({
     __esModule: true,
-    default: jest.fn(() => null),
+    default: jest.fn(({ handleDialog }) => <button onClick={handleDialog}>Close comparison</button>),
 }));
 jest.mock("../GraphQL/GraphQLUIApiml", () => ({
     __esModule: true,
@@ -93,9 +95,9 @@ describe('>>> ServiceTab component tests', () => {
     it('should display service tab information', () => {
 
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={service}
-            />
+            /></MemoryRouter>
         );
         const link = screen.getByTestId('link')
 
@@ -108,9 +110,9 @@ describe('>>> ServiceTab component tests', () => {
 
     it('should change selected version when clicking v2 api version', async () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={service}
-            />
+            /></MemoryRouter>
         );
         await userEvent.click(screen.getByText('org.zowe v1'))
         await userEvent.click(screen.getByText('org.zowe v2'))
@@ -121,18 +123,18 @@ describe('>>> ServiceTab component tests', () => {
 
     it('should display information that service is not running if service down', () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={serviceDown}
-            />
+            /></MemoryRouter>
         );
         screen.getByTitle('API Homepage navigation is disabled as the service is not running')
     });
 
     it('should display graphql when service provides graphql url', () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={serviceGraphql}
-            />
+            /></MemoryRouter>
         );
         expect(GraphQLUIApiml).toHaveBeenCalled();
     });
@@ -140,12 +142,119 @@ describe('>>> ServiceTab component tests', () => {
 
     it('should call handleDialogOpen on button click', async () => {
         renderWithProviders(
-            <ServiceTab
+            <MemoryRouter><ServiceTab
                 service={service}
-            />
+            /></MemoryRouter>
         );
         await userEvent.click(screen.getByTestId('diff-button'));
         expect(ServiceVersionDiffContainer).toHaveBeenCalled()
+    });
+
+    const renderWithOperations = (operations) =>
+        renderWithProviders(
+            <MemoryRouter><ServiceTab
+                service={{...service, apiDoc: JSON.stringify({paths: {'/auth/login': operations}})}}
+            /></MemoryRouter>
+        );
+
+    it('should warn how many operations of the API version are deprecated', () => {
+        renderWithOperations({post: {deprecated: true}, get: {}});
+
+        expect(screen.getByTestId('deprecation-warning')).toHaveTextContent(
+            '1 of 2 operation is deprecated in this API version.'
+        );
+    });
+
+    it('should point to the service documentation when the whole API version is deprecated', () => {
+        renderWithOperations({post: {deprecated: true}, get: {deprecated: true}});
+
+        expect(screen.getByTestId('deprecation-warning')).toHaveTextContent(
+            'All 2 operations are deprecated in this API version. Check the documentation of the service for a replacement.'
+        );
+    });
+
+    it('should not warn when no operation is deprecated', () => {
+        renderWithOperations({post: {}, get: {}});
+
+        expect(screen.queryByTestId('deprecation-warning')).not.toBeInTheDocument();
+    });
+
+    it('should not warn when the API document does not describe the version on screen', async () => {
+        renderWithOperations({post: {deprecated: true}, get: {}});
+        expect(screen.getByTestId('deprecation-warning')).toBeInTheDocument();
+
+        await userEvent.click(screen.getByTestId('diff-button'));
+
+        expect(screen.queryByTestId('deprecation-warning')).not.toBeInTheDocument();
+    });
+
+
+    it('should open the version named in the address bar', () => {
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service?version=org.zowe v2']}>
+                <ServiceTab service={service} />
+            </MemoryRouter>
+        );
+
+        // Shared as a link, the page opens on the version the link names rather than on the
+        // default one: the selector shows it, which getByText alone would not tell apart from the
+        // same text sitting in the menu.
+        expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v2');
+    });
+
+    it('should put the version on screen in the address bar', async () => {
+        function AddressBar() {
+            const [parameters] = useSearchParams();
+            return <span data-testid="address-version">{parameters.get('version') ?? ''}</span>;
+        }
+
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service']}>
+                <ServiceTab service={service} />
+                <AddressBar />
+            </MemoryRouter>
+        );
+        expect(screen.getByTestId('address-version')).toHaveTextContent('');
+
+        await userEvent.click(screen.getByText('org.zowe v1'));
+        await userEvent.click(screen.getByText('org.zowe v2'));
+
+        expect(screen.getByTestId('address-version')).toHaveTextContent('org.zowe v2');
+    });
+
+    it('falls back to the default documentation for an unknown URL version', () => {
+        SwaggerContainer.mockClear();
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service?version=diff']}>
+                <ServiceTab service={{ ...service, defaultApiVersion: 'org.zowe v1' }} />
+            </MemoryRouter>
+        );
+
+        expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v1');
+        expect(SwaggerContainer.mock.lastCall[0].selectedVersion).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Close comparison' })).not.toBeInTheDocument();
+    });
+
+    it('keeps the selected URL version when the comparison closes', async () => {
+        function ShowAddress() {
+            const [parameters] = useSearchParams();
+            return <output>{parameters.get('version')}</output>;
+        }
+
+        renderWithProviders(
+            <MemoryRouter initialEntries={['/service/service?version=org.zowe v2']}>
+                <ServiceTab service={service} />
+                <ShowAddress />
+            </MemoryRouter>
+        );
+
+        await userEvent.click(screen.getByTestId('diff-button'));
+        expect(ServiceVersionDiffContainer.mock.lastCall[0].selectedVersion).toBe('org.zowe v2');
+        await userEvent.click(screen.getByRole('button', { name: 'Close comparison' }));
+
+        expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v2');
+        expect(screen.getByRole('status')).toHaveTextContent('org.zowe v2');
+        expect(SwaggerContainer.mock.lastCall[0].selectedVersion).toBe('org.zowe v2');
     });
 
 });

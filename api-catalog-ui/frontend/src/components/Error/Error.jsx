@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 import { Component } from 'react';
-import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, IconButton } from '@material-ui/core';
+import { Dialog, DialogContent, DialogContentText, DialogTitle, DialogActions, Button } from '@material-ui/core';
 
 import formatError from './ErrorFormatter';
 
@@ -33,20 +33,19 @@ export default class Error extends Component {
                             )}
                         </DialogContent>
                         <DialogActions>
-                            <IconButton
+                            <Button
                                 size="medium"
                                 variant="outlined"
                                 style={{
-                                    border: '1px solid #de1b1b',
-                                    backgroundColor: '#de1b1b',
-                                    borderRadius: '0.1875em',
+                                    border: '1px solid var(--apiml-danger)',
+                                    backgroundColor: 'var(--apiml-danger)',
                                     fontSize: '15px',
                                     color: 'white',
                                 }}
                                 onClick={this.closeDialog}
                             >
                                 Close
-                            </IconButton>
+                            </Button>
                         </DialogActions>
                     </Dialog>
                 )}

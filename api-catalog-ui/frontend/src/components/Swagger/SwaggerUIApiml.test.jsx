@@ -288,6 +288,24 @@ describe('>>> Swagger component tests', () => {
         expect(swaggerDiv).toBeDefined();
     });
 
+    it('should not call a service broken while its API document is still on its way', () => {
+        // The service is shown out of the catalog as soon as it is opened, before its own answer arrives, and
+        // until then it carries no document. Saying it could not be retrieved would accuse a service that is well.
+        const withoutDocument = { serviceId: 'testservice', title: 'Service', apis: [] };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withoutDocument} serviceFetching />);
+
+        expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(false);
+    });
+
+    it('should report a document that is missing once it has been asked for', () => {
+        const withoutDocument = { serviceId: 'testservice', title: 'Service', apis: [] };
+
+        const wrapper = shallow(<SwaggerUIApiml service={withoutDocument} serviceFetching={false} />);
+
+        expect(wrapper.find('ApiDocErrorPanel').exists()).toEqual(true);
+    });
+
     describe('when the selected version fails to load', () => {
         const serviceWithVersions = {
             serviceId: 'testservice',

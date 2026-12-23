@@ -54,7 +54,7 @@ function BigShield({children, disableButton}) {
                     )}
                     <br/>
                     <div className="local-dev-debug">
-                        <Typography variant="h4" style={{color: '#de1b1b'}}>
+                        <Typography variant="h4" style={{color: 'var(--apiml-danger)'}}>
                             An unexpected browser error occurred
                         </Typography>
                         <br/>
@@ -69,7 +69,7 @@ function BigShield({children, disableButton}) {
                                 <b>You can return to the Dashboard by clicking on the button above.</b>
                             )}
                         </Typography>
-                        <Typography variant="h6" color="#de1b1b">
+                        <Typography variant="h6" style={{color: 'var(--apiml-danger)'}}>
                             <pre>
                                 <code>{"An error has occurred. Please refer to the browser console or contact your administrator for details."}</code>
                             </pre>

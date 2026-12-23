@@ -1,6 +1,6 @@
 $color_1: var( --criticalShade10  );
 $background-color_1: var( --surface05 );
-$background-color_2: #f5f7fa;
+$background-color_2: var(--apiml-surface-sunken);
 
 body .detail-content {
   h6#resources-menu-title {

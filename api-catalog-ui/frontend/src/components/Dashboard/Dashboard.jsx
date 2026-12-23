@@ -7,7 +7,7 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { Typography, IconButton, Snackbar } from '@material-ui/core';
+import { Typography, Button, Snackbar } from '@material-ui/core';
 import { Alert } from '@mui/material';
 import React, {useEffect} from 'react';
 import Footer from '../Footer/Footer';
@@ -54,6 +54,7 @@ function Dashboard({
         clearService();
         fetchTilesStart();
         return function cleanup () {
+            fetchTilesStop();
             clear();
         }
     }, [authentication.user, navigate]);
@@ -89,15 +90,14 @@ function Dashboard({
                         toggleWizard={wizardToggleDisplay}
                         visible
                     />
-                    <IconButton
+                    <Button
                         id="refresh-api-button"
                         size="medium"
                         variant="outlined"
                         onClick={refreshedStaticApi}
-                        style={{ borderRadius: '0.1875em' }}
                     >
                         Refresh Static APIs
-                    </IconButton>
+                    </Button>
                 </div>
                 <WizardContainer />
                 <Snackbar
@@ -149,7 +149,7 @@ function Dashboard({
                                             .map((tile) => (
                                                 <Tile
                                                     service={service}
-                                                    key={service}
+                                                    key={service.serviceId}
                                                     tile={tile}
                                                     selectService={selectService}
                                                     fetchTilesStart={fetchTilesStart}
@@ -160,6 +160,16 @@ function Dashboard({
                                 {!hasTiles && hasSearchCriteria && (
                                     <Typography id="search_no_results" variant="subtitle2" className="no-content">
                                         No services found matching search criteria
+                                    </Typography>
+                                )}
+                                {/* An installation with nothing registered answered with an empty catalog and
+                                    nothing was rendered at all: a blank page says neither that it is still
+                                    loading, nor that the Catalog could not be reached, nor that the answer was
+                                    simply empty. */}
+                                {!hasTiles && !hasSearchCriteria && !isLoading && (
+                                    <Typography id="no_services" variant="subtitle2" className="no-content">
+                                        No services are registered with the API Mediation Layer. Services appear
+                                        here once they are registered.
                                     </Typography>
                                 )}
                                 {hasTiles && (

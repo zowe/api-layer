@@ -13,10 +13,10 @@
     width: 102px;
     height: 102px;
     margin: 12px;
-    border: 12px solid #1d5bbf;
+    border: 12px solid var(--apiml-accent);
     border-radius: 50%;
     animation: lds-ring 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
-    border-color: #1d5bbf transparent transparent transparent;
+    border-color: var(--apiml-accent) transparent transparent transparent;
 }
 .lds-ring div:nth-child(1) {
     animation-delay: -0.45s;

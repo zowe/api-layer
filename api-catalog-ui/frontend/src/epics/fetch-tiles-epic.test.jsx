@@ -9,7 +9,7 @@
  */
 
 import { ofType } from 'redux-observable';
-import { of, throwError, Observable } from 'rxjs';
+import { of, throwError, Observable, Subject } from 'rxjs';
 // eslint-disable-next-line import/no-extraneous-dependencies
 import { TestScheduler } from 'rxjs/testing';
 // eslint-disable-next-line import/no-extraneous-dependencies
@@ -190,4 +190,80 @@ test('it when retries then no response', () => {
     const actual = fetchTilesPollingEpic(source, null, dependencies);
     ts.expectObservable(actual).toBe(marbles2, values);
     ts.flush();
+});
+
+test('it should leave only one poller running when a later request supersedes an earlier one', () => {
+    // Regression: the epic used mergeMap, so every FETCH_TILES_REQUEST added a poller that only a
+    // FETCH_TILES_STOP could tear down - and no component dispatched one on unmount. Navigating
+    // dashboard -> detail -> dashboard therefore left pollers running side by side for the life of
+    // the tab, multiplying the requests against the gateway.
+    //
+    // Marbles are too coarse for this: the two requests have to be further apart than the 300ms
+    // debounce, or they collapse into one and the operator never comes into it, and the pollers
+    // need time to tick. The actions are scheduled on the virtual clock instead.
+    const ts = createTestScheduler(deepEquals);
+    ts.maxFrames = 200000; // the default stops the virtual clock at 750ms, before a poller can tick
+    const dependencies = { ajax: jest.fn(() => of(ajaxResponse)), scheduler: ts };
+    const actions = new Subject();
+
+    ts.schedule(() => actions.next(fetchTilesStart('')), 0);
+    ts.schedule(() => actions.next(fetchTilesStart('')), 4000);
+    ts.schedule(() => actions.next(fetchTilesStop()), 70000);
+
+    fetchTilesPollingEpic(new ActionsObservable(actions), null, dependencies).subscribe({ next: () => {} });
+    ts.flush();
+
+    // One poller over this window fetches 19 times. With mergeMap the first one keeps ticking
+    // beside the second and the count rises to 35, which is the leak this test is here to catch.
+    expect(dependencies.ajax.mock.calls.length).toBe(19);
+});
+
+test('it should not poll while the tab is hidden, and refresh as soon as it is looked at again', () => {
+    // A dashboard left open in a background tab polled all day for a screen nobody could see, and
+    // every poll fetches the API document of each onboarded service. Hidden, it stays quiet;
+    // visible again, it refreshes at once rather than leaving a stale screen for up to a poll.
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    try {
+        const ts = createTestScheduler(deepEquals);
+        ts.maxFrames = 70000; // long enough for several polls, short enough to flush quickly
+        const dependencies = { ajax: jest.fn(() => of(ajaxResponse)), scheduler: ts };
+        const actions = new Subject();
+
+        // No stop action here: the poller has to be still alive when the tab comes back.
+        ts.schedule(() => actions.next(fetchTilesStart('')), 0);
+
+        fetchTilesPollingEpic(new ActionsObservable(actions), null, dependencies).subscribe({ next: () => {} });
+        ts.flush();
+
+        expect(dependencies.ajax).not.toHaveBeenCalled();
+
+        hidden.mockReturnValue(false);
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        expect(dependencies.ajax).toHaveBeenCalledTimes(1);
+    } finally {
+        hidden.mockRestore();
+    }
+});
+
+test('it should treat an empty catalog as an empty catalog, not as a failure', () => {
+    // Regression: the gateway answers 204 with an empty body when nothing is onboarded. The epic read
+    // action.payload.length, but the dashboard dispatches fetchTilesStart() with no payload, so this
+    // threw a TypeError above retryWhen and turned a legitimate empty catalog into a 55-second retry
+    // storm followed by a generic failure. It is now an answer with no tiles, which is what lets the
+    // dashboard say that nothing is registered.
+    const ts = createTestScheduler(deepEquals);
+    const dependencies = {
+        ajax: jest.fn(() => of({ response: [] })),
+        scheduler: ts,
+    };
+
+    const source = new ActionsObservable(ts.createColdObservable('a|', { a: fetchTilesStart() }));
+    const actual = fetchTilesPollingEpic(source, null, dependencies);
+
+    let emitted = null;
+    actual.subscribe({ next: (action) => { emitted = action; } });
+    expect(() => ts.flush()).not.toThrow();
+    expect(emitted?.type).toBe(fetchTilesSuccess([]).type);
+    expect(emitted?.payload).toEqual([]);
 });

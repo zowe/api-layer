@@ -1,12 +1,12 @@
 .serviceTab {
-    background: #fff;
+    background: var(--apiml-surface);
     overflow-x: hidden;
     margin-left: 86px;
 }
 
 .serviceTab .header {
     margin: 20px 0 0 55px;
-    background: #fff;
+    background: var(--apiml-surface);
     height: auto;
     display: block;
 }
@@ -17,13 +17,28 @@ div.content-description-container > div > div:nth-child(2) > div {
 }
 
 .serviceTab .header>h2 {
-    color: #3b4151;
+    color: var(--apiml-text-slate);
     font-weight: bold;
     padding-right: 110px;
 }
 
 .apiInfo-item {
     margin-top: 14px;
+}
+
+.deprecation-warning {
+    display: block;
+    margin-top: 14px;
+    margin-right: 55px;
+    padding: 10px 14px;
+    border-left: 4px solid #B35000;
+    background: #FDF3E7;
+    border-radius: 3px;
+}
+
+.deprecation-warning > span {
+    color: #6B3000;
+    font-weight: 600;
 }
 
 .apiInfo-item label, .swagger-ui .apiInfo-item span {
@@ -83,8 +98,8 @@ p.MuiTypography-root.version-text.MuiTypography-body1 {
 #version-menu {
     margin-left: 55px;
     border-radius: 3px;
-    border: 1px solid var(--borders-c-9-c-8-c-5, #C9C8C5);
-    background: var(--white-ffffff, #FFF);
+    border: 1px solid var(--borders-c-9-c-8-c-5, var(--apiml-border));
+    background: var(--white-ffffff, var(--apiml-surface));
     width: auto;
     padding-right: 44px;
     padding-left: 22px;
@@ -99,7 +114,7 @@ p.MuiTypography-root.version-text.MuiTypography-body1 {
     letter-spacing: 0.24px;
     border-radius: 3px;
     margin-left: 20px;
-    border: 1px solid var(--link-in-the-text, #0056B3)
+    border: 1px solid var(--link-in-the-text, var(--apiml-accent-dark))
 }
 
 #dialog-title > h2 {
@@ -125,7 +140,7 @@ p.MuiTypography-root.version-text.MuiTypography-body1 {
 
 #no-tiles-error {
     font-size: 22px;
-    color: #CC092F;
+    color: var(--apiml-danger-dark);
 }
 
 #no-tiles-error > p {
