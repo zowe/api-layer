@@ -1,913 +1,418 @@
 #!/usr/bin/env bats
 
 ################################################################################
-# BATS tests for APIML start.sh and related scripts
-# Check README.MD in PROJECT_ROOT}/scripts
-# To run these tests:
-#   1. Install BATS: brew install bats-core (macOS) or apt install bats (Linux)
-#   2. Run: bats scripts/test/start_test.bats
+# BATS tests for the thin APIML launcher (#5168 AC 5).
+#
+# The launcher passes JVM-level options only; every configuration value is read from
+# the merged zowe.yaml by the Java loader (see apiml/src/test/java/org/zowe/apiml/config).
+# These tests run apiml-package/src/main/resources/bin/start.sh with a mock JVM and
+# assert what is left: heap, jvm.* options, the design Q7 launcher properties, the Q10
+# warning and the guard that no other ZWE_configs_* variable is read.
+#
+# To run: bats apiml-package/src/test/start_test.bats
 #
 # SPDX-License-Identifier: EPL-2.0
 ################################################################################
 
-# Setup function runs before each test
 setup() {
-    # Get the project root directory
     BATS_TEST_DIRNAME="$(cd "$(dirname "$BATS_TEST_FILENAME")" && pwd)"
-    PROJECT_ROOT="$(cd "${BATS_TEST_DIRNAME}/../../../" && pwd)"
+    PROJECT_ROOT="$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)"
     APIML_DIR="${PROJECT_ROOT}/apiml-package/src/main/resources/bin"
-
-    # Create a temporary directory for test artifacts
+    SCRIPT_DIR="${PROJECT_ROOT}/scripts"
     TEST_TEMP_DIR="$(mktemp -d)"
+    JAVA_ARGUMENTS="${TEST_TEMP_DIR}/java-arguments"
+    JAVA_ENVIRONMENT="${TEST_TEMP_DIR}/java-environment"
+    MERGED_CONFIG="${TEST_TEMP_DIR}/zowe-merged.yaml"
 
-    export LAUNCH_COMPONENT="${TEST_TEMP_DIR}"
+    printf 'components:\n  apiml:\n    apiml:\n      security:\n        auth:\n          provider: zosmf\n' > "${MERGED_CONFIG}"
 
-    # Set up minimal required environment variables for sourcing scripts
-    export ZWE_java_home="${TEST_TEMP_DIR}/java"
+    ZWE_java_home="${TEST_TEMP_DIR}/java"
     mkdir -p "${ZWE_java_home}/bin"
-
-    # Create a mock java binary that returns version info
-    cat > "${ZWE_java_home}/bin/java" << 'MOCK_JAVAP'
-#!/bin/bash
-# bash required to safely capture arguments
-FULL_COMMAND=$(printf '%q ' "$0" "$@")
-
-echo "Java command executed: $FULL_COMMAND"
-MOCK_JAVAP
-    chmod +x "${ZWE_java_home}/bin/java"
-
-    export ZWE_zowe_workspaceDirectory="${TEST_TEMP_DIR}/workspace"
-    export ZWE_zowe_runtimeDirectory="${TEST_TEMP_DIR}/runtime"
-    export ZWE_zowe_logDirectory="${TEST_TEMP_DIR}/logs"
-    export ZWE_STATIC_DEFINITIONS_DIR="${TEST_TEMP_DIR}/static-defs"
-    export ZWE_zowe_certificate_keystore_file="${TEST_TEMP_DIR}/keystore.p12"
-    export ZWE_zowe_certificate_keystore_password="password"
-    export ZWE_zowe_certificate_keystore_alias="localhost"
-    export ZWE_zowe_certificate_truststore_file="${TEST_TEMP_DIR}/truststore.p12"
-    export ZWE_zowe_certificate_truststore_password="password"
-    export ZWE_zowe_externalDomains_0="localhost"
-    export ZWE_zowe_externalPort="7554"
-    export ZWE_zowe_job_prefix="ZWE"
-
-    # Create necessary directories
-    mkdir -p "${ZWE_zowe_workspaceDirectory}"
-    mkdir -p "${ZWE_zowe_runtimeDirectory}"
-    mkdir -p "${ZWE_zowe_logDirectory}"
-}
-
-# Teardown function runs after each test
-teardown() {
-    # Clean up temporary directory
-    if [ -n "${TEST_TEMP_DIR}" ] && [ -d "${TEST_TEMP_DIR}" ]; then
-        rm -rf "${TEST_TEMP_DIR}"
-    fi
-
-    # Unset test environment variables
-    unset ATTLS_SERVER_ENABLED
-    unset ATTLS_CLIENT_ENABLED
-    unset CMMN_LB
-    unset JVM_SECURITY_PROPERTIES_OVERRIDE
-    unset LIBRARY_PATH
-    unset ZWE_components_discovery_port
-    unset ZWE_components_gateway_debug
-    unset ZWE_configs_certificate_keystore_file
-    unset ZWE_configs_certificate_keystore_type
-    unset ZWE_configs_certificate_truststore_file
-    unset ZWE_configs_debug
-    unset ZWE_configs_jvm_Xss
-    unset ZWE_configs_jvm_Xmn
-    unset ZWE_configs_jvm_XX_UseG1GC
-    unset ZWE_configs_jvm_XX_MaxGCPauseMillis
-    unset ZWE_configs_jvm_Dmy_custom_property
-    unset ZWE_configs_jvm_Denable_feature
-    unset ZWE_configs_logging_debug
-    unset ZWE_configs_logging_debug_gateway
-    unset ZWE_configs_logging_debug_authentication
-    unset ZWE_configs_logging_debug_discovery
-    unset ZWE_configs_logging_debug_caching
-    unset ZWE_configs_logging_debug_catalog
-    unset ZWE_configs_logging_debug_wiretap
-    unset ZWE_configs_logging_toFile_enabled
-    unset ZWE_configs_logging_toFile_debugOnly
-    unset ZWE_configs_spring_profiles_active
-    unset ZWE_DISCOVERY_SERVICES_LIST
-    unset ZWE_haInstance_hostname
-    unset ZWE_java_home
-    unset ZWE_zowe_certificate_keystore_type
-    unset ZWE_zowe_verifyCertificates
-    unset ZWE_zowe_network_server_tls_attls
-    unset ZWE_zowe_network_client_tls_attls
-}
-
-################################################################################
-# Tests for start.sh
-################################################################################
-
-# Capture the actual arguments supplied to Java without inheriting local configuration.
-capture_mapping_arguments() {
     cat > "${ZWE_java_home}/bin/java" << 'MOCK_JAVA'
 #!/bin/sh
 printf '%s\n' "$@" > "${JAVA_ARGUMENTS_FILE}"
+env > "${JAVA_ENVIRONMENT_FILE}"
 MOCK_JAVA
+    chmod +x "${ZWE_java_home}/bin/java"
+}
+
+teardown() {
+    if [ -n "${TEST_TEMP_DIR}" ] && [ -d "${TEST_TEMP_DIR}" ]; then
+        rm -rf "${TEST_TEMP_DIR}"
+    fi
+}
+
+# Run the launcher with a clean environment and a readable merged zowe.yaml so the Q10
+# warning stays out of the way; extra arguments are env assignments for `env`.
+capture_launcher() {
+    : > "${JAVA_ARGUMENTS}"
+    : > "${JAVA_ENVIRONMENT}"
     cd "${PROJECT_ROOT}"
-    run env -i PATH="${PATH}" \
-        JAVA_ARGUMENTS_FILE="${TEST_TEMP_DIR}/java-arguments" \
+    run env -i \
+        PATH="${PATH}" \
+        JAVA_ARGUMENTS_FILE="${JAVA_ARGUMENTS}" \
+        JAVA_ENVIRONMENT_FILE="${JAVA_ENVIRONMENT}" \
         LAUNCH_COMPONENT="${TEST_TEMP_DIR}" \
         ZWE_java_home="${ZWE_java_home}" \
-        "$@" "${APIML_DIR}/start.sh"
-    [ "$status" -eq 0 ]
-    [ -f "${TEST_TEMP_DIR}/java-arguments" ]
+        ZWE_zowe_job_prefix=TEST \
+        ZWE_CLI_PARAMETER_CONFIG="${MERGED_CONFIG}" \
+        "$@" /bin/sh "${APIML_DIR}/start.sh"
+    [ "${status}" -eq 0 ]
+    [ -f "${JAVA_ARGUMENTS}" ]
 }
 
-assert_mapping_argument() {
-    grep -Fxq -- "-D$1=$2" "${TEST_TEMP_DIR}/java-arguments"
-}
-
-catalog_settings() {
-    local prefix="$1"
-    CATALOG_SETTINGS=(
-        "${prefix}_customStyle_backgroundColor=#003366"
-        "${prefix}_customStyle_docLink=https://example.org/docs"
-        "${prefix}_customStyle_fontFamily=Arial"
-        "${prefix}_customStyle_headerColor=#112233"
-        "${prefix}_customStyle_logo=/brand/logo.svg"
-        "${prefix}_customStyle_textColor=#445566"
-        "${prefix}_customStyle_titlesColor=#778899"
-        "${prefix}_hide_serviceInfo=true"
-    )
-}
-
-assert_catalog_settings() {
-    assert_mapping_argument apiml.catalog.customStyle.backgroundColor '#003366'
-    assert_mapping_argument apiml.catalog.customStyle.docLink https://example.org/docs
-    assert_mapping_argument apiml.catalog.customStyle.fontFamily Arial
-    assert_mapping_argument apiml.catalog.customStyle.headerColor '#112233'
-    assert_mapping_argument apiml.catalog.customStyle.logo /brand/logo.svg
-    assert_mapping_argument apiml.catalog.customStyle.textColor '#445566'
-    assert_mapping_argument apiml.catalog.customStyle.titlesColor '#778899'
-    assert_mapping_argument apiml.catalog.hide.serviceInfo true
-}
-
-@test "apiml-start: Catalog mappings use the api-catalog component settings" {
-    catalog_settings ZWE_components_api_catalog_apiml_catalog
-    capture_mapping_arguments "${CATALOG_SETTINGS[@]}"
-    assert_catalog_settings
-}
-
-@test "apiml-start: Catalog mappings fall back to APIML settings" {
-    catalog_settings ZWE_configs_apiml_catalog
-    capture_mapping_arguments "${CATALOG_SETTINGS[@]}"
-    assert_catalog_settings
-}
-
-@test "apiml-start: Catalog mappings from APIML settings override the api-catalog component settings including explicit false" {
-    catalog_settings ZWE_components_api_catalog_apiml_catalog
-    capture_mapping_arguments "${CATALOG_SETTINGS[@]}" \
-        ZWE_configs_apiml_catalog_customStyle_logo=/apiml/logo.svg \
-        ZWE_configs_apiml_catalog_hide_serviceInfo=false
-    assert_mapping_argument apiml.catalog.customStyle.logo /apiml/logo.svg
-    assert_mapping_argument apiml.catalog.hide.serviceInfo false
-}
-
-@test "apiml-start: registry mappings use Gateway component settings" {
-    capture_mapping_arguments \
-        ZWE_components_gateway_apiml_gateway_registry_maxSimultaneousRequests=73 \
-        ZWE_components_gateway_apiml_gateway_registry_refreshIntervalMs=9876 \
-        ZWE_components_gateway_apiml_gateway_registry_metadataKeyAllowList=audit.key,example.key
-    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 73
-    assert_mapping_argument apiml.gateway.refresh-interval-ms 9876
-    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list audit.key,example.key
-}
-
-@test "apiml-start: registry mappings fall back to APIML settings" {
-    capture_mapping_arguments \
-        ZWE_configs_apiml_gateway_registry_maxSimultaneousRequests=51 \
-        ZWE_configs_apiml_gateway_registry_refreshIntervalMs=8765 \
-        ZWE_configs_apiml_gateway_registry_metadataKeyAllowList=apiml.key
-    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 51
-    assert_mapping_argument apiml.gateway.refresh-interval-ms 8765
-    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list apiml.key
-}
-
-@test "apiml-start: APIML settings take precedence over Gateway registry component settings" {
-    capture_mapping_arguments \
-        ZWE_components_gateway_apiml_gateway_registry_maxSimultaneousRequests=73 \
-        ZWE_components_gateway_apiml_gateway_registry_refreshIntervalMs=9876 \
-        ZWE_components_gateway_apiml_gateway_registry_metadataKeyAllowList=gateway.key \
-        ZWE_configs_apiml_gateway_registry_maxSimultaneousRequests=51 \
-        ZWE_configs_apiml_gateway_registry_refreshIntervalMs=8765 \
-        ZWE_configs_apiml_gateway_registry_metadataKeyAllowList=apiml.key
-    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 51
-    assert_mapping_argument apiml.gateway.refresh-interval-ms 8765
-    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list apiml.key
-}
-
-@test "apiml-start: Catalog and registry mappings retain defaults when unset" {
-    capture_mapping_arguments
-    for setting in backgroundColor docLink fontFamily headerColor logo textColor titlesColor; do
-        assert_mapping_argument "apiml.catalog.customStyle.${setting}" ''
-    done
-    assert_mapping_argument apiml.catalog.hide.serviceInfo false
-    assert_mapping_argument apiml.gateway.maxSimultaneousRequests 20
-    assert_mapping_argument apiml.gateway.refresh-interval-ms 30000
-    assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list ''
-}
-
-@test "apiml-start: When apiml.debug=true, then debug profile is active and logging to file enabled" {
-    export ZWE_configs_debug=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.debug=true, then feature level debug is overridden" {
-    export ZWE_configs_debug=true
-    export ZWE_configs_logging_debug_gateway=true
-    export ZWE_configs_logging_debug_authentication=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.debug=false, then feature level debug is enabled" {
-    export ZWE_configs_logging_debug_gateway=true
-    export ZWE_configs_logging_debug_authentication=true
-    export ZWE_configs_logging_debug_discovery=true
-    export ZWE_configs_logging_debug_caching=true
-    export ZWE_configs_logging_debug_catalog=true
-    export ZWE_configs_logging_debug_wiretap=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-gateway,debug-discovery,debug-authentication,debug-caching,debug-catalog,debug-wiretap" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.debug is unset, then feature level debug is enabled" {
-    export ZWE_configs_logging_debug_gateway=true
-    export ZWE_configs_logging_debug_authentication=true
-    export ZWE_configs_logging_debug_discovery=true
-    export ZWE_configs_logging_debug_caching=true
-    export ZWE_configs_logging_debug_catalog=true
-    export ZWE_configs_logging_debug_wiretap=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-gateway,debug-discovery,debug-authentication,debug-caching,debug-catalog,debug-wiretap" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.logging.logging.debug.gateway=true, then gateway debug is enabled" {
-    export ZWE_configs_logging_debug_gateway=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-gateway" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.logging.logging.debug.discovery=true, then discovery debug is enabled" {
-    export ZWE_configs_logging_debug_discovery=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-discovery" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.logging.logging.debug.authentication=true, then authentication debug is enabled" {
-    export ZWE_configs_logging_debug_authentication=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-authentication" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.logging.logging.debug.caching=true, then caching debug is enabled" {
-    export ZWE_configs_logging_debug_caching=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-caching" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.logging.logging.debug.catalog=true, then catalog debug is enabled" {
-    export ZWE_configs_logging_debug_catalog=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-catalog" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.logging.logging.debug combination is enabled, then the features level debug are enabled" {
-    export ZWE_configs_logging_debug_gateway=false
-    export ZWE_configs_logging_debug_authentication=true
-    export ZWE_configs_logging_debug_discovery=false
-    export ZWE_configs_logging_debug_caching=true
-    export ZWE_configs_logging_debug_catalog=false
-    export ZWE_configs_logging_debug_wiretap=false
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-authentication,debug-caching" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: When apiml.logging.logging.toFile.enabled=true, then the property is set and no message about debugOnly" {
-    export ZWE_configs_logging_toFile_enabled=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-
-    [[ ! "$output" =~ "APIML logging debug only to file was enabled, but logging to file disabled. The option is ignored." ]]
-}
-
-@test "apiml-start: When When apiml.logging.logging.toFile.enabled=false, then property is set and no message about debugOnly" {
-    export ZWE_configs_logging_toFile_enabled=false
-
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${logToFile}" = "false" ]
-    [ "${onlyDebugToFile}" = "false" ]
-
-    [[ ! "$output" =~ "APIML logging debug only to file was enabled, but logging to file disabled. The option is ignored." ]]
-}
-
-@test "apiml-start: When When apiml.logging.logging.toFile.debugOnly=true, then print a message and disable both" {
-    export ZWE_configs_logging_toFile_debugOnly=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${logToFile}" = "false" ]
-    [ "${onlyDebugToFile}" = "false" ]
-
-    [[ "$output" =~ "APIML logging debug only to file was enabled, but logging to file disabled. The option is ignored." ]]
-}
-
-@test "apiml-start: When apiml logging to file is enabled and debugOnly enabled, then no message about debugOnly" {
-    export ZWE_configs_logging_toFile_enabled=true
-    export ZWE_configs_logging_toFile_debugOnly=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "true" ]
-
-    [[ ! "$output" =~ "APIML logging debug only to file was enabled, but logging to file disabled. The option is ignored." ]]
-}
-
-
-
-@test "apiml-start: Default configuration: info, no file" {
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info" ]
-    [ "${logToFile}" = "false" ]
-    [ "${onlyDebugToFile}" = "false" ]
-}
-
-@test "apiml-start: Common configuration: debug enabled with logging debug to file only" {
-    export ZWE_configs_debug=true
-    export ZWE_configs_logging_toFile_debugOnly=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "true" ]
-}
-
-@test "apiml-start: Common configuration: gateway and authentication debug with logging debug to file only" {
-    export ZWE_configs_logging_debug_gateway=true
-    export ZWE_configs_logging_debug_authentication=true
-    export ZWE_configs_logging_toFile_debugOnly=true
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-
-    [ "${profiles}" = "info,debug-common,debug-gateway,debug-authentication" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "true" ]
-}
-
-@test "apiml-start: When apiml.debug not set and single logger level is overridden, then property is set" {
-    export ZWE_configs_logging_loggerLevels=org.zowe.apiml.security.HttpsFactory=TRACE
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-    loggersLevel=$(printf '%s\n' "$output" | tr ' ' '\n' | grep -- '-Dlogging.level' | tr '\n' ' ')
-
-    [ "${profiles}" = "info" ]
-    [ "${logToFile}" = "false" ]
-    [ "${onlyDebugToFile}" = "false" ]
-    [ "${loggersLevel}" = "-Dlogging.level.org.zowe.apiml.security.HttpsFactory=TRACE " ]
-}
-
-@test "apiml-start: When apiml.debug not set and multiple logger level is overridden, then property is set" {
-    export ZWE_configs_logging_loggerLevels=org.zowe.apiml.security.HttpsFactory=TRACE,org.zowe.apiml.security.HttpsFactory=ERROR,org.apache.http=INFO
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-    loggersLevel=$(printf '%s\n' "$output" | tr ' ' '\n' | grep -- '-Dlogging.level' | tr '\n' ' ')
-
-    [ "${profiles}" = "info" ]
-    [ "${logToFile}" = "false" ]
-    [ "${onlyDebugToFile}" = "false" ]
-    [ "${loggersLevel}" = "-Dlogging.level.org.zowe.apiml.security.HttpsFactory=TRACE -Dlogging.level.org.zowe.apiml.security.HttpsFactory=ERROR -Dlogging.level.org.apache.http=INFO " ]
-}
-
-@test "apiml-start: When apiml.debug=true and multiple logger level is overridden, then property is set" {
-    export ZWE_configs_debug=true
-    export ZWE_configs_logging_loggerLevels=org.zowe.apiml.security.HttpsFactory=TRACE,org.zowe.apiml.security.HttpsFactory=ERROR,org.apache.http=INFO
-    run "${APIML_DIR}/start.sh"
-
-    [ "$status" -eq 0 ]
-
-    profiles=$(printf '%s\n' "$output" | sed -n 's/.*-Dspring\.profiles\.active=\([^ "]*\).*/\1/p' | sed 's/\\,/,/g')
-    logToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.enabled=\([^ "]*\).*/\1/p')
-    onlyDebugToFile=$(printf '%s\n' "$output" | sed -n 's/.*-Dapiml\.logging\.toFile\.debugOnly=\([^ "]*\).*/\1/p')
-    loggersLevel=$(printf '%s\n' "$output" | tr ' ' '\n' | grep -- '-Dlogging.level' | tr '\n' ' ')
-
-    [ "${profiles}" = "info,debug" ]
-    [ "${logToFile}" = "true" ]
-    [ "${onlyDebugToFile}" = "false" ]
-    [ "${loggersLevel}" = "-Dlogging.level.org.zowe.apiml.security.HttpsFactory=TRACE -Dlogging.level.org.zowe.apiml.security.HttpsFactory=ERROR -Dlogging.level.org.apache.http=INFO " ]
-}
-
-@test "apiml-start: Discovery mappings use the legacy Discovery component settings" {
-    capture_mapping_arguments \
-        ZWE_components_discovery_apiml_discovery_serviceIdPrefixReplacer=component-replacer \
-        ZWE_components_discovery_apiml_security_domains_onlyWarn=true \
-        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=true \
-        ZWE_components_discovery_port=17553
-    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer component-replacer
-    assert_mapping_argument apiml.security.domains.onlyWarn true
-    assert_mapping_argument apiml.security.domains.portValidationDisabled true
-    assert_mapping_argument apiml.internal-discovery.port 17553
-}
-
-@test "apiml-start: Discovery mappings fall back to APIML settings" {
-    capture_mapping_arguments \
-        ZWE_configs_apiml_discovery_serviceIdPrefixReplacer=config-replacer \
-        ZWE_configs_apiml_security_domains_onlyWarn=true \
-        ZWE_configs_apiml_security_domains_portValidationDisabled=true \
-        ZWE_configs_internal_discovery_port=18553
-    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer config-replacer
-    assert_mapping_argument apiml.security.domains.onlyWarn true
-    assert_mapping_argument apiml.security.domains.portValidationDisabled true
-    assert_mapping_argument apiml.internal-discovery.port 18553
-}
-
-@test "apiml-start: Discovery APIML mappings override the Discovery component settings including explicit false" {
-    capture_mapping_arguments \
-        ZWE_components_discovery_apiml_discovery_serviceIdPrefixReplacer=component-replacer \
-        ZWE_components_discovery_apiml_security_domains_onlyWarn=true \
-        ZWE_components_discovery_apiml_security_domains_portValidationDisabled=true \
-        ZWE_components_discovery_port=19553 \
-        ZWE_configs_apiml_discovery_serviceIdPrefixReplacer=config-replacer \
-        ZWE_configs_apiml_security_domains_onlyWarn=false \
-        ZWE_configs_apiml_security_domains_portValidationDisabled=false \
-        ZWE_configs_internal_discovery_port=28553
-    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer config-replacer
-    assert_mapping_argument apiml.security.domains.onlyWarn false
-    assert_mapping_argument apiml.security.domains.portValidationDisabled false
-    assert_mapping_argument apiml.internal-discovery.port 28553
-}
-
-@test "apiml-start: Discovery mappings retain defaults when unset" {
-    capture_mapping_arguments
-    assert_mapping_argument apiml.discovery.serviceIdPrefixReplacer ''
-    assert_mapping_argument apiml.security.domains.onlyWarn false
-    assert_mapping_argument apiml.security.domains.portValidationDisabled false
-    assert_mapping_argument apiml.internal-discovery.port 7553
-}
-
-@test "apiml-start: Caching mappings use the legacy Caching Service component settings" {
-    capture_mapping_arguments \
-        ZWE_components_caching_service_storage_infinispan_initialHosts=localhost[7099] \
-        ZWE_components_caching_service_storage_infinispan_standalone=true \
-        ZWE_components_caching_service_storage_mode=infinispan \
-        ZWE_components_caching_service_storage_maxQueryKeys=12 \
-        ZWE_components_caching_service_storage_infinispan_distributedSyncTimeoutSecs=99 \
-        ZWE_components_caching_service_storage_infinispan_numSegments=64 \
-        ZWE_components_caching_service_storage_infinispan_revocationStore_maxCount=1000 \
-        ZWE_components_caching_service_storage_infinispan_revocationStore_sizeWarningThreshold=500
-    assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7099]'
-    assert_mapping_argument caching.storage.infinispan.standalone true
-    assert_mapping_argument caching.storage.mode infinispan
-    assert_mapping_argument caching.storage.maxQueryKeys 12
-    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 99
-    assert_mapping_argument caching.storage.infinispan.numSegments 64
-    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 1000
-    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 500
-}
-
-@test "apiml-start: Caching mappings fall back to APIML settings" {
-    capture_mapping_arguments \
-        ZWE_configs_storage_infinispan_initialHosts=localhost[7100] \
-        ZWE_configs_storage_infinispan_standalone=true \
-        ZWE_configs_storage_mode=infinispan \
-        ZWE_configs_storage_maxQueryKeys=24 \
-        ZWE_configs_storage_infinispan_distributedSyncTimeoutSecs=199 \
-        ZWE_configs_storage_infinispan_numSegments=128 \
-        ZWE_configs_storage_infinispan_revocationStore_maxCount=2000 \
-        ZWE_configs_storage_infinispan_revocationStore_sizeWarningThreshold=1000
-    assert_mapping_argument caching.storage.infinispan.initialHosts 'localhost[7100]'
-    assert_mapping_argument caching.storage.infinispan.standalone true
-    assert_mapping_argument caching.storage.mode infinispan
-    assert_mapping_argument caching.storage.maxQueryKeys 24
-    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 199
-    assert_mapping_argument caching.storage.infinispan.numSegments 128
-    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 2000
-    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 1000
-}
-
-@test "apiml-start: APIML settings override the legacy Caching Service component settings" {
-    capture_mapping_arguments \
-        ZWE_components_caching_service_storage_infinispan_standalone=false \
-        ZWE_configs_storage_infinispan_standalone=true
-    assert_mapping_argument caching.storage.infinispan.standalone true
-}
-
-@test "apiml-start: JGroups mappings use the legacy Caching Service component settings" {
-    capture_mapping_arguments \
-        ZWE_components_caching_service_storage_infinispan_jgroups_host=10.0.0.1 \
-        ZWE_components_caching_service_storage_infinispan_jgroups_port=7700 \
-        ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port=7701 \
-        ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout=6000 \
-        ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled=true
-    assert_mapping_argument jgroups.bind.address 10.0.0.1
-    assert_mapping_argument jgroups.bind.port 7700
-    assert_mapping_argument jgroups.keyExchange.port 7701
-    assert_mapping_argument jgroups.keyExchange.socketTimeout 6000
-    assert_mapping_argument jgroups.tcp.diag.enabled true
-}
-
-@test "apiml-start: JGroups mappings fall back to APIML settings and defaults" {
-    capture_mapping_arguments \
-        ZWE_configs_storage_infinispan_jgroups_host=10.0.0.2 \
-        ZWE_configs_storage_infinispan_jgroups_port=7800 \
-        ZWE_configs_storage_infinispan_jgroups_keyExchange_port=7801 \
-        ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout=7000 \
-        ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled=true
-    assert_mapping_argument jgroups.bind.address 10.0.0.2
-    assert_mapping_argument jgroups.bind.port 7800
-    assert_mapping_argument jgroups.keyExchange.port 7801
-    assert_mapping_argument jgroups.keyExchange.socketTimeout 7000
-    assert_mapping_argument jgroups.tcp.diag.enabled true
-}
-
-@test "apiml-start: Caching storage mappings retain defaults when unset" {
-    capture_mapping_arguments
-    assert_mapping_argument caching.storage.infinispan.initialHosts ''
-    assert_mapping_argument caching.storage.infinispan.standalone false
-    assert_mapping_argument caching.storage.mode infinispan
-    assert_mapping_argument caching.storage.maxQueryKeys 66
-    assert_mapping_argument caching.storage.infinispan.distributedSyncTimeoutSecs 360
-    assert_mapping_argument caching.storage.infinispan.numSegments 256
-    assert_mapping_argument caching.storage.infinispan.revocationStore.maxCount 100000
-    assert_mapping_argument caching.storage.infinispan.revocationStore.sizeWarningThreshold 50000
-    assert_mapping_argument jgroups.bind.address localhost
-    assert_mapping_argument jgroups.bind.port 7600
-    assert_mapping_argument jgroups.keyExchange.port 7601
-    assert_mapping_argument jgroups.keyExchange.socketTimeout 5000
-    assert_mapping_argument jgroups.tcp.diag.enabled false
-}
-
-@test "apiml-start: Virtual threads use the legacy Caching Service component setting" {
-    capture_mapping_arguments ZWE_components_caching_service_storage_infinispan_useVirtualThreads=true
-    assert_mapping_argument org.infinispan.threads.virtual true
-    assert_mapping_argument jgroups.thread.virtual true
-}
-
-@test "apiml-start: Virtual threads fall back to the APIML setting and default to false" {
-    capture_mapping_arguments ZWE_configs_storage_infinispan_useVirtualThreads=true
-    assert_mapping_argument org.infinispan.threads.virtual true
-    assert_mapping_argument jgroups.thread.virtual true
-
-    capture_mapping_arguments
-    assert_mapping_argument org.infinispan.threads.virtual false
-    assert_mapping_argument jgroups.thread.virtual false
+assert_argument() {
+    grep -Fxq -- "$1" "${JAVA_ARGUMENTS}"
 }
 
 ################################################################################
-# Precedence, deprecated fallbacks and deprecation warnings (#2296)
+# JVM selection and wrapper arguments
 ################################################################################
 
-# Prints the number of WARN lines emitted by the last capture_mapping_arguments run.
-assert_deprecation_warning_count() {
-    local expected="$1"
-    local count
-    count=$(printf '%s\n' "${output}" | grep -c -- "^WARN: ") || true
-    if [ "${count}" -ne "${expected}" ]; then
-        echo "expected ${expected} deprecation warning(s), got ${count}"
-        printf '%s\n' "${output}" | grep -- "^WARN: " || true
-        return 1
-    fi
+@test "start.sh: runs the JVM from ZWE_java_home with the apiml-lite.jar" {
+    capture_launcher
+
+    assert_argument "-jar"
+    assert_argument "${TEST_TEMP_DIR}/apiml-lite.jar"
 }
 
-# Asserts that exactly one deprecation warning names the deprecated variable,
-# the preferred variable and the components.apiml.* key.
-assert_deprecation_warning() {
-    local deprecated="$1"
-    local preferred="$2"
-    local key="$3"
-    local count
-    count=$(printf '%s\n' "${output}" | grep -c -- "WARN: The configuration key ${deprecated} is deprecated. Use ${preferred} (${key}) instead.") || true
-    if [ "${count}" -ne 1 ]; then
-        echo "expected exactly one deprecation warning for ${deprecated}, got ${count}"
-        printf '%s\n' "${output}" | grep -- "^WARN: " || true
-        return 1
-    fi
+@test "start.sh: is valid POSIX shell" {
+    run /bin/sh -n "${APIML_DIR}/start.sh"
+    [ "${status}" -eq 0 ]
+
+    run /bin/sh -n "${SCRIPT_DIR}/apiml-common-scripts.sh"
+    [ "${status}" -eq 0 ]
+
+    run /bin/sh -n "${SCRIPT_DIR}/parse_jvm_args.sh"
+    [ "${status}" -eq 0 ]
 }
 
-@test "apiml-start: apiml.security.auth.provider prefers components.apiml when both namespaces are set" {
-    capture_mapping_arguments \
+@test "start.sh: sets _BPX_JOBNAME from ZWE_zowe_job_prefix and forces _BPXK_AUTOCVT=OFF" {
+    capture_launcher
+
+    grep -Eq '^_BPX_JOBNAME=TESTAG$' "${JAVA_ENVIRONMENT}"
+    # The launcher assigns _BPXK_AUTOCVT=OFF as a shell variable, as the reference did
+    # (start.sh:483) and does not export it on platforms that do not use it.
+    ! grep -q '^_BPXK_AUTOCVT=' "${JAVA_ENVIRONMENT}"
+
+    capture_launcher _BPXK_AUTOCVT=ON
+    grep -Eq '^_BPXK_AUTOCVT=OFF$' "${JAVA_ENVIRONMENT}"
+}
+
+@test "start.sh: passes -XX:+ExitOnOutOfMemoryError" {
+    capture_launcher
+
+    assert_argument "-XX:+ExitOnOutOfMemoryError"
+}
+
+################################################################################
+# Heap
+################################################################################
+
+@test "start.sh: defaults to -Xms32m and -Xmx512m" {
+    capture_launcher
+
+    assert_argument "-Xms32m"
+    assert_argument "-Xmx512m"
+}
+
+@test "start.sh: reads the heap from ZWE_configs_heap_init and ZWE_configs_heap_max" {
+    capture_launcher ZWE_configs_heap_init=128 ZWE_configs_heap_max=1024
+
+    assert_argument "-Xms128m"
+    assert_argument "-Xmx1024m"
+}
+
+@test "start.sh: uses the deprecated gateway heap values when the apiml ones are unset" {
+    capture_launcher ZWE_components_gateway_heap_init=64 ZWE_components_gateway_heap_max=256
+
+    assert_argument "-Xms64m"
+    assert_argument "-Xmx256m"
+}
+
+@test "start.sh: ZWE_configs_heap_* wins over the deprecated gateway heap values" {
+    capture_launcher ZWE_configs_heap_init=128 ZWE_configs_heap_max=1024 \
+        ZWE_components_gateway_heap_init=64 ZWE_components_gateway_heap_max=256
+
+    assert_argument "-Xms128m"
+    assert_argument "-Xmx1024m"
+}
+
+################################################################################
+# jvm.* options (scripts/parse_jvm_args.sh)
+################################################################################
+
+@test "start.sh: passes ZWE_configs_jvm_* options through to the JVM" {
+    capture_launcher ZWE_configs_jvm_Xss=512k ZWE_configs_jvm_Dmy_custom_property=value
+
+    assert_argument "-Xss512k"
+    assert_argument "-Dmy.custom.property=value"
+}
+
+################################################################################
+# Design Q7 launcher properties (jvm-system-properties.txt)
+################################################################################
+
+@test "start.sh: passes the constant JVM-level properties" {
+    capture_launcher
+
+    assert_argument "-Dfile.encoding=UTF-8"
+    assert_argument "-Dibm.serversocket.recover=true"
+    assert_argument "-Djava.protocol.handler.pkgs=com.ibm.crypto.provider"
+}
+
+@test "start.sh: -Djava.io.tmpdir defaults to /tmp and honors TMPDIR" {
+    capture_launcher
+    assert_argument "-Djava.io.tmpdir=/tmp"
+
+    capture_launcher TMPDIR=/var/tmp
+    assert_argument "-Djava.io.tmpdir=/var/tmp"
+}
+
+@test "start.sh: -Djava.library.path carries LIBPATH and ZWE_GATEWAY_LIBRARY_PATH" {
+    capture_launcher JAVA_HOME=/opt/java ZWE_GATEWAY_LIBRARY_PATH=/opt/gateway/lib
+
+    library_path="$(grep '^-Djava.library.path=' "${JAVA_ARGUMENTS}")"
+    [[ "${library_path}" == *":/lib:/usr/lib:"* ]]
+    [[ "${library_path}" == *"/opt/java/bin"* ]]
+    [[ "${library_path}" == *"common-java-lib/bin/"* ]]
+    [[ "${library_path}" == *"/opt/gateway/lib"* ]]
+}
+
+@test "start.sh: -Dloader.path is the common library directory plus the shared libraries" {
+    capture_launcher
+
+    assert_argument "-Dloader.path=../apiml-common-lib/bin/BOOT-INF/lib/"
+
+    capture_launcher ZWE_GATEWAY_SHARED_LIBS=/shared/gateway ZWE_DISCOVERY_SHARED_LIBS=/shared/discovery
+    assert_argument "-Dloader.path=/shared/discovery,/shared/gateway,../apiml-common-lib/bin/BOOT-INF/lib/"
+}
+
+@test "start.sh: -Djavax.net.debug is empty by default and reads ZWE_configs_sslDebug" {
+    capture_launcher
+    assert_argument "-Djavax.net.debug="
+
+    capture_launcher ZWE_configs_sslDebug=ssl
+    assert_argument "-Djavax.net.debug=ssl"
+}
+
+@test "start.sh: -Djavax.net.debug falls back to the deprecated gateway and discovery values" {
+    capture_launcher ZWE_components_gateway_sslDebug=handshake
+    assert_argument "-Djavax.net.debug=handshake"
+
+    capture_launcher ZWE_components_discovery_sslDebug=record
+    assert_argument "-Djavax.net.debug=record"
+
+    capture_launcher ZWE_configs_sslDebug=ssl ZWE_components_gateway_sslDebug=handshake
+    assert_argument "-Djavax.net.debug=ssl"
+}
+
+@test "start.sh: -Djdk.tls.client.cipherSuites defaults to the reference default cipher list" {
+    capture_launcher
+
+    cipher_suites="$(grep '^-Djdk.tls.client.cipherSuites=' "${JAVA_ARGUMENTS}")"
+    [[ "${cipher_suites}" == *"TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,"* ]]
+    [[ "${cipher_suites}" == *",TLS_EMPTY_RENEGOTIATION_INFO_SCSV" ]]
+}
+
+@test "start.sh: -Djdk.tls.client.cipherSuites reads the client ciphers with the reference fallbacks" {
+    capture_launcher ZWE_zowe_network_client_tls_ciphers=TLS_AES_128_GCM_SHA256
+    assert_argument "-Djdk.tls.client.cipherSuites=TLS_AES_128_GCM_SHA256"
+
+    capture_launcher ZWE_components_gateway_zowe_network_client_tls_ciphers=TLS_AES_256_GCM_SHA384
+    assert_argument "-Djdk.tls.client.cipherSuites=TLS_AES_256_GCM_SHA384"
+
+    capture_launcher ZWE_configs_zowe_network_server_tls_ciphers=TLS_AES_128_GCM_SHA256
+    assert_argument "-Djdk.tls.client.cipherSuites=TLS_AES_128_GCM_SHA256"
+
+    capture_launcher ZWE_zowe_network_client_tls_ciphers=TLS_AES_128_GCM_SHA256 \
+        ZWE_configs_zowe_network_client_tls_ciphers=TLS_AES_256_GCM_SHA384
+    assert_argument "-Djdk.tls.client.cipherSuites=TLS_AES_256_GCM_SHA384"
+}
+
+@test "start.sh: -Djava.security.properties is passed only when JVM_SECURITY_PROPERTIES_OVERRIDE=true" {
+    capture_launcher
+    ! grep -q '^-Djava.security.properties' "${JAVA_ARGUMENTS}"
+
+    capture_launcher JVM_SECURITY_PROPERTIES_OVERRIDE=true
+    assert_argument "-Djava.security.properties=../apiml-common-lib/bin/jvm.security.override.properties"
+}
+
+################################################################################
+# Design Q2: no configuration -D lines from the launcher
+################################################################################
+
+@test "start.sh: passes no configuration property even when ZWE_configs_* variables are set" {
+    capture_launcher \
         ZWE_configs_apiml_security_auth_provider=saf \
-        ZWE_components_gateway_apiml_security_auth_provider=zosmf
-    assert_mapping_argument apiml.security.auth.provider saf
-    assert_deprecation_warning_count 0
+        ZWE_configs_apiml_security_auth_uniqueCookie=true \
+        ZWE_configs_port=7556 \
+        ZWE_configs_server_ssl_enabled=false \
+        ZWE_configs_logging_level=debug \
+        ZWE_configs_spring_profiles_active=base \
+        ZWE_configs_apimlId=apiml2 \
+        ZWE_configs_apiml_storage_mode=infinispan \
+        ZWE_zowe_externalDomains_0=example.com \
+        ZWE_zowe_externalPort=7554 \
+        ZWE_zowe_cookieIdentifier=ZWEUNIQUE \
+        ZWE_zowe_logDirectory=/var/zowe/logs \
+        ZWE_haInstance_hostname=example.com \
+        ZWE_DISCOVERY_SERVICES_LIST=https://example.com:7553/eureka/ \
+        ZWE_ALLOWED_DOMAINS=example.com \
+        ZWE_STATIC_DEFINITIONS_DIR=/static \
+        ZWE_components_gateway_port=7554
+
+    allowed=" $(printf '%s ' file.encoding ibm.serversocket.recover java.io.tmpdir \
+        java.library.path java.protocol.handler.pkgs javax.net.debug \
+        jdk.tls.client.cipherSuites loader.path java.security.properties) "
+    unexpected=""
+    while IFS= read -r argument; do
+        case "${argument}" in
+            -D*) property="${argument#-D}"
+                 property="${property%%=*}"
+                 case "${allowed}" in
+                     *" ${property} "*) ;;
+                     *) unexpected="${unexpected} ${argument}" ;;
+                 esac
+                 ;;
+        esac
+    done < "${JAVA_ARGUMENTS}"
+    [ -z "${unexpected}" ]
 }
 
-@test "apiml-start: apiml.security.auth.provider falls back to the deprecated gateway setting with one warning" {
-    capture_mapping_arguments ZWE_components_gateway_apiml_security_auth_provider=saf
-    assert_mapping_argument apiml.security.auth.provider saf
-    assert_deprecation_warning_count 1
-    assert_deprecation_warning \
-        ZWE_components_gateway_apiml_security_auth_provider \
-        ZWE_configs_apiml_security_auth_provider \
-        components.apiml.apiml.security.auth.provider
+################################################################################
+# Design Q10: warning when no merged zowe.yaml is readable
+################################################################################
+
+@test "start.sh: warns once when neither merged configuration variable is set" {
+    run bash -c "cd '${PROJECT_ROOT}' && env -i PATH='${PATH}' \
+        JAVA_ARGUMENTS_FILE='${JAVA_ARGUMENTS}' \
+        JAVA_ENVIRONMENT_FILE='${JAVA_ENVIRONMENT}' \
+        LAUNCH_COMPONENT='${TEST_TEMP_DIR}' \
+        ZWE_java_home='${ZWE_java_home}' \
+        ZWE_zowe_job_prefix=TEST \
+        /bin/sh '${APIML_DIR}/start.sh' 2>&1 >/dev/null"
+    [ "${status}" -eq 0 ]
+    [ "$(printf '%s\n' "${output}" | grep -c '^WARN: Neither ZWE_HA_INSTANCE_CONFIG nor ZWE_CLI_PARAMETER_CONFIG')" -eq 1 ]
+    [ -f "${JAVA_ARGUMENTS}" ]
 }
 
-@test "apiml-start: apiml.security.auth.provider keeps its default when neither namespace is set" {
-    capture_mapping_arguments
-    assert_mapping_argument apiml.security.auth.provider zosmf
-    assert_deprecation_warning_count 0
+@test "start.sh: warns when the merged configuration variable points to a missing file" {
+    run bash -c "cd '${PROJECT_ROOT}' && env -i PATH='${PATH}' \
+        JAVA_ARGUMENTS_FILE='${JAVA_ARGUMENTS}' \
+        JAVA_ENVIRONMENT_FILE='${JAVA_ENVIRONMENT}' \
+        LAUNCH_COMPONENT='${TEST_TEMP_DIR}' \
+        ZWE_java_home='${ZWE_java_home}' \
+        ZWE_CLI_PARAMETER_CONFIG='${TEST_TEMP_DIR}/does-not-exist.yaml' \
+        /bin/sh '${APIML_DIR}/start.sh' 2>&1 >/dev/null"
+    [ "${status}" -eq 0 ]
+    [ "$(printf '%s\n' "${output}" | grep -c '^WARN: Neither ZWE_HA_INSTANCE_CONFIG nor ZWE_CLI_PARAMETER_CONFIG')" -eq 1 ]
 }
 
-@test "apiml-start: apiml.storage.maxQueryKeys prefers the schema path over both deprecated fallbacks" {
-    capture_mapping_arguments \
-        ZWE_configs_apiml_storage_maxQueryKeys=88 \
-        ZWE_configs_storage_maxQueryKeys=77 \
-        ZWE_components_caching_service_storage_maxQueryKeys=55
-    assert_mapping_argument caching.storage.maxQueryKeys 88
-    assert_deprecation_warning_count 0
+@test "start.sh: prints no Q10 warning when ZWE_CLI_PARAMETER_CONFIG is readable" {
+    run bash -c "cd '${PROJECT_ROOT}' && env -i PATH='${PATH}' \
+        JAVA_ARGUMENTS_FILE='${JAVA_ARGUMENTS}' \
+        JAVA_ENVIRONMENT_FILE='${JAVA_ENVIRONMENT}' \
+        LAUNCH_COMPONENT='${TEST_TEMP_DIR}' \
+        ZWE_java_home='${ZWE_java_home}' \
+        ZWE_CLI_PARAMETER_CONFIG='${MERGED_CONFIG}' \
+        /bin/sh '${APIML_DIR}/start.sh' 2>&1 >/dev/null"
+    [ "${status}" -eq 0 ]
+    ! printf '%s\n' "${output}" | grep -q '^WARN:'
 }
 
-@test "apiml-start: apiml.storage.maxQueryKeys uses the deprecated ZWE_configs_storage_* path with one warning" {
-    capture_mapping_arguments ZWE_configs_storage_maxQueryKeys=77
-    assert_mapping_argument caching.storage.maxQueryKeys 77
-    assert_deprecation_warning_count 1
-    assert_deprecation_warning \
-        ZWE_configs_storage_maxQueryKeys \
-        ZWE_configs_apiml_storage_maxQueryKeys \
-        components.apiml.apiml.storage.maxQueryKeys
+@test "start.sh: prints no Q10 warning when ZWE_HA_INSTANCE_CONFIG is readable" {
+    run bash -c "cd '${PROJECT_ROOT}' && env -i PATH='${PATH}' \
+        JAVA_ARGUMENTS_FILE='${JAVA_ARGUMENTS}' \
+        JAVA_ENVIRONMENT_FILE='${JAVA_ENVIRONMENT}' \
+        LAUNCH_COMPONENT='${TEST_TEMP_DIR}' \
+        ZWE_java_home='${ZWE_java_home}' \
+        ZWE_HA_INSTANCE_CONFIG='${MERGED_CONFIG}' \
+        /bin/sh '${APIML_DIR}/start.sh' 2>&1 >/dev/null"
+    [ "${status}" -eq 0 ]
+    ! printf '%s\n' "${output}" | grep -q '^WARN:'
 }
 
-@test "apiml-start: apiml.storage.maxQueryKeys uses the legacy caching-service setting with one warning" {
-    capture_mapping_arguments ZWE_components_caching_service_storage_maxQueryKeys=55
-    assert_mapping_argument caching.storage.maxQueryKeys 55
-    assert_deprecation_warning_count 1
-    assert_deprecation_warning \
-        ZWE_components_caching_service_storage_maxQueryKeys \
-        ZWE_configs_apiml_storage_maxQueryKeys \
-        components.apiml.apiml.storage.maxQueryKeys
+################################################################################
+# AC 5 guard: no ZWE_configs_* variable is read except the JVM-level ones
+################################################################################
+
+@test "start.sh: reads no ZWE_configs_* variable other than the JVM-level allowlist" {
+    actual="$(grep -hv '^[[:space:]]*#' \
+        "${APIML_DIR}/start.sh" \
+        "${SCRIPT_DIR}/apiml-common-scripts.sh" \
+        "${SCRIPT_DIR}/parse_jvm_args.sh" \
+        | grep -o 'ZWE_configs_[A-Za-z0-9_]*' | sort -u)"
+    expected="$(printf '%s\n' \
+        ZWE_configs_heap_init \
+        ZWE_configs_heap_max \
+        ZWE_configs_jvm_ \
+        ZWE_configs_sslDebug \
+        ZWE_configs_zowe_network_client_tls_ciphers \
+        ZWE_configs_zowe_network_server_tls_ciphers | sort -u)"
+    [ "${actual}" = "${expected}" ]
 }
 
-@test "apiml-start: apiml.storage.maxQueryKeys warns only for the deprecated key that supplied the value" {
-    capture_mapping_arguments \
-        ZWE_configs_storage_maxQueryKeys=77 \
-        ZWE_components_caching_service_storage_maxQueryKeys=55
-    assert_mapping_argument caching.storage.maxQueryKeys 77
-    assert_deprecation_warning_count 1
-    assert_deprecation_warning \
-        ZWE_configs_storage_maxQueryKeys \
-        ZWE_configs_apiml_storage_maxQueryKeys \
-        components.apiml.apiml.storage.maxQueryKeys
+@test "apiml-common-scripts.sh: derives no configuration" {
+    ! grep -v '^[[:space:]]*#' "${SCRIPT_DIR}/apiml-common-scripts.sh" | grep -q 'ZWE_configs_'
+    ! grep -v '^[[:space:]]*#' "${SCRIPT_DIR}/apiml-common-scripts.sh" | grep -q 'ZWE_components_'
 }
 
-@test "apiml-start: apiml.storage.maxQueryKeys keeps its default when nothing is set" {
-    capture_mapping_arguments
-    assert_mapping_argument caching.storage.maxQueryKeys 66
-    assert_deprecation_warning_count 0
+################################################################################
+# Helpers kept from the #5166 launcher (now JVM-level values only)
+################################################################################
+
+@test "apiml-common-scripts: ADD_OPENS opens the Java modules for reflection" {
+    . "${SCRIPT_DIR}/apiml-common-scripts.sh"
+    [[ "${ADD_OPENS}" == *"--add-opens=java.base/java.lang=ALL-UNNAMED"* ]]
+    [[ "${ADD_OPENS}" == *"--add-opens=java.base/javax.net.ssl=ALL-UNNAMED"* ]]
 }
 
-@test "apiml-start: apiml.internal.discovery.port prefers the schema path over both deprecated fallbacks" {
-    capture_mapping_arguments \
-        ZWE_configs_apiml_internal_discovery_port=18553 \
-        ZWE_configs_internal_discovery_port=17553 \
-        ZWE_components_discovery_port=16553
-    assert_mapping_argument apiml.internal-discovery.port 18553
-    assert_deprecation_warning_count 0
+@test "start.sh: passes the module opens to the JVM" {
+    capture_launcher
+    assert_argument "--add-opens=java.base/java.lang=ALL-UNNAMED"
+    assert_argument "--add-opens=java.base/java.util=ALL-UNNAMED"
 }
 
-@test "apiml-start: apiml.internal.discovery.port uses the deprecated ZWE_configs_internal_discovery_port with one warning" {
-    capture_mapping_arguments ZWE_configs_internal_discovery_port=17553
-    assert_mapping_argument apiml.internal-discovery.port 17553
-    assert_deprecation_warning_count 1
-    assert_deprecation_warning \
-        ZWE_configs_internal_discovery_port \
-        ZWE_configs_apiml_internal_discovery_port \
-        components.apiml.apiml.internal.discovery.port
+@test "apiml-common-scripts: JAVA_BIN_DIR is set from ZWE_java_home" {
+    export ZWE_java_home="/custom/java"
+    . "${SCRIPT_DIR}/apiml-common-scripts.sh"
+    [ "${JAVA_BIN_DIR}" = "/custom/java/bin/" ]
 }
 
-@test "apiml-start: apiml.internal.discovery.port uses the legacy discovery port with one warning" {
-    capture_mapping_arguments ZWE_components_discovery_port=16553
-    assert_mapping_argument apiml.internal-discovery.port 16553
-    assert_deprecation_warning_count 1
-    assert_deprecation_warning \
-        ZWE_components_discovery_port \
-        ZWE_configs_apiml_internal_discovery_port \
-        components.apiml.apiml.internal.discovery.port
+@test "apiml-common-scripts: sets QUICK_START and SHARED_CLASSES_OPTS on z/OS" {
+    uname() {
+        echo "OS/390"
+    }
+    export -f uname
+    . "${SCRIPT_DIR}/apiml-common-scripts.sh"
+    [ "${QUICK_START}" = "-Xquickstart" ]
+    [ "${SHARED_CLASSES_OPTS}" = "-Xshareclasses:name=apiml_shared_classes,nonfatal,silent" ]
 }
 
-@test "apiml-start: apiml.internal.discovery.port keeps the default when nothing is set" {
-    capture_mapping_arguments
-    assert_mapping_argument apiml.internal-discovery.port 7553
-    assert_deprecation_warning_count 0
+@test "apiml-common-scripts: sets LIBPATH with the Java and common library paths" {
+    export JAVA_HOME="/opt/java"
+    unset LIBRARY_PATH
+    . "${SCRIPT_DIR}/apiml-common-scripts.sh"
+    [[ "${LIBPATH}" == *":/lib"* ]]
+    [[ "${LIBPATH}" == *":/usr/lib"* ]]
+    [[ "${LIBPATH}" == *"/opt/java/bin"* ]]
+    [[ "${LIBPATH}" == *"/opt/java/lib/s390x/j9vm"* ]]
+    [[ "${LIBPATH}" == *"../common-java-lib/bin/"* ]]
 }
 
-@test "apiml-start: no deprecated key set prints no WARN line at all" {
-    run "${APIML_DIR}/start.sh"
-    [ "$status" -eq 0 ]
-    if printf '%s\n' "${output}" | grep -q -- "^WARN: "; then
-        echo "unexpected deprecation warning:"
-        printf '%s\n' "${output}" | grep -- "^WARN: "
-        return 1
-    fi
-
-    capture_mapping_arguments
-    assert_deprecation_warning_count 0
+@test "apiml-common-scripts: uses CMMN_LB and LIBRARY_PATH overrides" {
+    export CMMN_LB="/custom/lib/path"
+    export LIBRARY_PATH="/custom/native"
+    . "${SCRIPT_DIR}/apiml-common-scripts.sh"
+    [ "${COMMON_LIB}" = "/custom/lib/path" ]
+    [[ "${LIBPATH}" == *"/custom/native"* ]]
 }
 
-@test "apiml-start: no -D line in start.sh reads a legacy component namespace before ZWE_configs_*" {
-    run awk '
-        /^[[:space:]]*-D/ {
-            legacy = match($0, /ZWE_components_(gateway|discovery|caching_service|api_catalog)_/)
-            configs = match($0, /ZWE_configs_/)
-            if (legacy > 0 && configs > 0) {
-                both++
-                if (legacy < configs) {
-                    print FILENAME ":" FNR ": " $0
-                    violations++
-                }
-            }
-        }
-        END {
-            printf "checked=%d violations=%d\n", both, violations + 0
-            exit (violations + 0 > 0)
-        }
-    ' "${APIML_DIR}/start.sh"
-    [ "$status" -eq 0 ]
-    printf '%s\n' "${output}" | grep -q -- "violations=0"
-    checked=$(printf '%s\n' "${output}" | sed -n 's/.*checked=\([0-9]*\).*/\1/p' | tail -1)
-    [ "${checked}" -ge 90 ]
-}
-
-@test "apiml-start: apiml.service.ssl.trust-store-required is mapped and defaults to false" {
-    capture_mapping_arguments
-    assert_mapping_argument apiml.service.ssl.trust-store-required false
-}
-
-@test "apiml-start: apiml.service.ssl.trust-store-required uses the schema variable" {
-    capture_mapping_arguments ZWE_configs_apiml_service_ssl_trust_store_required=true
-    assert_mapping_argument apiml.service.ssl.trust-store-required true
-}
-
-@test "apiml-start: zOSMF.applId uses the exact-case ZWE_zOSMF_applId over the wrong-case name" {
-    capture_mapping_arguments ZWE_zOSMF_applId=APP1 ZWE_zosmf_applId=WRONG
-    assert_mapping_argument apiml.security.zosmf.applid APP1
-}
-
-@test "apiml-start: zOSMF.applId ignores the wrong-case name ZWE_zosmf_applId" {
-    capture_mapping_arguments ZWE_zosmf_applId=WRONG
-    assert_mapping_argument apiml.security.zosmf.applid IZUDFLT
-}
-
-@test "apiml-start: start.sh header names the deprecated pre-schema keys' own zowe.yaml paths" {
-    header=$(grep '^#' "${APIML_DIR}/start.sh")
-    if printf '%s\n' "${header}" | grep -Eq \
-        'ZWE_configs_storage_\* \(components\.apiml\.apiml|ZWE_configs_internal_discovery_port \(components\.apiml\.apiml'; then
-        echo "header maps a deprecated pre-schema key to the preferred path in parentheses:"
-        printf '%s\n' "${header}" | grep -E \
-            'ZWE_configs_storage_\* \(components\.apiml\.apiml|ZWE_configs_internal_discovery_port \(components\.apiml\.apiml'
-        return 1
-    fi
-    for expected in \
-        'ZWE_configs_storage_* (components.apiml.storage.' \
-        'ZWE_configs_internal_discovery_port (components.apiml.internal.discovery.port'; do
-        if ! printf '%s\n' "${header}" | grep -Fq -- "${expected}"; then
-            echo "header does not name the deprecated key's own zowe.yaml path: ${expected}"
-            return 1
-        fi
-    done
+@test "parse_jvm_args: expands ZWE_configs_jvm_* variables" {
+    export ZWE_configs_jvm_Xss="512k"
+    export ZWE_configs_jvm_XX_UseG1GC="true"
+    . "${SCRIPT_DIR}/parse_jvm_args.sh"
+    [[ "${CUSTOM_JVM_OPTS}" == *"-Xss512k"* ]]
+    [[ "${CUSTOM_JVM_OPTS}" == *"-XX:+UseG1GC"* ]]
 }
