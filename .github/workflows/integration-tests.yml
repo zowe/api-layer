@@ -292,6 +292,125 @@ jobs:
 
             -   uses: ./.github/actions/teardown
 
+    CITestsZoweYamlConfig:
+        needs: [ResolveImageRefs, PublishJibContainers]
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        steps:
+            -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+                with:
+                    ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+            -   uses: ./.github/actions/setup
+            -   uses: ./.github/actions/restore-certificates
+
+            -   name: Log in to the container registry
+                env:
+                    REGISTRY: ${{ needs.ResolveImageRefs.outputs.registry }}
+                run: |
+                    host="${REGISTRY%%/*}"
+                    echo "${{ secrets.GITHUB_TOKEN }}" | docker login "${host}" -u "${{ github.actor }}" --password-stdin
+
+            -   name: Start the containers with the merged zowe.yaml fixture
+                env:
+                    REGISTRY: ${{ needs.ResolveImageRefs.outputs.registry }}
+                run: |
+                    set -euo pipefail
+                    tag="${{ github.run_id }}-${{ github.run_number }}"
+                    docker network create apiml-it
+                    # apiml is configured only through the merged zowe.yaml fixture (ZWE_CLI_PARAMETER_CONFIG).
+                    # The other ZWE_* variables are the runtime values zwe computes and exports at runtime
+                    # (design Q8); they are not settings in zowe.yaml. The image's /docker/apiml.yml stays.
+                    docker run -d --name apiml --hostname apiml --network apiml-it \
+                        -p 10010:10010 -p 10011:10011 -p 6310:6310 \
+                        --memory 640m --memory-swap 640m \
+                        -v "${GITHUB_WORKSPACE}/integration-tests/src/test/resources/zowe-yaml-merged.yaml:/docker/merged-zowe.yaml:ro" \
+                        -e "ZWE_CLI_PARAMETER_CONFIG=/docker/merged-zowe.yaml" \
+                        -e "ZWE_haInstance_hostname=apiml" \
+                        -e "ZWE_DISCOVERY_SERVICES_LIST=https://apiml:10011/eureka" \
+                        -e "ZWE_STATIC_DEFINITIONS_DIR=/api-defs;/docker/api-defs" \
+                        -e "ZWE_ALLOWED_DOMAINS=apiml:*,apiml-2:*,apiml-3:*,discovery-service:*,discoverable-client:*,discoverable-client-2:*,api-catalog-services:*,caching-service:*,zaas-service:*,mock-services:*,mock-services-2:*,zowe.github.io,www.zowe.org:*,localhost:*,www.ibm.com,central-gateway-service:*,apiml-unknown:*,apiml-2-unknown:*,apiml-3-unknown:*,discovery-service-unknown:*,discoverable-client-unknown:*,discoverable-client-2-unknown:*,api-catalog-services-unknown:*,caching-service-unknown:*,zaas-service-unknown:*,mock-services-unknown:*,mock-services-2-unknown:*,zowe.github.io,www.zowe.org,localhost:*,www.ibm.com,central-gateway-service-unknown:*,nodejs-sample-app:*,python-sample-app:*,gateway-service:*,gateway-service-2:*,testrunner:*" \
+                        "${REGISTRY}/apiml:${tag}"
+                    docker run -d --name discoverable-client --hostname discoverable-client --network apiml-it \
+                        -p 10012:10012 -p 6303:6303 \
+                        -e "APIML_SERVICE_DISCOVERYSERVICEURLS=https://apiml:10011/eureka" \
+                        -e "SPRING_SERVLET_MULTIPART_MAXFILESIZE=1024MB" \
+                        -e "SPRING_SERVLET_MULTIPART_MAXREQUESTSIZE=1024MB" \
+                        "${REGISTRY}/discoverable-client:${tag}"
+                    docker run -d --name mock-services --hostname mock-services --network apiml-it \
+                        -p 10013:10013 -p 6305:6305 \
+                        -e "APIML_SERVICE_DISCOVERYSERVICEURLS=https://apiml:10011/eureka" \
+                        "${REGISTRY}/mock-services:${tag}"
+                    # The integration tests run on the runner host and use the same hostnames as in CITests.
+                    echo "127.0.0.1 apiml discoverable-client mock-services" | sudo tee -a /etc/hosts
+
+            -   name: Run Startup Check
+                if: always()
+                run: >
+                    ./gradlew runStartUpCheck -Denvironment.config=-docker
+                    -DcentralGateway.instances=0
+                    -Partifactory_user=$ARTIFACTORY_USERNAME -Partifactory_password=$ARTIFACTORY_PASSWORD
+                env:
+                    ARTIFACTORY_USERNAME: ${{ secrets.ARTIFACTORY_USERNAME }}
+                    ARTIFACTORY_PASSWORD: ${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Verify the loader INFO line is in the apiml log
+                run: |
+                    docker logs apiml > /tmp/apiml-loader.log 2>&1 || true
+                    if ! grep -F "Loaded merged zowe.yaml from /docker/merged-zowe.yaml:" /tmp/apiml-loader.log \
+                        | grep -qE '[0-9]+ keys under components\.apiml'; then
+                        echo "::error::The apiml log does not contain the merged zowe.yaml loader INFO line" >&2
+                        tail -n 200 /tmp/apiml-loader.log >&2
+                        exit 1
+                    fi
+
+            -   name: Run CI Tests
+                run: >
+                    ENV_CONFIG=docker ./gradlew :integration-tests:runContainerModulithTests --info
+                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker
+                    -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
+                    -Dtest.hostname=testrunner
+
+            -   name: Run standalone Infinispan caching and revocation tests
+                run: >
+                    ENV_CONFIG=docker ./gradlew :integration-tests:runModulithInfinispanServiceTests --info
+                    -Ddiscoverableclient.instances=1 -Denvironment.config=-docker
+                    -Denvironment.infinispan.standalone=true
+                    -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   uses: ./.github/actions/dump-jacoco
+                if: always()
+                with:
+                    services: apiml
+
+            -   name: Collect container logs
+                if: always()
+                run: |
+                    mkdir -p containerlogs
+                    docker logs apiml > containerlogs/apiml.log 2>&1 || true
+                    docker logs discoverable-client > containerlogs/discoverable-client.log 2>&1 || true
+                    docker logs mock-services > containerlogs/mock-services.log 2>&1 || true
+
+            -   name: Store results
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+                if: always()
+                with:
+                    name: CITestsZoweYamlConfig-${{ env.JOB_ID }}
+                    path: |
+                        containerlogs/**
+                        integration-tests/build/reports/**
+                        results/**
+                        integration-tests/build/test-results/runContainerModulithTests/binary/**
+                        integration-tests/build/test-results/runModulithInfinispanServiceTests/binary/**
+                        integration-tests/build/test-results/runStartUpCheck/binary/**
+
+            -   name: Stop the containers
+                if: always()
+                run: |
+                    docker rm -f apiml discoverable-client mock-services || true
+                    docker network rm apiml-it || true
+
+
     CITestsSAFProviderHA:
         needs: [ResolveImageRefs, PublishJibContainers]
         runs-on: ubuntu-latest
@@ -1610,7 +1729,7 @@ jobs:
             -   uses: ./.github/actions/teardown
 
     PublishResults:
-        needs: [CITests, CITestsHA]
+        needs: [CITests, CITestsHA, CITestsZoweYamlConfig]
         runs-on: ubuntu-latest
         timeout-minutes: 20
 

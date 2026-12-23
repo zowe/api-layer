@@ -1,0 +1,85 @@
+# Merged zowe.yaml fixture for CITestsZoweYamlConfig (#5168 AC 9, design Q12).
+#
+# This file is the template-resolved merged zowe.yaml that zwe writes; the apiml container
+# reads it through ZWE_CLI_PARAMETER_CONFIG. Every APIML_* / CACHING_* / SPRING_* setting that
+# CITests (standalone) passed as container environment variables lives in the components.apiml
+# subtree below instead.
+#
+# The container keeps only:
+#   - ZWE_CLI_PARAMETER_CONFIG (path to this file);
+#   - the runtime values zwe computes at runtime and exports (design Q8):
+#     ZWE_haInstance_hostname, ZWE_DISCOVERY_SERVICES_LIST, ZWE_STATIC_DEFINITIONS_DIR,
+#     ZWE_ALLOWED_DOMAINS.
+zowe:
+  verifyCertificates: STRICT
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /service/server-only.p12
+      password: password
+      alias: localhost
+    truststore:
+      type: PKCS12
+      file: /service/service.truststore.p12
+      password: password
+components:
+  apiml:
+    port: 10010
+    apimlId: apiml1
+    server:
+      # Was SERVER_MAX_HTTP_REQUEST_HEADER_SIZE=16348 in CITests (standalone).
+      max-http-request-header-size: 16348
+      webSocket:
+        # Was SPRING_CLOUD_GATEWAY_SERVER_WEBFLUX_HTTPCLIENT_WEBSOCKET_MAXFRAMEPAYLOADLENGTH=3145728.
+        requestBufferSize: 3145728
+    apiml:
+      internal:
+        discovery:
+          port: 10011
+      service:
+        # Was APIML_SERVICE_CORSENABLED=true and APIML_SERVICE_CORSDEFAULTALLOWEDORIGINS.
+        corsEnabled: true
+        corsDefaultAllowedOrigins: https://localhost:10010,https://localhost2:10010
+        ssl:
+          key-store: /service/client-cert.p12
+          key-store-password: password
+          key-password: password
+          key-alias: localhost
+          trust-store: /service/service.truststore.p12
+          trust-store-password: password
+      gateway:
+        # Were APIML_GATEWAY_SERVICESTOLIMITREQUESTRATE / APIML_GATEWAY_SERVICESTODISABLERETRY /
+        # APIML_GATEWAY_COOKIENAMEFORRATELIMIT in CITests (standalone).
+        servicesToLimitRequestRate: discoverableclient
+        servicesToDisableRetry: discoverableclient
+        cookieNameForRateLimit: apimlAuthenticationToken
+      security:
+        allowtokenrefresh: true
+        personalAccessToken:
+          enabled: true
+        oidc:
+          enabled: true
+        auth:
+          # Were APIML_SECURITY_AUTH_JWT_CUSTOMAUTHHEADER, APIML_SECURITY_AUTH_PASSTICKET_CUSTOMUSERHEADER
+          # and APIML_SECURITY_AUTH_PASSTICKET_CUSTOMAUTHHEADER in CITests (standalone).
+          jwt:
+            customAuthHeader: customJwtHeader
+          passticket:
+            customUserHeader: customUserHeader
+            customAuthHeader: customPassticketHeader
+          zosmf:
+            # Was provided by the image config /docker/apiml.yml before the loader took precedence.
+            serviceId: mockzosmf
+        x509:
+          # Was APIML_SECURITY_X509_ENABLED=true.
+          enabled: true
+        saf:
+          urls:
+            # Was provided by the image config /docker/apiml.yml before the loader took precedence.
+            authenticate: https://mock-services:10013/zss/api/v1/saf/authenticate
+            verify: https://mock-services:10013/zss/api/v1/saf/verify
+      storage:
+        # Were CACHING_STORAGE_MODE=infinispan and CACHING_STORAGE_INFINISPAN_STANDALONE=true.
+        mode: infinispan
+        infinispan:
+          standalone: true
