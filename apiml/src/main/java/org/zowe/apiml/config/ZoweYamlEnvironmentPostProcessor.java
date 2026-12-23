@@ -117,6 +117,7 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
 
         Map<String, Object> componentsApiml = subtree(flattened, APIML_PREFIX);
         Map<String, Object> primary = buildComponentsApimlProperties(componentsApiml);
+        primary.putAll(ZoweYamlDerivedProperties.derive(flattened, environmentVariableLookup));
         Set<String> supplied = new HashSet<>(primary.keySet());
         Map<String, Map<String, Object>> legacyProperties = buildLegacyProperties(flattened, supplied);
 
