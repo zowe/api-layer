@@ -71,7 +71,7 @@ it('filters the dashboard using an endpoint description returned by the Catalog'
     act(() => {
         store.dispatch(fetchTilesSuccess([{ title: 'API Mediation Layer', services: [service, otherService] }]));
     });
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: description } });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: description } });
 
     const tile = await screen.findByTestId('tile');
     expect(ajax).toHaveBeenCalledWith(
@@ -83,7 +83,7 @@ it('filters the dashboard using an endpoint description returned by the Catalog'
     expect(screen.queryByText(otherService.title)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
-    expect(screen.getByRole('textbox').value).toBe('');
+    expect(screen.getByRole('combobox').value).toBe('');
     expect(screen.queryByText(path)).toBeNull();
 });
 
@@ -105,7 +105,7 @@ it('distinguishes a pending search, an empty reply, and an unavailable endpoint 
 
     const service = { serviceId: 'gateway', title: 'API Gateway' };
     act(() => store.dispatch(fetchTilesSuccess([{ title: 'API Mediation Layer', services: [service] }])));
-    const input = screen.getByRole('textbox');
+    const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'unknown operation' } });
     expect(screen.getByRole('status')).toHaveTextContent('Searching endpoints…');
     await waitFor(() => expect(ajax).toHaveBeenCalledTimes(1));

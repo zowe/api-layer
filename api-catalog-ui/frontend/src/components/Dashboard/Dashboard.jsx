@@ -154,6 +154,8 @@ function Dashboard({
                                             placeholder="Search..."
                                             criteria={searchCriteria ?? ''}
                                             doSearch={filterText}
+                                            ariaExpanded={hasSearchCriteria}
+                                            ariaControls="search-suggestions"
                                         />
                                     </Shield>
                                     {hasSearchCriteria && (

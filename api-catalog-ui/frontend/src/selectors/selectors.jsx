@@ -38,7 +38,6 @@ function tileMatches(searchCriteria, tile) {
     return words.every((word) => text.includes(word));
 }
 
-// eslint-disable-next-line
 /**
  * Filters the services in the dashboard and navigation bar based on the search criteria
  * @param tiles
