@@ -13,9 +13,15 @@ package org.zowe.apiml.config;
 import org.springframework.boot.logging.DeferredLogFactory;
 
 /**
- * Test-only {@code EnvironmentPostProcessor} registered in the test
- * {@code META-INF/spring.factories} so a test can run the production loader through the
- * real Spring Boot startup (SpringFactories lookup, listener order, logging lifecycle).
+ * Test-only {@code EnvironmentPostProcessor} registered by the logging test through a
+ * {@code EnvironmentPostProcessorApplicationListener} so a test can run the production loader
+ * through the real Spring Boot startup (listener order, {@code DeferredLogFactory} injection,
+ * logging lifecycle).
+ *
+ * <p>It is deliberately NOT registered in a test {@code META-INF/spring.factories}: that file
+ * would be the first {@code META-INF/spring.factories} on the test classpath and hide the main
+ * one, which {@code ServerAddressPropertiesUpdater} reads to find the internal discovery
+ * connector definitions.</p>
  *
  * <p>The only difference from the production class is where the merged zowe.yaml path comes
  * from: an environment variable cannot be set inside the test JVM, so this loader reads the

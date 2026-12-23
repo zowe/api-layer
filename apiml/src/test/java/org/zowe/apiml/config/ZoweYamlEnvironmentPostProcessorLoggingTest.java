@@ -20,10 +20,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.bootstrap.ConfigurableBootstrapContext;
 import org.springframework.boot.bootstrap.DefaultBootstrapContext;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.logging.DeferredLogFactory;
 import org.springframework.boot.logging.DeferredLogs;
+import org.springframework.boot.support.EnvironmentPostProcessorApplicationListener;
 import org.springframework.boot.support.EnvironmentPostProcessorsFactory;
 import org.springframework.boot.context.event.ApplicationEnvironmentPreparedEvent;
 import org.springframework.context.ApplicationListener;
@@ -31,7 +33,9 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
+import java.io.InputStream;
 import java.lang.reflect.Constructor;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -39,12 +43,13 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Runs the real Spring Boot startup - SpringFactories lookup of the
- * {@code EnvironmentPostProcessor}, listener ordering and logging initialization - and checks
- * that the loader messages reach a logger once the logging system is ready.
+ * Runs the real Spring Boot startup - {@code EnvironmentPostProcessor} instantiation through
+ * Spring's listener, listener ordering and logging initialization - and checks that the loader
+ * messages reach a logger once the logging system is ready.
  *
  * <p>The unit tests in {@link ZoweYamlEnvironmentPostProcessorTest} attach a Logback appender
  * to a logger that is already initialized and call the post-processor directly, so they cannot
@@ -52,6 +57,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * test attaches the appender from a listener ordered after
  * {@code LoggingApplicationListener} (the listener that initializes the logging system) and
  * therefore only sees messages emitted after the logging system is initialized.</p>
+ *
+ * <p>The test loader is registered through an extra
+ * {@code EnvironmentPostProcessorApplicationListener} instead of a test
+ * {@code META-INF/spring.factories}: the test file would be the first
+ * {@code META-INF/spring.factories} on the test classpath and shadow the main one that
+ * {@code ServerAddressPropertiesUpdater} reads its connector definitions from.</p>
  *
  * <p>The {@code diag} profile is included the way the apiml container image does it
  * ({@code /docker/apiml.yml} sets {@code spring.profiles.include: diag,debug}): {@code diag}
@@ -103,12 +114,24 @@ class ZoweYamlEnvironmentPostProcessorLoggingTest {
         loggingReadyListener = new LoggingReadyListener();
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(MinimalApplication.class)
             .web(WebApplicationType.NONE)
-            .listeners(loggingReadyListener)
+            .listeners(loggingReadyListener, testLoaderListener())
             .run("--spring.main.web-application-type=none",
                 "--spring.profiles.include=diag")) {
             assertTrue(context.isRunning());
             return loggingReadyListener.messages();
         }
+    }
+
+    /**
+     * Registers the test loader through Spring's own {@code EnvironmentPostProcessor} listener
+     * (same listener that instantiates the processors from {@code META-INF/spring.factories} in
+     * production), injecting the {@code DeferredLogFactory} the same way. No test
+     * {@code META-INF/spring.factories} is used so the main one is not shadowed.
+     */
+    private static EnvironmentPostProcessorApplicationListener testLoaderListener() {
+        return EnvironmentPostProcessorApplicationListener.with(
+            (DeferredLogFactory deferredLogFactory, ConfigurableBootstrapContext bootstrapContext) ->
+                List.of(new ZoweYamlEnvironmentPostProcessorTestLoader(deferredLogFactory)));
     }
 
     @Test
@@ -170,6 +193,21 @@ class ZoweYamlEnvironmentPostProcessorLoggingTest {
                 .getEnvironmentPostProcessors(new DeferredLogs(), new DefaultBootstrapContext());
         assertTrue(processors.stream().anyMatch(ZoweYamlEnvironmentPostProcessor.class::isInstance),
             "The loader must be instantiated from META-INF/spring.factories: " + processors);
+    }
+
+    @Test
+    void givenTheTestClasspath_whenTheFirstSpringFactoriesIsRead_thenItIsTheMainOneWithTheConnectorDefinitions()
+        throws Exception {
+        // ServerAddressPropertiesUpdater reads the first META-INF/spring.factories on the
+        // classpath. A test-classpath file of the same name shadows the main one and the
+        // internal discovery connector never opens (AvailabilityTest: Connection refused).
+        try (InputStream stream = getClass().getClassLoader().getResourceAsStream("META-INF/spring.factories")) {
+            assertNotNull(stream, "META-INF/spring.factories is missing from the test classpath");
+            String factories = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            assertTrue(factories.contains("connector.1.portKey = apiml.internal-discovery.port"),
+                "The first META-INF/spring.factories on the test classpath must be the main one with the "
+                    + "ServerAddressPropertiesUpdater connector definitions, not a test shadow: " + factories);
+        }
     }
 
     /**
