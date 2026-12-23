@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "type": "object",
+  "properties": {
+    "apiml": {
+      "type": "object",
+      "properties": {
+        "security": {
+          "type": "object",
+          "properties": {
+            "saf": {
+              "type": "object",
+              "properties": {
+                "serviceResourceClass": {
+                  "type": "string",
+                  "description": "Field of SafSecurityConfigurationProperties (prefix apiml.security.saf)."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

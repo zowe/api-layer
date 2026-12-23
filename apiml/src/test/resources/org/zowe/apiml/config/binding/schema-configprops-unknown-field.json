@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "type": "object",
+  "properties": {
+    "apiml": {
+      "type": "object",
+      "properties": {
+        "security": {
+          "type": "object",
+          "properties": {
+            "saf": {
+              "type": "object",
+              "properties": {
+                "notAField": {
+                  "type": "string",
+                  "description": "Falls under the apiml.security.saf prefix but is not a field of the bound class."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
