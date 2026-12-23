@@ -2,8 +2,8 @@ dependencyResolutionManagement {
     versionCatalogs {
         libs {
             // for node projects
-            version('projectNode', '18.14.0')
-            version('projectNpm', '9.3.1')
+            version('projectNode', '20.20.2')
+            version('projectNpm', '10.9.11')
 
             version('springBoot', '2.7.18')
             version('springCloud', '2.2.10.RELEASE')

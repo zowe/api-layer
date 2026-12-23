@@ -13,7 +13,6 @@ import {ProfileConstants} from "./api/ProfileConstants";
 
 const config: IImperativeConfig = {
     commandModuleGlobs: ["**/cli/*/*.definition!(.d).*s"],
-    pluginHealthCheck: __dirname + "/healthCheck.Handler",
     pluginSummary: "Zowe CLI Identity Federation plug-in",
     pluginAliases: ["idf"],
     rootCommandDescription: "Identity Federation plug-in for generating a mapping association between user identities",
