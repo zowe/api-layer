@@ -1,0 +1,59 @@
+# AT-TLS fixture: server and client AT-TLS on, protocol limits, component override of
+# a network limit, legacy discovery credentials and gateway port.
+zowe:
+  externalDomains:
+    - attls.example.com
+  externalPort: 7554
+  verifyCertificates: NONSTRICT
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  network:
+    server:
+      tls:
+        attls: true
+        minTls: TLSv1.1
+        maxTls: TLSv1.3
+    client:
+      tls:
+        attls: true
+        minTls: TLSv1.3
+        maxTls: TLSv1.3
+        ciphers: TLS_AES_128_GCM_SHA256
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /var/zowe/keystore/attls.keystore.p12
+      password: password
+      alias: attls
+    truststore:
+      type: PKCS12
+      file: /var/zowe/keystore/attls.truststore.p12
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+components:
+  gateway:
+    port: 7654
+    apiml:
+      security:
+        auth:
+          provider: zosmf
+  discovery:
+    enabled: true
+    port: 7553
+    apiml:
+      discovery:
+        userid: discoveryuser
+        password: discoverypassword
+  apiml:
+    zowe:
+      network:
+        server:
+          tls:
+            maxTls: TLSv1.2
+    apiml:
+      security:
+        auth:
+          provider: zosmf

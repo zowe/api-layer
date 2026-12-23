@@ -1,0 +1,30 @@
+# SAF keyring (JCERACFKS) fixture: keystore via components.apiml.certificate,
+# truststore via zowe.certificate, both safkeyring:// URLs rewritten to safkeyringjce://.
+zowe:
+  externalDomains:
+    - keyring.example.com
+  externalPort: 7554
+  verifyCertificates: STRICT
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  certificate:
+    truststore:
+      type: JCERACFKS
+      file: safkeyring://ZWESVUSR/ZOWE
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+components:
+  apiml:
+    certificate:
+      keystore:
+        type: JCERACFKS
+        file: safkeyring://ZWESVUSR/ZOWE
+        password: password
+        alias: ZWEAPIML
+    apiml:
+      security:
+        auth:
+          provider: saf

@@ -1,0 +1,39 @@
+# Minimal merged zowe.yaml fixture for the config parity test.
+zowe:
+  externalDomains:
+    - localhost
+  externalPort: 7554
+  verifyCertificates: STRICT
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  network:
+    server:
+      listenAddresses:
+        - 0.0.0.0
+      tls:
+        attls: false
+        minTls: TLSv1.2
+        maxTls: TLSv1.3
+    client:
+      tls:
+        attls: false
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /var/zowe/keystore/localhost/localhost.keystore.p12
+      password: password
+      alias: localhost
+    truststore:
+      type: PKCS12
+      file: /var/zowe/keystore/localhost/localhost.truststore.p12
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+components:
+  apiml:
+    apiml:
+      security:
+        auth:
+          provider: zosmf
