@@ -59,6 +59,7 @@
 # - ZWE_configs_apiml_security_domains_onlyWarn
 # - ZWE_configs_apiml_security_domains_portValidationDisabled
 # - ZWE_configs_apiml_security_enableStrictUrlValidation
+# - ZWE_configs_apiml_security_forwardHeader_trustedProxies
 # - ZWE_configs_apiml_security_jwtVerificationKeyAliases
 # - ZWE_configs_apiml_security_x509_acceptForwardedCert
 # - ZWE_configs_apiml_security_x509_certificatesUrl
@@ -324,11 +325,13 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.discovery.staticApiDefinitionsDirectories=${ZWE_STATIC_DEFINITIONS_DIR:-} \
     -Dapiml.discovery.userid=${discoveryUserid} \
     -Dapiml.gateway.cachePeriodSec=${ZWE_components_gateway_apiml_gateway_registry_cachePeriodSec:-${ZWE_configs_apiml_gateway_registry_cachePeriodSec:-120}} \
-    -Dapiml.gateway.cookieNameForRateLimit=${cookieName:-apimlAuthenticationToken} \
     -Dapiml.gateway.maxSimultaneousRequests=${ZWE_components_gateway_apiml_gateway_registry_maxSimultaneousRequests:-${ZWE_configs_apiml_gateway_registry_maxSimultaneousRequests:-20}} \
     -Dapiml.gateway.rateLimiterCapacity=${ZWE_components_gateway_apiml_gateway_rateLimiterCapacity:-${ZWE_configs_apiml_gateway_rateLimiterCapacity:-20}} \
     -Dapiml.gateway.rateLimiterRefillDuration=${ZWE_components_gateway_apiml_gateway_rateLimiterRefillDuration:-${ZWE_configs_apiml_gateway_rateLimiterRefillDuration:-1}} \
     -Dapiml.gateway.rateLimiterTokens=${ZWE_components_gateway_apiml_gateway_rateLimiterTokens:-${ZWE_configs_apiml_gateway_rateLimiterTokens:-20}} \
+    -Dapiml.gateway.rateLimiterAnonymousCapacity=${ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousCapacity:-${ZWE_configs_apiml_gateway_rateLimiterAnonymousCapacity:-100}} \
+    -Dapiml.gateway.rateLimiterAnonymousRefillDuration=${ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousRefillDuration:-${ZWE_configs_apiml_gateway_rateLimiterAnonymousRefillDuration:-1}} \
+    -Dapiml.gateway.rateLimiterAnonymousTokens=${ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousTokens:-${ZWE_configs_apiml_gateway_rateLimiterAnonymousTokens:-100}} \
     -Dapiml.gateway.refresh-interval-ms=${ZWE_components_gateway_apiml_gateway_registry_refreshIntervalMs:-${ZWE_configs_apiml_gateway_registry_refreshIntervalMs:-30000}} \
     -Dapiml.gateway.registry.enabled=${ZWE_components_gateway_apiml_gateway_registry_enabled:-${ZWE_configs_apiml_gateway_registry_enabled:-false}} \
     -Dapiml.gateway.registry.metadata-key-allow-list=${ZWE_components_gateway_apiml_gateway_registry_metadataKeyAllowList:-${ZWE_configs_apiml_gateway_registry_metadataKeyAllowList:-}} \
@@ -359,14 +362,17 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.domains.onlyWarn=${ZWE_components_discovery_apiml_security_domains_onlyWarn:-${ZWE_configs_apiml_security_domains_onlyWarn:-false}} \
     -Dapiml.security.domains.portValidationDisabled=${ZWE_components_discovery_apiml_security_domains_portValidationDisabled:-${ZWE_configs_apiml_security_domains_portValidationDisabled:-false}} \
     -Dapiml.security.enableStrictUrlValidation=${ZWE_components_gateway_apiml_security_enableStrictUrlValidation:-${ZWE_configs_apiml_security_enableStrictUrlValidation:-true}} \
+    -Dapiml.security.forwardHeader.trustedProxies="${ZWE_components_gateway_apiml_security_forwardHeader_trustedProxies:-${ZWE_configs_apiml_security_forwardHeader_trustedProxies:-}}" \
     -Dapiml.security.jwtInitializerTimeout=${ZWE_components_gateway_apiml_security_jwtInitializerTimeout:-${ZWE_configs_apiml_security_jwtInitializerTimeout:-5}} \
     -Dapiml.security.jwtVerificationKeyAliases="${ZWE_components_gateway_apiml_security_jwtVerificationKeyAliases:-${ZWE_configs_apiml_security_jwtVerificationKeyAliases:-}}" \
+    -Dapiml.features.mcp.enabled=${ZWE_components_gateway_apiml_features_mcp_enabled:-${ZWE_configs_apiml_features_mcp_enabled:-false}} \
     -Dapiml.security.oidc.enabled=${ZWE_components_gateway_apiml_security_oidc_enabled:-${ZWE_configs_apiml_security_oidc_enabled:-false}} \
     -Dapiml.security.oidc.identityMapperUrl=${ZWE_components_gateway_apiml_security_oidc_identityMapperUrl:-${ZWE_configs_apiml_security_oidc_identityMapperUrl:-"${internalProtocol:-https}://${ZWE_haInstance_hostname:-localhost}:${ZWE_components_gateway_port:-7554}/zss/api/v1/certificate/dn"}} \
     -Dapiml.security.oidc.identityMapperUser=${ZWE_components_gateway_apiml_security_oidc_identityMapperUser:-${ZWE_configs_apiml_security_oidc_identityMapperUser:-${ZWE_zowe_setup_security_users_zowe:-ZWESVUSR}}} \
     -Dapiml.security.oidc.jwks.refreshInternalHours=${ZWE_components_gateway_apiml_security_oidc_jwks_refreshInternalHours:-${ZWE_configs_apiml_security_oidc_jwks_refreshInternalHours:-1}} \
     -Dapiml.security.oidc.jwks.uri=${ZWE_components_gateway_apiml_security_oidc_jwks_uri:-${ZWE_configs_apiml_security_oidc_jwks_uri:-}} \
     -Dapiml.security.oidc.aud=${ZWE_components_gateway_apiml_security_oidc_aud:-${ZWE_configs_apiml_security_oidc_aud:-}} \
+    -Dapiml.security.oidc.issuer=${ZWE_components_gateway_apiml_security_oidc_issuer:-${ZWE_configs_apiml_security_oidc_issuer:-}} \
     -Dapiml.security.oidc.registry=${ZWE_components_gateway_apiml_security_oidc_registry:-${ZWE_configs_apiml_security_oidc_registry:-}} \
     -Dapiml.security.oidc.userIdField=${ZWE_components_gateway_apiml_security_oidc_userIdField:-${ZWE_configs_apiml_security_oidc_userIdField:-"sub"}} \
     -Dapiml.security.oidc.userInfo.uri=${ZWE_components_gateway_apiml_security_oidc_userInfo_uri:-${ZWE_configs_apiml_security_oidc_userInfo_uri:-}} \

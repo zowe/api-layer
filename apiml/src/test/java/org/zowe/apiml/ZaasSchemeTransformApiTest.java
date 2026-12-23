@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.filters.RequestCredentials;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.zowe.apiml.passticket.PassTicketException;
@@ -26,11 +27,14 @@ import org.zowe.apiml.zaas.security.service.TokenCreationService;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSourceService;
 import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
+import org.zowe.apiml.zaas.security.service.schema.source.OidcAgentIdentity;
 import org.zowe.apiml.zaas.security.service.schema.source.ParsedTokenAuthSource;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 import reactor.test.StepVerifier;
 
 import javax.management.ServiceNotFoundException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -73,7 +77,8 @@ class ZaasSchemeTransformApiTest {
             passTicketService,
             zosmfService,
             tokenCreationService,
-            messageService
+            messageService,
+            new OidcAgentIdentity(new McpFeatureProperties(false))
         );
     }
 
@@ -341,7 +346,8 @@ class ZaasSchemeTransformApiTest {
                     passTicketService,
                     zosmfService,
                     mock(TokenCreationService.class),
-                    messageService
+                    messageService,
+                    new OidcAgentIdentity(new McpFeatureProperties(false))
                 );
 
             }
@@ -391,6 +397,7 @@ class ZaasSchemeTransformApiTest {
     class Oidc {
 
         private static final String USER_ID = "myUserId";
+        private static final String AGENT_ID = "mcp-agent-client";
         private static final List<String> DISTRIBUTED_IDS = Arrays.asList("userA", "userB");
 
         private AuthSourceService authSourceService = mock(AuthSourceService.class);
@@ -399,7 +406,10 @@ class ZaasSchemeTransformApiTest {
         private TokenCreationService tokenCreationService = mock(TokenCreationService.class);
         private MessageService messageService = mock(MessageService.class);
 
-        private ZaasSchemeTransformApi transformApi = new ZaasSchemeTransformApi(authSourceService, passTicketService, zosmfService, tokenCreationService, messageService);
+        private ZaasSchemeTransformApi transformApi = new ZaasSchemeTransformApi(
+            authSourceService, passTicketService, zosmfService, tokenCreationService, messageService,
+            new OidcAgentIdentity(new McpFeatureProperties(true))
+        );
 
         @BeforeEach
         void setup() {
@@ -455,6 +465,65 @@ class ZaasSchemeTransformApiTest {
                     assertSame(DISTRIBUTED_IDS, response.getBody().getDistributedIds());
                     assertSame(USER_ID, response.getBody().getUserId());
                 }).verifyComplete();
+        }
+
+        @Test
+        void giveOidcTokenWithClientId_whenZoweJwt_thenReturnAgentId() {
+            var oidcAuthSource = oidcAuthSourceWithToken(oidcToken(Map.of("client_id", AGENT_ID)));
+
+            StepVerifier.create(transformApi.zoweJwt(RequestCredentials.builder().build(), mock(ServerWebExchange.class)))
+                .assertNext(response -> assertEquals(AGENT_ID, response.getBody().getAgentId()))
+                .verifyComplete();
+        }
+
+        @Test
+        void giveOidcTokenWithOnlyAzp_whenSafIdt_thenReturnAzpAsAgentId() {
+            oidcAuthSourceWithToken(oidcToken(Map.of("azp", AGENT_ID)));
+            doReturn("saf-idt").when(tokenCreationService).createSafIdTokenWithoutCredentials(any(), any());
+
+            StepVerifier.create(transformApi.safIdt(RequestCredentials.builder().applId("APPLID").build(), mock(ServerWebExchange.class)))
+                .assertNext(response -> assertEquals(AGENT_ID, response.getBody().getAgentId()))
+                .verifyComplete();
+        }
+
+        @Test
+        void giveOidcTokenWithoutClientClaims_whenPassticket_thenNoAgentId() {
+            oidcAuthSourceWithToken(oidcToken(Map.of("scope", "openid")));
+
+            StepVerifier.create(transformApi.passticket(RequestCredentials.builder().applId("APPLID").build(), mock(ServerWebExchange.class)))
+                .assertNext(response -> assertNull(response.getBody().getAgentId()))
+                .verifyComplete();
+        }
+
+        @Test
+        void giveNonOidcCredential_whenZoweJwt_thenNoAgentId() {
+            var nonOidcAuthSource = mock(AuthSource.class);
+            doReturn(Optional.of(nonOidcAuthSource)).when(authSourceService).getAuthSourceFromRequest(any());
+            doReturn(new ParsedTokenAuthSource(USER_ID, new Date(), new Date(), ZOWE)).when(authSourceService).parse(nonOidcAuthSource);
+            doReturn(true).when(authSourceService).isValid(any());
+
+            StepVerifier.create(transformApi.zoweJwt(RequestCredentials.builder().build(), mock(ServerWebExchange.class)))
+                .assertNext(response -> assertNull(response.getBody().getAgentId()))
+                .verifyComplete();
+        }
+
+        private OIDCAuthSource oidcAuthSourceWithToken(String token) {
+            var oidcAuthSource = mock(OIDCAuthSource.class);
+            doReturn(DISTRIBUTED_IDS).when(oidcAuthSource).getDistributedId();
+            doReturn(token).when(oidcAuthSource).getRawSource();
+            doReturn(Optional.of(oidcAuthSource)).when(authSourceService).getAuthSourceFromRequest(any());
+            doReturn(new ParsedTokenAuthSource(USER_ID, new Date(), new Date(), ZOWE)).when(authSourceService).parse(oidcAuthSource);
+            doReturn(true).when(authSourceService).isValid(any());
+            return oidcAuthSource;
+        }
+
+        private String oidcToken(Map<String, Object> claims) {
+            var encoder = Base64.getUrlEncoder().withoutPadding();
+            String header = encoder.encodeToString("{\"typ\":\"JWT\",\"alg\":\"RS256\"}".getBytes(StandardCharsets.UTF_8));
+            var payload = new StringBuilder("{\"sub\":\"user\",\"exp\":").append(Instant.now().plusSeconds(600).getEpochSecond());
+            claims.forEach((name, value) -> payload.append(",\"").append(name).append("\":\"").append(value).append("\""));
+            payload.append('}');
+            return header + "." + encoder.encodeToString(payload.toString().getBytes(StandardCharsets.UTF_8)) + ".c2ln";
         }
 
     }

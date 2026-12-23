@@ -94,7 +94,7 @@ describe('>>> Refresh static apis actions tests', () => {
             type: REFRESH_STATIC_APIS_ERROR,
             error: expect.objectContaining({
                 messageNumber: 'ZWEAD702E',
-                messageContent: 'Bad Request',
+                messageContent: 'An unexpected error occurred.',
                 messageType: 'ERROR'
             })
         }));
@@ -110,7 +110,7 @@ describe('>>> Refresh static apis actions tests', () => {
             type: REFRESH_STATIC_APIS_ERROR,
             error: expect.objectContaining({
                 messageNumber: 'ZWEAD703E',
-                messageContent: 'Network failure',
+                messageContent: 'Network error',
                 messageType: 'ERROR'
             })
         }));

@@ -21,22 +21,21 @@ export default class ErrorDialog extends Component {
     getCorrectRefreshMessage = (error) => {
         let messageText;
         if (error && !error.status && !error.messageNumber) {
-            messageText = error.toString();
-            messageText = `(ZWEAD702E) A problem occurred while parsing a static API definition file ${messageText}`;
+            messageText = '(ZWEAD702E) A problem occurred while parsing a static API definition file';
             return messageText;
         }
         if (error?.messageNumber && error?.messageType && error?.messageContent) {
-            messageText = `(${error.messageNumber} ${error.messageContent})`;
             const filter = errorMessages.messages.filter(
                 (x) => x.messageKey != null && x.messageKey === error.messageNumber
             );
             if (filter.length !== 0) {
                 messageText = `(${error.messageNumber}) ${filter[0].messageText}`;
+            } else {
+                messageText = `(${error.messageNumber}) An unexpected error occurred.`;
             }
         }
         return messageText;
     };
-
     render() {
         const { refreshedStaticApisError } = this.props;
         const refreshError = this.getCorrectRefreshMessage(refreshedStaticApisError);
