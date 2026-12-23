@@ -154,3 +154,19 @@ set_legacy_configuration() {
             "${TEST_TEMP_DIR}/legacy truststore.jks" PKCS12 "legacy truststore password"
     done
 }
+
+@test "all launchers default to TLS 1.3 and allow separate client and server opt-ins" {
+    for component in "${COMPONENTS[@]}"; do
+        capture_arguments "$component"
+        assert_property apiml.service.ssl.enabled-protocols TLSv1.3
+        assert_property server.ssl.enabled-protocols TLSv1.3
+
+        capture_arguments "$component" ZWE_zowe_network_client_tls_minTls=TLSv1.2
+        assert_property apiml.service.ssl.enabled-protocols TLSv1.2,TLSv1.3
+        assert_property server.ssl.enabled-protocols TLSv1.3
+
+        capture_arguments "$component" ZWE_zowe_network_server_tls_minTls=TLSv1.2
+        assert_property apiml.service.ssl.enabled-protocols TLSv1.3
+        assert_property server.ssl.enabled-protocols TLSv1.2,TLSv1.3
+    done
+}

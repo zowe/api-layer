@@ -13,6 +13,7 @@ package org.zowe.apiml.acceptance;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Profile;
@@ -21,11 +22,16 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.server.i18n.FixedLocaleContextResolver;
 import org.springframework.web.server.i18n.LocaleContextResolver;
 
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLSocket;
+
+import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * This test requires port 10011 available for DS port test
@@ -58,6 +64,17 @@ class AvailabilityTest extends AcceptanceTestWithBasePath {
                     .statusCode(expectedStatus)
                     .header("Strict-Transport-Security", notNullValue())
             );
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, DISCOVERY_PORT})
+    void rejectsTls12ByDefault(int servicePort) throws IOException {
+        var sockets = httpConfig.secureSslContext().getSocketFactory();
+        try (var socket = (SSLSocket) sockets.createSocket("localhost", servicePort == 0 ? port : servicePort)) {
+            socket.setSoTimeout(5000);
+            socket.setEnabledProtocols(new String[] {"TLSv1.2"});
+            assertThrows(SSLHandshakeException.class, socket::startHandshake);
+        }
     }
 
     @Profile("AvailabilityTest")

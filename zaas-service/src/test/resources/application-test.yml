@@ -4,6 +4,8 @@ logging:
 
 apiml:
     service:
+        ssl:
+            enabled-protocols: TLSv1.2,TLSv1.3
         # Default is valid only for localhost
         port: 10023  # Default port name for zaas service
         discoveryServiceUrls: https://localhost:10011/eureka/

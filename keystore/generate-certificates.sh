@@ -114,7 +114,7 @@ create_ca() {
     ca_password=${2}
 
     echo "Generating certificate authority ca/${ca_name}"
-    openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days ${DAYS_CA} \
+    openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days ${DAYS_CA} \
         -config "ca/${ca_name}.ext" -extensions v3_ca \
         -keyout "${WORK}/${ca_name}.key" -out "${WORK}/${ca_name}.pem"
 
@@ -140,7 +140,7 @@ sign_cert() {
     cert_ca=${3}
 
     echo "Generating CSR for ${cert_name}"
-    openssl req -newkey rsa:2048 -nodes -sha256 -outform PEM \
+    openssl req -newkey rsa:3072 -nodes -sha256 -outform PEM \
         -config "${cert_ext}" -extensions v3_req \
         -keyout "${WORK}/${cert_name}.key" -out "${WORK}/${cert_name}.csr"
 
@@ -262,7 +262,7 @@ build_keystore negative/untrusted-ca.keystore.p12 localhost untrusted-leaf untru
 
 # Self-signed, no issuer at all.
 echo "Generating self-signed certificate negative/selfsigned"
-openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days ${DAYS} \
+openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days ${DAYS} \
     -config negative/selfsigned.ext -extensions v3_req \
     -keyout "${WORK}/selfsigned.key" -out "${WORK}/selfsigned.crt"
 

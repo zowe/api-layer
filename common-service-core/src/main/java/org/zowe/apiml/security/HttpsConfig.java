@@ -21,10 +21,12 @@ import java.security.cert.X509Certificate;
 @ToString(exclude = {"trustStorePassword", "keyStorePassword", "keyPassword"})
 public class HttpsConfig {
 
+    public static final String DEFAULT_ENABLED_PROTOCOL = "TLSv1.3";
+
     @Builder.Default
-    String protocol = "TLSv1.2";
+    String protocol = "TLS";
     @Builder.Default
-    String[] enabledProtocols = "TLSv1.2,TLSv1.3".split(",");
+    String[] enabledProtocols = new String[] {DEFAULT_ENABLED_PROTOCOL};
     String trustStore;
     char[] trustStorePassword;
     @Builder.Default
