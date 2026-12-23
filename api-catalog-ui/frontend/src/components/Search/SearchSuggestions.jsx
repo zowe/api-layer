@@ -20,6 +20,8 @@ function ServiceSuggestions({ service, open }) {
     const { operations, title } = service;
     const visibleOperations = expanded ? operations : operations.slice(0, endpointPreviewLimit);
     const remaining = operations.length - endpointPreviewLimit;
+    const endpointLabel = remaining === 1 ? 'endpoint' : 'endpoints';
+    const toggleLabel = expanded ? 'Show fewer endpoints' : `Show ${remaining} more ${endpointLabel}`;
 
     return (
         <li className="search-suggestion-group">
@@ -55,7 +57,7 @@ function ServiceSuggestions({ service, open }) {
                     aria-expanded={expanded}
                     onClick={() => setExpanded(!expanded)}
                 >
-                    {expanded ? 'Show fewer endpoints' : `Show ${remaining} more endpoint${remaining === 1 ? '' : 's'}`}
+                    {toggleLabel}
                 </button>
             )}
         </li>
@@ -73,7 +75,7 @@ function SearchSuggestions({ searchCriteria, services, searchResults, limit, onC
         const endpoint = operation
             ? `&method=${encodeURIComponent(operation.method)}&path=${encodeURIComponent(operation.path)}`
             : '';
-        navigate(`/service/${serviceId}?${query}${endpoint}`);
+        void navigate(`/service/${serviceId}?${query}${endpoint}`);
     };
 
     const servicesById = new Map(services.map((service) => [service.serviceId, { ...service, operations: [] }]));

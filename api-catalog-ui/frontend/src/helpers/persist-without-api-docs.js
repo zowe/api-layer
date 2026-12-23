@@ -9,7 +9,7 @@
  */
 import { createTransform } from 'redux-persist';
 
-const DOCUMENT_FIELDS = ['apiDoc', 'apiDocs'];
+const DOCUMENT_FIELDS = new Set(['apiDoc', 'apiDocs']);
 
 /**
  * Returns the value without the API documents it carries, at any depth.
@@ -26,7 +26,7 @@ export function withoutApiDocuments(value) {
     }
     return Object.fromEntries(
         Object.entries(value)
-            .filter(([key]) => !DOCUMENT_FIELDS.includes(key))
+            .filter(([key]) => !DOCUMENT_FIELDS.has(key))
             .map(([key, nested]) => [key, withoutApiDocuments(nested)])
     );
 }

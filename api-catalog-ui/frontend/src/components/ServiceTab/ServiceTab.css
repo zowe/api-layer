@@ -27,6 +27,7 @@ div.content-description-container > div > div:nth-child(2) > div {
 }
 
 .deprecation-warning {
+    display: block;
     margin-top: 14px;
     margin-right: 55px;
     padding: 10px 14px;
@@ -35,7 +36,7 @@ div.content-description-container > div > div:nth-child(2) > div {
     border-radius: 3px;
 }
 
-.deprecation-warning > p {
+.deprecation-warning > span {
     color: #6B3000;
     font-weight: 600;
 }
