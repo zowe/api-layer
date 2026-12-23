@@ -10,17 +10,22 @@
 
 package org.zowe.apiml.gateway.filters;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.stereotype.Service;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.McpRequestCredentials;
 import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 
 /**
  * Fail-closed guard for MCP-enabled services: a request without any credential is answered
  * with 401 and a {@code WWW-Authenticate} challenge instead of being authenticated or forwarded.
  */
+@ConditionalOnMcpEnabled
 @Service
 public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<McpCredentialFilterFactory.Config> {
 
@@ -34,15 +39,24 @@ public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<Mcp
     @Override
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
-            McpUnauthorizedResponder.recordRequestPath(exchange);
-            if (McpRequestCredentials.hasCredentials(exchange.getRequest())) {
+            McpUnauthorizedResponder.recordRequestPath(exchange, config.getServiceId());
+            if (!McpRequestCredentials.hasCredentials(exchange.getRequest())) {
+                return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
+            }
+            // Reserve OIDC-token for detecting the ZAAS passthrough fallback after authentication.
+            if (exchange.getRequest().getHeaders().getFirst(ApimlConstants.HEADER_OIDC_TOKEN) == null) {
                 return chain.filter(exchange);
             }
-            return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
+            return chain.filter(exchange.mutate().request(request ->
+                request.headers(headers -> headers.remove(ApimlConstants.HEADER_OIDC_TOKEN))
+            ).build());
         };
     }
 
+    @Getter
+    @Setter
     public static class Config {
+        private String serviceId;
     }
 
 }

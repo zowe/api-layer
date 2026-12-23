@@ -40,21 +40,18 @@ function DetailPage({
     }, []);
     useEffect(() => {
         if (!serviceId || !serviceId['*']) {
-            console.error("No valid serviceId found:", serviceId);
+            console.error("No valid serviceId found");
             return;
         }
 
-        console.log("Fetching service with ID:", serviceId['*']);
         fetchNewService(serviceId['*']);
 
         if (fetchServiceError) {
-            console.warn("Service fetch error:", fetchServiceError);
             fetchServiceStop();
             setError(formatError(fetchServiceError));
         }
 
         return () => {
-            console.log("Cleaning up service fetch");
             fetchServiceStop();
         };
     }, [serviceId['*']]);

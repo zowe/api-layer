@@ -16,6 +16,7 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 
 /**
  * Route filter of MCP-enabled services: when the authentication scheme recorded the agent identity
@@ -23,6 +24,7 @@ import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
  * {@value McpAgentIdentity#HEADER} header. Services that are not MCP-enabled are not given this
  * filter, so they never receive the header.
  */
+@ConditionalOnMcpEnabled
 @Service
 public class McpAgentIdentityFilterFactory extends AbstractGatewayFilterFactory<McpAgentIdentityFilterFactory.Config> {
 

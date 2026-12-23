@@ -192,6 +192,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${GATEWAY_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.authorization.provider=${ZWE_configs_apiml_security_authorization_provider:-"native"} \
     -Dapiml.security.enableStrictUrlValidation=${ZWE_configs_apiml_security_enableStrictUrlValidation:-true} \
     -Dapiml.security.forwardHeader.trustedProxies=${ZWE_configs_apiml_security_forwardHeader_trustedProxies:-} \
+    -Dapiml.features.mcp.enabled=${ZWE_configs_apiml_features_mcp_enabled:-${ZWE_components_gateway_apiml_features_mcp_enabled:-false}} \
     -Dapiml.security.oidc.aud=${ZWE_configs_apiml_security_oidc_aud:-${ZWE_components_gateway_apiml_security_oidc_aud:-}} \
     -Dapiml.security.oidc.issuer=${ZWE_configs_apiml_security_oidc_issuer:-${ZWE_components_gateway_apiml_security_oidc_issuer:-}} \
     -Dapiml.security.rauditx.oidcSourceUserPaths=${ZWE_configs_apiml_security_rauditx_oidcSourceUserPaths:-sub} \

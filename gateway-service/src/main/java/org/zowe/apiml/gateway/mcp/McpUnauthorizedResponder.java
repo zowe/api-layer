@@ -36,12 +36,19 @@ public final class McpUnauthorizedResponder {
      * so that the metadata URL stays the path-insertion URL of the caller's request.
      *
      * @param exchange current exchange
+     * @param serviceId registered service ID for a header route, null for a path route
      */
-    public static void recordRequestPath(ServerWebExchange exchange) {
-        exchange.getAttributes().putIfAbsent(
-            ORIGINAL_REQUEST_PATH_ATTRIBUTE,
-            exchange.getRequest().getPath().pathWithinApplication().value()
-        );
+    public static void recordRequestPath(ServerWebExchange exchange, String serviceId) {
+        exchange.getAttributes().computeIfAbsent(ORIGINAL_REQUEST_PATH_ATTRIBUTE, key -> {
+            String path = exchange.getRequest().getPath().pathWithinApplication().value();
+            if (serviceId != null) {
+                String prefix = "/" + serviceId;
+                if (!path.equals(prefix) && !path.startsWith(prefix + "/")) {
+                    return prefix + path;
+                }
+            }
+            return path;
+        });
     }
 
     /**
@@ -50,7 +57,7 @@ public final class McpUnauthorizedResponder {
      * @return completion of the 401 response
      */
     public static Mono<Void> writeUnauthorized(ServerWebExchange exchange, McpProperties properties) {
-        recordRequestPath(exchange);
+        recordRequestPath(exchange, null);
         String requestPath = exchange.getAttribute(ORIGINAL_REQUEST_PATH_ATTRIBUTE);
         return writeUnauthorized(exchange, () -> properties.getMetadataUrlForRequestPath(requestPath));
     }

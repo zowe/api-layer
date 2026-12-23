@@ -24,6 +24,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.gateway.mcp.ProtectedResourceMetadata;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.core.MessageService;
 import reactor.core.publisher.Mono;
@@ -35,6 +36,7 @@ import java.util.Optional;
  * Serves RFC 9728 OAuth 2.0 Protected Resource Metadata of MCP-enabled services
  * using the path-insertion form {@code /.well-known/oauth-protected-resource/{serviceId}/**}.
  */
+@ConditionalOnMcpEnabled
 @RestController
 @RequiredArgsConstructor
 @Slf4j

@@ -19,7 +19,6 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
-import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
 import org.zowe.apiml.gateway.service.InstanceInfoService;
 import org.zowe.apiml.message.core.MessageService;
@@ -103,7 +102,7 @@ public abstract class AbstractTokenFilterFactory<T extends AbstractTokenFilterFa
             if (request != null) {
                 // the identity of the validated access token is recorded only after a successful authentication
                 String agentId = Optional.ofNullable(responseBody).map(ZaasTokenResponse::getAgentId).orElse(null);
-                McpAgentIdentity.record(exchange, agentId);
+                recordAgentIdentity(exchange, agentId);
                 McpRequestUserId.record(exchange, Optional.ofNullable(responseBody).map(ZaasTokenResponse::getUserId).orElse(null));
             }
             if (failureHeader.isPresent()) {

@@ -26,9 +26,7 @@ import org.zowe.apiml.message.core.MessageService;
 import reactor.core.publisher.Mono;
 
 /**
- * Rejects every request routed to an MCP-enabled service whose authentication scheme would
- * forward the credentials of the caller ({@code bypass} or no scheme). The client token is
- * never forwarded, not even inspected: the request is answered by the Gateway.
+ * Rejects unsupported MCP authentication settings and inconsistent service registrations.
  */
 @Service
 public class McpUnsupportedSchemeFilterFactory extends AbstractGatewayFilterFactory<McpUnsupportedSchemeFilterFactory.Config> {

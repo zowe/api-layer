@@ -31,9 +31,10 @@ import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
 import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
+import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy.Mode;
+import org.zowe.apiml.gateway.service.routing.ByHeader;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
-import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.product.routing.RoutedService;
 import org.zowe.apiml.util.StringUtils;
 import reactor.core.publisher.Flux;
@@ -142,6 +143,7 @@ public class RouteLocator implements RouteDefinitionLocator {
     ) {
         List<FilterDefinition> serviceRelated = new LinkedList<>();
         if (forwardingClientCertEnabled
+                && mcpAuthenticationPolicy.mode(serviceInstance) != Mode.OIDC
                 && Optional.ofNullable(serviceInstance.getMetadata().get(SERVICE_SUPPORTING_CLIENT_CERT_FORWARDING))
                     .map(Boolean::parseBoolean)
                     .orElse(false)
@@ -267,10 +269,16 @@ public class RouteLocator implements RouteDefinitionLocator {
 
     private List<RouteDefinition> getAuthFilterPerRoute(
         AtomicInteger orderHolder,
+        Mode mode,
         ServiceInstance serviceInstance,
         Optional<RateLimiterSettings> rateLimiterSettings
     ) {
         Authentication auth = metadataParser.parseAuthentication(serviceInstance.getMetadata());
+        if (mode == Mode.REJECT) {
+            mcpAuthenticationPolicy.warnRejected(serviceInstance.getServiceId(), schemeOf(auth));
+        } else if (mode == Mode.GATEWAY) {
+            mcpAuthenticationPolicy.warnOnRouteBuild(serviceInstance.getServiceId(), schemeOf(auth));
+        }
         // iterate over routing definition (ordered from the longest one to match with the most specific)
         return getRoutedService(serviceInstance)
             .map(routedService ->
@@ -281,27 +289,24 @@ public class RouteLocator implements RouteDefinitionLocator {
                         RouteDefinition routeDefinition = rdp.get(serviceInstance, routedService);
                         routeDefinition.setOrder(orderHolder.getAndIncrement());
                         routeDefinition.getFilters().addAll(getPostRoutingFilters(serviceInstance, routedService, rateLimiterSettings));
-                        boolean mcpEnabled = McpServiceMetadata.isMcpEnabled(serviceInstance);
-                        if (mcpEnabled && McpAuthenticationPolicy.forwardsClientCredentials(schemeOf(auth))) {
-                            // the client token must never be forwarded, so reject the request before
-                            // any filter inspects the credentials or the request path is rewritten
-                            routeDefinition.getFilters().add(0, mcpRejectFilter(serviceInstance, auth));
-                        } else {
-                            if (mcpEnabled) {
-                                // must precede the service path rewrite to observe the caller's request path
-                                routeDefinition.getFilters().add(0, mcpFilter("McpCredentialFilterFactory"));
+                        var filters = routeDefinition.getFilters();
+                        switch (mode) {
+                            case DISABLED -> setAuth(serviceInstance, routeDefinition, auth);
+                            case REJECT -> filters.add(0, mcpRejectFilter(serviceInstance, auth));
+                            case OIDC -> filters.add(0, mcpEntryFilter("McpOidcFilterFactory", rdp, serviceInstance));
+                            case GATEWAY -> {
+                                // Capture the original path before route filters rewrite it.
+                                filters.add(0, mcpEntryFilter("McpCredentialFilterFactory", rdp, serviceInstance));
                                 // the message must be parsed and allowed before the scheme acts on the request
-                                routeDefinition.getFilters().add(1, mcpFilter(McpMessageFilterFactory.NAME));
-                                routeDefinition.getFilters().add(2, mcpFilter(McpMethodAllowListFilterFactory.NAME));
-                                routeDefinition.getFilters().add(3, mcpFilter(
+                                filters.add(1, mcpFilter(McpMessageFilterFactory.NAME));
+                                filters.add(2, mcpFilter(McpMethodAllowListFilterFactory.NAME));
+                                filters.add(3, mcpFilter(
                                     McpToolRegistryFilterFactory.NAME, serviceInstance.getServiceId()));
-                            }
-                            setAuth(serviceInstance, routeDefinition, auth);
-                            if (mcpEnabled) {
-                                routeDefinition.getFilters().add(mcpFilter(
+                                setAuth(serviceInstance, routeDefinition, auth);
+                                filters.add(mcpFilter(
                                     McpAuthorizationFilterFactory.NAME, serviceInstance.getServiceId()));
-                                routeDefinition.getFilters().add(mcpFilter("McpAgentIdentityFilterFactory"));
-                                routeDefinition.getFilters().add(mcpFilter("McpAuthFailureFilterFactory"));
+                                filters.add(mcpFilter("McpAgentIdentityFilterFactory"));
+                                filters.add(mcpFilter("McpAuthFailureFilterFactory"));
                             }
                         }
 
@@ -328,17 +333,27 @@ public class RouteLocator implements RouteDefinitionLocator {
         return getServiceInstances()
             .flatMap(serviceInstances -> {
                 Map<String, Optional<RateLimiterSettings>> rateLimiterSettings = resolveRateLimiterSettings(serviceInstances);
-                warnMcpServices(serviceInstances);
+                Map<String, Mode> modes = resolveMcpModes(serviceInstances);
                 return Flux.fromIterable(serviceInstances).map(serviceInstance ->
                     // generate route definition per services and its routing rules
                     getAuthFilterPerRoute(
                         order,
+                        modes.get(serviceInstance.getServiceId()),
                         serviceInstance,
                         rateLimiterSettings.getOrDefault(serviceInstance.getServiceId(), Optional.empty())
                     )
                 );
             })
             .flatMapIterable(list -> list);
+    }
+
+    private static FilterDefinition mcpEntryFilter(String name, RouteDefinitionProducer producer, ServiceInstance instance) {
+        FilterDefinition filter = mcpFilter(name);
+        if (producer instanceof ByHeader) {
+            // Header routes need the registered service ID for discovery, even after X-Forward-To is consumed.
+            filter.addArg(SERVICE_ID_ARG, instance.getServiceId().toLowerCase(Locale.ROOT));
+        }
+        return filter;
     }
 
     private static FilterDefinition mcpFilter(String name) {
@@ -364,20 +379,14 @@ public class RouteLocator implements RouteDefinitionLocator {
         return (auth == null) ? null : auth.getScheme();
     }
 
-    /**
-     * Reports the configuration of every registered MCP-enabled service. The warnings are logged
-     * once per service (or once for the Gateway) even though the routes are rebuilt on every
-     * refresh of the registry.
-     *
-     * @param serviceInstances instances of one service from one discovery snapshot
-     */
-    private void warnMcpServices(List<ServiceInstance> serviceInstances) {
-        for (ServiceInstance serviceInstance : serviceInstances) {
-            if (McpServiceMetadata.isMcpEnabled(serviceInstance)) {
-                Authentication auth = metadataParser.parseAuthentication(serviceInstance.getMetadata());
-                mcpAuthenticationPolicy.warnOnRouteBuild(serviceInstance.getServiceId(), schemeOf(auth));
-            }
+    // A route may be load balanced to any instance. All must agree on who validates the token.
+    private Map<String, Mode> resolveMcpModes(List<ServiceInstance> instances) {
+        Map<String, Mode> modes = new HashMap<>();
+        for (ServiceInstance instance : instances) {
+            modes.merge(instance.getServiceId(), mcpAuthenticationPolicy.mode(instance),
+                (first, next) -> first == next ? first : Mode.REJECT);
         }
+        return modes;
     }
 
     private boolean filterIgnored(String serviceId) {

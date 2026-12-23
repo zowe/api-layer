@@ -17,6 +17,7 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 import reactor.core.publisher.Mono;
 
 /**
@@ -26,6 +27,7 @@ import reactor.core.publisher.Mono;
  * all other services. The filter runs before the authentication schemes, so the header added for
  * an MCP-enabled service by {@link McpAgentIdentityFilterFactory} is not affected.
  */
+@ConditionalOnMcpEnabled
 @Component
 public class AgentIdentitySanitizerFilter implements GlobalFilter, Ordered {
 

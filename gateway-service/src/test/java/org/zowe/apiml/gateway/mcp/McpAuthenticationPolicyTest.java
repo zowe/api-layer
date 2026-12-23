@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 
 import java.util.List;
@@ -31,7 +32,7 @@ class McpAuthenticationPolicyTest {
     private static final String SERVICE_ID = "mcp-service";
 
     private final McpAuthenticationPolicy policy =
-        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
+        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "", new McpFeatureProperties(true));
 
     private List<ILoggingEvent> warnings(Runnable action) {
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
@@ -78,7 +79,7 @@ class McpAuthenticationPolicyTest {
         @Test
         void givenSupportedSchemeAndAudience_whenRoutesAreBuilt_thenNothingIsWarned() {
             McpAuthenticationPolicy policyWithAudience =
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml");
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml", new McpFeatureProperties(true));
 
             List<ILoggingEvent> warnings = warnings(() ->
                 policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.ZOWE_JWT));
@@ -107,7 +108,7 @@ class McpAuthenticationPolicyTest {
         @Test
         void givenAudienceConfigured_whenMcpServiceIsRegistered_thenDoNotWarn() {
             McpAuthenticationPolicy policyWithAudience =
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml");
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml", new McpFeatureProperties(true));
 
             List<ILoggingEvent> warnings = warnings(() ->
                 policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.ZOWE_JWT));
@@ -121,7 +122,7 @@ class McpAuthenticationPolicyTest {
     class UnsupportedSchemeWarning {
 
         private final McpAuthenticationPolicy policyWithAudience =
-            new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml");
+            new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml", new McpFeatureProperties(true));
 
         @Test
         void givenBypassService_whenRoutesAreBuiltRepeatedly_thenWarnOncePerService() {
@@ -141,7 +142,8 @@ class McpAuthenticationPolicyTest {
         @Test
         void givenTwoUnsupportedServices_whenRoutesAreBuilt_thenWarnOncePerService() {
             List<ILoggingEvent> warnings = warnings(() -> {
-                policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
+                // Keep the log message distinct from the previous test to avoid duplicate suppression.
+                policyWithAudience.warnOnRouteBuild("first-mcp-service", AuthenticationScheme.BYPASS);
                 policyWithAudience.warnOnRouteBuild("another-mcp-service", null);
                 policyWithAudience.warnOnRouteBuild("another-mcp-service", null);
             });

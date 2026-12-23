@@ -16,6 +16,7 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.Strings;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
@@ -25,7 +26,9 @@ import org.springframework.web.reactive.function.client.ClientResponse;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
 import org.zowe.apiml.gateway.service.InstanceInfoService;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.opentelemetry.OtelRequestContext;
 import org.zowe.apiml.security.common.util.X509Util;
@@ -142,6 +145,20 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
 
     protected final InstanceInfoService instanceInfoService;
     protected final MessageService messageService;
+
+    private boolean mcpEnabled;
+
+    @Autowired
+    void configureMcp(McpFeatureProperties properties) {
+        mcpEnabled = properties.enabled();
+    }
+
+    protected void recordAgentIdentity(ServerWebExchange exchange, String agentId) {
+        // A separately deployed ZAAS may have the feature enabled even when this gateway does not.
+        if (mcpEnabled) {
+            McpAgentIdentity.record(exchange, agentId);
+        }
+    }
 
     protected AbstractAuthSchemeFactory(Class<T> configClazz, InstanceInfoService instanceInfoService, MessageService messageService) {
         super(configClazz);

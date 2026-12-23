@@ -29,6 +29,7 @@ import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
+import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.product.routing.RoutedService;
@@ -57,7 +58,7 @@ class RouteLocatorTest {
     };
 
     private static final McpAuthenticationPolicy MCP_AUTHENTICATION_POLICY =
-        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
+        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "", new McpFeatureProperties(true));
 
     private McpAuthenticationPolicy mcpAuthenticationPolicy;
 
@@ -67,7 +68,7 @@ class RouteLocatorTest {
 
     @BeforeEach
     void init() {
-        mcpAuthenticationPolicy = new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "");
+        mcpAuthenticationPolicy = new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "", new McpFeatureProperties(true));
         routeLocator = spy(new RouteLocator(
             discoveryClient,
             Arrays.asList(COMMON_FILTERS),
@@ -345,7 +346,7 @@ class RouteLocatorTest {
                 Arrays.asList(COMMON_FILTERS),
                 Arrays.asList(PRODUCERS),
                 List.of(schemeHandler),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
+                MCP_AUTHENTICATION_POLICY
             ));
             locator.otelDisabled = true;
             locator.servicesToLimitRequestRateProperty = Collections.emptyList();
@@ -383,7 +384,7 @@ class RouteLocatorTest {
                 Arrays.asList(COMMON_FILTERS),
                 Arrays.asList(PRODUCERS),
                 List.of(schemeHandler),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "")
+                MCP_AUTHENTICATION_POLICY
             ));
             locator.otelDisabled = true;
             locator.servicesToLimitRequestRateProperty = Collections.emptyList();
@@ -476,6 +477,59 @@ class RouteLocatorTest {
                 int failure = names.indexOf("McpAuthFailureFilterFactory");
                 assertEquals(failure - 1, identity,
                     "The agent identity filter must run after the authentication scheme and before the failure filter: " + names);
+            }
+        }
+
+        private ServiceInstance nativeOidcInstance() {
+            ServiceInstance instance = createMcpServiceInstance("service1", "bypass");
+            instance.getMetadata().put(McpServiceMetadata.MCP_AUTHENTICATION, "oidc");
+            return instance;
+        }
+
+        @Test
+        void givenNativeOidc_thenOnlyUseBearerAuthentication() {
+            var first = nativeOidcInstance();
+            first.getMetadata().put(SERVICE_SUPPORTING_CLIENT_CERT_FORWARDING, "true");
+            doReturn(Flux.just(List.of(first, nativeOidcInstance()))).when(routeLocator).getServiceInstances();
+            clearInvocations(SCHEME_HANDLER_FILTERS);
+
+            var routes = routeLocator.getRouteDefinitions().toStream().toList();
+            assertEquals(6, routes.size());
+            for (var route : routes) {
+                var names = route.getFilters().stream().map(FilterDefinition::getName).toList();
+                assertEquals("McpOidcFilterFactory", names.get(0));
+                assertFalse(names.contains("ForwardClientCertFilterFactory"));
+                assertFalse(names.contains("McpAgentIdentityFilterFactory"));
+                assertFalse(names.contains("McpAuthFailureFilterFactory"));
+            }
+            verify(SCHEME_HANDLER_FILTERS[0], never()).apply(any(), any(), any());
+        }
+
+        @Test
+        void givenMixedAuthenticationModes_thenRejectAllRoutesRegardlessOfInstanceOrder() {
+            var nativeInstance = nativeOidcInstance();
+            for (var other : List.of(createServiceInstance("service1", "/"),
+                createMcpServiceInstance("service1", "zoweJwt"), createMcpServiceInstance("service1", "bypass"))) {
+                for (var instances : List.of(List.of(nativeInstance, other), List.of(other, nativeInstance))) {
+                    doReturn(Flux.just(instances)).when(routeLocator).getServiceInstances();
+                    var routes = routeLocator.getRouteDefinitions().toStream().toList();
+                    assertEquals(6, routes.size());
+                    routes.forEach(route -> assertEquals("McpUnsupportedSchemeFilterFactory", route.getFilters().get(0).getName()));
+                }
+            }
+        }
+
+        @Test
+        void givenConflictingOrUnknownMcpAuthentication_thenReject() {
+            var conflicting = createMcpServiceInstance("service1", "zoweJwt");
+            conflicting.getMetadata().put(McpServiceMetadata.MCP_AUTHENTICATION, "oidc");
+            var unknown = nativeOidcInstance();
+            unknown.getMetadata().put(McpServiceMetadata.MCP_AUTHENTICATION, "typo");
+            for (var instance : List.of(conflicting, unknown)) {
+                doReturn(Flux.just(List.of(instance))).when(routeLocator).getServiceInstances();
+                var routes = routeLocator.getRouteDefinitions().toStream().toList();
+                assertEquals(3, routes.size());
+                routes.forEach(route -> assertEquals("McpUnsupportedSchemeFilterFactory", route.getFilters().get(0).getName()));
             }
         }
 

@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
  */
 @MicroservicesAcceptanceTest
 @TestPropertySource(properties = {
+    "apiml.features.mcp.enabled=true",
     "apiml.mcp.authorization.enabled=true",
     "apiml.security.oidc.issuer=" + McpToolAuthorizationAcceptanceTest.ISSUER
 })

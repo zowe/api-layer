@@ -8,7 +8,6 @@
  * Copyright Contributors to the Zowe Project.
  */
 import { Component } from 'react';
-import { Typography } from '@material-ui/core';
 import '../BigShield/BigShield.css';
 
 export default class Shield extends Component {
@@ -16,16 +15,12 @@ export default class Shield extends Component {
         super(props);
         this.state = {
             error: false,
-            // eslint-disable-next-line react/no-unused-state
-            info: null,
         };
     }
 
-    componentDidCatch(error, info) {
+    componentDidCatch() {
         this.setState({
-            error,
-            // eslint-disable-next-line react/no-unused-state
-            info,
+            error: true,
         });
     }
 
@@ -35,19 +30,7 @@ export default class Shield extends Component {
             return (
                 <div style={{ width: '40%' }}>
                     <h4 style={{ color: '#de1b1b' }}>{title}</h4>
-                    <input id="collapsible" className="toggle" type="checkbox" />
-                    <label htmlFor="collapsible" className="lbl-toggle">
-                        Display the error stack
-                    </label>
-                    <div className="collapsible-content">
-                        <div className="content-inner">
-                            <Typography variant="h5">
-                                <pre style={{ textAlign: 'left' }}>
-                                    <code>{this.state.error.stack}</code>
-                                </pre>
-                            </Typography>
-                        </div>
-                    </div>
+                    <p>An error has occurred. Please refer to the browser console or contact your administrator for details.</p>
                 </div>
             );
         }
