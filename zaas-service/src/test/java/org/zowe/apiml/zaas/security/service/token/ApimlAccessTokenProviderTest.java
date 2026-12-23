@@ -19,6 +19,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -371,15 +372,21 @@ class ApimlAccessTokenProviderTest {
         assertFalse(captor.getValue().containsKey(INVALID_USERS_KEY));
     }
 
-    @Test
-    void givenUserAndScopesButInvalidExpiration_thenExceptionIsThrown() {
-        Set<String> scopes = new HashSet<>();
-        scopes.add("Service1");
-        scopes.add("Service2");
-        AccessTokenInvalidExpirationException accessTokenInvalidExpirationException = assertThrows(AccessTokenInvalidExpirationException.class, () -> accessTokenProvider.issueToken("user", -2, scopes));
-        assertEquals("The expiration time must be greater than zero. The supplied value was -2.", accessTokenInvalidExpirationException.getMessage());
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
+    void givenNonPositiveValidity_thenRejectedAndNoTokenCreated(int validity) {
+        Set<String> services = Set.of("Service1");
+        AccessTokenInvalidExpirationException accessTokenInvalidExpirationException = assertThrows(AccessTokenInvalidExpirationException.class, () -> accessTokenProvider.issueToken("user", validity, services));
+        verify(as, never()).createLongLivedJwtToken(any(), anyInt(), any());
+        assertEquals("The expiration time must be greater than zero. The supplied value was " + validity + ".", accessTokenInvalidExpirationException.getMessage());
     }
 
+    @ParameterizedTest
+    @CsvSource({"1,1", "55,55", "90,90", "91,90", "2147483647,90"})
+    void givenPositiveValidity_thenPassedThroughOrClamped(int requested, int expected) {
+        when(as.createLongLivedJwtToken("user", expected, Set.of("Service1"))).thenReturn("token");
+        assertEquals("token", accessTokenProvider.issueToken("user", requested, Set.of("Service1")));
+    }
 
     @Test
     void givenScopedToken_whenScopeIsListed_thenReturnValid() {
