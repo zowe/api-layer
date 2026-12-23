@@ -70,9 +70,15 @@ import static org.junit.jupiter.api.Assertions.fail;
  * {@link StandardEnvironment}, plus any system properties the loader sets during the call. A
  * difference fails unless the property is listed in {@code config-parity/exceptions.txt}
  * ({@code <property> <fixture|*> <reason>}) or classified {@code launcher} in the checked-in
- * JVM system-property classification (design Q7; those stay in the thin launcher and are
- * added to the parity check in S3a). Entries of the exceptions file that match no actual
- * difference fail as stale.</p>
+ * JVM system-property classification (design Q7). Entries of the exceptions file that match no
+ * actual difference fail as stale.</p>
+ *
+ * <p>The thin launcher ({@code apiml-package/src/main/resources/bin/start.sh} of this branch,
+ * S3a) is run with the same flattened fixture environment and the same mock {@code java}. Its
+ * {@code -D} arguments are compared with the reference launcher for every property classified
+ * {@code launcher} in {@code jvm-system-properties.txt}, and the test asserts that the thin
+ * launcher passes no other {@code -D} property (design Q2: no configuration property from
+ * the launcher).</p>
  *
  * <p>The parity fixtures run on Linux only, where both the reference launcher
  * ({@code uname} != {@code OS/390}, {@code start.sh:174-177}) and the loader
@@ -88,6 +94,9 @@ class ZoweYamlConfigParityTest {
     private static final String REFERENCE = "config-parity/reference/";
     private static final String EXCEPTIONS = "config-parity/exceptions.txt";
     private static final String REFERENCE_COMMIT = "861094c1717dba3ab632d72e37c072e756a0579e";
+    private static final String THIN_START = "apiml-package/src/main/resources/bin/start.sh";
+    private static final String THIN_COMMON_SCRIPTS = "scripts/apiml-common-scripts.sh";
+    private static final String THIN_PARSE_JVM_ARGS = "scripts/parse_jvm_args.sh";
 
     private static final List<String> FIXTURE_NAMES = List.of(
         "minimal",
@@ -117,12 +126,15 @@ class ZoweYamlConfigParityTest {
     private Path workDir;
     private Path referenceRoot;
     private Path referenceBin;
+    private Path thinRoot;
+    private Path mockBin;
     private final Map<String, CaseResult> results = new LinkedHashMap<>();
 
     @BeforeAll
     void runParityForAllFixtures() throws Exception {
         workDir = Files.createTempDirectory("zowe-yaml-config-parity-");
         prepareReference();
+        prepareThinLauncher();
         for (String fixtureName : FIXTURE_NAMES) {
             Map<String, Object> fixture = loadYamlResource(FIXTURES + fixtureName + ".yaml");
             Path baseFile = writeYaml(workDir.resolve("fixture-" + fixtureName + ".yaml"), fixture);
@@ -249,19 +261,79 @@ class ZoweYamlConfigParityTest {
 
     @Test
     void givenLauncherClassifiedProperties_whenFixturesRun_thenTheyAreNotComparedWithTheJavaLoader() {
-        Set<String> launcherProperties = new LinkedHashSet<>();
-        for (ZoweYamlJvmSystemProperties.Entry entry : ZoweYamlJvmSystemProperties.entries().values()) {
-            if (entry.target() == ZoweYamlJvmSystemProperties.Target.LAUNCHER) {
-                launcherProperties.add(entry.property());
-            }
-        }
+        Map<String, String> launcherProperties = launcherClassifiedProperties();
         assertFalse(launcherProperties.isEmpty(), "Expected launcher-classified JVM system properties");
         for (CaseResult result : results.values()) {
-            for (String property : launcherProperties) {
+            for (String property : launcherProperties.keySet()) {
                 assertFalse(result.differences().containsKey(property),
                     "Launcher-classified property must be skipped for fixture " + result.name() + ": " + property);
             }
         }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {
+        "minimal",
+        "saf-keyring-jceracfks",
+        "attls",
+        "ha-ha1",
+        "ha-ha2",
+        "debug-logger-levels",
+        "full"
+    })
+    void givenThinLauncher_whenRunWithTheSameFixtureEnvironment_thenItsJvmLevelPropertiesMatchTheReference(
+        String caseName) {
+        CaseResult result = results.get(caseName);
+        assertNotNull(result, "Missing parity case " + caseName);
+
+        Map<String, String> launcherProperties = launcherClassifiedProperties();
+        Set<String> expectedThinProperties = new LinkedHashSet<>(launcherProperties.keySet());
+        expectedThinProperties.remove("java.security.properties"); // only passed with the override switch on
+        assertEquals(expectedThinProperties, new LinkedHashSet<>(result.thinLauncher().keySet()),
+            "The thin launcher must pass exactly the launcher-classified JVM system properties for fixture "
+                + caseName + " (design Q2: no configuration property from the launcher)");
+
+        List<String> differences = new ArrayList<>();
+        for (String property : launcherProperties.keySet()) {
+            String referenceValue = result.reference().get(property);
+            if (referenceValue == null) {
+                continue; // the reference launcher does not pass it for this fixture
+            }
+            String thinValue = result.thinLauncher().get(property);
+            if (!Objects.equals(referenceValue, thinValue)) {
+                differences.add(property + " [reference=" + display(property, referenceValue)
+                    + ", thin=" + display(property, thinValue) + "]");
+            }
+        }
+        assertTrue(differences.isEmpty(),
+            "The thin launcher differs from the reference launcher for fixture " + caseName + ":\n"
+                + String.join("\n", differences));
+    }
+
+    @Test
+    void givenLauncherClassifiedProperties_whenListingThem_thenTheThinLauncherSetIsKnown() {
+        Map<String, String> launcherProperties = launcherClassifiedProperties();
+        assertEquals(new LinkedHashSet<>(List.of(
+            "file.encoding",
+            "ibm.serversocket.recover",
+            "java.io.tmpdir",
+            "java.library.path",
+            "java.protocol.handler.pkgs",
+            "javax.net.debug",
+            "jdk.tls.client.cipherSuites",
+            "loader.path",
+            "java.security.properties")), new LinkedHashSet<>(launcherProperties.keySet()),
+            "The launcher-classified set is the JVM-level group that stays in start.sh (design Q7)");
+    }
+
+    private static Map<String, String> launcherClassifiedProperties() {
+        Map<String, String> launcherProperties = new LinkedHashMap<>();
+        for (ZoweYamlJvmSystemProperties.Entry entry : ZoweYamlJvmSystemProperties.entries().values()) {
+            if (entry.target() == ZoweYamlJvmSystemProperties.Target.LAUNCHER) {
+                launcherProperties.put(entry.property(), entry.evidence());
+            }
+        }
+        return launcherProperties;
     }
 
     @Test
@@ -293,6 +365,7 @@ class ZoweYamlConfigParityTest {
 
     private CaseResult runCase(String caseName, Path mergedFile, Map<String, String> env) throws Exception {
         Map<String, String> referenceArguments = runReferenceLauncher(caseName, env);
+        Map<String, String> thinArguments = runThinLauncher(caseName, env);
         Map<String, String> effectiveValues = runJavaLoader(mergedFile, env, referenceArguments.keySet());
         Map<String, Diff> differences = new LinkedHashMap<>();
         Map<String, ZoweYamlJvmSystemProperties.Entry> jvmProperties = ZoweYamlJvmSystemProperties.entries();
@@ -300,14 +373,15 @@ class ZoweYamlConfigParityTest {
             String property = entry.getKey();
             ZoweYamlJvmSystemProperties.Entry jvmProperty = jvmProperties.get(property);
             if (jvmProperty != null && jvmProperty.target() == ZoweYamlJvmSystemProperties.Target.LAUNCHER) {
-                continue; // stays in the thin launcher (design Q7); S3a adds it to the parity check
+                continue; // stays in the thin launcher (design Q7), compared thin launcher vs reference
             }
             String javaValue = effectiveValues.get(property);
             if (!Objects.equals(entry.getValue(), javaValue)) {
                 differences.put(property, new Diff(entry.getValue(), javaValue));
             }
         }
-        return new CaseResult(caseName, new LinkedHashMap<>(referenceArguments), differences);
+        return new CaseResult(caseName, new LinkedHashMap<>(referenceArguments),
+            new LinkedHashMap<>(thinArguments), differences);
     }
 
     private Map<String, String> runReferenceLauncher(String caseName, Map<String, String> fixtureEnv) throws Exception {
@@ -336,6 +410,47 @@ class ZoweYamlConfigParityTest {
         assertEquals(0, process.exitValue(), "Reference launcher failed for fixture " + caseName
             + "\nstdout:\n" + readIfExists(stdoutFile) + "\nstderr:\n" + readIfExists(stderrFile));
         assertTrue(Files.isRegularFile(argsFile), "Mock java did not run for fixture " + caseName);
+        Map<String, String> properties = parseJavaArguments(argsFile);
+        assertFalse(properties.isEmpty(), "Reference launcher produced no -D properties for " + caseName);
+        return properties;
+    }
+
+    /**
+     * Runs the thin launcher of this branch (S3a) with the same flattened fixture environment
+     * and the same mock {@code java} as the reference launcher.
+     */
+    private Map<String, String> runThinLauncher(String caseName, Map<String, String> fixtureEnv) throws Exception {
+        Path argsFile = workDir.resolve("thin-java-arguments-" + caseName + ".txt");
+        Path stdoutFile = workDir.resolve("thin-" + caseName + ".out");
+        Path stderrFile = workDir.resolve("thin-" + caseName + ".err");
+
+        ProcessBuilder builder = new ProcessBuilder("/bin/sh", thinRoot.resolve("start.sh").toString());
+        builder.directory(thinRoot.toFile());
+        builder.redirectOutput(stdoutFile.toFile());
+        builder.redirectError(stderrFile.toFile());
+        Map<String, String> processEnv = builder.environment();
+        processEnv.clear();
+        processEnv.put("PATH", mockBin + ":/usr/bin:/bin");
+        processEnv.put("HOME", workDir.toString());
+        processEnv.put("JAVA_ARGUMENTS_FILE", argsFile.toString());
+        processEnv.put("LAUNCH_COMPONENT", thinRoot.toString());
+        processEnv.putAll(fixtureEnv);
+
+        Process process = builder.start();
+        boolean finished = process.waitFor(60, TimeUnit.SECONDS);
+        if (!finished) {
+            process.destroyForcibly();
+            fail("Thin launcher timed out for fixture " + caseName);
+        }
+        assertEquals(0, process.exitValue(), "Thin launcher failed for fixture " + caseName
+            + "\nstdout:\n" + readIfExists(stdoutFile) + "\nstderr:\n" + readIfExists(stderrFile));
+        assertTrue(Files.isRegularFile(argsFile), "Mock java did not run for the thin launcher, fixture " + caseName);
+        Map<String, String> properties = parseJavaArguments(argsFile);
+        assertFalse(properties.isEmpty(), "Thin launcher produced no -D properties for " + caseName);
+        return properties;
+    }
+
+    private static Map<String, String> parseJavaArguments(Path argsFile) throws IOException {
         Map<String, String> properties = new LinkedHashMap<>();
         for (String line : Files.readAllLines(argsFile, StandardCharsets.UTF_8)) {
             if (!line.startsWith("-D")) {
@@ -347,7 +462,6 @@ class ZoweYamlConfigParityTest {
             String value = separator < 0 ? "" : body.substring(separator + 1);
             properties.put(name, value); // JVM last -D occurrence wins
         }
-        assertFalse(properties.isEmpty(), "Reference launcher produced no -D properties for " + caseName);
         return properties;
     }
 
@@ -414,6 +528,33 @@ class ZoweYamlConfigParityTest {
         Files.writeString(mockJava, "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$JAVA_ARGUMENTS_FILE\"\n",
             StandardCharsets.UTF_8);
         assertTrue(mockJava.toFile().setExecutable(true), "Cannot make mock java executable");
+        mockBin = referenceBin;
+    }
+
+    /**
+     * Copies the thin launcher of this branch into a run directory so it can be executed the way
+     * the package runs it: {@code start.sh} with {@code scripts/} next to it, started through
+     * {@code LAUNCH_COMPONENT}.
+     */
+    private void prepareThinLauncher() throws IOException {
+        Path repositoryRoot = repositoryRoot();
+        thinRoot = Files.createDirectories(workDir.resolve("thin-run"));
+        Path scripts = Files.createDirectories(thinRoot.resolve("scripts"));
+        Files.copy(repositoryRoot.resolve(THIN_START), thinRoot.resolve("start.sh"));
+        Files.copy(repositoryRoot.resolve(THIN_COMMON_SCRIPTS), scripts.resolve("apiml-common-scripts.sh"));
+        Files.copy(repositoryRoot.resolve(THIN_PARSE_JVM_ARGS), scripts.resolve("parse_jvm_args.sh"));
+    }
+
+    private static Path repositoryRoot() {
+        Path current = Path.of("").toAbsolutePath();
+        while (current != null) {
+            if (Files.isRegularFile(current.resolve(THIN_START))
+                && Files.isRegularFile(current.resolve(THIN_COMMON_SCRIPTS))) {
+                return current;
+            }
+            current = current.getParent();
+        }
+        throw new IllegalStateException("Cannot locate the repository root from " + Path.of("").toAbsolutePath());
     }
 
     private Map<String, String> flattenEffective(Map<String, Object> effective, String hostname) {
@@ -719,7 +860,8 @@ class ZoweYamlConfigParityTest {
     private record Diff(String reference, String java) {
     }
 
-    private record CaseResult(String name, Map<String, String> reference, Map<String, Diff> differences) {
+    private record CaseResult(String name, Map<String, String> reference, Map<String, String> thinLauncher,
+                              Map<String, Diff> differences) {
     }
 
 }
