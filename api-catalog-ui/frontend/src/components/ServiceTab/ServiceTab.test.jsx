@@ -202,6 +202,25 @@ describe('>>> ServiceTab component tests', () => {
         expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v2');
     });
 
+    it('shows a single registered version while waiting for the service details', () => {
+        const version = 'zowe.apiml.discoverableclient v1.0.0';
+        const summary = {
+            ...service,
+            apiVersions: null,
+            defaultApiVersion: 'v1',
+            apis: { [version]: { apiId: 'zowe.apiml.discoverableclient' }, default: null },
+        };
+        const renderService = (data) => (
+            <MemoryRouter><ServiceTab service={data} /></MemoryRouter>
+        );
+        const { rerender } = renderWithProviders(renderService(summary));
+        const versionLabel = screen.getByText(version);
+        expect(versionLabel).toBeVisible();
+
+        rerender(renderService({ ...summary, apiVersions: [version], defaultApiVersion: version }));
+        expect(screen.getByText(version)).toBe(versionLabel);
+    });
+
     it('should put the version on screen in the address bar', async () => {
         function AddressBar() {
             const [parameters] = useSearchParams();

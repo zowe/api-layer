@@ -132,7 +132,7 @@ a {
     /* The suggestions hang from this box, so they are positioned against it rather than taking part in the
        layout of the dashboard, where the tiles would be drawn over them. */
     position: relative;
-    height: 50px;
+    min-height: 50px;
     width: 422px;
     margin-top: -20px;
     margin-left: auto;
@@ -160,8 +160,14 @@ a {
 }
 
 
-#search_no_results {
+.search-status {
+    display: block;
+    padding: 4px 12px;
     color: var(--apiml-accent);
+}
+
+.search-status:empty {
+    display: none;
 }
 
 .no-tiles-container {

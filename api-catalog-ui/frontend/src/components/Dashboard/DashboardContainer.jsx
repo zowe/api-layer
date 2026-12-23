@@ -29,13 +29,16 @@ const loadingSelector = createLoadingSelector(['FETCH']);
 const mapStateToProps = (state) => {
     const searchCriteria = state.filtersReducer.text;
     const searchQuery = (searchCriteria ?? '').trim();
-    const searchResults =
-        searchQuery && state.searchReducer?.query === searchQuery ? state.searchReducer.results : [];
+    const searchState = state.searchReducer;
+    const isCurrentSearch = Boolean(searchQuery) && searchState?.query === searchQuery;
+    const searchResults = isCurrentSearch ? searchState.results : [];
 
     return {
         searchCriteria,
         tiles: getFilteredServices(state.tilesReducer.tiles, searchCriteria, searchResults),
         searchResults,
+        searching: Boolean(searchQuery) && (!isCurrentSearch || searchState.searching),
+        searchFailed: isCurrentSearch && searchState.failed,
         fetchTilesError: state.tilesReducer.error,
         services: state.tilesReducer.services,
         isLoading: loadingSelector(state),

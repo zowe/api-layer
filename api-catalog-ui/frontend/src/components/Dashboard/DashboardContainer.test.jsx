@@ -7,13 +7,13 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import { applyMiddleware, createStore } from 'redux';
 import { createEpicMiddleware } from 'redux-observable';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import DashboardContainer from './DashboardContainer';
 import { searchEpic } from '../../epics/search';
 import { rootReducer } from '../../reducers';
@@ -85,6 +85,43 @@ it('filters the dashboard using an endpoint description returned by the Catalog'
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(screen.getByRole('textbox').value).toBe('');
     expect(screen.queryByText(path)).toBeNull();
+});
+
+it('distinguishes a pending search, an empty reply, and an unavailable endpoint search', async () => {
+    const emptyReply = new Subject();
+    const failedReply = new Subject();
+    const ajax = jest.fn().mockReturnValueOnce(emptyReply).mockReturnValueOnce(failedReply);
+    const epic = createEpicMiddleware({ dependencies: { ajax } });
+    const store = createStore(rootReducer, { authenticationReducer: { user: 'test-user' } }, applyMiddleware(epic));
+    epic.run(searchEpic);
+
+    render(
+        <HashRouter>
+            <Provider store={store}>
+                <DashboardContainer />
+            </Provider>
+        </HashRouter>
+    );
+
+    const service = { serviceId: 'gateway', title: 'API Gateway' };
+    act(() => store.dispatch(fetchTilesSuccess([{ title: 'API Mediation Layer', services: [service] }])));
+    const input = screen.getByRole('textbox');
+    fireEvent.change(input, { target: { value: 'unknown operation' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Searching endpoints…');
+    await waitFor(() => expect(ajax).toHaveBeenCalledTimes(1));
+    act(() => emptyReply.next({ response: [] }));
+    expect(screen.getByRole('status')).toHaveTextContent('No services found matching search criteria');
+
+    fireEvent.change(input, { target: { value: 'gateway' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Searching endpoints…');
+    expect(emptyReply.observed).toBe(false);
+    await waitFor(() => expect(ajax).toHaveBeenCalledTimes(2));
+    act(() => failedReply.error(new Error('Catalog unavailable')));
+    expect(screen.getByRole('status')).toHaveTextContent('Endpoint search is unavailable.');
+    expect(within(screen.getByTestId('tile')).getByText(service.title)).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(screen.queryByText('Endpoint search is unavailable.')).not.toBeInTheDocument();
 });
 
 describe('Dashboard Container', () => {

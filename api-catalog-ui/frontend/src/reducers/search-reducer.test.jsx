@@ -14,27 +14,29 @@ describe('>>> Search reducer tests', () => {
     const results = [{ serviceId: 'security', title: 'Security', operations: [] }];
 
     it('should answer with what the Catalog found', () => {
-        const state = searchReducer(undefined, {
+        const pending = searchReducer(undefined, { type: SEARCH_REQUEST, payload: 'certificate' });
+        const state = searchReducer(pending, {
             type: SEARCH_SUCCESS,
             payload: { query: 'certificate', results },
         });
 
-        expect(state).toEqual({ query: 'certificate', results, searching: false });
+        expect(state).toEqual({ query: 'certificate', results, searching: false, failed: false });
     });
 
     it('should say that it is asking', () => {
         expect(searchReducer(undefined, { type: SEARCH_REQUEST, payload: 'cert' }).searching).toEqual(true);
     });
 
-    it('should drop what it had when the Catalog could not answer', () => {
-        // The dashboard still shows what it found by itself: the half about the endpoints is missing, which is
-        // better than keeping an answer that belongs to an older question.
-        const state = searchReducer({ query: 'cert', results, searching: true }, { type: SEARCH_FAILED });
+    it('should mark a failure only for the current query', () => {
+        const pending = searchReducer(undefined, { type: SEARCH_REQUEST, payload: 'cert' });
+        const earlierFailure = { type: SEARCH_FAILED, payload: { query: 'cer' } };
+        expect(searchReducer(pending, earlierFailure)).toBe(pending);
 
-        expect(state).toEqual({ query: 'cert', results: [], searching: false });
+        const state = searchReducer(pending, { type: SEARCH_FAILED, payload: { query: 'cert' } });
+        expect(state).toEqual({ query: 'cert', results: [], searching: false, failed: true });
     });
 
     it('should start with nothing', () => {
-        expect(searchReducer(undefined, {})).toEqual({ query: '', results: [], searching: false });
+        expect(searchReducer(undefined, {})).toEqual({ query: '', results: [], searching: false, failed: false });
     });
 });

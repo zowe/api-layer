@@ -9,8 +9,8 @@
  */
 
 import { ofType } from 'redux-observable';
-import { of } from 'rxjs';
-import { catchError, debounceTime, map, switchMap } from 'rxjs/operators';
+import { EMPTY, of, timer } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { SEARCH_REQUEST } from '../constants/search-constants';
 import { searchFailed, searchSuccess } from '../actions/search-actions';
 import getBaseUrl from '../helpers/urls';
@@ -29,25 +29,23 @@ function getDebounce() {
 export const searchEpic = (action$, _store, { ajax, scheduler }) =>
     action$.pipe(
         ofType(SEARCH_REQUEST),
-        debounceTime(getDebounce(), scheduler),
         switchMap((action) => {
             const query = (action.payload ?? '').trim();
             if (query.length === 0) {
-                return of(searchSuccess('', []));
+                return EMPTY;
             }
-            return ajax({
-                url: `${getBaseUrl()}/search?query=${encodeURIComponent(query)}`,
-                method: 'GET',
-                credentials: 'include',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-            }).pipe(
-                map((response) => searchSuccess(query, response.response ?? [])),
-                // The dashboard still shows what it found by itself, so a search that could not be answered
-                // leaves the user with less rather than with an error in their way.
-                catchError((error) => of(searchFailed(error)))
+            return timer(getDebounce(), scheduler).pipe(
+                switchMap(() => ajax({
+                    url: `${getBaseUrl()}/search?query=${encodeURIComponent(query)}`,
+                    method: 'GET',
+                    withCredentials: true,
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                })),
+                map(({ response }) => Array.isArray(response) ? searchSuccess(query, response) : searchFailed(query)),
+                catchError(() => of(searchFailed(query)))
             );
         })
     );

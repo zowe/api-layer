@@ -28,9 +28,9 @@ export function searchSuccess(query, results) {
     };
 }
 
-export function searchFailed(error) {
+export function searchFailed(query) {
     return {
         type: SEARCH_FAILED,
-        payload: error,
+        payload: { query },
     };
 }

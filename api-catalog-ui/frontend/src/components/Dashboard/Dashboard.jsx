@@ -31,6 +31,8 @@ function Dashboard({
                        searchCriteria,
                        searchCatalog,
                        searchResults,
+                       searching,
+                       searchFailed,
                        isLoading,
                        fetchTilesError,
                        fetchTilesStop,
@@ -72,12 +74,19 @@ function Dashboard({
         if (!authentication.user) {
             return null;
         }
-        const hasSearchCriteria =
-            typeof searchCriteria !== 'undefined' &&
-            searchCriteria !== undefined &&
-            searchCriteria !== null &&
-            searchCriteria.length > 0;
+        const hasSearchCriteria = Boolean(searchCriteria?.trim());
         const hasTiles = !fetchTilesError && tiles && tiles.length > 0;
+        const noSearchResults = hasSearchCriteria && !hasTiles && !searchResults?.length && !isLoading;
+        let searchStatus = '';
+        if (hasSearchCriteria) {
+            if (searching) {
+                searchStatus = 'Searching endpoints…';
+            } else if (searchFailed) {
+                searchStatus = 'Endpoint search is unavailable.';
+            } else if (noSearchResults) {
+                searchStatus = 'No services found matching search criteria';
+            }
+        }
         let error = null;
         if (fetchTilesError !== undefined && fetchTilesError !== null) {
             fetchTilesStop();
@@ -147,6 +156,11 @@ function Dashboard({
                                             doSearch={filterText}
                                         />
                                     </Shield>
+                                    {hasSearchCriteria && (
+                                        <Typography component="output" variant="subtitle2" className="search-status">
+                                            {searchStatus}
+                                        </Typography>
+                                    )}
                                     <SearchSuggestions
                                         searchCriteria={searchCriteria}
                                         services={allServices}
@@ -180,11 +194,6 @@ function Dashboard({
                                                 />
                                             ))
                                     )}
-                                {!hasTiles && hasSearchCriteria && (
-                                    <Typography id="search_no_results" variant="subtitle2" className="no-content">
-                                        No services found matching search criteria
-                                    </Typography>
-                                )}
                                 {/* An installation with nothing registered answered with an empty catalog and
                                     nothing was rendered at all: a blank page says neither that it is still
                                     loading, nor that the Catalog could not be reached, nor that the answer was

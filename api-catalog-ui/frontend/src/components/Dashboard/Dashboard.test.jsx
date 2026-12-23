@@ -117,7 +117,7 @@ describe('>>> Dashboard component tests', () => {
         expect(searchCatalog).toHaveBeenLastCalledWith('');
     });
 
-    it('should display no results if search fails', () => {
+    it('should display no results when the search completes without a match', () => {
         const dashboard = shallow(
             <Dashboard
                 tiles={[]}
@@ -131,7 +131,7 @@ describe('>>> Dashboard component tests', () => {
                 authentication={auth}
             />
         );
-        expect(dashboard.find('#search_no_results').children().text()).toEqual(
+        expect(dashboard.find('.search-status').children().text()).toEqual(
             'No services found matching search criteria'
         );
     });
