@@ -43,7 +43,6 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -70,9 +69,10 @@ import static org.junit.jupiter.api.Assertions.fail;
  * {@code -D} arguments. The Java side runs the loader post-processor and ConfigData on a
  * {@link StandardEnvironment}, plus any system properties the loader sets during the call. A
  * difference fails unless the property is listed in {@code config-parity/exceptions.txt}
- * ({@code <property> <fixture|*> <reason>}) or {@code config-parity/not-yet-ported.txt}
- * (one property per line, owned by the S2b follow-up). Entries that match no actual difference
- * fail as stale.</p>
+ * ({@code <property> <fixture|*> <reason>}) or classified {@code launcher} in the checked-in
+ * JVM system-property classification (design Q7; those stay in the thin launcher and are
+ * added to the parity check in S3a). Entries of the exceptions file that match no actual
+ * difference fail as stale.</p>
  */
 @DisabledOnOs(OS.WINDOWS)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -81,7 +81,6 @@ class ZoweYamlConfigParityTest {
     private static final String FIXTURES = "config-parity/fixtures/";
     private static final String REFERENCE = "config-parity/reference/";
     private static final String EXCEPTIONS = "config-parity/exceptions.txt";
-    private static final String NOT_YET_PORTED = "config-parity/not-yet-ported.txt";
     private static final String REFERENCE_COMMIT = "861094c1717dba3ab632d72e37c072e756a0579e";
 
     private static final List<String> FIXTURE_NAMES = List.of(
@@ -89,7 +88,8 @@ class ZoweYamlConfigParityTest {
         "saf-keyring-jceracfks",
         "attls",
         "ha",
-        "debug-logger-levels"
+        "debug-logger-levels",
+        "full"
     );
 
     private static final List<String> CASE_NAMES = List.of(
@@ -98,55 +98,14 @@ class ZoweYamlConfigParityTest {
         "attls",
         "ha-ha1",
         "ha-ha2",
-        "debug-logger-levels"
+        "debug-logger-levels",
+        "full"
     );
 
     private static final Map<String, String> REFERENCE_CHECKSUMS = Map.of(
         "start.sh", "ae83bac1affb4e7cfa6586856fb83fdcb53cb3cb50bf8aaefb45fcf5eb4d1dd5",
         "apiml-common-scripts.sh", "a26515b94dd2610e5c869c51fd828fc0eff3f98db3e4798dda444ce4107e7d59",
         "parse_jvm_args.sh", "e1ef2c555587bf97f4819556bde76f65388310e852790c1596c0cc1465f9ea9b"
-    );
-
-    private static final Set<String> S2A_DERIVED_PROPERTIES = Set.of(
-        "server.ssl.protocol",
-        "apiml.service.ssl.protocol",
-        "server.ssl.enabled-protocols",
-        "apiml.service.ssl.enabled-protocols",
-        "server.ssl.ciphers",
-        "apiml.service.ssl.ciphers",
-        "server.ssl.keyStoreType",
-        "server.ssl.keyStore",
-        "server.ssl.keyStorePassword",
-        "server.ssl.keyAlias",
-        "server.ssl.keyPassword",
-        "server.ssl.trustStoreType",
-        "server.ssl.trustStore",
-        "server.ssl.trustStorePassword",
-        "apiml.service.ssl.key-alias",
-        "apiml.service.ssl.key-store-type",
-        "apiml.service.ssl.key-store-password",
-        "apiml.service.ssl.key-password",
-        "apiml.service.ssl.key-store",
-        "apiml.service.ssl.trust-store-type",
-        "apiml.service.ssl.trust-store-password",
-        "apiml.service.ssl.trust-store",
-        "apiml.service.ssl.trust-store-required",
-        "apiml.security.ssl.verifySslCertificatesOfServices",
-        "apiml.security.ssl.nonStrictVerifySslCertificatesOfServices",
-        "apiml.discovery.userid",
-        "apiml.discovery.password",
-        "apiml.security.x509.certificatesUrls",
-        "spring.profiles.active",
-        "server.ssl.enabled",
-        "apiml.service.corsEnabled",
-        "apiml.discovery.allPeersUrls",
-        "eureka.client.serviceUrl.defaultZone",
-        "apiml.service.externalUrl",
-        "apiml.security.authorization.endpoint.url",
-        "apiml.security.oidc.identityMapperUrl",
-        "apiml.security.saf.urls.authenticate",
-        "apiml.security.saf.urls.verify",
-        "apiml.security.x509.externalMapperUrl"
     );
 
     private Path workDir;
@@ -209,20 +168,19 @@ class ZoweYamlConfigParityTest {
         "attls",
         "ha-ha1",
         "ha-ha2",
-        "debug-logger-levels"
+        "debug-logger-levels",
+        "full"
     })
     void givenFixture_whenReferenceLauncherAndJavaLoaderRun_thenEveryDifferenceIsCovered(String caseName) throws Exception {
         CaseResult result = results.get(caseName);
         assertNotNull(result, "Missing parity case " + caseName);
 
         Map<String, String> exceptions = loadExceptions();
-        Set<String> notYetPorted = loadNotYetPorted();
         List<String> unexplained = new ArrayList<>();
         for (Map.Entry<String, Diff> entry : result.differences().entrySet()) {
             String property = entry.getKey();
             boolean covered = exceptions.containsKey(property + " " + caseName)
-                || exceptions.containsKey(property + " *")
-                || notYetPorted.contains(property);
+                || exceptions.containsKey(property + " *");
             if (!covered) {
                 Diff diff = entry.getValue();
                 unexplained.add(property + " [reference=" + display(property, diff.reference())
@@ -257,25 +215,47 @@ class ZoweYamlConfigParityTest {
     }
 
     @Test
-    void givenNotYetPortedFile_whenComparedWithAllFixtures_thenEveryEntryMatchesADifference() throws Exception {
-        Set<String> notYetPorted = loadNotYetPorted();
-        List<String> stale = new ArrayList<>();
-        for (String property : notYetPorted) {
-            boolean matched = results.values().stream().anyMatch(c -> c.differences().containsKey(property));
-            if (!matched) {
-                stale.add(property);
+    void givenJvmSystemPropertyClassification_whenCheckedAgainstFrozenLauncher_thenEveryEntryHasEvidenceAndIsPassed() {
+        Map<String, ZoweYamlJvmSystemProperties.Entry> entries = ZoweYamlJvmSystemProperties.entries();
+        String start = readResourceString(REFERENCE + "start.sh");
+        String common = readResourceString(REFERENCE + "apiml-common-scripts.sh");
+        Set<String> javaProperties = new LinkedHashSet<>();
+        for (ZoweYamlJvmSystemProperties.Entry entry : entries.values()) {
+            assertFalse(entry.evidence().isBlank(),
+                "Classification entry needs evidence: " + entry.property());
+            assertTrue(start.contains("-D" + entry.property()) || common.contains("-D" + entry.property()),
+                "Classification entry has no matching -D option in the frozen reference launcher: "
+                    + entry.property());
+            if (entry.target() == ZoweYamlJvmSystemProperties.Target.JAVA) {
+                javaProperties.add(entry.property());
             }
         }
-        assertTrue(stale.isEmpty(), "Stale entries in " + NOT_YET_PORTED + ":\n" + String.join("\n", stale));
+        assertEquals(new LinkedHashSet<>(List.of(
+            "jgroups.bind.address",
+            "jgroups.bind.port",
+            "jgroups.keyExchange.port",
+            "jgroups.keyExchange.socketTimeout",
+            "jgroups.tcp.diag.enabled",
+            "jgroups.thread.virtual",
+            "org.infinispan.threads.virtual")), javaProperties,
+            "The Java-classified set is the JGroups/Infinispan group read at caching-service startup");
     }
 
     @Test
-    void givenS2aScope_whenCheckingNotYetPortedFile_thenNoS2aDerivedPropertyIsListed() throws Exception {
-        Set<String> notYetPorted = loadNotYetPorted();
-        Set<String> overlap = new LinkedHashSet<>(notYetPorted);
-        overlap.retainAll(S2A_DERIVED_PROPERTIES);
-        assertTrue(overlap.isEmpty(),
-            "S2a derived properties must not remain in " + NOT_YET_PORTED + ": " + overlap);
+    void givenLauncherClassifiedProperties_whenFixturesRun_thenTheyAreNotComparedWithTheJavaLoader() {
+        Set<String> launcherProperties = new LinkedHashSet<>();
+        for (ZoweYamlJvmSystemProperties.Entry entry : ZoweYamlJvmSystemProperties.entries().values()) {
+            if (entry.target() == ZoweYamlJvmSystemProperties.Target.LAUNCHER) {
+                launcherProperties.add(entry.property());
+            }
+        }
+        assertFalse(launcherProperties.isEmpty(), "Expected launcher-classified JVM system properties");
+        for (CaseResult result : results.values()) {
+            for (String property : launcherProperties) {
+                assertFalse(result.differences().containsKey(property),
+                    "Launcher-classified property must be skipped for fixture " + result.name() + ": " + property);
+            }
+        }
     }
 
     @Test
@@ -309,8 +289,13 @@ class ZoweYamlConfigParityTest {
         Map<String, String> referenceArguments = runReferenceLauncher(caseName, env);
         Map<String, String> effectiveValues = runJavaLoader(mergedFile, env, referenceArguments.keySet());
         Map<String, Diff> differences = new LinkedHashMap<>();
+        Map<String, ZoweYamlJvmSystemProperties.Entry> jvmProperties = ZoweYamlJvmSystemProperties.entries();
         for (Map.Entry<String, String> entry : referenceArguments.entrySet()) {
             String property = entry.getKey();
+            ZoweYamlJvmSystemProperties.Entry jvmProperty = jvmProperties.get(property);
+            if (jvmProperty != null && jvmProperty.target() == ZoweYamlJvmSystemProperties.Target.LAUNCHER) {
+                continue; // stays in the thin launcher (design Q7); S3a adds it to the parity check
+            }
             String javaValue = effectiveValues.get(property);
             if (!Objects.equals(entry.getValue(), javaValue)) {
                 differences.put(property, new Diff(entry.getValue(), javaValue));
@@ -657,23 +642,21 @@ class ZoweYamlConfigParityTest {
         return exceptions;
     }
 
-    private Set<String> loadNotYetPorted() throws IOException {
-        Set<String> properties = new LinkedHashSet<>();
-        for (String raw : readLines(NOT_YET_PORTED)) {
-            String line = raw.trim();
-            if (line.isEmpty() || line.startsWith("#")) {
-                continue;
-            }
-            assertTrue(Pattern.matches("[A-Za-z0-9_.\\-]+", line),
-                "Invalid not-yet-ported entry: " + line);
-            assertTrue(properties.add(line), "Duplicate not-yet-ported entry: " + line);
-        }
-        return properties;
-    }
-
     private static List<String> readLines(String resource) throws IOException {
         try (InputStream stream = resource(resource)) {
             return new String(stream.readAllBytes(), StandardCharsets.UTF_8).lines().collect(Collectors.toList());
+        }
+    }
+
+    private static String readResourceString(String resource) {
+        return String.join("\n", readLinesUnchecked(resource));
+    }
+
+    private static List<String> readLinesUnchecked(String resource) {
+        try {
+            return readLines(resource);
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot read " + resource, e);
         }
     }
 

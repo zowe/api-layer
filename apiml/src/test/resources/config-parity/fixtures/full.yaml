@@ -1,0 +1,244 @@
+# Full derivation fixture (S2b): exercises every remaining launcher derivation at once:
+# logging (debug profile, toFile, logger levels, logging.config), catalog custom style and
+# legacy api-catalog fallback, gateway/connection/internal-discovery, unique cookie name,
+# telemetry attributes and exporters, server/webSocket limits, storage and JGroups values,
+# eureka IP address rule, zowe.network.server.listenAddresses override, zOSMF.applId and the
+# runtime environment values (discovery services list, allowed domains).
+zowe:
+  externalDomains:
+    - full.example.com
+  externalPort: 7554
+  cookieIdentifier: ZWEUNIQUE
+  verifyCertificates: STRICT
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  network:
+    server:
+      listenAddresses:
+        - 10.20.30.40
+      tls:
+        attls: false
+        minTls: TLSv1.2
+        maxTls: TLSv1.3
+    client:
+      tls:
+        attls: false
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /var/zowe/keystore/full.keystore.p12
+      password: password
+      alias: full
+    truststore:
+      type: PKCS12
+      file: /var/zowe/keystore/full.truststore.p12
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+zOSMF:
+  applId: ZOSMFAPPL
+components:
+  apiml:
+    port: 7556
+    apimlId: apiml2
+    server:
+      maxConnectionsPerRoute: 10
+      maxTotalConnections: 20
+      ssl:
+        enabled: true
+      webSocket:
+        asyncWriteTimeout: 100
+        connectTimeout: 200
+        maxIdleTimeout: 300
+        requestBufferSize: 4096
+    spring:
+      profiles:
+        active: base
+    debug: true
+    logging:
+      config: /var/zowe/logback-full.xml
+      level: debug
+      toFile:
+        enabled: false
+        debugOnly: true
+      loggerLevels: org.zowe.apiml=INFO,org.apache.http=WARN,invalid
+    telemetry:
+      enabled: true
+      service:
+        name: apiml-full
+        namespace: zowe
+      exporter:
+        endpoint: http://otel.example.com:4318
+        protocol: grpc
+      logs:
+        exporter: logging
+      metrics:
+        exporter: none
+      traces:
+        exporter: none
+      attributes:
+        deployment:
+          environment:
+            name: prod
+        zos:
+          sysplex:
+            name: SYSA
+          smf:
+            id: SMF1
+        mainframe:
+          lpar:
+            name: LPAR1
+    storage:
+      mode: legacy-mode
+      infinispan:
+        standalone: true
+    apiml:
+      connection:
+        idleConnectionTimeoutSeconds: 7
+        timeout: 7000
+        timeToLive: 12000
+      gateway:
+        registry:
+          cachePeriodSec: 240
+          maxSimultaneousRequests: 40
+          refreshIntervalMs: 60000
+          enabled: true
+          metadataKeyAllowList: k1,k2
+        rateLimiterCapacity: 30
+        rateLimiterRefillDuration: 2
+        rateLimiterTokens: 25
+        servicesToDisableRetry: svc1,svc2
+        servicesToLimitRequestRate: svc3
+      health:
+        protected: false
+      internal:
+        discovery:
+          port: 7555
+      catalog:
+        customStyle:
+          backgroundColor: '#ffffff'
+          hide:
+            serviceInfo: true
+      security:
+        allowtokenrefresh: false
+        auth:
+          uniqueCookie: true
+          jwt:
+            customAuthHeader: X-JWT
+          passticket:
+            customAuthHeader: X-PASS
+            customUserHeader: X-USER
+          zosmf:
+            jwtAutoconfiguration: jwt2
+            serviceId: zosmf2
+        authorization:
+          endpoint:
+            enabled: true
+            url: https://auth.example.com/zss
+          provider: endpoint
+          resourceClass: ZOWE2
+          resourceNamePrefix: APIML2.
+        domains:
+          allowAnyApiDocUrl: true
+          onlyWarn: true
+        enableStrictUrlValidation: false
+        jwtInitializerTimeout: 9
+        jwtVerificationKeyAliases: alias1,alias2
+        oidc:
+          enabled: true
+          identityMapperUser: OIDCUSR
+          jwks:
+            refreshInternalHours: 3
+            uri: https://oidc.example.com/jwks
+          registry: https://oidc.example.com/registry
+          userIdField: preferred_username
+          userInfo:
+            uri: https://oidc.example.com/userinfo
+          validationType: JWKS
+        personalAccessToken:
+          enabled: true
+          maxScopes: 32
+          cutoverDate: '2026-01-01'
+          cutoverSkewAllowanceSeconds: 120
+          revocationLookupBatchKeys: 33
+          revokeRuleSkewAllowanceMillis: 30000
+        rauditx:
+          oidcSourceUserPaths: sub,email
+          onOidcUserIsMapped: true
+        saf:
+          provider: saf
+          urls:
+            authenticate: https://saf.example.com/auth
+            verify: https://saf.example.com/verify
+        secFetch:
+          enabled: false
+        useInternalMapper: false
+        x509:
+          acceptForwardedCert: true
+          enabled: true
+          externalMapperUrl: https://mapper.example.com/x509
+          registry:
+            allowedUsers: user1,user2
+      service:
+        corsAllowedMethods: GET,POST
+        corsEnabled: true
+        corsDefaultAllowedOrigins: https://origin.example.com
+        corsDefaultAllowedHeaders: X-Header
+      storage:
+        mode: infinispan
+        maxQueryKeys: 77
+        infinispan:
+          useVirtualThreads: true
+          initialHosts: host1[7800]
+          distributedSyncTimeoutSecs: 120
+          numSegments: 128
+          revocationStore:
+            maxCount: 2000
+          jgroups:
+            host: 10.1.2.3
+            port: 7601
+            keyExchange:
+              port: 7602
+              socketTimeout: 6000
+            tcp:
+              diag:
+                enabled: true
+    zowe:
+      network:
+        server:
+          listenAddresses:
+            - 10.9.8.7
+  gateway:
+    port: 7666
+    apiml:
+      security:
+        x509:
+          certificatesUrl: https://legacy.example.com/certs
+  discovery:
+    enabled: true
+    port: 7557
+    apiml:
+      security:
+        domains:
+          portValidationDisabled: true
+  api-catalog:
+    apiml:
+      catalog:
+        customStyle:
+          backgroundColor: '#000000'
+          docLink: https://legacy.example.com/docs
+          fontFamily: LegacyFont
+          headerColor: '#111111'
+          logo: /legacy-logo.png
+          textColor: '#222222'
+          titlesColor: '#333333'
+        hide:
+          serviceInfo: false
+  caching-service:
+    storage:
+      maxQueryKeys: 55
+      infinispan:
+        revocationStore:
+          sizeWarningThreshold: 4000

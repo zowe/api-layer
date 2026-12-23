@@ -1,2 +1,1 @@
 apiml.security.x509.certificatesUrls * reference launcher computes CERTIFICATES_URLS at apiml-common-scripts.sh:156-158 but start.sh:576 drops that default and passes an empty default; Java uses the computed default per AC 3
-spring.profiles.active debug-logger-levels reference appends debug-common/debug-gateway/debug-wiretap profiles at start.sh:377-398; the debug-feature profiles are ported in S2b (t_2c75da06)

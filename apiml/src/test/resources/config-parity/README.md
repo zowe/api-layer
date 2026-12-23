@@ -15,6 +15,7 @@ Fixtures:
 | `attls.yaml` | AT-TLS server and client, protocol limits, legacy discovery credentials |
 | `ha.yaml` | HA configuration; both `haInstances` (`ha1`, `ha2`) are checked separately |
 | `debug-logger-levels.yaml` | Debug features and per-logger levels, certificate verification disabled |
+| `full.yaml` | Remaining derivations: logging, catalog, gateway, connection, telemetry, storage, unique cookie, Eureka IP rule, runtime environment values |
 
 Fixture flattening follows zowe-install-packaging `getZoweConfigEnv`/`Flattener`:
 paths join with `_`, every character outside `[a-zA-Z0-9]` becomes `_`, arrays are
@@ -29,8 +30,11 @@ Two checked-in files account for differences:
 
 - `exceptions.txt`: `<property> <fixture|*> <reason>` — a deliberate, documented
   difference from the reference launcher. The reason must cite the reference lines.
-- `not-yet-ported.txt`: one property per line — properties the S2b step still has to
-  port or classify. S2b must empty and delete this file.
+- `org/zowe/apiml/config/jvm-system-properties.txt` (main resources): the design Q7
+  classification of every non-Spring JVM system property the reference launcher passes.
+  Properties classified `launcher` stay in the thin `start.sh` (S3a) and are skipped
+  when comparing values; `java` properties are set by the loader with
+  `System.setProperty` and are compared like any Spring property.
 
-The test fails on any difference not covered by either file and on any stale entry
-(listed but not actually different on the scoped fixtures).
+The test fails on any difference not covered by the exceptions file and on any stale
+exception entry.
