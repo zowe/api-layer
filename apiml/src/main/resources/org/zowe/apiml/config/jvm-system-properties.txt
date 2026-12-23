@@ -1,0 +1,32 @@
+# Non-Spring JVM system properties passed by the reference launcher (#5168 Q7).
+# Reference launcher = apiml-package/src/main/resources/bin/start.sh,
+# scripts/apiml-common-scripts.sh and scripts/parse_jvm_args.sh at commit
+# 861094c1717dba3ab632d72e37c072e756a0579e (the frozen copies are under
+# apiml/src/test/resources/config-parity/reference/).
+#
+# Format: <property>|<java|launcher>|<evidence: reader, file:line or library class, when>
+#
+# java     = the loader sets it with System.setProperty because the first read is provably
+#            after the merged zowe.yaml EnvironmentPostProcessor ran.
+# launcher = stays in the thin start.sh; the first read happens at JVM / class-loading
+#            startup or cannot be proven to happen after the loader (design Q7:
+#            unprovable -> launcher).
+#
+# The parity test asserts that every property listed here appears as a -D option in the
+# frozen reference scripts, and skips the launcher ones when comparing values.
+file.encoding|launcher|JVM default charset is established at startup before Spring (Charset.defaultCharset is cached by the runtime); start.sh:612
+ibm.serversocket.recover|launcher|IBM JVM socket option read by the native socket layer, cannot be changed after JVM startup; start.sh:613
+java.io.tmpdir|launcher|The java.io.File system reads and caches java.io.tmpdir at startup before the loader runs; start.sh:614
+java.library.path|launcher|JVM native library search path, read by the JVM at startup and by System.loadLibrary; start.sh:615
+java.protocol.handler.pkgs|launcher|JVM-level option that issue #5168 lists as unable to move into Java (problem statement, start.sh options); start.sh:616
+javax.net.debug|launcher|JSSE debug configuration; the first read is not provably after the EnvironmentPostProcessor, so unprovable -> launcher (design Q7); start.sh:617
+jdk.tls.client.cipherSuites|launcher|JSSE default handshake configuration; the first read is not provably after the EnvironmentPostProcessor, so unprovable -> launcher (design Q7); start.sh:618
+jgroups.bind.address|java|Read when caching-service starts the Infinispan/JGroups channel: caching-service/src/main/resources/infinispan.xml:10 and InfinispanConfig.java:114 (@Value), both after EnvironmentPostProcessors; start.sh:619
+jgroups.bind.port|java|Read when caching-service starts the Infinispan/JGroups channel: caching-service/src/main/resources/infinispan.xml:11 and InfinispanConfig.java:111; start.sh:620
+jgroups.keyExchange.port|java|caching-service/src/main/resources/infinispan.xml:49 and InfinispanConfig.java:120; the key exchange starts with the cache manager, after the loader; start.sh:621
+jgroups.keyExchange.socketTimeout|java|caching-service/src/main/resources/infinispan.xml:51 and InfinispanConfig.java:117; read when the channel starts, after the loader; start.sh:622
+jgroups.tcp.diag.enabled|java|caching-service/src/main/resources/infinispan.xml:21 and InfinispanConfig.java:123; read when the channel starts, after the loader; start.sh:623
+jgroups.thread.virtual|java|caching-service/src/main/resources/infinispan.xml:12 substitutes ${jgroups.thread.virtual} when Infinispan builds the JGroups stack, after the loader; start.sh:453,490
+org.infinispan.threads.virtual|java|caching-service/src/main/resources/infinispan.xml:12 substitutes ${org.infinispan.threads.virtual} when Infinispan builds the JGroups stack, after the loader; start.sh:453,490
+loader.path|launcher|Spring Boot PropertiesLauncher reads loader.path while bootstrapping the class loader, before SpringApplication and the loader run; start.sh:624
+java.security.properties|launcher|JVM security configuration is read during security initialization before the loader (only passed when JVM_SECURITY_PROPERTIES_OVERRIDE=true); apiml-common-scripts.sh:83-88

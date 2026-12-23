@@ -10,12 +10,15 @@
 
 package org.zowe.apiml.config;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Function;
 
 /**
- * Read-only view over the merged zowe.yaml used by the security derivations.
+ * Read-only view over the merged zowe.yaml used by the derivations.
  *
  * <p>The merged file is flattened with Spring's YAML flattening (dot separated paths, arrays as
  * {@code key[0]}). The reference launcher receives the same values as {@code ZWE_*} environment
@@ -24,22 +27,40 @@ import java.util.function.Function;
  * {@code getZoweConfigEnv}, {@code bin/utils/ObjUtils.ts} {@code Flattener}). That normalisation is
  * applied to the paths below, so a lookup key is the reference variable name without its
  * {@code ZWE_<namespace>_} prefix.</p>
+ *
+ * <p>Environment reads are limited to the checked-in runtime allowlist (design Q8); see
+ * {@link ZoweYamlRuntimeEnvironmentAllowlist}.</p>
  */
 final class ZoweYamlDerivationContext {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ZoweYamlDerivationContext.class);
 
     private static final String COMPONENTS_APIML = "components.apiml.";
     private static final String COMPONENTS_GATEWAY = "components.gateway.";
     private static final String COMPONENTS_DISCOVERY = "components.discovery.";
+    private static final String COMPONENTS_CACHING_SERVICE = "components.caching-service.";
+    private static final String COMPONENTS_API_CATALOG = "components.api-catalog.";
     private static final String ZOWE = "zowe.";
+    private static final String ZOSMF = "zOSMF.";
 
     private final Map<String, String> configs = new LinkedHashMap<>();
     private final Map<String, String> gateway = new LinkedHashMap<>();
     private final Map<String, String> discovery = new LinkedHashMap<>();
+    private final Map<String, String> cachingService = new LinkedHashMap<>();
+    private final Map<String, String> apiCatalog = new LinkedHashMap<>();
     private final Map<String, String> zowe = new LinkedHashMap<>();
+    private final Map<String, String> zosmf = new LinkedHashMap<>();
     private final Function<String, String> environment;
+    private final ZoweYamlRuntimeEnvironmentAllowlist envAllowlist;
 
     ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment) {
+        this(flattened, environment, ZoweYamlRuntimeEnvironmentAllowlist.get());
+    }
+
+    ZoweYamlDerivationContext(Map<String, Object> flattened, Function<String, String> environment,
+                              ZoweYamlRuntimeEnvironmentAllowlist envAllowlist) {
         this.environment = environment;
+        this.envAllowlist = envAllowlist;
         if (flattened == null) {
             return;
         }
@@ -56,8 +77,14 @@ final class ZoweYamlDerivationContext {
                 gateway.put(sanitize(key.substring(COMPONENTS_GATEWAY.length())), text);
             } else if (key.startsWith(COMPONENTS_DISCOVERY)) {
                 discovery.put(sanitize(key.substring(COMPONENTS_DISCOVERY.length())), text);
+            } else if (key.startsWith(COMPONENTS_CACHING_SERVICE)) {
+                cachingService.put(sanitize(key.substring(COMPONENTS_CACHING_SERVICE.length())), text);
+            } else if (key.startsWith(COMPONENTS_API_CATALOG)) {
+                apiCatalog.put(sanitize(key.substring(COMPONENTS_API_CATALOG.length())), text);
             } else if (key.startsWith(ZOWE)) {
                 zowe.put(sanitize(key.substring(ZOWE.length())), text);
+            } else if (key.startsWith(ZOSMF)) {
+                zosmf.put(sanitize(key.substring(ZOSMF.length())), text);
             }
         }
     }
@@ -70,6 +97,42 @@ final class ZoweYamlDerivationContext {
         return configs.get(key);
     }
 
+    /**
+     * Spring's YAML flattening emits only {@code key[n]} entries for lists, while zwe's
+     * Flattener also emits the comma-joined value under {@code key}. Rebuild the joined
+     * value from the indexed entries when the direct key is absent.
+     */
+    String configsList(String key) {
+        return joinedList(configs, key);
+    }
+
+    String zoweList(String key) {
+        return joinedList(zowe, key);
+    }
+
+    private static String joinedList(Map<String, String> map, String key) {
+        String direct = map.get(key);
+        if (direct != null) {
+            return direct;
+        }
+        String prefix = key + "_";
+        Map<Integer, String> indexed = new java.util.TreeMap<>();
+        for (Map.Entry<String, String> entry : map.entrySet()) {
+            String candidate = entry.getKey();
+            if (!candidate.startsWith(prefix)) {
+                continue;
+            }
+            String suffix = candidate.substring(prefix.length());
+            if (suffix.matches("[0-9]+")) {
+                indexed.put(Integer.parseInt(suffix), entry.getValue());
+            }
+        }
+        if (indexed.isEmpty()) {
+            return null;
+        }
+        return String.join(",", indexed.values());
+    }
+
     String gateway(String key) {
         return gateway.get(key);
     }
@@ -78,12 +141,32 @@ final class ZoweYamlDerivationContext {
         return discovery.get(key);
     }
 
+    String cachingService(String key) {
+        return cachingService.get(key);
+    }
+
+    String apiCatalog(String key) {
+        return apiCatalog.get(key);
+    }
+
     String zowe(String key) {
         return zowe.get(key);
     }
 
+    String zosmf(String key) {
+        return zosmf.get(key);
+    }
+
     String env(String name) {
-        return environment == null ? null : environment.apply(name);
+        if (environment == null || name == null) {
+            return null;
+        }
+        if (!envAllowlist.isAllowed(name)) {
+            LOG.warn("Ignoring environment variable {}: it is not in the runtime environment allowlist {}",
+                name, ZoweYamlRuntimeEnvironmentAllowlist.RESOURCE);
+            return null;
+        }
+        return environment.apply(name);
     }
 
     boolean attlsServer() {

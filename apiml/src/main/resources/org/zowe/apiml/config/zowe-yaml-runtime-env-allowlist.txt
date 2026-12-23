@@ -1,0 +1,24 @@
+# Environment values the Java loader may read from the process environment (#5168 Q8).
+#
+# zwe computes these at runtime, so they are not in the merged zowe.yaml:
+#   ZWE_DISCOVERY_SERVICES_LIST, ZWE_ALLOWED_DOMAINS, ZWE_haInstance_hostname,
+#   ZWE_STATIC_DEFINITIONS_DIR, ZWE_*_SHARED_LIBS, ZWE_GATEWAY_LIBRARY_PATH,
+#   ZWE_zowe_job_prefix, ZWE_java_home (zowe-install-packaging configmgr.ts).
+# Java (or the thin launcher for the JVM-level ones, S3a) keeps reading them from the
+# environment. ZoweYamlDerivationContext refuses any ZWE_* variable not listed here.
+#
+# Format: <variable>|<java|launcher>|<reason>
+# java     = read by the merged zowe.yaml loader or its derivations
+# launcher = read only by the thin launcher (S3a); carried over from the #5166 start.sh
+#            header classification (start.sh:13-60)
+ZWE_HA_INSTANCE_CONFIG|java|Merged per-HA-instance zowe.yaml path (design D3); first choice of the loader (ZoweYamlEnvironmentPostProcessor.java)
+ZWE_CLI_PARAMETER_CONFIG|java|Merged global zowe.yaml path (design D3); loader fallback when ZWE_HA_INSTANCE_CONFIG is unset
+ZWE_haInstance_hostname|java|Computed by zwe per HA instance from haInstances.<id>.hostname; not in the merged file (configmgr.ts makeHaConfig removes hostname); consumed by apiml.service.hostname, the internal URLs and jgroups.bind.address (start.sh:541,552,569-570,578,588,619)
+ZWE_DISCOVERY_SERVICES_LIST|java|Computed by zwe from the enabled discovery instances (configmgr.ts getDiscoveryServiceUrl L205, exported L812-822); consumed by apiml.discovery.allPeersUrls and eureka.client.serviceUrl.defaultZone (start.sh:509,611)
+ZWE_ALLOWED_DOMAINS|java|Computed by zwe from external domains, HA hostnames, zOSMF host and listen addresses (configmgr.ts getAllowedDomains L243, exported L812-822); consumed by apiml.security.allowedDomains (start.sh:531)
+ZWE_STATIC_DEFINITIONS_DIR|java|Runtime value for apiml.discovery.staticApiDefinitionsDirectories (start.sh:512); origin pending SME confirmation (start.sh:51)
+ZWE_zowe_job_prefix|launcher|JVM-level _BPX_JOBNAME prefix (start.sh:484); read by the thin launcher (S3a)
+ZWE_java_home|launcher|JVM binary directory JAVA_BIN_DIR (apiml-common-scripts.sh:290-292); read by the thin launcher (S3a)
+ZWE_GATEWAY_SHARED_LIBS|launcher|Loader path APIML_LOADER_PATH (start.sh:183-185); read by the thin launcher (S3a)
+ZWE_DISCOVERY_SHARED_LIBS|launcher|Loader path APIML_LOADER_PATH (start.sh:186-188); read by the thin launcher (S3a)
+ZWE_GATEWAY_LIBRARY_PATH|launcher|Native LIBPATH suffix (start.sh:445-447); read by the thin launcher (S3a)

@@ -28,8 +28,22 @@ final class ZoweYamlDerivedProperties {
         properties.putAll(new ZoweYamlTlsDerivation(context).derive());
         properties.putAll(new ZoweYamlCertificateDerivation(context).derive());
         properties.putAll(new ZoweYamlSecurityDerivation(context).derive());
+        properties.putAll(new ZoweYamlLoggingDerivation(context).derive());
+        properties.putAll(new ZoweYamlCatalogDerivation(context).derive());
+        properties.putAll(new ZoweYamlGatewayDerivation(context).derive());
+        properties.putAll(new ZoweYamlCachingDerivation(context).derive());
+        properties.putAll(new ZoweYamlTelemetryDerivation(context).derive());
         properties.putAll(new ZoweYamlAttlsDerivation(context).derive());
         return properties;
+    }
+
+    /**
+     * Sets the non-Spring JVM system properties classified {@code java} in the checked-in
+     * classification file (design Q7).
+     */
+    static void applyJvmSystemProperties(Map<String, Object> flattened, Function<String, String> environment) {
+        ZoweYamlDerivationContext context = new ZoweYamlDerivationContext(flattened, environment);
+        ZoweYamlJvmSystemProperties.apply(new ZoweYamlCachingDerivation(context).systemProperties());
     }
 
 }

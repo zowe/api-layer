@@ -84,23 +84,8 @@ final class ZoweYamlAttlsDerivation {
     }
 
     String profiles() {
-        // start.sh:358-360,375,420-430. The logging-level profile is the default "info" when unset.
-        // The debug-feature profiles (start.sh:377-398) are added by the follow-up S2b step.
-        String profiles = ZoweYamlDerivationContext.firstNonEmpty(
-            context.configs("spring_profiles_active"),
-            context.gateway("spring_profiles_active"),
-            "");
-        profiles = addProfile(profiles, ZoweYamlDerivationContext.firstNonEmpty(
-            context.configs("logging_level"),
-            context.gateway("logging_level"),
-            "info"));
-        if (context.attlsServer()) {
-            profiles = addProfile(profiles, "attlsServer");
-        }
-        if (context.attlsClient()) {
-            profiles = addProfile(profiles, "attlsClient");
-        }
-        return profiles;
+        // start.sh:358-360,375-398,420-430
+        return new ZoweYamlLoggingDerivation(context).profiles();
     }
 
     String discoveryServicesList() {
@@ -112,14 +97,6 @@ final class ZoweYamlAttlsDerivation {
             list = list.replace("https://", "http://");
         }
         return list;
-    }
-
-    private static String addProfile(String current, String profile) {
-        // apiml-common-scripts.sh:50-56
-        if (current == null || current.isEmpty()) {
-            return profile;
-        }
-        return current + "," + profile;
     }
 
     private void putUrl(Map<String, Object> properties, String springKey, String configKey, String defaultUrl) {

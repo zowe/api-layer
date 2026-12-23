@@ -121,6 +121,7 @@ public class ZoweYamlEnvironmentPostProcessor implements EnvironmentPostProcesso
         // derived defaults, so a legacy-only key still lands in its namespace source and warns once.
         Set<String> supplied = new HashSet<>(primary.keySet());
         primary.putAll(ZoweYamlDerivedProperties.derive(flattened, environmentVariableLookup));
+        ZoweYamlDerivedProperties.applyJvmSystemProperties(flattened, environmentVariableLookup);
         Map<String, Map<String, Object>> legacyProperties = buildLegacyProperties(flattened, supplied);
 
         String anchor = "systemEnvironment";
