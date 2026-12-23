@@ -90,7 +90,8 @@ components:
           # (X509MapperController, same CN mapping including unknownuser/unknown_user rejected).
           externalMapperUrl: https://mock-services:10013/zss/api/v1/certificate/x509/map
           # Was unset in CITests (standalone); the external mapper needs a user to create its
-          # token. Loader default (start.sh parity) is ZWESVUSR.
+          # token. Loader default (start.sh parity) is ZWESVUSR, which mock-services' z/OSMF
+          # accepts (zowe-yaml-merged.yaml is only used with mock-services).
           externalMapperUser: ZWESVUSR
         saf:
           urls:
