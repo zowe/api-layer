@@ -1,0 +1,4 @@
+zowe:
+  yaml:
+    profileTest:
+      marker: profile-document-active

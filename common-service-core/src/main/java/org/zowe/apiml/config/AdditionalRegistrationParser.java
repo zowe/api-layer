@@ -12,6 +12,10 @@ package org.zowe.apiml.config;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
+import org.springframework.core.env.Environment;
 
 import java.util.*;
 import java.util.regex.Matcher;
@@ -22,10 +26,57 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 public class AdditionalRegistrationParser {
 
 
+    public static final String ADDITIONAL_REGISTRATION_PROPERTY = "apiml.service.additionalRegistration";
+    private static final ConfigurationPropertyName ADDITIONAL_REGISTRATION_CONFIGURATION_PROPERTY =
+        ConfigurationPropertyName.adapt(ADDITIONAL_REGISTRATION_PROPERTY, '.');
     public static final String ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME = "index";
     public static final Pattern DISCOVERYSERVICEURLS_PATTERN = Pattern.compile("^ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_(?<index>\\d+)_DISCOVERYSERVICEURLS$", Pattern.CASE_INSENSITIVE);
     public static final Pattern ROUTE_SERVICEURL_PATTERN = Pattern.compile("^ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_(?<index>\\d+)_ROUTES_(?<routeIndex>\\d+)_SERVICEURL$", Pattern.CASE_INSENSITIVE);
     public static final Pattern ROUTE_GATEWAYURL_PATTERN = Pattern.compile("^ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_(?<index>\\d+)_ROUTES_(?<routeIndex>\\d+)_GATEWAYURL$", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * Extracts additional registrations from the bound Spring property {@code apiml.service.additionalRegistration}
+     * (a YAML list of registrations) or, when that list is empty or missing, from the indexed environment variables
+     * parsed by {@link #extractAdditionalRegistrations(Map)}. The bound Spring list takes precedence when both forms
+     * are present, and exact duplicate entries are removed from the result.
+     */
+    public List<AdditionalRegistration> extractAdditionalRegistrations(Environment environment, Map<String, String> allProperties) {
+        List<AdditionalRegistration> springRegistrations = extractSpringAdditionalRegistrations(environment);
+        if (!springRegistrations.isEmpty()) {
+            return springRegistrations;
+        }
+        return deduplicate(extractAdditionalRegistrations(allProperties));
+    }
+
+    private List<AdditionalRegistration> extractSpringAdditionalRegistrations(Environment environment) {
+        if (environment == null) {
+            return new ArrayList<>();
+        }
+        List<AdditionalRegistration> bound = Binder.get(environment)
+            .bind(ADDITIONAL_REGISTRATION_CONFIGURATION_PROPERTY, Bindable.listOf(AdditionalRegistration.class))
+            .orElseGet(ArrayList::new);
+        return deduplicate(bound.stream()
+            .filter(Objects::nonNull)
+            .filter(registration -> isNotBlank(registration.getDiscoveryServiceUrls()))
+            .map(AdditionalRegistrationParser::normalizeRegistration)
+            .toList());
+    }
+
+    private static List<AdditionalRegistration> deduplicate(List<AdditionalRegistration> registrations) {
+        if (registrations == null) {
+            return new ArrayList<>();
+        }
+        return new ArrayList<>(new LinkedHashSet<>(registrations));
+    }
+
+    private static AdditionalRegistration normalizeRegistration(AdditionalRegistration registration) {
+        List<AdditionalRegistration.Route> routes = registration.getRoutes() == null ? Collections.emptyList()
+            : registration.getRoutes().stream().filter(AdditionalRegistrationParser::isRouteDefined).toList();
+        return AdditionalRegistration.builder()
+            .discoveryServiceUrls(registration.getDiscoveryServiceUrls())
+            .routes(new ArrayList<>(routes))
+            .build();
+    }
 
     public List<AdditionalRegistration> extractAdditionalRegistrations(Map<String, String> allProperties) {
         if (allProperties == null) {

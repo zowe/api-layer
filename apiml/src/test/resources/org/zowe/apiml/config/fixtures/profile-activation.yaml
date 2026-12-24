@@ -1,0 +1,5 @@
+components:
+  apiml:
+    spring:
+      profiles:
+        active: zowe-yaml-profile-test

@@ -1,0 +1,4 @@
+components:
+  apiml:
+    storage:
+      mode: redis

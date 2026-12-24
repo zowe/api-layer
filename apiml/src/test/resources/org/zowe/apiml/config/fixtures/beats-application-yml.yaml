@@ -1,0 +1,5 @@
+components:
+  apiml:
+    spring:
+      application:
+        name: merged-app

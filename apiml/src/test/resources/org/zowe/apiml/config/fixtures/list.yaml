@@ -1,0 +1,9 @@
+components:
+  apiml:
+    apiml:
+      service:
+        additionalRegistration:
+          - discoveryServiceUrls: https://eureka-1:8761/eureka/
+            routes:
+              - gatewayUrl: /api/v1
+                serviceUrl: /service/api/v1

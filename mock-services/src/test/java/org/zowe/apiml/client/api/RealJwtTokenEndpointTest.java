@@ -20,6 +20,9 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.zowe.apiml.client.services.AparBasedService;
 import org.zowe.apiml.client.services.versions.Versions;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -59,6 +62,18 @@ class RealJwtTokenEndpointTest {
         mvc.perform(
             post("/zosmf/services/authenticate")
                 .header(HttpHeaders.AUTHORIZATION, "Basic VVNFUjp2YWxpZFBhc3N3b3Jk")
+        ).andExpect(status().isOk()).andExpect(header().exists(HttpHeaders.SET_COOKIE));
+    }
+
+    @Test
+    void authenticateZoweRuntimeUserWithPassTicketTest() throws Exception {
+        // apiml.security.x509.externalMapperUser defaults to ZWESVUSR (start.sh parity); the
+        // external mapper uses a PassTicket to obtain its JWT from the mock z/OSMF.
+        String passTicketCredentials = Base64.getEncoder().encodeToString(
+            "ZWESVUSR:ZOWE_DUMMY_PASS_TICKET_IZUDFLT_ZWESVUSR_1".getBytes(StandardCharsets.UTF_8));
+        mvc.perform(
+            post("/zosmf/services/authenticate")
+                .header(HttpHeaders.AUTHORIZATION, "Basic " + passTicketCredentials)
         ).andExpect(status().isOk()).andExpect(header().exists(HttpHeaders.SET_COOKIE));
     }
 

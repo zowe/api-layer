@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "type": "object",
+  "properties": {
+    "telemetry": {
+      "type": "object",
+      "properties": {
+        "service": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "Alias table maps this components.apiml leaf to otel.resource.attributes.service.name, read by @Value."
+            }
+          }
+        }
+      }
+    }
+  }
+}

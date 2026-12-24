@@ -37,7 +37,9 @@ eureka:
         registryFetchIntervalSeconds: 30
 zosmf:
     enableMock: true
-    username: USER,APIMTST,USER1,USER2
+    # ZWESVUSR is the Zowe runtime user APIML uses as apiml.security.x509.externalMapperUser (start.sh
+    # default) to obtain its JWT with a PassTicket before calling the external certificate mapper.
+    username: USER,APIMTST,USER1,USER2,ZWESVUSR
     password: validPassword,PASSTICKET
     baseVersion: 2.4
     appliedApars: PH12143,JwtKeys

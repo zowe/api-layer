@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2019-09/schema",
+  "type": "object",
+  "properties": {
+    "apiml": {
+      "type": "object",
+      "properties": {
+        "extraLeaf": {
+          "type": "string",
+          "description": "Negative binding-check fixture leaf with no reader."
+        }
+      }
+    }
+  }
+}

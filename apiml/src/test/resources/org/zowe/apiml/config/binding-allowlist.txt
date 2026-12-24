@@ -1,0 +1,10 @@
+# Binding-check allowlist for #5168 AC 6 (design Q11).
+# One entry per line: <schema-leaf> <one-line reason with evidence>
+# A leaf listed here binds to no Spring property read by API ML. Every entry must have a reason;
+# an entry for a bound leaf or for a key outside apiml-config.json fails the check.
+#
+# Only JVM-level launcher options stay outside the Java binding (design Q7): their value must be
+# fixed before the JVM starts, so the thin launcher reads the ZWE_configs_* variable directly.
+heap.init JVM-level -Xms heap option; read from ZWE_configs_heap_init by the thin launcher apiml-package/src/main/resources/bin/start.sh:106 (header line 24) because the heap is fixed before JVM startup (design Q7); not a Spring property
+heap.max JVM-level -Xmx heap option; read from ZWE_configs_heap_max by the thin launcher apiml-package/src/main/resources/bin/start.sh:106 (header line 24) because the heap is fixed before JVM startup (design Q7); not a Spring property
+sslDebug -Djavax.net.debug JVM-level option; read from ZWE_configs_sslDebug by the thin launcher apiml-package/src/main/resources/bin/start.sh:118 (header line 29); javax.net.debug is classified launcher in apiml/src/main/resources/org/zowe/apiml/config/jvm-system-properties.txt:22 (first read not provably after the loader, design Q7); not a Spring property

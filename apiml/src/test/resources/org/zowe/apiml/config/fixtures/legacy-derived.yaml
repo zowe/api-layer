@@ -1,0 +1,16 @@
+components:
+  gateway:
+    apiml:
+      security:
+        x509:
+          externalMapperUrl: https://legacy/zss
+      service:
+        corsEnabled: "true"
+    server:
+      ssl:
+        enabled: "false"
+  discovery:
+    apiml:
+      discovery:
+        userid: legacy-user
+        password: legacy-pass

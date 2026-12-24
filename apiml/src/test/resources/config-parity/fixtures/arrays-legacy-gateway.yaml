@@ -1,0 +1,47 @@
+# YAML-list form of servicesToDisableRetry under the legacy components.gateway namespace only
+# (S3b-FU1): zwe's Flattener joins the list with "," into
+# ZWE_components_gateway_apiml_gateway_servicesToDisableRetry.
+zowe:
+  externalDomains:
+    - arrays-legacy.example.com
+  externalPort: 7554
+  verifyCertificates: STRICT
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  network:
+    server:
+      listenAddresses:
+        - 0.0.0.0
+      tls:
+        attls: false
+        minTls: TLSv1.2
+        maxTls: TLSv1.3
+    client:
+      tls:
+        attls: false
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /var/zowe/keystore/arrays-legacy.keystore.p12
+      password: password
+      alias: arrays-legacy
+    truststore:
+      type: PKCS12
+      file: /var/zowe/keystore/arrays-legacy.truststore.p12
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+components:
+  gateway:
+    apiml:
+      gateway:
+        servicesToDisableRetry:
+          - zosmf
+          - discoverableclient
+  apiml:
+    apiml:
+      security:
+        auth:
+          provider: saf

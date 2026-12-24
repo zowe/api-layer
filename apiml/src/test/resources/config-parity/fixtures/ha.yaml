@@ -1,0 +1,59 @@
+# HA fixture: the parity test runs this file twice, once per haInstances entry,
+# merging the instance overrides into the per-instance merged zowe.yaml the way zwe does.
+zowe:
+  externalDomains:
+    - ha.example.com
+  externalPort: 7554
+  verifyCertificates: STRICT
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /var/zowe/keystore/ha/ha.keystore.p12
+      password: password
+      alias: ha
+    truststore:
+      type: PKCS12
+      file: /var/zowe/keystore/ha/ha.truststore.p12
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+components:
+  discovery:
+    enabled: true
+    port: 7553
+  apiml:
+    logging:
+      level: info
+    apiml:
+      security:
+        auth:
+          provider: zosmf
+haInstances:
+  ha1:
+    hostname: ha1.example.com
+    components:
+      apiml:
+        apiml:
+          security:
+            auth:
+              provider: zosmf
+  ha2:
+    hostname: ha2.example.com
+    zowe:
+      externalPort: 7555
+    components:
+      apiml:
+        certificate:
+          keystore:
+            type: JCERACFKS
+            file: safkeyring://ZWESVUSR/HA2RING
+            password: password
+            alias: HA2CERT
+        apiml:
+          security:
+            auth:
+              provider: saf

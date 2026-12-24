@@ -1,0 +1,49 @@
+# Merged zowe.yaml fixture for the second apiml instance of
+# integration-tests/src/test/java/org/zowe/apiml/functional/caching/JGroupStabilityTest.java
+# (#5168 design D1/D3). Same settings as zowe-yaml-merged-jgroups-1.yaml with the ports of
+# BASE_PORTS[1] (27000); the two instances form the Infinispan JGroups cluster.
+zowe:
+  certificate:
+    # Was ZWE_zowe_certificate_key_password=password.
+    key-password: password
+    keystore:
+      # Were ZWE_zowe_certificate_keystore_file / _password / _alias.
+      file: keystore/service/service.keystore.p12
+      password: password
+      alias: localhost
+    truststore:
+      # Were ZWE_zowe_certificate_truststore_file / _password.
+      file: keystore/service/service.truststore.p12
+      password: password
+components:
+  apiml:
+    # Was ZWE_configs_port=27025 (BASE_PORTS[1] + 25).
+    port: 27025
+    apiml:
+      internal:
+        discovery:
+          # Was ZWE_configs_internal_discovery_port=27001 (BASE_PORTS[1] + 1).
+          port: 27001
+      health:
+        # Was ZWE_configs_apiml_health_protected=false.
+        protected: false
+      security:
+        authorization:
+          # Was ZWE_configs_apiml_security_authorization_provider=dummy.
+          provider: dummy
+        auth:
+          # Was ZWE_configs_apiml_security_auth_provider=saf.
+          provider: saf
+      storage:
+        # Were ZWE_configs_storage_mode=infinispan and the Infinispan JGroups variables.
+        mode: infinispan
+        infinispan:
+          initialHosts: "localhost[17600],localhost[27600]"
+          jgroups:
+            # Was ZWE_configs_storage_infinispan_jgroups_host=localhost.
+            host: localhost
+            # Was ZWE_configs_storage_infinispan_jgroups_port=27600 (BASE_PORTS[1] + 600).
+            port: 27600
+            keyExchange:
+              # Was ZWE_configs_storage_infinispan_jgroups_keyExchange_port=27601 (BASE_PORTS[1] + 601).
+              port: 27601

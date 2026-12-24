@@ -1,0 +1,56 @@
+# Merged zowe.yaml fixture for the first apiml instance of
+# integration-tests/src/test/java/org/zowe/apiml/functional/caching/JGroupStabilityTest.java
+# (#5168 design D1/D3).
+#
+# JGroupStabilityTest starts apiml through apiml-package/src/main/resources/bin/start.sh.
+# The thin launcher (#5168 AC 5) no longer maps ZWE_configs_* / ZWE_zowe_* variables, so the
+# settings the test used to pass in its environment live here and reach apiml through
+# ZWE_CLI_PARAMETER_CONFIG. The test environment keeps only the variables the launcher itself
+# reads and the runtime values zwe computes (design Q8): ZWE_java_home, ZWE_haInstance_id,
+# ZWE_DISCOVERY_SERVICES_LIST, ZWE_ALLOWED_DOMAINS, ZWE_zowe_workspaceDirectory, CMMN_LB,
+# logbackService, LAUNCH_COMPONENT and the test-only attlsEnabledOnInfinispanTest.
+zowe:
+  certificate:
+    # Was ZWE_zowe_certificate_key_password=password.
+    key-password: password
+    keystore:
+      # Were ZWE_zowe_certificate_keystore_file / _password / _alias.
+      file: keystore/service/service.keystore.p12
+      password: password
+      alias: localhost
+    truststore:
+      # Were ZWE_zowe_certificate_truststore_file / _password.
+      file: keystore/service/service.truststore.p12
+      password: password
+components:
+  apiml:
+    # Was ZWE_configs_port=17025 (BASE_PORTS[0] + 25).
+    port: 17025
+    apiml:
+      internal:
+        discovery:
+          # Was ZWE_configs_internal_discovery_port=17001 (BASE_PORTS[0] + 1).
+          port: 17001
+      health:
+        # Was ZWE_configs_apiml_health_protected=false.
+        protected: false
+      security:
+        authorization:
+          # Was ZWE_configs_apiml_security_authorization_provider=dummy.
+          provider: dummy
+        auth:
+          # Was ZWE_configs_apiml_security_auth_provider=saf.
+          provider: saf
+      storage:
+        # Were ZWE_configs_storage_mode=infinispan and the Infinispan JGroups variables.
+        mode: infinispan
+        infinispan:
+          initialHosts: "localhost[17600],localhost[27600]"
+          jgroups:
+            # Was ZWE_configs_storage_infinispan_jgroups_host=localhost.
+            host: localhost
+            # Was ZWE_configs_storage_infinispan_jgroups_port=17600 (BASE_PORTS[0] + 600).
+            port: 17600
+            keyExchange:
+              # Was ZWE_configs_storage_infinispan_jgroups_keyExchange_port=17601 (BASE_PORTS[0] + 601).
+              port: 17601

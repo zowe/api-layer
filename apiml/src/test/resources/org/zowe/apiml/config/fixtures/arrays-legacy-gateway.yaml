@@ -1,0 +1,7 @@
+components:
+  gateway:
+    apiml:
+      gateway:
+        servicesToDisableRetry:
+          - zosmf
+          - discoverableclient

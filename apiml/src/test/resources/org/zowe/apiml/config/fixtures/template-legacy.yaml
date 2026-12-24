@@ -1,0 +1,6 @@
+components:
+  gateway:
+    apiml:
+      security:
+        auth:
+          provider: "${{ zowe.certificate.keystore.type }}"

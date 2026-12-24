@@ -12,6 +12,8 @@ package org.zowe.apiml.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ConditionContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.web.context.support.StandardServletEnvironment;
 
 import java.util.HashMap;
@@ -45,6 +47,27 @@ class AdditionalRegistrationConditionTest {
         when(env.getProperty("apiml.service.additionalRegistration[0].discoveryServiceUrls")).thenReturn("https://localhost:123,https://localhostr:345");
         when(context.getEnvironment()).thenReturn(env);
         assertTrue(crc.matches(context, null));
+    }
+
+    @Test
+    void givenSpringListPropertyInEnvironment_thenReturnTrue() {
+        AdditionalRegistrationCondition crc = new AdditionalRegistrationCondition();
+        ConditionContext context = mock(ConditionContext.class);
+        StandardEnvironment env = new StandardEnvironment();
+        env.getPropertySources().addFirst(new MapPropertySource("test", Map.of(
+            "apiml.service.additionalRegistration[0].discoveryServiceUrls", "https://localhost:123,https://localhostr:345")));
+        when(context.getEnvironment()).thenReturn(env);
+        assertTrue(crc.matches(context, null));
+    }
+
+    @Test
+    void givenEmptyPropertyValue_thenReturnFalse() {
+        AdditionalRegistrationCondition crc = new AdditionalRegistrationCondition();
+        ConditionContext context = mock(ConditionContext.class);
+        StandardServletEnvironment env = mock(StandardServletEnvironment.class);
+        when(env.getProperty("apiml.service.additionalRegistration[0].discoveryServiceUrls")).thenReturn("");
+        when(context.getEnvironment()).thenReturn(env);
+        assertFalse(crc.matches(context, null));
     }
 
     @Test

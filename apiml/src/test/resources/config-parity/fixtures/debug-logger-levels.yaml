@@ -1,0 +1,35 @@
+# Debug features + logger levels fixture; verifyCertificates disabled exercises the
+# discovery credential defaults in apiml-common-scripts.sh:116-119.
+zowe:
+  externalDomains:
+    - debug.example.com
+  externalPort: 7554
+  verifyCertificates: DISABLED
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /var/zowe/keystore/debug.keystore.p12
+      password: password
+      alias: debug
+    truststore:
+      type: PKCS12
+      file: /var/zowe/keystore/debug.truststore.p12
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+components:
+  apiml:
+    logging:
+      level: info
+      debug:
+        gateway: true
+        wiretap: true
+      loggerLevels: org.zowe.apiml=DEBUG,org.apache.http=TRACE,not-a-level
+    apiml:
+      security:
+        auth:
+          provider: saf

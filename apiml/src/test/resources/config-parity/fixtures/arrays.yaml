@@ -1,0 +1,58 @@
+# YAML-list form of the array-typed schema leaves (S3b-FU1): logging.loggerLevels,
+# apiml.gateway.servicesToDisableRetry and apiml.gateway.servicesToLimitRequestRate
+# given as YAML lists, which zwe's Flattener joins with "," into ZWE_configs_*.
+zowe:
+  externalDomains:
+    - arrays.example.com
+  externalPort: 7554
+  verifyCertificates: STRICT
+  runtimeDirectory: /usr/lpp/zowe
+  logDirectory: /var/zowe/logs
+  network:
+    server:
+      listenAddresses:
+        - 0.0.0.0
+      tls:
+        attls: false
+        minTls: TLSv1.2
+        maxTls: TLSv1.3
+        ciphers:
+          - TLS_AES_256_GCM_SHA384
+          - TLS_AES_128_GCM_SHA256
+    client:
+      tls:
+        attls: false
+        ciphers:
+          - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+          - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+  certificate:
+    keystore:
+      type: PKCS12
+      file: /var/zowe/keystore/arrays.keystore.p12
+      password: password
+      alias: arrays
+    truststore:
+      type: PKCS12
+      file: /var/zowe/keystore/arrays.truststore.p12
+      password: password
+  setup:
+    security:
+      users:
+        zowe: ZWESVUSR
+components:
+  apiml:
+    logging:
+      loggerLevels:
+        - org.zowe.apiml=DEBUG
+        - org.apache.http=TRACE
+    apiml:
+      gateway:
+        servicesToDisableRetry:
+          - discoverableclient
+          - mockzosmf
+        servicesToLimitRequestRate:
+          - discoverableclient
+          - mockzosmf
+      security:
+        auth:
+          provider: zosmf

@@ -1,0 +1,7 @@
+components:
+  apiml:
+    port: 9000
+    apimlId: gw1
+    apiml:
+      storage:
+        mode: memory

@@ -1,0 +1,11 @@
+components:
+  gateway:
+    apiml:
+      security:
+        domains:
+          onlyWarn: true
+  discovery:
+    apiml:
+      security:
+        domains:
+          onlyWarn: false
