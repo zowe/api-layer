@@ -108,13 +108,6 @@ messages:
       reason: "MCP is disabled or the gateway cannot determine a supported authentication mode for all instances."
       action: "Ask the administrator to check the MCP feature flag and service authentication settings."
 
-    - key: org.zowe.apiml.gateway.mcp.audienceNotConfigured
-      number: ZWEAG728
-      type: WARNING
-      text: "MCP-enabled service '%s' is registered, but 'apiml.security.oidc.aud' is not configured. Access tokens are accepted without audience validation."
-      reason: "The API ML does not validate the audience of the access tokens, so a token issued for another resource can be accepted by the MCP-enabled service."
-      action: "Configure 'apiml.security.oidc.aud' with the audience of the access tokens issued for the MCP-enabled services."
-
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

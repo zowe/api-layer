@@ -217,6 +217,12 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
         var zaasRequestBuilder = RequestCredentials.builder()
             .serviceId(serviceId);
 
+        // Only the route filter supplies the resource. Never copy it from client headers.
+        String resource = exchange.getAttribute(McpCredentialFilterFactory.RESOURCE_ATTRIBUTE);
+        if (resource != null) {
+            zaasRequestBuilder.addHeader(ApimlConstants.HEADER_MCP_RESOURCE, new String[]{resource});
+        }
+
         // get all current cookies
         List<HttpCookie> cookies = CookieUtil.readCookies(headers).toList();
 

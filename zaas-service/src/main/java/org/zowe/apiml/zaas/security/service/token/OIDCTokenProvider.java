@@ -107,9 +107,14 @@ public class OIDCTokenProvider implements OIDCProvider {
 
     @Override
     public boolean isValid(String token) {
+        return isValid(token, null);
+    }
+
+    @Override
+    public boolean isValid(String token, String mcpResource) {
         try {
-            if (CollectionUtils.isEmpty(jwksUri) || getClaims(token) == null) {
-                return isValidExternal(token);
+            if (CollectionUtils.isEmpty(jwksUri) || getClaims(token, mcpResource) == null) {
+                return isValidExternal(token, mcpResource);
             }
             return true;
         } catch (ParseException e) {
@@ -117,7 +122,7 @@ public class OIDCTokenProvider implements OIDCProvider {
             return false;
         } catch (JOSEException e) {
             log.debug("JWK token validation failed with the exception {}", e.getMessage(), e.getCause());
-            return isValidExternal(token);
+            return isValidExternal(token, mcpResource);
         } catch (BadJOSEException e) {
             log.debug("Bad JWT: {}", e.getMessage(), e.getCause());
             return false;
@@ -125,24 +130,26 @@ public class OIDCTokenProvider implements OIDCProvider {
 
     }
 
-    boolean isRequiredAudienceSet(JWTClaimsSet claims) {
-        if (StringUtils.isEmpty(requiredAudience)) {
-            return true;
+    private boolean acceptsClaims(JWTClaimsSet claims, String mcpResource) {
+        if (mcpResource == null) {
+            return StringUtils.isEmpty(requiredAudience) || claims.getAudience().contains(requiredAudience);
         }
-
-        return claims.getAudience().contains(requiredAudience);
+        // UserInfo success must not override expiration or audience checks for a managed route.
+        return claims.getExpirationTime() != null && claims.getExpirationTime().toInstant().isAfter(clock.instant())
+            && ((StringUtils.isNotBlank(mcpResource) && claims.getAudience().contains(mcpResource))
+                || (StringUtils.isNotBlank(requiredAudience) && claims.getAudience().contains(requiredAudience)));
     }
 
-    boolean isRequiredAudienceSet(String jwt) {
+    private boolean acceptsExternalClaims(String token, String mcpResource) {
         try {
-            return isRequiredAudienceSet(JWTParser.parse(jwt).getJWTClaimsSet());
-        } catch (ParseException pe) {
-            log.debug("Cannot parse token ...{}: {}", StringUtils.right(jwt, 15), pe.getMessage());
+            return acceptsClaims(JWTParser.parse(token).getJWTClaimsSet(), mcpResource);
+        } catch (ParseException e) {
+            log.debug("Cannot parse OIDC claims", e);
             return false;
         }
     }
 
-    public boolean isValidExternal(String token) {
+    private boolean isValidExternal(String token, String mcpResource) {
         try {
             if (StringUtils.isBlank(endpointUrl)) {
                 log.debug("JWT can't be validated externally because endpoint URL was not provided.");
@@ -155,7 +162,7 @@ public class OIDCTokenProvider implements OIDCProvider {
             return secureHttpClientWithKeystore.execute(httpGet, response -> {
                 final int responseCode = response.getCode();
                 log.debug("Response code: {}", responseCode);
-                return HttpStatus.valueOf(responseCode).is2xxSuccessful() && isRequiredAudienceSet(token);
+                return HttpStatus.valueOf(responseCode).is2xxSuccessful() && acceptsExternalClaims(token, mcpResource);
             });
         } catch (IOException e) {
             log.error("An error occurred during validation of OIDC token using userInfo URI {}: {}", endpointUrl, e.getMessage());
@@ -164,7 +171,7 @@ public class OIDCTokenProvider implements OIDCProvider {
 
     }
 
-    JWTClaimsSet getClaims(String token) throws ParseException, BadJOSEException, JOSEException {
+    private JWTClaimsSet getClaims(String token, String mcpResource) throws ParseException, BadJOSEException, JOSEException {
         if (StringUtils.isBlank(token)) {
             throw new BadJOSEException("Empty string provided instead of a token.");
         }
@@ -180,7 +187,7 @@ public class OIDCTokenProvider implements OIDCProvider {
         log.debug("Validating the token with JWK");
         var jwt = JWTParser.parse(token);
         if (jwt instanceof SignedJWT signedJwt) {
-            return getClaims(signedJwt);
+            return getClaims(signedJwt, mcpResource);
         } else {
             log.debug("OIDC Token is not signed");
         }
@@ -188,7 +195,7 @@ public class OIDCTokenProvider implements OIDCProvider {
 
     }
 
-    private JWTClaimsSet getClaims(SignedJWT jwt) throws JOSEException, ParseException, BadJOSEException {
+    private JWTClaimsSet getClaims(SignedJWT jwt, String mcpResource) throws JOSEException, ParseException, BadJOSEException {
         var keyId = jwt.getHeader().getKeyID();
         if (StringUtils.isBlank(keyId)) {
             throw new JWKException("Token does not provide kid. It uses an unsupported type of signature.");
@@ -200,12 +207,12 @@ public class OIDCTokenProvider implements OIDCProvider {
             var verified = jwt.verify(rsaVerifier);
             if (verified) {
                 var claims = jwt.getJWTClaimsSet();
-                if (claims.getExpirationTime().toInstant().isBefore(clock.instant())) {
+                if (mcpResource == null && claims.getExpirationTime().toInstant().isBefore(clock.instant())) {
                     log.debug("OIDC Token is expired");
                     return null;
                 }
-                if (!isRequiredAudienceSet(claims)) {
-                    throw new BadJOSEException("Audience '%s' is not set in token.".formatted(requiredAudience));
+                if (!acceptsClaims(claims, mcpResource)) {
+                    throw new BadJOSEException("Invalid token audience or expiration.");
                 }
                 return claims;
             } else {

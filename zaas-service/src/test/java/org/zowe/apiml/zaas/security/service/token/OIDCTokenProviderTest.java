@@ -208,6 +208,27 @@ class OIDCTokenProviderTest {
 
     }
 
+    private void assertMcpAudiences() {
+        String alpha = "https://gateway.example/alpha/api/v1/mcp";
+        String beta = "https://gateway.example/beta/api/v1/mcp";
+        String token = createTokenWithAudience(Set.of("other", alpha));
+        assertTrue(oidcTokenProvider.isValid(token, alpha));
+        assertFalse(oidcTokenProvider.isValid(token, beta));
+        assertTrue(oidcTokenProvider.isValid(createTokenWithAudience(beta), beta));
+        assertFalse(oidcTokenProvider.isValid(createTokenWithAudience(null), alpha));
+        assertFalse(oidcTokenProvider.isValid(createExpiredToken(alpha), alpha));
+        assertTrue(oidcTokenProvider.isValid(token));
+
+        ReflectionTestUtils.setField(oidcTokenProvider, "requiredAudience", REQUIRED_AUDIENCE);
+        assertTrue(oidcTokenProvider.isValid(token, alpha));
+        assertFalse(oidcTokenProvider.isValid(token, beta));
+        assertFalse(oidcTokenProvider.isValid(token));
+        String shared = createTokenWithAudience(REQUIRED_AUDIENCE);
+        assertTrue(oidcTokenProvider.isValid(shared, alpha));
+        assertTrue(oidcTokenProvider.isValid(shared, beta));
+        assertFalse(oidcTokenProvider.isValid(createExpiredToken(REQUIRED_AUDIENCE), beta));
+    }
+
     @Nested
     class GivenCorrectConfiguration {
 
@@ -238,6 +259,14 @@ class OIDCTokenProviderTest {
                 when(jwkResolver.resolve("https://localjwk")).thenReturn(localJwkSet);
                 when(jwkResolver.resolve("https://jwksurl")).thenReturn(localJwkSet);
                 assertEquals(expectedResult, oidcTokenProvider.isValid(createTokenWithAudience(provided)));
+                verifyNoInteractions(httpClient);
+            }
+
+            @Test
+            void validateMcpResourceWithSigningKeys() throws Exception {
+                when(jwkResolver.resolve("https://localjwk")).thenReturn(localJwkSet);
+                when(jwkResolver.resolve("https://jwksurl")).thenReturn(localJwkSet);
+                assertMcpAudiences();
                 verifyNoInteractions(httpClient);
             }
 
@@ -345,6 +374,12 @@ class OIDCTokenProviderTest {
             void whenInvalidToken_thenReturnInvalid(String token) {
                 mockOIDCEndpointResponse(HttpStatus.SC_UNAUTHORIZED);
                 assertFalse(oidcTokenProvider.isValid(token));
+            }
+
+            @Test
+            void validateMcpResourceWithUserInfo() {
+                mockOIDCEndpointResponse(HttpStatus.SC_OK);
+                assertMcpAudiences();
             }
 
             @Test

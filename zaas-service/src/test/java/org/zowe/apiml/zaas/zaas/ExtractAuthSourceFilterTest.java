@@ -20,12 +20,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.security.common.error.AuthExceptionHandler;
 import org.zowe.apiml.security.common.token.TokenNotValidException;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSourceService;
 import org.zowe.apiml.zaas.security.service.schema.source.JwtAuthSource;
+import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.ParsedTokenAuthSource;
 
 import java.io.IOException;
@@ -51,6 +53,24 @@ class ExtractAuthSourceFilterTest {
         filterChain = mock(FilterChain.class);
         authSourceService = mock(AuthSourceService.class);
         authExceptionHandler = mock(AuthExceptionHandler.class);
+    }
+
+    @Test
+    void appliesResourceBeforeParsingAndAcknowledgesIt() throws Exception {
+        String resource = "https://gateway.example/tools/api/v1/mcp";
+        var source = new OIDCAuthSource("token");
+        when(request.getHeader(ApimlConstants.HEADER_MCP_RESOURCE)).thenReturn(resource);
+        when(authSourceService.getAuthSourceFromRequest(request)).thenReturn(Optional.of(source));
+        when(authSourceService.parse(source)).thenAnswer(invocation -> {
+            assertEquals(resource, source.getMcpResource());
+            return mock(AuthSource.Parsed.class);
+        });
+
+        new ExtractAuthSourceFilter(authSourceService, authExceptionHandler).doFilterInternal(request, response, filterChain);
+
+        verify(authSourceService).parse(source);
+        verify(response).setHeader(ApimlConstants.HEADER_MCP_RESOURCE, resource);
+        verify(filterChain).doFilter(request, response);
     }
 
     @Nested

@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.gateway.acceptance;
 
+import com.sun.net.httpserver.Headers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
@@ -145,15 +146,49 @@ class McpFailClosedAcceptanceTest extends AcceptanceTestWithMockServices {
     }
 
     @Test
-    void givenMcpService_whenAuthenticationSucceeds_thenForwardToService() throws Exception {
-        MockService zaas = mockService("zaas").scope(MockService.Scope.TEST)
+    void givenMcpService_whenZaasIgnoresResource_thenChallengeWithoutForwarding() throws Exception {
+        mockService("zaas").scope(MockService.Scope.TEST)
             .addEndpoint("/zaas/scheme/zoweJwt").responseCode(200)
+            .bodyJson(ZaasTokenResponse.builder().cookieName("token_cookie").token("jwt").build())
+            .and().start();
+        MockService service = mcpService();
+
+        given().header(HttpHeaders.AUTHORIZATION, "Bearer token").get(basePath + "/mcpservice/api/v1/test")
+            .then().statusCode(401)
+            .header(HttpHeaders.WWW_AUTHENTICATE, is(expectedMetadataUrl(MCP_SERVICE_ID, "/api/v1/test")));
+        assertEquals(0, service.getCounter());
+    }
+
+    @Test
+    void givenValidTokenWithoutSafMapping_thenForbidWithoutChallengeOrForwarding() {
+        Headers headers = new Headers();
+        headers.add(ApimlConstants.HEADER_OIDC_TOKEN, "valid-token");
+        headers.add(ApimlConstants.AUTH_FAIL_HEADER, "No mainframe identity found.");
+        mockService("zaas").scope(MockService.Scope.TEST)
+            .addEndpoint("/zaas/scheme/zoweJwt").responseCode(401).headers(headers).and().start();
+        MockService service = mcpService();
+
+        given().header(HttpHeaders.AUTHORIZATION, "Bearer valid-token").get(basePath + "/mcpservice/api/v1/test")
+            .then().statusCode(403).header(HttpHeaders.WWW_AUTHENTICATE, nullValue());
+        assertEquals(0, service.getCounter());
+    }
+
+    @Test
+    void givenMcpService_whenAuthenticationSucceeds_thenForwardToService() throws Exception {
+        String resource = normalizedExternalUrl() + "/mcpservice/api/v1/test";
+        Headers headers = new Headers();
+        headers.add(ApimlConstants.HEADER_MCP_RESOURCE, resource);
+        MockService zaas = mockService("zaas").scope(MockService.Scope.TEST)
+            .addEndpoint("/zaas/scheme/zoweJwt").responseCode(200).headers(headers)
+            .assertion(exchange -> assertEquals(java.util.List.of(resource),
+                exchange.getRequestHeaders().get(ApimlConstants.HEADER_MCP_RESOURCE)))
             .bodyJson(ZaasTokenResponse.builder().cookieName("token_cookie").token("jwt").build())
             .and().start();
         MockService service = mcpService();
 
         given()
             .header(HttpHeaders.AUTHORIZATION, "Bearer valid-token")
+            .header(ApimlConstants.HEADER_MCP_RESOURCE, "https://wrong.example")
         .when()
             .get(basePath + "/mcpservice/api/v1/test")
         .then()
