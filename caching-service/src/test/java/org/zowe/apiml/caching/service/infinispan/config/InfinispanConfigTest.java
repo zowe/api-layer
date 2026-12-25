@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.caching.service.infinispan.exception.InfinispanConfigException;
 
@@ -389,6 +390,104 @@ class InfinispanConfigTest {
             ReflectionTestUtils.setField(config, "discoveryRuns", 20);
 
             assertEquals(20, ReflectionTestUtils.getField(config, "discoveryRuns"));
+        }
+    }
+
+    @Nested
+    class SpringEnvironmentConfiguration {
+
+        @Test
+        void givenSpringEnvironmentHaInstances_whenGetInitialHosts_thenResolveHostsFromEnvironment() {
+            InfinispanConfig config = new InfinispanConfig();
+            ReflectionTestUtils.setField(config, "port", "7600");
+            MockEnvironment springEnv = new MockEnvironment()
+                .withProperty("haInstances.lpar1.hostname", "host1.example")
+                .withProperty("haInstances.lpar2.hostname", "host2.example");
+
+            String result = config.getInitialHosts(springEnv, Map.of());
+
+            assertEquals("host1.example[7600],host2.example[7600]", result);
+        }
+
+        @Test
+        void givenBothSpringEnvironmentAndEnvOverride_whenGetInitialHosts_thenEnvOverridesMatchingInstance() {
+            InfinispanConfig config = new InfinispanConfig();
+            ReflectionTestUtils.setField(config, "port", "7600");
+            MockEnvironment springEnv = new MockEnvironment()
+                .withProperty("haInstances.lpar1.hostname", "yaml-host1")
+                .withProperty("haInstances.lpar2.hostname", "yaml-host2");
+
+            String result = config.getInitialHosts(springEnv, Map.of("ZWE_haInstances_lpar1_hostname", "env-host1"));
+
+            assertEquals("env-host1[7600],yaml-host2[7600]", result);
+        }
+
+        @Test
+        void givenNonMapHaInstancesProperty_whenGetInitialHosts_thenFallbackToLocalHostname() {
+            InfinispanConfig config = new InfinispanConfig();
+            ReflectionTestUtils.setField(config, "port", "7600");
+            ReflectionTestUtils.setField(config, "hostname", "fallback-host");
+            MockEnvironment springEnv = new MockEnvironment()
+                .withProperty("haInstances", "invalid-scalar");
+
+            String result = config.getInitialHosts(springEnv, Map.of());
+
+            assertEquals("fallback-host[7600]", result);
+        }
+
+        @Test
+        void givenSpringEnvironmentWorkspaceAndInstance_whenResolveRootFolder_thenUseSpringProperties() {
+            InfinispanConfig config = new InfinispanConfig();
+            MockEnvironment springEnv = new MockEnvironment()
+                .withProperty("zowe.workspaceDirectory", "/ws")
+                .withProperty("haInstance.id", "ha1");
+            config.setEnvironment(springEnv);
+
+            String expected = File.separator + "ws" + File.separator + "caching-service" + File.separator + "ha1";
+            assertEquals(expected, config.resolveRootFolder());
+        }
+
+        @Test
+        void givenSpringEnvironmentAndEnvOverride_whenGetRootFolder_thenEnvTakesPrecedence() {
+            MockEnvironment springEnv = new MockEnvironment()
+                .withProperty("zowe.workspaceDirectory", "/yaml-ws")
+                .withProperty("haInstance.id", "yaml-id");
+            Map<String, String> env = Map.of(
+                "ZWE_zowe_workspaceDirectory", "/env-ws",
+                "ZWE_haInstance_id", "env-id"
+            );
+
+            String expected = File.separator + "env-ws" + File.separator + "caching-service" + File.separator + "env-id";
+            assertEquals(expected, new InfinispanConfig().resolveRootFolder(springEnv, env));
+        }
+
+        @Test
+        void givenMultipleEnabledHyphenatedInstancesInSpringEnv_whenValidateStandalone_thenThrowException() {
+            InfinispanConfig config = new InfinispanConfig();
+            MockEnvironment springEnv = new MockEnvironment()
+                .withProperty("haInstances.node1.sysname", "SYS1")
+                .withProperty("haInstances.node2.sysname", "SYS2")
+                .withProperty("haInstances.node1.components.caching-service.enabled", "true")
+                .withProperty("haInstances.node2.components.caching-service.enabled", "true");
+
+            assertThrows(InfinispanConfigException.class,
+                () -> config.validateStandaloneConfiguration(springEnv, Map.of(), "caching_service"));
+        }
+
+        @Test
+        void givenDefaultEnabledInSpringEnvAndDisabledPeerOverrideInEnv_whenValidateStandalone_thenPermits() {
+            InfinispanConfig config = new InfinispanConfig();
+            MockEnvironment springEnv = new MockEnvironment()
+                .withProperty("haInstance.id", "node1")
+                .withProperty("haInstances.node1.sysname", "SYS1")
+                .withProperty("haInstances.node2.sysname", "SYS2")
+                .withProperty("components.caching-service.enabled", "true");
+
+            assertDoesNotThrow(() -> config.validateStandaloneConfiguration(
+                springEnv,
+                Map.of("ZWE_haInstances_node2_components_caching_service_enabled", "false"),
+                "caching_service"
+            ));
         }
     }
 

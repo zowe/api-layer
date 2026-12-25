@@ -53,40 +53,40 @@ public class ClientConfiguration {
     private Map<String, Provider> provider = new HashMap<>();
 
 
-    private String getSystemEnv(String id, String type, String name) {
+    private String getSystemEnv(Map<String, String> env, String id, String type, String name) {
         StringBuilder sb = new StringBuilder();
         sb.append(SYSTEM_ENV_PREFIX).append(type).append('_').append(id).append('_').append(name);
-        return System.getenv(sb.toString());
+        return env.get(sb.toString());
     }
 
-    private void update(String id, String type, String base, Consumer<String> setter) {
-        String systemEnv = getSystemEnv(id, type, base);
+    private void update(Map<String, String> env, String id, String type, String base, Consumer<String> setter) {
+        String systemEnv = getSystemEnv(env, id, type, base);
         if (systemEnv != null) {
             setter.accept(systemEnv);
         }
     }
 
-    private void update(String id, Registration registration) {
-        update(id, REGISTRATION_ENV_TYPE, "clientId", registration::setClientId);
-        update(id, REGISTRATION_ENV_TYPE, "clientSecret", registration::setClientSecret);
-        update(id, REGISTRATION_ENV_TYPE, "redirectUri", registration::setRedirectUri);
+    private void update(Map<String, String> env, String id, Registration registration) {
+        update(env, id, REGISTRATION_ENV_TYPE, "clientId", registration::setClientId);
+        update(env, id, REGISTRATION_ENV_TYPE, "clientSecret", registration::setClientSecret);
+        update(env, id, REGISTRATION_ENV_TYPE, "redirectUri", registration::setRedirectUri);
 
-        String scope = getSystemEnv(id, REGISTRATION_ENV_TYPE, "scope");
+        String scope = getSystemEnv(env, id, REGISTRATION_ENV_TYPE, "scope");
         if (scope != null) {
             registration.setScope(Arrays.asList(scope.split(",")));
         }
     }
 
-    private void update(String id, Provider provider) {
-        update(id, PROVIDER_ENV_TYPE, "authorizationUri", provider::setAuthorizationUri);
-        update(id, PROVIDER_ENV_TYPE, "tokenUri", provider::setTokenUri);
-        update(id, PROVIDER_ENV_TYPE, "userInfoUri", provider::setUserInfoUri);
-        update(id, PROVIDER_ENV_TYPE, "userNameAttribute", provider::setUserNameAttribute);
-        update(id, PROVIDER_ENV_TYPE, "jwkSetUri", provider::setJwkSetUri);
+    private void update(Map<String, String> env, String id, Provider provider) {
+        update(env, id, PROVIDER_ENV_TYPE, "authorizationUri", provider::setAuthorizationUri);
+        update(env, id, PROVIDER_ENV_TYPE, "tokenUri", provider::setTokenUri);
+        update(env, id, PROVIDER_ENV_TYPE, "userInfoUri", provider::setUserInfoUri);
+        update(env, id, PROVIDER_ENV_TYPE, "userNameAttribute", provider::setUserNameAttribute);
+        update(env, id, PROVIDER_ENV_TYPE, "jwkSetUri", provider::setJwkSetUri);
     }
 
-    private Set<String> getRegistrationsIdsFromSystemEnv() {
-        return System.getenv().keySet().stream()
+    private Set<String> getRegistrationsIdsFromSystemEnv(Map<String, String> env) {
+        return env.keySet().stream()
             .map(key -> {
                 Matcher matcher = REGISTRATION_ID_PATTERN.matcher(String.valueOf(key));
                 if (matcher.matches()) {
@@ -100,9 +100,21 @@ public class ClientConfiguration {
 
     @PostConstruct
     void updateWithSystemEnvironment() {
-        for (String registrationId : getRegistrationsIdsFromSystemEnv()) {
-            update(registrationId, registration.computeIfAbsent(registrationId, k -> new Registration()));
-            update(registrationId, provider.computeIfAbsent(registrationId, k -> new Provider()));
+        updateWithEnvironment(System.getenv());
+    }
+
+    void updateWithEnvironment(Map<String, String> env) {
+        if (env != null && !env.isEmpty()) {
+            Set<String> registrationIds = getRegistrationsIdsFromSystemEnv(env);
+            if (!registrationIds.isEmpty()) {
+                log.warn("Deprecated environment configuration ZWE_configs_spring_security_oauth2_client_* detected "
+                    + "for registration(s) {}; configure spring.security.oauth2.client.* in zowe.yaml "
+                    + "(under components.apiml) instead.", registrationIds);
+                for (String registrationId : registrationIds) {
+                    update(env, registrationId, registration.computeIfAbsent(registrationId, k -> new Registration()));
+                    update(env, registrationId, provider.computeIfAbsent(registrationId, k -> new Provider()));
+                }
+            }
         }
         processDefaults();
     }

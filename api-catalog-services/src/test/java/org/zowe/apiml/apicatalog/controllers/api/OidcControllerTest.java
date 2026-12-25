@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.security.autoconfigure.web.reactive.ReactiveWebSecurityAutoConfiguration;
 import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -84,6 +85,19 @@ class OidcControllerTest {
                 .get().uri("/apicatalog/api/v1/oidc/provider").exchange()
                 .returnResult(List.class).getResponseBody().blockFirst();
             assertEquals(0, oidcProviders.size());
+        }
+
+        @Test
+        void givenSpringEnvironmentProperties_whenInvokeOidcProviders_thenReturnTheList() {
+            MockEnvironment mockEnv = new MockEnvironment()
+                .withProperty("spring.security.oauth2.client.registration.okta.clientId", "client-id")
+                .withProperty("spring.security.oauth2.client.provider.azure.authorizationUri", "https://example/auth");
+            OidcController controller = new OidcController(mockEnv);
+
+            var response = controller.getOidcProvider().block();
+            assertNotNull(response);
+            assertEquals(200, response.getStatusCode().value());
+            assertEquals(List.of("azure", "okta"), response.getBody());
         }
 
     }
