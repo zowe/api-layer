@@ -125,6 +125,18 @@ class SchemeControllerTest {
         }
 
         @Test
+        void whenRequestZoweJwtTokenWithMappedUser_thenUserIdIsReturned() throws Exception {
+            when(authSourceService.getJWT(authSource)).thenReturn(JWT_TOKEN);
+
+            mockMvc.perform(post(ZOWE_TOKEN_URL)
+                    .requestAttr(AUTH_SOURCE_ATTR, authSource)
+                    .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
+                .andExpect(status().is(SC_OK))
+                .andExpect(jsonPath("$.token", is(JWT_TOKEN)))
+                .andExpect(jsonPath("$.userId", is(USER)));
+        }
+
+        @Test
         void whenRequestPassticketAndApplNameProvided_thenPassTicketInResponse() throws Exception {
             when(passTicketService.generate(USER, APPLID)).thenReturn(PASSTICKET);
 
@@ -231,7 +243,8 @@ class SchemeControllerTest {
                     .content(ticketBody.toString())
                     .requestAttr(AUTH_SOURCE_PARSED_ATTR, authParsedSource))
                 .andExpect(status().is(SC_OK))
-                .andExpect(jsonPath("$.token", is(SAFIDT)));
+                .andExpect(jsonPath("$.token", is(SAFIDT)))
+                .andExpect(jsonPath("$.userId", is(USER)));
         }
 
         @Test

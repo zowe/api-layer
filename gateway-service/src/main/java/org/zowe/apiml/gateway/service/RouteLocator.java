@@ -25,6 +25,10 @@ import org.springframework.util.PatternMatchUtils;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
+import org.zowe.apiml.gateway.filters.McpAuthorizationFilterFactory;
+import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
+import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
+import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy.Mode;
@@ -293,7 +297,14 @@ public class RouteLocator implements RouteDefinitionLocator {
                             case GATEWAY -> {
                                 // Capture the original path before route filters rewrite it.
                                 filters.add(0, mcpEntryFilter("McpCredentialFilterFactory", rdp, serviceInstance));
+                                // the message must be parsed and allowed before the scheme acts on the request
+                                filters.add(1, mcpFilter(McpMessageFilterFactory.NAME));
+                                filters.add(2, mcpFilter(McpMethodAllowListFilterFactory.NAME));
+                                filters.add(3, mcpFilter(
+                                    McpToolRegistryFilterFactory.NAME, serviceInstance.getServiceId()));
                                 setAuth(serviceInstance, routeDefinition, auth);
+                                filters.add(mcpFilter(
+                                    McpAuthorizationFilterFactory.NAME, serviceInstance.getServiceId()));
                                 filters.add(mcpFilter("McpAgentIdentityFilterFactory"));
                                 filters.add(mcpFilter("McpAuthFailureFilterFactory"));
                             }
@@ -348,6 +359,12 @@ public class RouteLocator implements RouteDefinitionLocator {
     private static FilterDefinition mcpFilter(String name) {
         FilterDefinition filterDefinition = new FilterDefinition();
         filterDefinition.setName(name);
+        return filterDefinition;
+    }
+
+    private static FilterDefinition mcpFilter(String name, String serviceId) {
+        FilterDefinition filterDefinition = mcpFilter(name);
+        filterDefinition.addArg(SERVICE_ID_ARG, serviceId);
         return filterDefinition;
     }
 

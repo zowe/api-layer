@@ -170,6 +170,41 @@
                         }
                     }
                 },
+                "mcp": {
+                    "type": "object",
+                    "description": "Configuration of MCP-enabled services (Model Context Protocol).",
+                    "properties": {
+                        "authorization": {
+                            "type": "object",
+                            "description": "Per-target SAF authorization of MCP requests.",
+                            "properties": {
+                                "enabled": {
+                                    "type": "boolean",
+                                    "description": "When true, the Gateway authorizes every 'tools/call', 'resources/read', 'resources/subscribe', 'prompts/get' and 'completion/complete' of a prompt reference against SAF before forwarding it: the caller needs READ access to the profile '<resourceNamePrefix>MCP.<SERVICEID>.<TOOL>' (default 'APIML.MCP.<SERVICEID>.<TOOL>'), '<resourceNamePrefix>MCP.<SERVICEID>.RESOURCE.<URI>' or '<resourceNamePrefix>MCP.<SERVICEID>.PROMPT.<NAME>' in the configured resourceClass. The 'tools/list', 'resources/list' and 'prompts/list' responses are filtered so that only targets the caller may access reach the client. A denied request is answered with HTTP 403 and JSON-RPC error -32003 and is not forwarded. Requests whose z/OS user id cannot be established, and SAF errors, are denied.",
+                                    "default": false
+                                }
+                            }
+                        },
+                        "maxRequestBodySize": {
+                            "type": "integer",
+                            "description": "Largest request body in bytes accepted on a POST to an MCP-enabled service. Larger bodies are rejected with HTTP 413.",
+                            "default": 1048576
+                        },
+                        "maxResponseBodySize": {
+                            "type": "integer",
+                            "description": "Largest response body in bytes of a tools/list response buffered to record the tools of an MCP-enabled service. Larger responses are relayed unchanged without inspection.",
+                            "default": 10485760
+                        },
+                        "allowedMethods": {
+                            "type": "array",
+                            "description": "MCP methods (JSON-RPC methods) allowed to reach an MCP-enabled service. Defaults to every client-to-server request and notification of MCP specification 2025-11-25.",
+                            "items": {
+                                "type": "string",
+                                "description": "JSON-RPC method name, for example 'tools/list' or 'notifications/initialized'."
+                            }
+                        }
+                    }
+                },
                 "security": {
                     "type": "object",
                     "description": "Security configuration of the Gateway",

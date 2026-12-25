@@ -82,7 +82,8 @@ public class SchemeController {
 
     @PostMapping(path = "zoweJwt", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Provides zoweJwt for authenticated user.")
-    public ResponseEntity<ZaasTokenResponse> getZoweJwt(@RequestAttribute(AUTH_SOURCE_ATTR) AuthSource authSource) {
+    public ResponseEntity<ZaasTokenResponse> getZoweJwt(@RequestAttribute(AUTH_SOURCE_ATTR) AuthSource authSource,
+                                                        @RequestAttribute(value = AUTH_SOURCE_PARSED_ATTR, required = false) AuthSource.Parsed authSourceParsed) {
 
         var token = authSourceService.getJWT(authSource);
 
@@ -91,6 +92,7 @@ public class SchemeController {
             .body(ZaasTokenResponse.builder()
                 .cookieName(COOKIE_AUTH_NAME)
                 .token(token)
+                .userId((authSourceParsed == null) ? null : authSourceParsed.getUserId())
                 .agentId(oidcAgentIdentity.from(authSource).orElse(null))
                 .build());
     }
@@ -126,6 +128,7 @@ public class SchemeController {
             .body(ZaasTokenResponse.builder()
                 .headerName(ApimlConstants.SAF_TOKEN_HEADER)
                 .token(safIdToken)
+                .userId(authSourceParsed.getUserId())
                 .agentId(oidcAgentIdentity.from(authSource).orElse(null))
                 .build());
 
