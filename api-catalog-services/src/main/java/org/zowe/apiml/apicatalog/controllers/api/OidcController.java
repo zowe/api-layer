@@ -12,6 +12,7 @@ package org.zowe.apiml.apicatalog.controllers.api;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -33,12 +34,17 @@ import java.util.concurrent.atomic.AtomicReference;
 @RequestMapping({"/apicatalog/oidc", "/apicatalog/api/v1/oidc"})
 public class OidcController {
 
+    private final Environment environment;
     private AtomicReference<List<String>> oidcProviderCache = new AtomicReference<>();
+
+    public OidcController(Environment environment) {
+        this.environment = environment;
+    }
 
     @GetMapping(value = "/provider", produces = MediaType.APPLICATION_JSON_VALUE)
     public Mono<ResponseEntity<List<String>>> getOidcProvider() {
         if (oidcProviderCache.get() == null) {
-            oidcProviderCache.set(OidcUtils.getOidcProvider());
+            oidcProviderCache.set(OidcUtils.getOidcProvider(environment));
         }
 
         return Mono.just(new ResponseEntity<>(oidcProviderCache.get(), oidcProviderCache.get().isEmpty() ? HttpStatus.NO_CONTENT : HttpStatus.OK));

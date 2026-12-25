@@ -31,8 +31,13 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.BindException;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.context.EnvironmentAware;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.core.io.ResourceLoader;
 import org.zowe.apiml.cache.PATRevocationStore;
 import org.zowe.apiml.cache.Storage;
@@ -46,7 +51,9 @@ import java.nio.file.Paths;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
@@ -58,11 +65,15 @@ import static org.zowe.apiml.security.SecurityUtils.isKeyring;
 @Slf4j
 @Configuration
 @ConfigurationProperties(value = "caching.storage.infinispan")
-public class InfinispanConfig implements InitializingBean {
+public class InfinispanConfig implements InitializingBean, EnvironmentAware {
 
     private static final String KEYRING_PASSWORD = "password";
 
     private static final String ZWE_HAINSTANCE_ID = "ZWE_haInstance_id";
+    private static final String HA_INSTANCE_ID_PROPERTY = "haInstance.id";
+    private static final String HA_INSTANCES_PROPERTY = "ha-instances";
+    private static final String ZWE_WORKSPACE_DIR = "ZWE_zowe_workspaceDirectory";
+    private static final String WORKSPACE_DIR_PROPERTY = "zowe.workspaceDirectory";
     public static final String CACHE_ZOWE = "zoweCache";
 
     /** @deprecated only for the legacy cache for personal access tokens. */
@@ -144,20 +155,48 @@ public class InfinispanConfig implements InitializingBean {
     @Value("${caching.storage.infinispan.revocationStore.sizeWarningThreshold:50000}")
     private long revocationStoreSizeWarningThreshold;
 
+    private Environment environment;
+
+    @Override
+    public void setEnvironment(Environment environment) {
+        this.environment = environment;
+    }
+
     @Override
     public void afterPropertiesSet() {
         updateKeyring();
     }
 
     private String getInitialHosts() {
+        return getInitialHosts(environment, System.getenv());
+    }
+
+    String getInitialHosts(Environment springEnv, Map<String, String> env) {
         if (StringUtils.isNotEmpty(initialHosts)) {
             return initialHosts;
         }
 
-        Pattern haHostname = Pattern.compile("^ZWE_haInstances_\\w+_hostname$");
-        initialHosts = System.getenv().entrySet().stream()
-            .filter(e -> haHostname.matcher(e.getKey()).matches())
-            .map(Map.Entry::getValue)
+        Map<String, String> hostByInstance = new LinkedHashMap<>();
+        bindMap(springEnv, HA_INSTANCES_PROPERTY).forEach((instance, rawConfig) -> {
+            if (rawConfig instanceof Map<?, ?> config && config.get("hostname") != null) {
+                String host = String.valueOf(config.get("hostname"));
+                if (StringUtils.isNotBlank(host)) {
+                    hostByInstance.put(instance, host);
+                }
+            }
+        });
+
+        if (env != null) {
+            Pattern haHostname = Pattern.compile("^ZWE_haInstances_(\\w+)_hostname$");
+            env.forEach((key, value) -> {
+                var matcher = haHostname.matcher(key);
+                if (matcher.matches() && StringUtils.isNotBlank(value)) {
+                    hostByInstance.put(matcher.group(1), value);
+                }
+            });
+        }
+
+        initialHosts = hostByInstance.values().stream()
             .map(h -> String.format("%s[%s]", h, port))
             .collect(Collectors.joining(","));
 
@@ -187,11 +226,55 @@ public class InfinispanConfig implements InitializingBean {
             instanceId = "localhost";
         }
 
-        String workspaceFolder = System.getenv().get("ZWE_zowe_workspaceDirectory");
+        String workspaceFolder = System.getenv().get(ZWE_WORKSPACE_DIR);
         if (StringUtils.isBlank(workspaceFolder)) {
             return Paths.get("caching-service", instanceId).toString();
         } else {
             return Paths.get(workspaceFolder, "caching-service", instanceId).toString();
+        }
+    }
+
+    String resolveRootFolder() {
+        return resolveRootFolder(environment, System.getenv());
+    }
+
+    String resolveRootFolder(Environment springEnv, Map<String, String> env) {
+        String springInstanceId = springEnv != null ? springEnv.getProperty(HA_INSTANCE_ID_PROPERTY) : null;
+        String springWorkspaceDir = springEnv != null ? springEnv.getProperty(WORKSPACE_DIR_PROPERTY) : null;
+        if (StringUtils.isBlank(springInstanceId) && StringUtils.isBlank(springWorkspaceDir)
+            && env == System.getenv()) {
+            return getRootFolder();
+        }
+        String instanceId = resolveSetting(springEnv, env, HA_INSTANCE_ID_PROPERTY, ZWE_HAINSTANCE_ID);
+        if (StringUtils.isBlank(instanceId)) {
+            instanceId = "localhost";
+        }
+        String workspaceFolder = resolveSetting(springEnv, env, WORKSPACE_DIR_PROPERTY, ZWE_WORKSPACE_DIR);
+        if (StringUtils.isBlank(workspaceFolder)) {
+            return Paths.get("caching-service", instanceId).toString();
+        }
+        return Paths.get(workspaceFolder, "caching-service", instanceId).toString();
+    }
+
+    private String resolveSetting(Environment springEnv, Map<String, String> env,
+                                  String propertyKey, String envKey) {
+        if (env != null && env.get(envKey) != null) {
+            return env.get(envKey);
+        }
+        return springEnv != null ? springEnv.getProperty(propertyKey) : null;
+    }
+
+    private Map<String, Object> bindMap(Environment springEnv, String prefix) {
+        if (springEnv == null) {
+            return Map.of();
+        }
+        try {
+            return Binder.get(springEnv)
+                .bind(prefix, Bindable.mapOf(String.class, Object.class))
+                .orElse(Map.of());
+        } catch (BindException e) {
+            log.debug("Ignoring non-map configuration under {}", prefix, e);
+            return Map.of();
         }
     }
 
@@ -216,7 +299,7 @@ public class InfinispanConfig implements InitializingBean {
     private ConfigurationBuilderHolder getCacheManagerConfig(ResourceLoader resourceLoader) {
         String config = loadInfinispanConfigFile(resourceLoader);
         ConfigurationBuilderHolder holder = new ParserRegistry().parse(config, MediaType.APPLICATION_XML);
-        holder.getGlobalConfigurationBuilder().globalState().persistentLocation(getRootFolder()).enable();
+        holder.getGlobalConfigurationBuilder().globalState().persistentLocation(resolveRootFolder()).enable();
         holder.newConfigurationBuilder("default")
             .persistence()
             .addSoftIndexFileStore()
@@ -235,42 +318,91 @@ public class InfinispanConfig implements InitializingBean {
     }
 
     void validateStandaloneConfiguration(Map<String, String> environment, String component) {
+        validateStandaloneConfiguration(this.environment, environment, component);
+    }
+
+    void validateStandaloneConfiguration(Environment springEnv, Map<String, String> env, String component) {
+        var instances = new TreeSet<String>();
+        var enabledOverrides = new HashMap<String, String>();
+        String hyphenComponent = component.replace('_', '-');
+        collectHaInstancesFromEnvironment(springEnv, component, hyphenComponent, instances, enabledOverrides);
+
         // Zowe requires sysname on HA instances. Component-level hostname settings must not
         // be mistaken for additional instance IDs in the flattened environment.
         Pattern instanceProperty = Pattern.compile("^ZWE_haInstances_(\\w+)_(sysname|components_" + component + "_enabled)$");
-        var instances = new TreeSet<String>();
-        var enabledOverrides = new HashMap<String, String>();
-        environment.forEach((key, value) -> {
-            var matcher = instanceProperty.matcher(key);
-            if (matcher.matches()) {
-                String instance = matcher.group(1);
-                instances.add(instance);
-                if (matcher.group(2).startsWith("components_")) {
-                    enabledOverrides.put(instance, value);
+        if (env != null) {
+            env.forEach((key, value) -> {
+                var matcher = instanceProperty.matcher(key);
+                if (matcher.matches()) {
+                    String instance = matcher.group(1);
+                    instances.add(instance);
+                    if (matcher.group(2).startsWith("components_")) {
+                        enabledOverrides.put(instance, value);
+                    }
                 }
-            }
-        });
+            });
+        }
 
-        String currentInstance = environment.get(ZWE_HAINSTANCE_ID);
+        String currentInstance = resolveSetting(springEnv, env, HA_INSTANCE_ID_PROPERTY, ZWE_HAINSTANCE_ID);
         // ZWE_components_* already includes the current instance's overrides. It is a reliable
         // default for other instances only when the current instance has no enabled override.
         boolean canUseDefault = enabledOverrides.isEmpty() || instances.stream()
             .anyMatch(instance -> instance.equalsIgnoreCase(currentInstance) && !enabledOverrides.containsKey(instance));
-        String defaultEnabled = canUseDefault ? environment.get("ZWE_components_" + component + "_enabled") : null;
+        String defaultEnabled = canUseDefault
+            ? resolveComponentEnabled(springEnv, env, component, hyphenComponent)
+            : null;
         var enabledInstances = instances.stream()
             .filter(instance -> Boolean.parseBoolean(enabledOverrides.getOrDefault(instance, defaultEnabled)))
             .toList();
         if (enabledInstances.size() > 1) {
             throw new InfinispanConfigException("caching.storage.infinispan.standalone=true cannot be used with multiple enabled "
-                + component.replace('_', '-') + " instances: " + enabledInstances
+                + hyphenComponent + " instances: " + enabledInstances
                 + ". Set standalone=false to share cached data and token revocations, or enable only one instance.");
         }
         if (instances.size() > 1 && instances.stream().anyMatch(instance ->
             enabledOverrides.getOrDefault(instance, defaultEnabled) == null)) {
             log.warn("Standalone Infinispan cannot determine whether other {} instances are enabled. "
                 + "Verify that only one instance owns the cache; cached data and token revocations are not replicated.",
-                component.replace('_', '-'));
+                hyphenComponent);
         }
+    }
+
+    private void collectHaInstancesFromEnvironment(Environment springEnv, String component, String hyphenComponent,
+                                                   Set<String> instances, Map<String, String> enabledOverrides) {
+        bindMap(springEnv, HA_INSTANCES_PROPERTY).forEach((instance, rawConfig) -> {
+            if (!(rawConfig instanceof Map<?, ?> config)) {
+                return;
+            }
+            if (config.containsKey("sysname")) {
+                instances.add(instance);
+            }
+            if (config.get("components") instanceof Map<?, ?> components) {
+                Object compObj = components.get(hyphenComponent);
+                if (!(compObj instanceof Map<?, ?>) && !hyphenComponent.equals(component)) {
+                    compObj = components.get(component);
+                }
+                if (compObj instanceof Map<?, ?> compConfig && compConfig.get("enabled") != null) {
+                    instances.add(instance);
+                    enabledOverrides.put(instance, String.valueOf(compConfig.get("enabled")));
+                }
+            }
+        });
+    }
+
+    private String resolveComponentEnabled(Environment springEnv, Map<String, String> env,
+                                           String component, String hyphenComponent) {
+        String envValue = env != null ? env.get("ZWE_components_" + component + "_enabled") : null;
+        if (envValue != null) {
+            return envValue;
+        }
+        if (springEnv == null) {
+            return null;
+        }
+        String value = springEnv.getProperty("components." + hyphenComponent + ".enabled");
+        if (value == null && !hyphenComponent.equals(component)) {
+            value = springEnv.getProperty("components." + component + ".enabled");
+        }
+        return value;
     }
 
     private ConfigurationBuilder getPersistentCacheConfig() {
@@ -380,7 +512,7 @@ public class InfinispanConfig implements InitializingBean {
 
     @Bean(destroyMethod = "onShutdown")
     StandaloneStateTracker standaloneStateTracker(LazyCacheManager cacheManager) {
-        return new StandaloneStateTracker(Paths.get(getRootFolder()), standalone, cacheManager, Clock.systemUTC());
+        return new StandaloneStateTracker(Paths.get(resolveRootFolder()), standalone, cacheManager, Clock.systemUTC());
     }
 
     @Bean
