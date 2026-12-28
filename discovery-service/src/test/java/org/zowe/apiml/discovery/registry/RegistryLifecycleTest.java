@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.cloud.commons.util.InetUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -22,17 +23,21 @@ import org.zowe.apiml.discovery.staticdef.StaticServicesRegistrationService;
 import org.zowe.apiml.product.service.ServiceStartupEventHandler;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
 import org.zowe.apiml.registry.RegistrySettings;
+import org.zowe.apiml.registry.ServiceRegistry;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -135,6 +140,120 @@ class RegistryLifecycleTest {
 
         assertTrue(registry.instance("DISCOVERY", "localhost:discovery:10011").isEmpty());
         verify(inetUtils, never()).findFirstNonLoopbackHostInfo();
+    }
+
+    @Test
+    @DisplayName("a failure to register itself is logged and startup continues with traffic opened and static services")
+    void selfRegistrationFailureDoesNotPreventStartup() {
+        ServiceRegistry failingRegistry = mock(ServiceRegistry.class);
+        org.mockito.Mockito.doThrow(new IllegalStateException("registry refused self registration"))
+            .when(failingRegistry).register(any(), any());
+        RegistryLifecycle failingLifecycle = new RegistryLifecycle(
+            applicationContext,
+            failingRegistry,
+            staticServicesRegistrationService,
+            startupEventHandler,
+            inetUtilsProvider);
+        ReflectionTestUtils.setField(failingLifecycle, "serviceId", "discovery");
+        ReflectionTestUtils.setField(failingLifecycle, "hostname", "localhost");
+        ReflectionTestUtils.setField(failingLifecycle, "port", 10011);
+        ReflectionTestUtils.setField(failingLifecycle, "sslEnabled", true);
+        ReflectionTestUtils.setField(failingLifecycle, "configuredIpAddress", null);
+        ReflectionTestUtils.setField(failingLifecycle, "expectedClientsSendingRenews", 1);
+
+        failingLifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+        verify(failingRegistry).openForTraffic(1);
+        verify(staticServicesRegistrationService).registerServices();
+        verify(startupEventHandler).onServiceStartup("Discovery Service", ServiceStartupEventHandler.DEFAULT_DELAY_FACTOR);
+    }
+
+    @Test
+    @DisplayName("a second ApplicationReady event does not publish the startup info again")
+    void startupInfoIsPublishedOnlyOnce() {
+        lifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
+        lifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+        verify(startupEventHandler, times(1))
+            .onServiceStartup("Discovery Service", ServiceStartupEventHandler.DEFAULT_DELAY_FACTOR);
+    }
+
+    @Test
+    @DisplayName("with TLS disabled the self registration advertises http URLs and only a non-secure port")
+    void sslDisabledAdvertisesHttp() {
+        ReflectionTestUtils.setField(lifecycle, "sslEnabled", false);
+
+        lifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+        ServiceInstance self = registry.instance("DISCOVERY", "localhost:discovery:10011").orElseThrow();
+        assertEquals("http://localhost:10011/", self.homePageUrl());
+        assertEquals("http://localhost:10011/application/health", self.healthCheckUrl());
+        assertNull(self.secureHealthCheckUrl());
+        assertTrue(self.port().enabled());
+        assertFalse(self.securePort().enabled());
+        assertEquals(0, self.securePort().port());
+    }
+
+    @Test
+    @DisplayName("a null resolved address falls back to loopback so the registration is not rejected")
+    void nullResolvedAddressFallsBackToLoopback() {
+        when(hostInfo.getIpAddress()).thenReturn(null);
+
+        lifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+        assertEquals("127.0.0.1",
+            registry.instance("DISCOVERY", "localhost:discovery:10011").orElseThrow().ipAddr());
+    }
+
+    @Test
+    @DisplayName("the default InetUtils is constructed when the context provides none and still yields an address")
+    void defaultInetUtilsIsUsedWhenTheProviderHasNone() {
+        ObjectProvider<InetUtils> emptyProvider = new DefaultListableBeanFactory().getBeanProvider(InetUtils.class);
+        RegistryLifecycle defaulting = new RegistryLifecycle(
+            applicationContext,
+            registry,
+            staticServicesRegistrationService,
+            startupEventHandler,
+            emptyProvider);
+        ReflectionTestUtils.setField(defaulting, "serviceId", "discovery");
+        ReflectionTestUtils.setField(defaulting, "hostname", "localhost");
+        ReflectionTestUtils.setField(defaulting, "port", 10011);
+        ReflectionTestUtils.setField(defaulting, "sslEnabled", true);
+        ReflectionTestUtils.setField(defaulting, "configuredIpAddress", null);
+        ReflectionTestUtils.setField(defaulting, "expectedClientsSendingRenews", 1);
+
+        defaulting.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+        ServiceInstance self = registry.instance("DISCOVERY", "localhost:discovery:10011").orElseThrow();
+        assertNotNull(self.ipAddr());
+        assertFalse(self.ipAddr().isBlank());
+    }
+
+    @Test
+    @DisplayName("lease eviction is skipped while self-preservation suspends it")
+    void evictionIsSuspendedBySelfPreservation() {
+        ServiceRegistry suspended = mock(ServiceRegistry.class);
+        when(suspended.evictionAllowed()).thenReturn(false);
+        RegistryLifecycle evicting = new RegistryLifecycle(
+            applicationContext, suspended, staticServicesRegistrationService, startupEventHandler, inetUtilsProvider);
+
+        evicting.evictExpiredLeases();
+
+        verify(suspended, never()).evict(0);
+    }
+
+    @Test
+    @DisplayName("lease eviction runs with no slack and reports how many instances it removed")
+    void evictionCallsTheRegistryAndReportsTheCount() {
+        ServiceRegistry allowed = mock(ServiceRegistry.class);
+        when(allowed.evictionAllowed()).thenReturn(true);
+        when(allowed.evict(0)).thenReturn(2);
+        RegistryLifecycle evicting = new RegistryLifecycle(
+            applicationContext, allowed, staticServicesRegistrationService, startupEventHandler, inetUtilsProvider);
+
+        evicting.evictExpiredLeases();
+
+        verify(allowed).evict(0);
     }
 
 }

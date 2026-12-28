@@ -28,6 +28,8 @@ import reactor.test.StepVerifier;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -91,6 +93,18 @@ public class StaticDefinitionsRefreshRestControllerTest {
                 .verify();
         }
 
+    }
+
+    @Test
+    void whenTheBodyCannotBeSerialized_thenAnIllegalStateExceptionNamesTheResponse() {
+        java.util.Map<String, Object> cyclic = new java.util.HashMap<>();
+        cyclic.put("self", cyclic);
+
+        IllegalStateException thrown = assertThrows(IllegalStateException.class,
+            () -> org.springframework.test.util.ReflectionTestUtils.invokeMethod(controller, "serialize", cyclic));
+
+        assertEquals("Cannot serialize static definitions response", thrown.getMessage());
+        assertNotNull(thrown.getCause());
     }
 
     private static ServiceInstance instance() {
