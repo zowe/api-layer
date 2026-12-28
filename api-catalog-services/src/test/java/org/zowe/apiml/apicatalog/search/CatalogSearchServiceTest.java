@@ -272,6 +272,41 @@ class CatalogSearchServiceTest {
     }
 
     @Nested
+    class GivenDocumentsThatKeepArrivingJustInsideTheDeadline {
+
+        @BeforeEach
+        void oneDocumentEverySevenSeconds() {
+            registered(
+                service("trickle-1", "Trickle One", "a service"),
+                service("trickle-2", "Trickle Two", "a service"),
+                service("trickle-3", "Trickle Three", "a service")
+            );
+            for (int i = 1; i <= 3; i++) {
+                long seconds = 7L * i;
+                // Built when the search asks, so the delay runs on the virtual clock of the StepVerifier.
+                when(apiDocCache.defaultApiDoc("trickle-" + i))
+                    .thenAnswer(invocation -> Mono.just(DOCUMENT_READ).delayElement(Duration.ofSeconds(seconds)));
+            }
+        }
+
+        @Test
+        void thenTheSearchStillAnswersAtItsDeadline() {
+            // The deadline is for the whole search, not for the wait between two documents: documents arriving 7s
+            // apart must not stretch a search with an 8s deadline to 21s.
+            StepVerifier.withVirtualTime(() -> underTest.search("certificate"))
+                .expectSubscription()
+                .thenAwait(Duration.ofSeconds(8))
+                .assertNext(results -> assertAll(
+                    () -> assertEquals(1, results.size()),
+                    () -> assertEquals("trickle-1", results.get(0).serviceId())
+                ))
+                .expectComplete()
+                .verify(Duration.ofSeconds(5));
+        }
+
+    }
+
+    @Nested
     class GivenServicesThatAnswerInDifferentWays {
 
         @Test

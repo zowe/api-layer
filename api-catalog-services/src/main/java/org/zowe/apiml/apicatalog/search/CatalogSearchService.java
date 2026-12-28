@@ -99,7 +99,11 @@ public class CatalogSearchService {
 
         return Flux.fromIterable(answeredByDocument)
             .flatMap(service -> resultFromDocument(service, words), DOCUMENTS_AT_ONCE)
-            .timeout(searchTimeout, Flux.empty())
+            // take(Duration) closes the whole search at the deadline. timeout(Duration) would only bound the wait
+            // between two documents, so documents arriving just inside it could stretch a search well past it.
+            // The documents still being retrieved when the deadline passes are not lost: their retrieval belongs
+            // to the cache and the next search finds them there.
+            .take(searchTimeout)
             .collectList()
             .map(fromDocuments -> {
                 List<SearchResult> results = new ArrayList<>(answeredByRegistration);
