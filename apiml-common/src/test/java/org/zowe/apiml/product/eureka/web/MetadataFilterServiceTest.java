@@ -11,6 +11,7 @@
 package org.zowe.apiml.product.eureka.web;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -133,6 +134,62 @@ class MetadataFilterServiceTest {
                 Map.of(DiscoveryMetadata.HOME_PAGE_URL, "https://elsewhere.example/svc/")));
         assertThrows(DomainAllowListMetadataException.class,
             () -> metadataFilterService.verifyAllowedDomains(disallowed));
+    }
+
+    @Test
+    @DisplayName("a candidate without metadata is validated on its fields alone")
+    void candidateWithNullMetadataIsAccepted() {
+        ReflectionTestUtils.setField(metadataFilterService, "allowedDomains", "localhost:*");
+        metadataFilterService.afterPropertiesSet();
+        var candidate = new MetadataFilterService.Candidate(
+            "test-instance", null, "localhost", 8080, "https://localhost:8080/", null, null, null, null);
+
+        assertDoesNotThrow(() -> metadataFilterService.verifyAllowedDomains(candidate));
+    }
+
+    @Test
+    @DisplayName("Candidate.of tolerates a Spring instance without metadata")
+    void candidateOfInstanceWithoutMetadata() {
+        ReflectionTestUtils.setField(metadataFilterService, "allowedDomains", "localhost:*");
+        metadataFilterService.afterPropertiesSet();
+        var instance = org.mockito.Mockito.mock(org.springframework.cloud.client.ServiceInstance.class);
+        org.mockito.Mockito.when(instance.getInstanceId()).thenReturn("id");
+        org.mockito.Mockito.when(instance.getHost()).thenReturn("localhost");
+        org.mockito.Mockito.when(instance.getPort()).thenReturn(8080);
+        org.mockito.Mockito.when(instance.getMetadata()).thenReturn(null);
+
+        var candidate = MetadataFilterService.Candidate.of(instance);
+
+        assertDoesNotThrow(() -> metadataFilterService.verifyAllowedDomains(candidate));
+    }
+
+    @Test
+    @DisplayName("allowed domain entries carrying a scheme are normalised and malformed entries are dropped")
+    void schemeEntriesAreNormalisedAndMalformedAreDropped() {
+        ReflectionTestUtils.setField(metadataFilterService, "allowedDomains",
+            "https://allowed.example:*, broken:");
+        metadataFilterService.afterPropertiesSet();
+
+        var allowed = new MetadataFilterService.Candidate(
+            "id", "127.0.0.1", "allowed.example", 8080, null, null, null, null, Map.of());
+        assertDoesNotThrow(() -> metadataFilterService.verifyAllowedDomains(allowed));
+
+        var dropped = new MetadataFilterService.Candidate(
+            "id", "127.0.0.1", "broken", 8080, null, null, null, null, Map.of());
+        assertThrows(DomainAllowListMetadataException.class,
+            () -> metadataFilterService.verifyAllowedDomains(dropped));
+    }
+
+    @Test
+    @DisplayName("with only-warn enabled a disallowed registration is accepted and its IP corrected")
+    void onlyWarnModeDoesNotReject() {
+        ReflectionTestUtils.setField(metadataFilterService, "allowedDomains", "localhost:*");
+        ReflectionTestUtils.setField(metadataFilterService, "onlyWarnProp", true);
+        metadataFilterService.afterPropertiesSet();
+        var candidate = new MetadataFilterService.Candidate(
+            "id", "127.0.0.1", "elsewhere.example", 8080, null, null, null, null, Map.of());
+
+        assertEquals("127.0.0.1", metadataFilterService.verifyAllowedDomains(candidate));
     }
 
     @Nested

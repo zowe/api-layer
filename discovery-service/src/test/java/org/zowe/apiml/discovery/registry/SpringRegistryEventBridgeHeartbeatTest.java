@@ -111,6 +111,56 @@ class SpringRegistryEventBridgeHeartbeatTest {
             "consumers distinguish one refresh from the next by the heartbeat's value");
     }
 
+    /**
+     * A metadata change alters what the Gateway routes and what the Catalog presents, so it has to reach listeners
+     * as a registration event - carrying the instance in its current state - plus a heartbeat.
+     */
+    @Test
+    void givenMetadataChange_whenTheInstanceExists_thenTheInstanceIsRepublishedWithAHeartbeat() {
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        published.clear();
+
+        registry.updateMetadata("GATEWAY", "localhost:gateway:10010",
+            java.util.Map.of("apiml.service.title", "Updated Gateway"));
+
+        assertEquals(1, published.stream().filter(RegistryInstanceRegisteredEvent.class::isInstance).count());
+        assertEquals(1, published.stream().filter(HeartbeatEvent.class::isInstance).count());
+        RegistryInstanceRegisteredEvent event = (RegistryInstanceRegisteredEvent) published.stream()
+            .filter(RegistryInstanceRegisteredEvent.class::isInstance)
+            .findFirst()
+            .orElseThrow();
+        assertEquals("Updated Gateway", event.getInstance().metadata().get("apiml.service.title"));
+    }
+
+    @Test
+    void givenMetadataChangeForAnUnknownInstance_thenAHeartbeatIsStillPublishedWithoutAnInstanceEvent() {
+        SpringRegistryEventBridge racingBridge = new SpringRegistryEventBridge(registry, published::add);
+
+        racingBridge.onRegistryEvent(
+            new org.zowe.apiml.registry.RegistryEvent.MetadataChanged("GHOST", "localhost:ghost:1", false));
+
+        assertEquals(0, published.stream().filter(RegistryInstanceRegisteredEvent.class::isInstance).count(),
+            "an instance cancelled between the event and its delivery must not resurrect an event");
+        assertEquals(1, published.stream().filter(HeartbeatEvent.class::isInstance).count());
+    }
+
+    @Test
+    void givenMetadataChange_whenAppliedTwice_thenEachChangeIsPublished() {
+        registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+        published.clear();
+
+        registry.updateMetadata("GATEWAY", "localhost:gateway:10010",
+            java.util.Map.of("apiml.service.title", "Updated Gateway"));
+        assertTrue(published.size() > 0);
+        published.clear();
+
+        registry.updateMetadata("GATEWAY", "localhost:gateway:10010",
+            java.util.Map.of("apiml.service.title", "Updated Gateway"));
+
+        assertEquals(1, published.stream().filter(RegistryInstanceRegisteredEvent.class::isInstance).count());
+        assertEquals(1, published.stream().filter(HeartbeatEvent.class::isInstance).count());
+    }
+
     private static ServiceInstance instance(String service, int port) {
         return ServiceInstance.builder()
             .instanceId("localhost:" + service + ":" + port)
