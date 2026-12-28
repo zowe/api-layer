@@ -29,7 +29,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -233,13 +232,29 @@ class ApiDocCacheTest {
         }
 
         @Test
-        void whenTheSearchThatAskedFirstGoesAway_thenTheOneWaitingIsNotLeftWaiting() {
+        void whenTheSearchThatAskedFirstGoesAway_thenTheOneWaitingIsStillAnswered() throws Exception {
             Disposable first = underTest.defaultApiDoc("service").subscribe();
             CompletableFuture<ApiDocument> waiting = underTest.defaultApiDoc("service").toFuture();
 
             first.dispose();
+            document.tryEmitValue(DOCUMENT);
 
-            assertTimeoutPreemptively(Duration.ofSeconds(5), () -> assertNull(waiting.get(1, TimeUnit.SECONDS)));
+            assertEquals("Returns a greeting", waiting.get(5, TimeUnit.SECONDS).operations().get(0).summary(),
+                "the retrieval belongs to the cache, not to the search that happened to ask first");
+        }
+
+        @Test
+        void whenTheSearchThatAskedFirstGoesAway_thenTheDocumentIsStillKept() throws Exception {
+            Disposable first = underTest.defaultApiDoc("service").subscribe();
+            first.dispose();
+            document.tryEmitValue(DOCUMENT);
+
+            ApiDocument kept = underTest.defaultApiDoc("service").block(Duration.ofSeconds(5));
+
+            assertAll(
+                () -> assertEquals("Returns a greeting", kept.operations().get(0).summary()),
+                () -> verify(apiDocService, times(1)).retrieveDefaultApiDoc("service")
+            );
         }
 
         @Test

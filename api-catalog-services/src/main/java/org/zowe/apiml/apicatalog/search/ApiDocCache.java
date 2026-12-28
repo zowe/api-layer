@@ -10,7 +10,7 @@
 
 package org.zowe.apiml.apicatalog.search;
 
-import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.AsyncCache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Expiry;
 import com.github.benmanes.caffeine.cache.Ticker;
@@ -20,12 +20,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 import reactor.core.publisher.Mono;
-import reactor.core.publisher.SignalType;
-import reactor.core.publisher.Sinks;
 
 import java.time.Duration;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -58,9 +55,8 @@ public class ApiDocCache {
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(5);
 
     private final ApiDocService apiDocService;
-    private final Cache<String, Cached> documents;
+    private final AsyncCache<String, Cached> documents;
     private final Duration timeout;
-    private final ConcurrentMap<String, Sinks.One<Cached>> inFlight = new ConcurrentHashMap<>();
 
     /**
      * What is held for a service: the document read for the search, or the fact that it could not be retrieved.
@@ -132,7 +128,7 @@ public class ApiDocCache {
                 }
 
             })
-            .build();
+            .buildAsync();
         log.debug(
             "API documents are kept for {}s, up to {} of them; a failure is kept for {}s and a retrieval waits {}s",
             ttlSeconds, maximumSize, failureTtlSeconds, timeout.toSeconds()
@@ -146,45 +142,39 @@ public class ApiDocCache {
      * @return the document read for the search, or an empty Mono where it could not be retrieved
      */
     public Mono<ApiDocument> defaultApiDoc(String serviceId) {
-        // Nothing is asked of a service until somebody is waiting for the answer: an in-flight retrieval is only
-        // ever held while there is a subscriber that would be released by its end.
+        // Nothing is asked of a service until somebody is waiting for the answer: the returned Mono only reaches the
+        // cache, and through it the service, when it is subscribed to.
         return Mono.defer(() -> {
-            Cached kept = documents.getIfPresent(serviceId);
-            if (kept != null) {
-                return answerOf(kept);
-            }
+            CompletableFuture<Cached> document = documents.get(serviceId, (key, executor) -> retrieve(key));
+            // Each asker waits for its own copy of the answer. A search cancelled mid-flight - the user typed the
+            // next letter - cancels that copy, never the retrieval: the retrieval belongs to the cache, runs on to
+            // its timeout or the document it is waiting for, and answers every other search waiting for it.
+            return Mono.fromFuture(document::copy);
+        }).flatMap(this::answerOf);
+    }
 
-            Sinks.One<Cached> answer = Sinks.one();
-            Sinks.One<Cached> askedAlready = inFlight.putIfAbsent(serviceId, answer);
-            if (askedAlready != null) {
-                return askedAlready.asMono().flatMap(this::answerOf);
-            }
-
-            return Mono.defer(() -> apiDocService.retrieveDefaultApiDoc(serviceId))
-                .timeout(timeout)
-                .map(document -> new Cached(ApiDocument.read(document)))
-                .defaultIfEmpty(Cached.unavailable())
-                .onErrorResume(error -> {
-                    // Asking for a document is how the Catalog finds out that a service is not answering, and that
-                    // is reported where the user asked for that service. Here it only means there is nothing to
-                    // search, and remembering it for a moment keeps a search from asking a failing service over
-                    // every keystroke.
-                    log.debug("No API document to search for service '{}'", serviceId, error);
-                    return Mono.just(Cached.unavailable());
-                })
-                .doOnNext(cached -> {
-                    documents.put(serviceId, cached);
-                    answer.tryEmitValue(cached);
-                })
-                .doFinally(signal -> {
-                    inFlight.remove(serviceId, answer);
-                    if (signal == SignalType.CANCEL) {
-                        // Whoever was waiting for this answer will not get one now, and must not wait for it.
-                        answer.tryEmitEmpty();
-                    }
-                })
-                .flatMap(this::answerOf);
-        });
+    /**
+     * Starts the retrieval of a document, if nobody has started one for that service already.
+     * <p>
+     * The cache is asked for the future this returns and holds it until the retrieval completes, so the retrieval
+     * is not bound to any subscriber and a failed or late document is kept like a retrieved one.
+     */
+    private CompletableFuture<Cached> retrieve(String serviceId) {
+        CompletableFuture<Cached> answer = new CompletableFuture<>();
+        Mono.defer(() -> apiDocService.retrieveDefaultApiDoc(serviceId))
+            .timeout(timeout)
+            .map(document -> new Cached(ApiDocument.read(document)))
+            .defaultIfEmpty(Cached.unavailable())
+            .onErrorResume(error -> {
+                // Asking for a document is how the Catalog finds out that a service is not answering, and that
+                // is reported where the user asked for that service. Here it only means there is nothing to
+                // search, and remembering it for a moment keeps a search from asking a failing service over
+                // every keystroke.
+                log.debug("No API document to search for service '{}'", serviceId, error);
+                return Mono.just(Cached.unavailable());
+            })
+            .subscribe(answer::complete, error -> answer.complete(Cached.unavailable()));
+        return answer;
     }
 
     private Mono<ApiDocument> answerOf(Cached kept) {
@@ -193,7 +183,7 @@ public class ApiDocCache {
 
     /** Forgets what is held, so that the next request retrieves it again. */
     public void clear() {
-        documents.invalidateAll();
+        documents.synchronous().invalidateAll();
     }
 
 }
