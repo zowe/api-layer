@@ -160,9 +160,9 @@ describe('>>> ServiceTab component tests', () => {
     it('should warn how many operations of the API version are deprecated', () => {
         renderWithOperations({post: {deprecated: true}, get: {}});
 
-        expect(screen.getByTestId('deprecation-warning')).toHaveTextContent(
-            '1 of 2 operation is deprecated in this API version.'
-        );
+        const warning = screen.getByRole('status');
+        expect(warning.tagName).toBe('OUTPUT');
+        expect(warning).toHaveTextContent('1 of 2 operation is deprecated in this API version.');
     });
 
     it('should point to the service documentation when the whole API version is deprecated', () => {
@@ -200,6 +200,25 @@ describe('>>> ServiceTab component tests', () => {
         // default one: the selector shows it, which getByText alone would not tell apart from the
         // same text sitting in the menu.
         expect(screen.getByTestId('version-menu')).toHaveTextContent('org.zowe v2');
+    });
+
+    it('shows a single registered version while waiting for the service details', () => {
+        const version = 'zowe.apiml.discoverableclient v1.0.0';
+        const summary = {
+            ...service,
+            apiVersions: null,
+            defaultApiVersion: 'v1',
+            apis: { [version]: { apiId: 'zowe.apiml.discoverableclient' }, default: null },
+        };
+        const renderService = (data) => (
+            <MemoryRouter><ServiceTab service={data} /></MemoryRouter>
+        );
+        const { rerender } = renderWithProviders(renderService(summary));
+        const versionLabel = screen.getByText(version);
+        expect(versionLabel).toBeVisible();
+
+        rerender(renderService({ ...summary, apiVersions: [version], defaultApiVersion: version }));
+        expect(screen.getByText(version)).toBe(versionLabel);
     });
 
     it('should put the version on screen in the address bar', async () => {

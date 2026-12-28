@@ -18,6 +18,7 @@ import selectedServiceReducer from './selected-service-reducer';
 import refreshStaticApisReducer from './refresh-static-apis-reducer';
 import serviceVersionDiff from './service-version-diff-reducer';
 import wizardReducer from './wizard-reducer';
+import searchReducer from './search-reducer';
 
 const reducers = {
     filtersReducer,
@@ -29,6 +30,7 @@ const reducers = {
     refreshStaticApisReducer,
     serviceVersionDiff,
     wizardReducer,
+    searchReducer,
 };
 
 export const rootReducer = combineReducers(reducers);

@@ -52,6 +52,16 @@ class OIDCAuthSourceServiceTest {
     private static final String MF_USER = "MF_USER";
     private static final String DEFAULT_USERID_FIELD = "sub";
 
+    @Test
+    void validateAgainstResourceBeforeMapping() {
+        var source = new OIDCAuthSource(TOKEN_WITH_USERNAME_FIELDS);
+        String resource = "https://gateway.example/tools/api/v1/mcp";
+        source.setMcpResource(resource);
+        when(provider.isValid(TOKEN_WITH_USERNAME_FIELDS, resource)).thenReturn(true);
+        assertThrows(NoMainframeIdentityException.class, () -> service.resolveUserId(source));
+        verify(provider).isValid(TOKEN_WITH_USERNAME_FIELDS, resource);
+    }
+
     @BeforeEach
     void setup() {
         authenticationService = mock(AuthenticationService.class);

@@ -137,7 +137,7 @@ dependencyResolutionManagement {
             // this, so a stale value downgrades the committed wrapper on the next :gateway-service:wrapper.
             version('gradle', '9.7.1')
             version('commonsCompress', '1.28.0')
-            version('bucket4j', '8.23.0')
+            version('bucket4j', '8.24.0')
             version('xstream', '1.4.21')
             version('javaWebSocket', '1.6.1') // for testing
             version('glassfishTyrus', '2.2.3') // for testing (WebSocket Java reference implementation)

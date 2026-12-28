@@ -24,9 +24,11 @@ With the deployment flag off, the gateway does not register MCP discovery or its
 
 ## Use gateway-managed authentication
 
-The default for a service registered with `apiml.mcp.enabled=true` is gateway-managed authentication. Configure a transformation scheme such as `zoweJwt`, `safIdt`, `httpBasicPassTicket`, `zosmf` or `x509`. The service receives the resulting credentials. If ZAAS returns the original OIDC token because mapping failed, the gateway responds with HTTP 401.
+The default for a service registered with `apiml.mcp.enabled=true` is gateway-managed authentication. Configure a transformation scheme such as `zoweJwt`, `safIdt`, `httpBasicPassTicket`, `zosmf` or `x509`. The service receives the resulting credentials. Missing credentials and invalid or expired tokens receive HTTP 401 with a Bearer challenge. A valid OIDC token without a SAF identity mapping receives HTTP 403 without a challenge. Neither failure reaches the service.
 
-Configure `apiml.security.oidc.aud` for gateway-managed OIDC. If it is empty, the gateway logs `ZWEAG728` once when registering a gateway-managed MCP service and continues without an audience check. The configured audience applies across services. When ZAAS validates an OIDC access token, the gateway derives `X-Zowe-Agent-Id` from `client_id` or, if absent, `azp`. The gateway discards caller-provided values of this header on all routes.
+For gateway-managed OIDC, the access token's `aud` must include the exact `resource` URL advertised in Protected Resource Metadata. An identity provider that issues a fixed audience can instead use the optional `apiml.security.oidc.aud` configured on ZAAS. This audience is accepted across all managed MCP services. Leaving it unset keeps the resource check in effect. Non-MCP routes retain their existing audience policy.
+
+In standalone deployments, upgrade ZAAS before the gateway. The gateway requires ZAAS to acknowledge the resource on successful MCP scheme exchanges. When ZAAS validates an OIDC access token, the gateway derives `X-Zowe-Agent-Id` from `client_id` or, if absent, `azp`. The gateway discards caller-provided values of this header on all routes.
 
 ## Discover the authorization server
 

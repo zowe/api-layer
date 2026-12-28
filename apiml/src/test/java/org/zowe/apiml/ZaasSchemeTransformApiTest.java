@@ -14,13 +14,18 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.gateway.filters.McpAuthFailureFilterFactory;
+import org.zowe.apiml.gateway.filters.McpCredentialFilterFactory;
 import org.zowe.apiml.gateway.filters.RequestCredentials;
 import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.zowe.apiml.passticket.PassTicketException;
 import org.zowe.apiml.passticket.PassTicketService;
+import org.zowe.apiml.security.common.token.NoMainframeIdentityException;
 import org.zowe.apiml.ticket.TicketResponse;
 import org.zowe.apiml.zaas.ZaasTokenResponse;
 import org.zowe.apiml.zaas.security.service.TokenCreationService;
@@ -82,6 +87,29 @@ class ZaasSchemeTransformApiTest {
         );
     }
 
+
+    @Test
+    void allManagedSchemesDistinguishMissingMappingFromInvalidTokens() {
+        String resource = "https://gateway.example/tools/api/v1/mcp";
+        var source = new OIDCAuthSource("token");
+        when(authSourceService.getAuthSourceFromRequest(any())).thenReturn(Optional.of(source));
+        when(authSourceService.isValid(source)).thenAnswer(invocation -> resource.equals(source.getMcpResource()));
+        when(authSourceService.parse(source)).thenThrow(new NoMainframeIdentityException("unmapped", "token", true));
+
+        for (String scheme : List.of("zoweJwt", "safIdt", "httpBasicPassTicket", "zosmf")) {
+            var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("/tools/api/v1/mcp").build());
+            exchange.getAttributes().put(McpCredentialFilterFactory.RESOURCE_ATTRIBUTE, resource);
+            var result = switch (scheme) {
+                case "zoweJwt" -> transformApi.zoweJwt(credentials, exchange);
+                case "safIdt" -> transformApi.safIdt(credentials, exchange);
+                case "httpBasicPassTicket" -> transformApi.passticket(credentials, exchange);
+                default -> transformApi.zosmf(credentials, exchange);
+            };
+            assertNull(result.block().getBody());
+            assertEquals(Boolean.TRUE, exchange.getAttribute(McpAuthFailureFilterFactory.MISSING_MAPPING));
+        }
+        verifyNoInteractions(passTicketService, tokenCreationService, zosmfService);
+    }
 
     @Nested
     class GivenPassticketScheme {

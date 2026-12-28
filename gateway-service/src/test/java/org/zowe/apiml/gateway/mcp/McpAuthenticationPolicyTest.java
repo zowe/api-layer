@@ -32,7 +32,7 @@ class McpAuthenticationPolicyTest {
     private static final String SERVICE_ID = "mcp-service";
 
     private final McpAuthenticationPolicy policy =
-        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "", new McpFeatureProperties(true));
+        new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), new McpFeatureProperties(true));
 
     private List<ILoggingEvent> warnings(Runnable action) {
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
@@ -76,60 +76,17 @@ class McpAuthenticationPolicyTest {
             assertTrue(McpAuthenticationPolicy.forwardsClientCredentials(null));
         }
 
-        @Test
-        void givenSupportedSchemeAndAudience_whenRoutesAreBuilt_thenNothingIsWarned() {
-            McpAuthenticationPolicy policyWithAudience =
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml", new McpFeatureProperties(true));
-
-            List<ILoggingEvent> warnings = warnings(() ->
-                policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.ZOWE_JWT));
-
-            assertTrue(warnings.isEmpty(), warnings.toString());
-        }
-
-    }
-
-    @Nested
-    class AudienceWarning {
-
-        @Test
-        void givenAudienceNotConfigured_whenMcpServiceIsRegistered_thenWarnOnceForGateway() {
-            List<ILoggingEvent> warnings = warnings(() -> {
-                policy.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.ZOWE_JWT);
-                policy.warnOnRouteBuild("another-mcp-service", AuthenticationScheme.ZOWE_JWT);
-            });
-
-            assertEquals(1, warnings.size(), warnings.toString());
-            String message = warnings.get(0).getFormattedMessage();
-            assertTrue(message.contains("ZWEAG728W"), message);
-            assertTrue(message.contains("'apiml.security.oidc.aud'"), message);
-        }
-
-        @Test
-        void givenAudienceConfigured_whenMcpServiceIsRegistered_thenDoNotWarn() {
-            McpAuthenticationPolicy policyWithAudience =
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml", new McpFeatureProperties(true));
-
-            List<ILoggingEvent> warnings = warnings(() ->
-                policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.ZOWE_JWT));
-
-            assertTrue(warnings.isEmpty(), warnings.toString());
-        }
-
     }
 
     @Nested
     class UnsupportedSchemeWarning {
 
-        private final McpAuthenticationPolicy policyWithAudience =
-            new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), "api-ml", new McpFeatureProperties(true));
-
         @Test
         void givenBypassService_whenRoutesAreBuiltRepeatedly_thenWarnOncePerService() {
             List<ILoggingEvent> warnings = warnings(() -> {
-                policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
-                policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
-                policyWithAudience.warnOnRouteBuild(SERVICE_ID, AuthenticationScheme.BYPASS);
+                policy.warnRejected(SERVICE_ID, AuthenticationScheme.BYPASS);
+                policy.warnRejected(SERVICE_ID, AuthenticationScheme.BYPASS);
+                policy.warnRejected(SERVICE_ID, AuthenticationScheme.BYPASS);
             });
 
             assertEquals(1, warnings.size(), warnings.toString());
@@ -143,9 +100,9 @@ class McpAuthenticationPolicyTest {
         void givenTwoUnsupportedServices_whenRoutesAreBuilt_thenWarnOncePerService() {
             List<ILoggingEvent> warnings = warnings(() -> {
                 // Keep the log message distinct from the previous test to avoid duplicate suppression.
-                policyWithAudience.warnOnRouteBuild("first-mcp-service", AuthenticationScheme.BYPASS);
-                policyWithAudience.warnOnRouteBuild("another-mcp-service", null);
-                policyWithAudience.warnOnRouteBuild("another-mcp-service", null);
+                policy.warnRejected("first-mcp-service", AuthenticationScheme.BYPASS);
+                policy.warnRejected("another-mcp-service", null);
+                policy.warnRejected("another-mcp-service", null);
             });
 
             assertEquals(2, warnings.size(), warnings.toString());

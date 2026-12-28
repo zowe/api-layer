@@ -13,10 +13,12 @@ package org.zowe.apiml.zaas.zaas;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.security.common.error.AuthExceptionHandler;
 import org.zowe.apiml.security.common.handler.ServletErrorUtils;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSourceService;
-import org.zowe.apiml.security.common.error.AuthExceptionHandler;
+import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -41,7 +43,14 @@ public class ExtractAuthSourceFilter extends OncePerRequestFilter {
         try {
             Optional<AuthSource> authSource = authSourceService.getAuthSourceFromRequest(request);
             if (authSource.isPresent()) {
+                String resource = request.getHeader(ApimlConstants.HEADER_MCP_RESOURCE);
+                if (resource != null && authSource.get() instanceof OIDCAuthSource oidc) {
+                    oidc.setMcpResource(resource);
+                }
                 AuthSource.Parsed parsed = authSourceService.parse(authSource.get());
+                if (resource != null) {
+                    response.setHeader(ApimlConstants.HEADER_MCP_RESOURCE, resource);
+                }
                 request.setAttribute(AUTH_SOURCE_ATTR, authSource.get());
                 request.setAttribute(AUTH_SOURCE_PARSED_ATTR, parsed);
                 filterChain.doFilter(request, response);

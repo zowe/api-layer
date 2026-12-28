@@ -29,6 +29,8 @@ import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 @Service
 public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<McpCredentialFilterFactory.Config> {
 
+    public static final String RESOURCE_ATTRIBUTE = McpCredentialFilterFactory.class.getName() + ".resource";
+
     private final McpProperties mcpProperties;
 
     public McpCredentialFilterFactory(McpProperties mcpProperties) {
@@ -39,16 +41,21 @@ public class McpCredentialFilterFactory extends AbstractGatewayFilterFactory<Mcp
     @Override
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
-            McpUnauthorizedResponder.recordRequestPath(exchange, config.getServiceId());
+            String path = McpUnauthorizedResponder.recordRequestPath(exchange, config.getServiceId());
+            exchange.getAttributes().put(RESOURCE_ATTRIBUTE, mcpProperties.getResourceUrlForRequestPath(path));
             if (!McpRequestCredentials.hasCredentials(exchange.getRequest())) {
                 return McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties);
             }
             // Reserve OIDC-token for detecting the ZAAS passthrough fallback after authentication.
-            if (exchange.getRequest().getHeaders().getFirst(ApimlConstants.HEADER_OIDC_TOKEN) == null) {
+            if (exchange.getRequest().getHeaders().getFirst(ApimlConstants.HEADER_OIDC_TOKEN) == null
+                && exchange.getRequest().getHeaders().getFirst(ApimlConstants.HEADER_MCP_RESOURCE) == null) {
                 return chain.filter(exchange);
             }
             return chain.filter(exchange.mutate().request(request ->
-                request.headers(headers -> headers.remove(ApimlConstants.HEADER_OIDC_TOKEN))
+                request.headers(headers -> {
+                    headers.remove(ApimlConstants.HEADER_OIDC_TOKEN);
+                    headers.remove(ApimlConstants.HEADER_MCP_RESOURCE);
+                })
             ).build());
         };
     }

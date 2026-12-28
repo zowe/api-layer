@@ -12,6 +12,7 @@ import { Alert } from '@mui/material';
 import React, {useEffect} from 'react';
 import Footer from '../Footer/Footer';
 import SearchCriteria from '../Search/SearchCriteria';
+import SearchSuggestions from '../Search/SearchSuggestions';
 import Shield from '../ErrorBoundary/Shield/Shield';
 import Tile from '../Tile/Tile';
 import Spinner from '../Spinner/Spinner';
@@ -28,6 +29,10 @@ import {useNavigate} from "react-router";
 function Dashboard({
                        tiles,
                        searchCriteria,
+                       searchCatalog,
+                       searchResults,
+                       searching,
+                       searchFailed,
                        isLoading,
                        fetchTilesError,
                        fetchTilesStop,
@@ -46,6 +51,13 @@ function Dashboard({
                        fetchNewService
                    }) {
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (authentication.user) {
+            searchCatalog?.(searchCriteria ?? '');
+        }
+    }, [authentication.user, searchCatalog, searchCriteria]);
+
     useEffect(() => {
         if (!authentication.user) {
             navigate('/login');
@@ -62,12 +74,19 @@ function Dashboard({
         if (!authentication.user) {
             return null;
         }
-        const hasSearchCriteria =
-            typeof searchCriteria !== 'undefined' &&
-            searchCriteria !== undefined &&
-            searchCriteria !== null &&
-            searchCriteria.length > 0;
+        const hasSearchCriteria = Boolean(searchCriteria?.trim());
         const hasTiles = !fetchTilesError && tiles && tiles.length > 0;
+        const noSearchResults = hasSearchCriteria && !hasTiles && !searchResults?.length && !isLoading;
+        let searchStatus = '';
+        if (hasSearchCriteria) {
+            if (searching) {
+                searchStatus = 'Searching endpoints…';
+            } else if (searchFailed) {
+                searchStatus = 'Endpoint search is unavailable.';
+            } else if (noSearchResults) {
+                searchStatus = 'No services found matching search criteria';
+            }
+        }
         let error = null;
         if (fetchTilesError !== undefined && fetchTilesError !== null) {
             fetchTilesStop();
@@ -133,9 +152,23 @@ function Dashboard({
                                         <SearchCriteria
                                             id="search-input"
                                             placeholder="Search..."
+                                            criteria={searchCriteria ?? ''}
                                             doSearch={filterText}
+                                            ariaExpanded={hasSearchCriteria}
+                                            ariaControls="search-suggestions"
                                         />
                                     </Shield>
+                                    {hasSearchCriteria && (
+                                        <Typography component="output" variant="subtitle2" className="search-status">
+                                            {searchStatus}
+                                        </Typography>
+                                    )}
+                                    <SearchSuggestions
+                                        searchCriteria={searchCriteria}
+                                        services={allServices}
+                                        searchResults={searchResults}
+                                        onClear={() => filterText('')}
+                                    />
                                 </div>
                             </div>
 
@@ -149,6 +182,12 @@ function Dashboard({
                                             .map((tile) => (
                                                 <Tile
                                                     service={service}
+                                                    searchCriteria={searchCriteria}
+                                                    matchingOperations={
+                                                        searchResults?.find(
+                                                            (result) => result.serviceId === service.serviceId
+                                                        )?.operations
+                                                    }
                                                     key={service.serviceId}
                                                     tile={tile}
                                                     selectService={selectService}
@@ -157,11 +196,6 @@ function Dashboard({
                                                 />
                                             ))
                                     )}
-                                {!hasTiles && hasSearchCriteria && (
-                                    <Typography id="search_no_results" variant="subtitle2" className="no-content">
-                                        No services found matching search criteria
-                                    </Typography>
-                                )}
                                 {/* An installation with nothing registered answered with an empty catalog and
                                     nothing was rendered at all: a blank page says neither that it is still
                                     loading, nor that the Catalog could not be reached, nor that the answer was

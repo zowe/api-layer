@@ -10,5 +10,6 @@
 
 import { combineEpics } from 'redux-observable';
 import {fetchServicePollingEpic, fetchTilesPollingEpic} from './fetch-tiles';
+import { searchEpic } from './search';
 
-export const rootEpic = combineEpics(fetchTilesPollingEpic, fetchServicePollingEpic);
+export const rootEpic = combineEpics(fetchTilesPollingEpic, fetchServicePollingEpic, searchEpic);

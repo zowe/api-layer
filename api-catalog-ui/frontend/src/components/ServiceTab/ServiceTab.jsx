@@ -97,6 +97,9 @@ function ServiceTab({service}) {
     }
 
     const av = apiVersions();
+    // The catalog summary can already carry the API versions as keys, before service details arrive.
+    const registeredVersions = service.apiVersions ?? Object.keys(service.apis ?? {}).filter((key) => key.includes(' v'));
+    const singleApiVersion = registeredVersions.length === 1 ? registeredVersions[0] : null;
 
     const getGraphqlUrl = (apis) => {
         if (!apis || typeof apis !== 'object') {
@@ -165,11 +168,15 @@ function ServiceTab({service}) {
                             </>
                         )}
                         {deprecationMessage && (
-                            <output className="deprecation-warning" data-testid="deprecation-warning">
-                                <Typography component="span" id="deprecation-warning-text" variant="subtitle2">
-                                    {deprecationMessage}
-                                </Typography>
-                            </output>
+                            <Typography
+                                component="output"
+                                id="deprecation-warning-text"
+                                className="deprecation-warning"
+                                data-testid="deprecation-warning"
+                                variant="subtitle2"
+                            >
+                                {deprecationMessage}
+                            </Typography>
                         )}
                         <div className="apiInfo-item">
                             <Tooltip
@@ -211,16 +218,14 @@ function ServiceTab({service}) {
                         <Typography id="swagger-label" className="title1" size="medium" variant="outlined">
                             {title}
                         </Typography>
-                        {showVersionDiv && (
+                        {showVersionDiv && (av.length > 1 || singleApiVersion) && (
                             <div style={{ display: 'flex', alignItems: 'center' }}>
-                                {containsVersion() && service && (
-                                    <Typography id="version-label" variant="subtitle2">
-                                        Service ID and Version:
-                                    </Typography>
-                                )}
-                                {service && av?.length === 1 && av[0]?.key && (
+                                <Typography id="version-label" variant="subtitle2">
+                                    Service ID and Version:
+                                </Typography>
+                                {singleApiVersion && (
                                     <Typography id="single-api-version-label" variant="subtitle2">
-                                        {av[0].key}
+                                        {singleApiVersion}
                                     </Typography>
                                 )}
                             </div>
@@ -255,7 +260,12 @@ function ServiceTab({service}) {
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
                     {graphqlUrl === null && (
-                        <SwaggerContainer selectedVersion={selectedVersion} />
+                        <SwaggerContainer
+                            selectedVersion={selectedVersion}
+                            filterText={searchParams.get('q') ?? ''}
+                            operationMethod={searchParams.get('method')}
+                            operationPath={searchParams.get('path')}
+                        />
                     )}
                     {graphqlUrl === null && isDialogOpen && containsVersion() && (
                         <ServiceVersionDiffContainer
