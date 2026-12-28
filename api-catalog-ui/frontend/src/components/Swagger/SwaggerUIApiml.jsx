@@ -179,6 +179,7 @@ export default class SwaggerUIApiml extends Component {
         // Each fetch of a document is numbered, so that an answer can be matched to the fetch that asked for it.
         this.currentLoad = 0;
         this.currentTarget = null;
+        this.serviceContext = null;
         this.state = {
             swaggerReady: false,
             swaggerLoad: 0,
@@ -319,6 +320,28 @@ export default class SwaggerUIApiml extends Component {
         }
     };
 
+    /**
+     * The value the operations of the document read from the context.
+     * <p>
+     * Swagger UI renders a component for every operation of the document, and each of them reads this value to
+     * show where the operation is deployed. The document is polled every thirty seconds and every answer renders
+     * this component again: a value made afresh on each render would re-render every operation although nothing
+     * it shows has changed. The value is therefore kept for as long as the service, the version on screen and
+     * the tiles are the same, and replaced as soon as one of them is another object.
+     */
+    contextValue = (service, selectedVersion, tiles) => {
+        const current = this.serviceContext;
+        const changed =
+            !current ||
+            current.service !== service ||
+            current.selectedVersion !== selectedVersion ||
+            current.tiles !== tiles;
+        if (changed) {
+            this.serviceContext = { service, selectedVersion, tiles };
+        }
+        return this.serviceContext;
+    };
+
     render() {
         const { service, selectedVersion, serviceFetching, tiles } = this.props;
         const { swaggerReady, swaggerProps, swaggerLoad, versionError } = this.state;
@@ -343,7 +366,7 @@ export default class SwaggerUIApiml extends Component {
                     <div id="swaggerContainer" data-testid="swagger">
                         {/* Keyed by the fetch, so that Swagger UI, which builds its system once and keeps it,
                             gets a new one exactly when another document is asked for and not on a poll. */}
-                        <SwaggerServiceContext.Provider value={{ service, selectedVersion, tiles }}>
+                        <SwaggerServiceContext.Provider value={this.contextValue(service, selectedVersion, tiles)}>
                             <SwaggerUi key={swaggerLoad} {...swaggerProps} />
                         </SwaggerServiceContext.Provider>
                     </div>

@@ -416,6 +416,54 @@ describe('>>> Swagger component tests', () => {
         expect(wrapper.state('swaggerProps').filter).toEqual(true);
     });
 
+    /**
+     * The values the rendered tree hands to its context providers.
+     */
+    function providedValues(element, found = []) {
+        if (Array.isArray(element)) {
+            element.forEach((child) => providedValues(child, found));
+        } else if (element && typeof element === 'object') {
+            if (element.type?.$$typeof === Symbol.for('react.provider')) {
+                found.push(element.props.value);
+            }
+            providedValues(element.props?.children, found);
+        }
+        return found;
+    }
+
+    it('should keep the value the operations read while the service, version and tiles are the same', () => {
+        // Swagger UI renders a component for every operation, and each reads the service, the version and the
+        // tiles from the context. The default document is polled every thirty seconds, so a value made afresh on
+        // every render would re-render every operation although nothing it shows has changed.
+        const service = {
+            serviceId: 'gateway',
+            title: 'Gateway',
+            apiDoc: JSON.stringify({ openapi: '3.0.0', paths: {} }),
+            apis: [],
+        };
+        const tiles = [{ id: 'gateway' }];
+        const wrapper = shallow(<SwaggerUIApiml service={service} tiles={tiles} />);
+        const shown = providedValues(wrapper.getElement());
+
+        expect(shown).toHaveLength(1);
+        expect(shown[0].service).toBe(service);
+        expect(shown[0].tiles).toBe(tiles);
+
+        wrapper.setProps({ serviceFetching: false });
+        const polled = providedValues(wrapper.getElement());
+
+        expect(polled[0]).toBe(shown[0]);
+
+        // Another answer from the Catalog is another service object, and the operations have to see it.
+        const refreshed = { ...service };
+        wrapper.setProps({ service: refreshed });
+        const updated = providedValues(wrapper.getElement());
+
+        expect(updated[0]).not.toBe(shown[0]);
+        expect(updated[0].service).toBe(refreshed);
+        expect(updated[0].tiles).toBe(tiles);
+    });
+
     describe('when the selected version fails to load', () => {
         const serviceWithVersions = {
             serviceId: 'testservice',
