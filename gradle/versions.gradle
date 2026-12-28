@@ -103,7 +103,7 @@ dependencyResolutionManagement {
             // is still built against swagger-core 2.2.x / Jackson 2 and calls Yaml.mapper() with a Jackson 2
             // return type -> NoSuchMethodError. Stay on 3.2.0 until a swagger-parser built on swagger-core 3.0
             // (3.0.0) is released, then bump springDoc and swagger3Parser together.
-            version('springDoc', '3.2.0')
+            version('springDoc', '3.3.1')
             version('swaggerCore', '2.2.56')
             version('swaggerInflector', '2.0.18')
             version('swagger2Parser', '1.0.77')
@@ -137,7 +137,7 @@ dependencyResolutionManagement {
             // this, so a stale value downgrades the committed wrapper on the next :gateway-service:wrapper.
             version('gradle', '9.7.1')
             version('commonsCompress', '1.28.0')
-            version('bucket4j', '8.23.0')
+            version('bucket4j', '8.24.0')
             version('xstream', '1.4.21')
             version('javaWebSocket', '1.6.1') // for testing
             version('glassfishTyrus', '2.2.3') // for testing (WebSocket Java reference implementation)
