@@ -20,6 +20,7 @@ import org.zowe.apiml.registry.RegistrySettings;
 import org.zowe.apiml.registry.model.ActionType;
 import org.zowe.apiml.registry.model.Application;
 import org.zowe.apiml.registry.model.Applications;
+import org.zowe.apiml.registry.model.DiscoveryMetadata;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;
@@ -48,6 +49,9 @@ class RegistryClientTest {
         Applications delta;
         boolean failFetch;
         boolean failDelta;
+        boolean failRegister;
+        boolean failRenew;
+        boolean failCancel;
         boolean renewFound = true;
         final List<String> calls = new ArrayList<>();
         final List<ServiceInstance> registrations = new ArrayList<>();
@@ -71,20 +75,29 @@ class RegistryClientTest {
         }
 
         @Override
-        public void register(ServiceInstance instance) {
+        public void register(ServiceInstance instance) throws RegistryTransportException {
             calls.add("register");
+            if (failRegister) {
+                throw new RegistryTransportException("Discovery Service answered 500 for apps/" + instance.appName());
+            }
             registrations.add(instance);
         }
 
         @Override
-        public boolean renew(String appName, String instanceId) {
+        public boolean renew(String appName, String instanceId) throws RegistryTransportException {
             calls.add("renew");
+            if (failRenew) {
+                throw new RegistryTransportException("Discovery Service is unreachable");
+            }
             return renewFound;
         }
 
         @Override
-        public void cancel(String appName, String instanceId) {
+        public void cancel(String appName, String instanceId) throws RegistryTransportException {
             calls.add("cancel");
+            if (failCancel) {
+                throw new RegistryTransportException("Discovery Service is unreachable");
+            }
         }
 
         @Override
@@ -133,6 +146,34 @@ class RegistryClientTest {
         assertTrue(client.refresh());
         assertEquals(1, client.cache().size());
         assertEquals(1, client.cache().upInstances("GATEWAY").size());
+    }
+
+    @Test
+    void anInstanceIsLookedUpByApplicationAndInstanceId() {
+        var gateway = instance("gateway", 10010, InstanceStatus.UP);
+        transport.full = snapshot(List.of(gateway), 1L);
+        transport.delta = null;
+        client.refresh();
+
+        assertEquals("GATEWAY", client.instance("GATEWAY", gateway.instanceId()).orElseThrow().appName());
+        assertTrue(client.instance("GATEWAY", "localhost:gateway:9999").isEmpty(),
+            "an unknown instance id must not resolve to another instance of the same application");
+        assertTrue(client.instance("NOPE", gateway.instanceId()).isEmpty());
+    }
+
+    @Test
+    void springInstancesCarryTheHomePageUrlAndTheClientDescribesItself() {
+        var gateway = instance("gateway", 10010, InstanceStatus.UP).toBuilder()
+            .homePageUrl("https://localhost:10010/")
+            .build();
+        var springInstance = CachedRegistryDiscoveryClient.toSpringInstance(gateway);
+
+        assertEquals("https://localhost:10010/", springInstance.getMetadata().get(DiscoveryMetadata.HOME_PAGE_URL));
+        assertEquals("APIML registry client", new CachedRegistryDiscoveryClient(client).description());
+
+        var withoutHomePage = CachedRegistryDiscoveryClient.toSpringInstance(
+            instance("gateway", 10010, InstanceStatus.UP));
+        assertFalse(withoutHomePage.getMetadata().containsKey(DiscoveryMetadata.HOME_PAGE_URL));
     }
 
     @Test
@@ -332,6 +373,67 @@ class RegistryClientTest {
             assertEquals(1, transport.registrations.size());
             assertEquals(InstanceStatus.UP, transport.registrations.get(0).status(),
                 "re-registering the stale STARTING self hides the instance from discovery clients");
+        }
+
+        @Test
+        @DisplayName("a registration the registry rejects is reported as false and leaves the client unregistered")
+        void reportsAFailedRegistration() {
+            var selfClient = new RegistryClient(transport, instance("gateway", 10010, InstanceStatus.UP));
+            transport.failRegister = true;
+
+            assertFalse(selfClient.register());
+            assertFalse(selfClient.registered());
+        }
+
+        @Test
+        @DisplayName("a renewal that cannot reach the registry is reported as false and clears the registration flag")
+        void reportsAFailedRenewal() {
+            var selfClient = new RegistryClient(transport, instance("gateway", 10010, InstanceStatus.UP));
+            assertTrue(selfClient.register());
+            transport.failRenew = true;
+
+            assertFalse(selfClient.heartbeat());
+            assertFalse(selfClient.registered());
+        }
+
+        @Test
+        @DisplayName("a client without a self instance has no status to update")
+        void doesNotUpdateTheStatusWithoutASelfInstance() {
+            assertFalse(client.updateStatus(InstanceStatus.UP));
+            assertTrue(transport.calls.isEmpty());
+        }
+
+        @Test
+        @DisplayName("a status the registry refuses leaves the advertised status and the registration flag unchanged")
+        void reportsAFailedStatusUpdate() {
+            var selfClient = new RegistryClient(transport, instance("gateway", 10010, InstanceStatus.STARTING));
+            transport.failRegister = true;
+
+            assertFalse(selfClient.updateStatus(InstanceStatus.UP));
+            assertFalse(selfClient.registered());
+            assertEquals(InstanceStatus.STARTING, selfClient.self().status());
+        }
+
+        @Test
+        @DisplayName("a client without a self instance has nothing to unregister")
+        void unregisterIsANoOpWithoutASelfInstance() {
+            client.unregister();
+
+            assertTrue(transport.calls.isEmpty());
+            assertFalse(client.registered());
+        }
+
+        @Test
+        @DisplayName("a failed cancel still clears the registration flag, since the peer will expire the lease")
+        void unregisterClearsTheFlagWhenTheCancelFails() {
+            var selfClient = new RegistryClient(transport, instance("gateway", 10010, InstanceStatus.UP));
+            assertTrue(selfClient.register());
+            transport.failCancel = true;
+
+            selfClient.unregister();
+
+            assertTrue(transport.calls.contains("cancel"));
+            assertFalse(selfClient.registered());
         }
     }
 

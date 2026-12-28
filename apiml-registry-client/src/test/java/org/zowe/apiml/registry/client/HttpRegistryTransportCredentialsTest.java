@@ -59,6 +59,35 @@ class HttpRegistryTransportCredentialsTest {
     }
 
     @Test
+    void givenUserInfoWithoutAPassword_whenTheUrlIsCleaned_thenThePasswordIsEmpty() {
+        var address = HttpRegistryTransport.withoutEmbeddedCredentials(
+            "https://eureka@discovery-service:10011/eureka/");
+
+        assertThat(address.url()).isEqualTo("https://discovery-service:10011/eureka/");
+        assertThat(address.userid()).isEqualTo("eureka");
+        assertThat(address.password()).isEmpty();
+    }
+
+    @Test
+    void givenAnUnparseableUrlWithAnAtSign_whenTheUrlIsCleaned_thenItIsLeftAsConfigured() {
+        var address = HttpRegistryTransport.withoutEmbeddedCredentials(
+            "https://user:pass@bad host:10011/eureka/");
+
+        assertThat(address.url()).isEqualTo("https://user:pass@bad host:10011/eureka/");
+        assertThat(address.userid()).isNull();
+        assertThat(address.password()).isNull();
+    }
+
+    @Test
+    void givenANullUrl_whenTheUrlIsCleaned_thenNoCredentialsAreReported() {
+        var address = HttpRegistryTransport.withoutEmbeddedCredentials(null);
+
+        assertThat(address.url()).isNull();
+        assertThat(address.userid()).isNull();
+        assertThat(address.password()).isNull();
+    }
+
+    @Test
     void givenPercentEncodedCredentials_whenTheUrlIsCleaned_thenTheyAreDecoded() {
         var address = HttpRegistryTransport.withoutEmbeddedCredentials(
             "https://user%40name:p%40ss@discovery-service:10011/eureka/");
