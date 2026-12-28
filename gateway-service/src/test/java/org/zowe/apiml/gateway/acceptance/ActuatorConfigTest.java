@@ -35,6 +35,7 @@ import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
@@ -47,6 +48,7 @@ import static org.apache.hc.core5.http.HttpStatus.SC_NO_CONTENT;
 import static org.apache.hc.core5.http.HttpStatus.SC_OK;
 import static org.apache.hc.core5.http.HttpStatus.SC_UNAUTHORIZED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -358,6 +360,98 @@ class ActuatorConfigTest {
                 .get(basePath + endpoint)
             .then()
                 .statusCode(SC_OK);
+        }
+
+    }
+
+    /**
+     * zowe.yaml {@code components.gateway.spring.profiles.active: "debug-control"} reaches the JVM as
+     * {@code -Dspring.profiles.active=debug-control} (gateway-package start.sh). The single profile has to behave like
+     * {@code debug,debug-control}: it activates {@code debug}, exposes the loggers endpoint and lets users with CONTROL
+     * access to APIML.DEBUG change logger levels (#5136). The apiml module gets this from
+     * {@code spring.profiles.group.debug-control: debug}.
+     */
+    @Nested
+    @ActiveProfiles({"test", "debug-control"})
+    @TestPropertySource(
+        properties = {
+            "server.ssl.keyStore=../keystore/service/service.keystore.p12",
+            "server.ssl.trustStore=../keystore/service/service.truststore.p12",
+            "apiml.security.auth.provider=dummy",
+            "logging.level.reactor.netty=ERROR"
+        }
+    )
+    @MicroservicesAcceptanceTest
+    @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+    class GivenOnlyDebugControlProfile extends ActuatorAcceptanceTest {
+
+        // a narrow logger: switching ROOT to DEBUG floods the output for every later test in the JVM
+        private static final String TEST_LOGGER = "org.zowe.apiml.gateway.acceptance";
+
+        @Autowired
+        private Environment environment;
+
+        @Test
+        void thenDebugProfileIsActive() {
+            assertTrue(environment.matchesProfiles("debug"),
+                () -> "Active profiles: " + Arrays.toString(environment.getActiveProfiles()));
+        }
+
+        @Test
+        void thenLoggersEndpointIsExposedAndWritable() {
+            assertEquals("health,info,gateway,loggers", environment.getProperty("management.endpoints.web.exposure.include"));
+            assertEquals("unrestricted", environment.getProperty("management.endpoint.loggers.access"));
+        }
+
+        @Test
+        void whenAccessLoggersWithCredentials_thenAllowRead() {
+            given()
+                .cookie(AUTH_COOKIE, login(USER))
+            .when()
+                .get(basePath + "/application/loggers")
+            .then()
+                .statusCode(SC_OK);
+        }
+
+        @Test
+        void whenChangeLoggerLevelWithPermission_thenAllow() {
+            when(safAuthorizationManager.authorize(any(), any())).thenReturn(Mono.just(new AuthorityAuthorizationDecision(true, List.of())));
+
+            given()
+                .cookie(AUTH_COOKIE, login(USER))
+                .contentType("application/json")
+                .body("{\"configuredLevel\":\"DEBUG\"}")
+            .when()
+                .post(basePath + "/application/loggers/" + TEST_LOGGER)
+            .then()
+                .statusCode(SC_NO_CONTENT);
+        }
+
+        @Test
+        void whenChangeLoggerLevelWithoutPermission_thenBlock() {
+            when(safAuthorizationManager.authorize(any(), any())).thenReturn(Mono.just(new AuthorityAuthorizationDecision(false, List.of())));
+
+            given()
+                .cookie(AUTH_COOKIE, login(USER_NO_PERMISSION))
+                .contentType("application/json")
+                .body("{\"configuredLevel\":\"DEBUG\"}")
+            .when()
+                .post(basePath + "/application/loggers/" + TEST_LOGGER)
+            .then()
+                .statusCode(SC_FORBIDDEN);
+        }
+
+        @Test
+        void whenChangeLoggerLevelWithoutCredentials_thenBlock() {
+            when(safAuthorizationManager.authorize(any(), any())).thenReturn(Mono.just(new AuthorityAuthorizationDecision(false, List.of())));
+
+            given()
+                .contentType("application/json")
+                .body("{\"configuredLevel\":\"DEBUG\"}")
+            .when()
+                .post(basePath + "/application/loggers/" + TEST_LOGGER)
+            .then()
+                .statusCode(SC_UNAUTHORIZED);
         }
 
     }

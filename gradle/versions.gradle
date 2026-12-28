@@ -73,6 +73,7 @@ dependencyResolutionManagement {
             version('jose4j', '0.9.7')
             version('jodaTime', '2.15.2')
             version('jsonPath', '2.10.0')
+            version('jsonSchemaValidator', '1.5.9') // for testing
             version('jsonSmart', '2.6.1')
             version('junitJupiter', '5.14.5')
             version('junitPlatform', '1.14.5')
@@ -242,6 +243,7 @@ dependencyResolutionManagement {
             library('jjwt_jackson', 'io.jsonwebtoken', 'jjwt-jackson').versionRef('jjwt')
             library('jose4j_jwt', 'org.bitbucket.b_c', 'jose4j').versionRef('jose4j')
             library('json_path', 'com.jayway.jsonpath', 'json-path').versionRef('jsonPath')
+            library('json_schema_validator', 'com.networknt', 'json-schema-validator').versionRef('jsonSchemaValidator')
             library('junit_jupiter', 'org.junit.jupiter', 'junit-jupiter').versionRef('junitJupiter')
             library('junit_platform_launcher', 'org.junit.platform', 'junit-platform-launcher').versionRef('junitPlatform')
             library('junit_platform_commons', 'org.junit.platform', 'junit-platform-commons').versionRef('junitPlatform')

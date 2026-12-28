@@ -29,6 +29,7 @@ dependencies {
     testImplementation libs.bcpkix;
     testImplementation libs.jackson.dataformat.yaml
     testImplementation libs.jjwt
+    testImplementation libs.json.schema.validator
     testImplementation libs.netty.reactor.http
     testImplementation libs.nimbus.jose.jwt
     testImplementation libs.reactor.test
