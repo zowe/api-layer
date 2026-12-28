@@ -29,7 +29,7 @@ jobs:
 
             -   name: Build with Gradle
                 run: >
-                    ./gradlew clean :apiml:build :liteLibJarAllJar :integration-tests:testClasses
+                    ./gradlew clean :apiml:build :integration-tests:testClasses
                     -x test -x check -x npmTest -x npmInstall -x npmBuild
 
             -   name: Run Infinispan JGroup Stability Tests

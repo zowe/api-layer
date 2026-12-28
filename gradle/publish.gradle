@@ -13,15 +13,12 @@ ext.javaLibraries = [
     'zosmf-jwt-check',
     'common-service-core',
     'security-service-client-spring',
-    'apiml-sample-extension',
-    'apiml-sample-extension-package',
     'apiml-extension-loader'
 ]
 
 ext.servicesToPublish = [
     'apiml',
-    'apiml-package',
-    'apiml-common-lib-package'
+    'apiml-package'
 ]
 
 ext.zoweComponentsToPublish = ext.servicesToPublish + ext.javaLibraries
