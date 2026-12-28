@@ -36,6 +36,30 @@ describe('>>> Search reducer tests', () => {
         expect(state).toEqual({ query: 'cert', results: [], searching: false, failed: true });
     });
 
+    it('should keep what the previous query found while the next one is being answered', () => {
+        const pending = searchReducer(undefined, { type: SEARCH_REQUEST, payload: 'cert' });
+        const answered = searchReducer(pending, {
+            type: SEARCH_SUCCESS,
+            payload: { query: 'cert', results },
+        });
+
+        const asking = searchReducer(answered, { type: SEARCH_REQUEST, payload: 'certificates' });
+
+        expect(asking).toEqual({ query: 'certificates', results, searching: true, failed: false });
+    });
+
+    it('should drop what the previous query found when the query is cleared', () => {
+        const pending = searchReducer(undefined, { type: SEARCH_REQUEST, payload: 'cert' });
+        const answered = searchReducer(pending, {
+            type: SEARCH_SUCCESS,
+            payload: { query: 'cert', results },
+        });
+
+        const cleared = searchReducer(answered, { type: SEARCH_REQUEST, payload: '' });
+
+        expect(cleared).toEqual({ query: '', results: [], searching: false, failed: false });
+    });
+
     it('should start with nothing', () => {
         expect(searchReducer(undefined, {})).toEqual({ query: '', results: [], searching: false, failed: false });
     });

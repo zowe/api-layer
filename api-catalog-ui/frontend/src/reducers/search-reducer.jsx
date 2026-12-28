@@ -24,7 +24,13 @@ const searchReducer = (state = searchReducerDefaultState, action = {}) => {
     switch (action.type) {
         case SEARCH_REQUEST: {
             const query = (action.payload ?? '').trim();
-            return { ...searchReducerDefaultState, query, searching: query.length > 0 };
+            if (query.length === 0) {
+                return { ...searchReducerDefaultState };
+            }
+            // What the previous query answered stays until the answer for this query arrives: clearing it on every
+            // keystroke made the services found only through the Catalog flicker away for the debounce and the
+            // round trip, and come back.
+            return { ...state, query, searching: true, failed: false };
         }
         case SEARCH_SUCCESS:
             if (action.payload.query !== state.query) return state;
