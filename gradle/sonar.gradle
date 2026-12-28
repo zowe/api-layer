@@ -92,13 +92,6 @@ project(":apiml-package") {
 }
 
 // Packaging project; sonar does not apply
-project(":apiml-common-lib-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
 project(":mock-services") {
     sonar {
         skipProject = true

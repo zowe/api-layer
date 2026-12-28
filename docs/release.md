@@ -35,7 +35,6 @@ The [update manifest workflow](https://github.com/zowe/api-layer/actions/workflo
 The following sections of the manifest need to have their version tag updated to the newly released version of the API ML (the value used in `release_version`):
 * `binaryDependencies` components released from this repository:
   * `org.zowe.apiml.apiml-package`
-  * `org.zowe.apiml.apiml-common-lib-package`
 * API ML component under `imageDependencies`:
   * `apiml`
 * `api-layer` repository under `sourceDependencies`

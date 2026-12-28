@@ -18,7 +18,6 @@ normalization {
 }
 
 apply plugin: 'org.springframework.boot'
-apply from: "$projectDir/gradle/lite.gradle"
 apply plugin: 'com.google.cloud.tools.jib'
 apply from: "../gradle/jib.gradle"
 

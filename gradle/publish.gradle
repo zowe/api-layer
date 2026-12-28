@@ -18,8 +18,7 @@ ext.javaLibraries = [
 
 ext.servicesToPublish = [
     'apiml',
-    'apiml-package',
-    'apiml-common-lib-package'
+    'apiml-package'
 ]
 
 ext.zoweComponentsToPublish = ext.servicesToPublish + ext.javaLibraries
