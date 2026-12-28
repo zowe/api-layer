@@ -84,6 +84,7 @@ import static org.zowe.apiml.security.common.token.TokenAuthentication.createAut
 public class SecurityConfiguration {
 
     private static final String APIDOC_ROUTES = "/apidoc/**";
+    private static final String SEARCH_ROUTE = "/search";
     private static final String STATIC_REFRESH_ROUTE = "/static-api/refresh";
     private static final String APPLICATION_HEALTH = "/application/health";
 
@@ -200,7 +201,7 @@ public class SecurityConfiguration {
         ServerAuthenticationEntryPoint serverAuthenticationEntryPoint
     ) {
         return baseConfiguration(http.securityMatcher(ServerWebExchangeMatchers.pathMatchers(
-                getFullUrls("/static-api/**", "/containers", "/containers/**", "/application/**", "/services/**", APIDOC_ROUTES))),
+                getFullUrls("/static-api/**", "/containers", "/containers/**", SEARCH_ROUTE, "/application/**", "/services/**", APIDOC_ROUTES))),
             serverAuthenticationEntryPoint,
             basicAuthenticationFilter, tokenAuthenticationFilter, oidcAuthenticationFilter
         )
@@ -283,6 +284,7 @@ public class SecurityConfiguration {
                     if (Stream.of(getFullUrls(
                         "/application/**",
                         APIDOC_ROUTES,
+                        SEARCH_ROUTE,
                         STATIC_REFRESH_ROUTE
                     )).anyMatch(pattern -> antMatcher.match(pattern, requestedPath))
                     ) {

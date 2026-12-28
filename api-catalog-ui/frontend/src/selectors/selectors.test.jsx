@@ -150,4 +150,45 @@ describe('>>> Selector tests', () => {
 
         expect(sortedServices).toEqual([]);
     });
+
+    it('should answer with the services of a tile that is itself what was searched for', () => {
+        // 'Services which demonstrate how to make an API service discoverable' is said by the tile and by none
+        // of the services under it: looking for those words used to find nothing at all.
+        const tiles = [
+            {
+                id: 'sampleapps',
+                title: 'Sample API Mediation Layer Applications',
+                description: 'Services which demonstrate how to make an API service discoverable in the APIML',
+                services: [
+                    { serviceId: 'discoverableclient', title: 'Service Integration Enabler V2 Sample App' },
+                    { serviceId: 'staticclient', title: 'Statically Defined API Service' },
+                ],
+            },
+        ];
+
+        const filtered = getFilteredServices(tiles, 'demonstrate discoverable');
+
+        expect(filtered).toHaveLength(1);
+        expect(filtered[0].services).toHaveLength(2);
+    });
+
+    it('should answer with the service that matched when the tile did not', () => {
+        const tiles = [
+            {
+                id: 'sampleapps',
+                title: 'Sample API Mediation Layer Applications',
+                description: 'Services which demonstrate how to make an API service discoverable',
+                services: [
+                    { serviceId: 'discoverableclient', title: 'Service Integration Enabler V2 Sample App' },
+                    { serviceId: 'staticclient', title: 'Statically Defined API Service' },
+                ],
+            },
+        ];
+
+        const filtered = getFilteredServices(tiles, 'staticclient');
+
+        expect(filtered[0].services).toHaveLength(1);
+        expect(filtered[0].services[0].serviceId).toEqual('staticclient');
+    });
+
 });

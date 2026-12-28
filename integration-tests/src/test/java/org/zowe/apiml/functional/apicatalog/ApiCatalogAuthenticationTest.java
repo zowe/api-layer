@@ -64,6 +64,7 @@ class ApiCatalogAuthenticationTest {
 
     private static final String CATALOG_APIDOC_ENDPOINT = "/apidoc/discoverableclient/zowe.apiml.discoverableclient.rest v1.0.0";
     private static final String CATALOG_STATIC_REFRESH_ENDPOINT = "/static-api/refresh";
+    private static final String CATALOG_SEARCH_ENDPOINT = "/search";
     private static final String CATALOG_APPLICATION_ENDPOINT = "/application";
     private static final String CATALOG_HEALTH_ENDPOINT = "/application/health";
     private final static String COOKIE = "apimlAuthenticationToken";
@@ -88,6 +89,9 @@ class ApiCatalogAuthenticationTest {
         );
         arguments.add(
             Arguments.of(CATALOG_STATIC_REFRESH_ENDPOINT, (Request) (when, endpoint) -> when.post(getUriFromGateway(CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + endpoint)))
+        );
+        arguments.add(
+            Arguments.of(CATALOG_SEARCH_ENDPOINT, (Request) (when, endpoint) -> when.get(getUriFromGateway(CATALOG_SERVICE_ID_PATH + CATALOG_PREFIX + endpoint)))
         );
 
         if (!IS_MODULITH_ENABLED) {

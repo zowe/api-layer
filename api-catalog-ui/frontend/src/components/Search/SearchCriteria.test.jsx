@@ -46,4 +46,45 @@ describe('>>> Search bar component tests', () => {
         expect(searchedText).toEqual('foo');
     });
 
+    it('should clear the search when Escape is pressed', () => {
+        let searchedText = 'something';
+        const wrapper = enzyme.shallow(<SearchCriteria doSearch={(criteria) => {searchedText = criteria}} />);
+        wrapper.setState({ criteria: 'foo' });
+
+        wrapper.instance().handleKeyDown({ key: 'Escape' });
+
+        expect(wrapper.state().criteria).toEqual('');
+        expect(searchedText).toEqual('');
+    });
+
+    it('should leave the search alone for any other key', () => {
+        let searchedText = 'something';
+        const wrapper = enzyme.shallow(<SearchCriteria doSearch={(criteria) => {searchedText = criteria}} />);
+        wrapper.setState({ criteria: 'foo' });
+
+        wrapper.instance().handleKeyDown({ key: 'Enter' });
+
+        expect(wrapper.state().criteria).toEqual('foo');
+        expect(searchedText).toEqual('something');
+    });
+
+    it('should say that it offers a list of what it found, when it is given one', () => {
+        const wrapper = enzyme.shallow(
+            <SearchCriteria criteria="foo" ariaControls="search-suggestions" ariaExpanded />
+        );
+
+        expect(wrapper.find('.search-bar').prop('inputProps')).toMatchObject({
+            role: 'combobox',
+            'aria-autocomplete': 'list',
+            'aria-expanded': true,
+            'aria-controls': 'search-suggestions',
+        });
+    });
+
+    it('should not claim to offer a list where it offers none', () => {
+        const wrapper = enzyme.shallow(<SearchCriteria criteria="foo" />);
+
+        expect(wrapper.find('.search-bar').prop('inputProps')).not.toHaveProperty('role');
+    });
+
 });

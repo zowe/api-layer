@@ -39,22 +39,20 @@ describe('>>> Dashboard test', () => {
             .as('search')
             .type('Oh freddled gruntbuggly, Thy micturations are to me, (with big yawning)');
 
-        cy.get('.grid-tile').should('have.length', 0);
-
-        cy.get('#search_no_results').should('exist').should('have.text', 'No services found matching search criteria');
+        cy.contains('#search output', /^No services found matching search criteria$/).should('be.visible');
+        cy.get('.grid-tile').should('not.exist');
 
         cy.get('@search').clear();
+        cy.get('@search').type('API Gateway');
 
-        cy.get('#search > div > div > input').as('search').type('API Gateway');
-
-        const expectedGatewaysCount = 2;
-
-        cy.get('.grid-tile').should('have.length', expectedGatewaysCount);
+        cy.contains('.grid-tile .tile-title', 'API Gateway').should('be.visible');
+        cy.contains('[data-testid="search-suggestions"] button', 'API Gateway').should('be.visible');
 
         cy.get('.clear-text-search').click();
 
         cy.get('.grid-tile').should('have.length.gte', 2);
-        cy.get('@search').should('have.text', '');
+        cy.get('@search').should('have.value', '');
+        cy.get('#search output').should('not.exist');
 
         cy.contains('API Catalog').click();
 
