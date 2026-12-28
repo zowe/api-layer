@@ -13,6 +13,7 @@ package org.zowe.apiml.extension;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.env.Environment;
 import org.zowe.apiml.extension.ExtensionDefinition.ApimlServices;
 
 import java.io.File;
@@ -30,10 +31,17 @@ import static com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKN
 @Slf4j
 public class ExtensionConfigReader {
 
-    private final ZoweRuntimeEnvironment environment;
+    private volatile ZoweRuntimeEnvironment environment;
 
     public ExtensionConfigReader(ZoweRuntimeEnvironment environment) {
         this.environment = environment;
+    }
+
+    void setSpringEnvironment(Environment springEnvironment) {
+        if (springEnvironment != null && this.environment != null
+            && this.environment.getSpringEnvironment() == null) {
+            this.environment = this.environment.withSpringEnvironment(springEnvironment);
+        }
     }
 
     public String[] getBasePackages() {

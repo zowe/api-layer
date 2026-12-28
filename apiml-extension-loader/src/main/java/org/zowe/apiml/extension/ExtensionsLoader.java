@@ -45,6 +45,7 @@ public class ExtensionsLoader implements ApplicationListener<ApplicationContextI
             return;
         }
 
+        configReader.setSpringEnvironment(event.getApplicationContext().getEnvironment());
         String[] extensionsBasePackages = configReader.getBasePackages();
         log.info("Loading extensions defined in {} packages", Arrays.toString(extensionsBasePackages));
         if (extensionsBasePackages.length == 0) {

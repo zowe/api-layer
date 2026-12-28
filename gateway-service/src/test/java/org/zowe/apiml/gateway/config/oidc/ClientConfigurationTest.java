@@ -13,8 +13,11 @@ package org.zowe.apiml.gateway.config.oidc;
 import org.apache.commons.lang3.Strings;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Field;
@@ -137,6 +140,62 @@ class ClientConfigurationTest {
         // test if missing system environment will be skipped
         clientConfiguration.updateWithSystemEnvironment();
         assertSystemEnv(clientConfiguration);
+    }
+
+    @Nested
+    @ExtendWith(OutputCaptureExtension.class)
+    class WhenUpdatingWithEnvironmentMap {
+
+        @Test
+        void givenPreboundPropertiesAndEmptyEnv_whenUpdateWithEnvironment_thenKeepPropertiesAndDoNotWarn(CapturedOutput output) {
+            ClientConfiguration config = new ClientConfiguration();
+            Registration reg = new Registration();
+            reg.setClientId("yaml-client");
+            Provider prov = new Provider();
+            prov.setAuthorizationUri("https://example/auth");
+            config.getRegistration().put("okta", reg);
+            config.getProvider().put("okta", prov);
+
+            config.updateWithEnvironment(Map.of());
+
+            assertEquals("yaml-client", config.getRegistration().get("okta").getClientId());
+            assertEquals("{baseUrl}/gateway/{action}/oauth2/code/{registrationId}",
+                config.getRegistration().get("okta").getRedirectUri());
+            assertFalse(output.getOut().contains("Deprecated environment configuration"));
+        }
+
+        @Test
+        void givenPreboundPropertiesAndLegacyEnv_whenUpdateWithEnvironment_thenEnvOverridesAndWarns(CapturedOutput output) {
+            ClientConfiguration config = new ClientConfiguration();
+            Registration reg = new Registration();
+            reg.setClientId("yaml-client");
+            reg.setRedirectUri("https://yaml/redirect");
+            config.getRegistration().put("okta", reg);
+            config.getProvider().put("okta", new Provider());
+
+            Map<String, String> env = Map.of(
+                "ZWE_configs_spring_security_oauth2_client_registration_okta_clientId", "env-client",
+                "ZWE_configs_spring_security_oauth2_client_registration_okta_scope", "openid,profile"
+            );
+
+            config.updateWithEnvironment(env);
+
+            assertEquals("env-client", config.getRegistration().get("okta").getClientId());
+            assertEquals("https://yaml/redirect", config.getRegistration().get("okta").getRedirectUri());
+            assertEquals(Arrays.asList("openid", "profile"), config.getRegistration().get("okta").getScope());
+            assertTrue(output.getOut().contains("ZWE_configs_spring_security_oauth2_client_*"));
+        }
+
+        @Test
+        void givenNullEnv_whenUpdateWithEnvironment_thenApplyDefaultsSafely(CapturedOutput output) {
+            ClientConfiguration config = new ClientConfiguration();
+            config.getRegistration().put("okta", new Registration());
+
+            assertDoesNotThrow(() -> config.updateWithEnvironment(null));
+            assertEquals("{baseUrl}/gateway/{action}/oauth2/code/{registrationId}",
+                config.getRegistration().get("okta").getRedirectUri());
+            assertFalse(output.getOut().contains("Deprecated environment configuration"));
+        }
     }
 
 }
