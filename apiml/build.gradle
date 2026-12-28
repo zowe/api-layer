@@ -119,6 +119,16 @@ bootJar {
     archiveClassifier = "application"
 }
 
+configurations {
+    bootJarConfiguration
+}
+
+artifacts {
+    bootJarConfiguration(bootJar) {
+        builtBy(bootJar)
+    }
+}
+
 jar {
     enabled true
     archiveClassifier = ""

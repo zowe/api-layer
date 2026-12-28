@@ -73,6 +73,7 @@ teardown() {
     unset ATTLS_SERVER_ENABLED
     unset ATTLS_CLIENT_ENABLED
     unset CMMN_LB
+    unset COMMON_LIB
     unset LIBRARY_PATH
     unset JVM_SECURITY_PROPERTIES_OVERRIDE
     unset ZWE_configs_logging_config
@@ -197,20 +198,13 @@ teardown() {
 # Tests for apiml-common-scripts.sh - sourcing actual script
 ################################################################################
 
-@test "apiml-common-scripts: sets default COMMON_LIB path" {
-    unset CMMN_LB
-
-    . "${SCRIPTS_DIR}/apiml-common-scripts.sh"
-
-    [ "$COMMON_LIB" = "../apiml-common-lib/bin/BOOT-INF/lib/" ]
-}
-
-@test "apiml-common-scripts: uses custom COMMON_LIB path via CMMN_LB" {
+@test "apiml-common-scripts: CMMN_LB no longer defines COMMON_LIB" {
     export CMMN_LB="/custom/lib/path"
+    unset COMMON_LIB
 
     . "${SCRIPTS_DIR}/apiml-common-scripts.sh"
 
-    [ "$COMMON_LIB" = "/custom/lib/path" ]
+    [ -z "${COMMON_LIB}" ]
 }
 
 @test "apiml-common-scripts: sets default LIBRARY_PATH" {
@@ -431,10 +425,22 @@ teardown() {
 
 @test "apiml-common-scripts: JVM_SECURITY_PROPERTIES set when override enabled" {
     export JVM_SECURITY_PROPERTIES_OVERRIDE="true"
+    cd "${PROJECT_ROOT}"
 
     . "${SCRIPTS_DIR}/apiml-common-scripts.sh"
 
-    [ "$JVM_SECURITY_PROPERTIES" = "-Djava.security.properties=../apiml-common-lib/bin/jvm.security.override.properties" ]
+    [ "$JVM_SECURITY_PROPERTIES" = "-Djava.security.properties=apiml-package/src/main/resources/bin/jvm.security.override.properties" ]
+}
+
+@test "apiml-common-scripts: JVM_SECURITY_PROPERTIES uses the component bin when run from the component root" {
+    export JVM_SECURITY_PROPERTIES_OVERRIDE="true"
+    mkdir -p "${TEST_TEMP_DIR}/component/bin"
+    cp "${PROJECT_ROOT}/apiml-package/src/main/resources/bin/jvm.security.override.properties" "${TEST_TEMP_DIR}/component/bin/"
+    cd "${TEST_TEMP_DIR}/component"
+
+    . "${SCRIPTS_DIR}/apiml-common-scripts.sh"
+
+    [ "$JVM_SECURITY_PROPERTIES" = "-Djava.security.properties=bin/jvm.security.override.properties" ]
 }
 
 @test "apiml-common-scripts: LOGBACK empty by default" {

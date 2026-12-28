@@ -65,9 +65,10 @@ teardown() {
     # Unset test environment variables
     unset ATTLS_SERVER_ENABLED
     unset ATTLS_CLIENT_ENABLED
-    unset CMMN_LB
     unset JVM_SECURITY_PROPERTIES_OVERRIDE
     unset LIBRARY_PATH
+    unset ZWE_DISCOVERY_SHARED_LIBS
+    unset ZWE_GATEWAY_SHARED_LIBS
     unset ZWE_components_discovery_port
     unset ZWE_components_gateway_debug
     unset ZWE_configs_certificate_keystore_file
@@ -698,4 +699,45 @@ assert_catalog_settings() {
     capture_mapping_arguments
     assert_mapping_argument org.infinispan.threads.virtual false
     assert_mapping_argument jgroups.thread.virtual false
+}
+
+@test "apiml-start: launches the self-contained apiml.jar from LAUNCH_COMPONENT" {
+    capture_mapping_arguments
+    jar_file=$(grep -A1 -x -- '-jar' "${TEST_TEMP_DIR}/java-arguments" | sed -n '2p')
+    [ "${jar_file}" = "${TEST_TEMP_DIR}/apiml.jar" ]
+}
+
+@test "apiml-start: launches bin/apiml.jar in the component layout" {
+    run grep -Fq 'JAR_FILE="$(pwd)/bin/apiml.jar"' "${APIML_DIR}/start.sh"
+    [ "$status" -eq 0 ]
+}
+
+@test "apiml-start: passes no loader path off z/OS without shared libraries" {
+    capture_mapping_arguments
+    ! grep -q -- '^-Dloader.path=' "${TEST_TEMP_DIR}/java-arguments"
+}
+
+@test "apiml-start: loader path carries the gateway shared libraries without a dangling comma" {
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS=/shared/gateway
+    assert_mapping_argument loader.path /shared/gateway
+    ! grep -qE -- '^-Dloader\.path=.*,$' "${TEST_TEMP_DIR}/java-arguments"
+}
+
+@test "apiml-start: loader path prepends discovery and gateway shared libraries" {
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS=/shared/gateway ZWE_DISCOVERY_SHARED_LIBS=/shared/discovery
+    assert_mapping_argument loader.path /shared/discovery,/shared/gateway
+}
+
+@test "apiml-start: loader path contains IRRRacf.jar on z/OS" {
+    mkdir -p "${TEST_TEMP_DIR}/zos-bin"
+    printf '#!/bin/sh\necho OS/390\n' > "${TEST_TEMP_DIR}/zos-bin/uname"
+    chmod +x "${TEST_TEMP_DIR}/zos-bin/uname"
+    export PATH="${TEST_TEMP_DIR}/zos-bin:${PATH}"
+
+    capture_mapping_arguments
+    assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
+    ! grep -qE -- '^-Dloader\.path=,' "${TEST_TEMP_DIR}/java-arguments"
+
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS=/shared/gateway
+    assert_mapping_argument loader.path /shared/gateway,/usr/include/java_classes/IRRRacf.jar
 }
