@@ -708,8 +708,31 @@ assert_catalog_settings() {
 }
 
 @test "apiml-start: launches bin/apiml.jar in the component layout" {
-    run grep -Fq 'JAR_FILE="$(pwd)/bin/apiml.jar"' "${APIML_DIR}/start.sh"
+    component_root="$(cd "${TEST_TEMP_DIR}" && pwd -P)/component"
+    mkdir -p "${component_root}/bin"
+    cp "${APIML_DIR}/start.sh" "${component_root}/bin/start.sh"
+    cp "${PROJECT_ROOT}/scripts/apiml-common-scripts.sh" \
+        "${PROJECT_ROOT}/scripts/parse_jvm_args.sh" \
+        "${component_root}/bin/"
+    : > "${component_root}/bin/apiml.jar"
+
+    cat > "${ZWE_java_home}/bin/java" << 'MOCK_JAVA'
+#!/bin/sh
+printf '%s\n' "$@" > "${JAVA_ARGUMENTS_FILE}"
+MOCK_JAVA
+    chmod +x "${ZWE_java_home}/bin/java"
+
+    cd "${component_root}"
+    # env -i leaves LAUNCH_COMPONENT unset so start.sh resolves the installed component layout
+    run env -i PATH="${PATH}" \
+        JAVA_ARGUMENTS_FILE="${TEST_TEMP_DIR}/java-arguments" \
+        ZWE_java_home="${ZWE_java_home}" \
+        "${component_root}/bin/start.sh"
     [ "$status" -eq 0 ]
+    [ -f "${TEST_TEMP_DIR}/java-arguments" ]
+
+    jar_file=$(grep -A1 -x -- '-jar' "${TEST_TEMP_DIR}/java-arguments" | sed -n '2p')
+    [ "${jar_file}" = "${component_root}/bin/apiml.jar" ]
 }
 
 @test "apiml-start: passes no loader path off z/OS without shared libraries" {
