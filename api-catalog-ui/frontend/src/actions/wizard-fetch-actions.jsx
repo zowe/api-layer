@@ -96,7 +96,7 @@ export function assertAuthorization() {
     const body = {
         resourceClass: 'ZOWE',
         resourceName: 'APIML.SERVICES',
-        accessLevel: 'READ',
+        accessLevel: 'UPDATE',
     };
     return (dispatch) => {
         fetch(url, {

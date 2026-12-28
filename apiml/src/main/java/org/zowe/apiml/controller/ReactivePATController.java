@@ -441,7 +441,7 @@ public class ReactivePATController {
 
     /**
      * Admin-only: Invalidates all personal access tokens for a specific service ID (scope).
-     * Requires SAF permission for SERVICES:READ and a valid serviceId in the request body.
+     * Requires SAF permission for SERVICES:UPDATE and a valid serviceId in the request body.
      * <p>
      * Request body:
      * {
