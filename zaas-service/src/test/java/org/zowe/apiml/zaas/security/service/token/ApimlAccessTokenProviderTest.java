@@ -376,9 +376,12 @@ class ApimlAccessTokenProviderTest {
     @ValueSource(ints = {0, -1, Integer.MIN_VALUE})
     void givenNonPositiveValidity_thenRejectedAndNoTokenCreated(int validity) {
         Set<String> services = Set.of("Service1");
-        AccessTokenInvalidExpirationException accessTokenInvalidExpirationException = assertThrows(AccessTokenInvalidExpirationException.class, () -> accessTokenProvider.issueToken("user", validity, services));
+        AccessTokenInvalidExpirationException accessTokenInvalidExpirationException = assertThrows(
+            AccessTokenInvalidExpirationException.class,
+            () -> accessTokenProvider.issueToken("user", validity, services));
         verify(as, never()).createLongLivedJwtToken(any(), anyInt(), any());
-        assertEquals("The expiration time must be greater than zero. The supplied value was " + validity + ".", accessTokenInvalidExpirationException.getMessage());
+        assertEquals("The expiration time must be greater than zero. The supplied value was " + validity + ".",
+            accessTokenInvalidExpirationException.getMessage());
     }
 
     @ParameterizedTest
