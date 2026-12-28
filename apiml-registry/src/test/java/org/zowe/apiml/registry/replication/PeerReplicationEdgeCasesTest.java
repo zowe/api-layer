@@ -171,7 +171,8 @@ class PeerReplicationEdgeCasesTest {
         registry.addListener(replicator);
 
         assertEquals(List.of(peer), replicator.peers(), "the constructor must copy the peer collection");
-        assertThrows(UnsupportedOperationException.class, () -> replicator.peers().add(peer));
+        List<PeerNode> peers = replicator.peers();
+        assertThrows(UnsupportedOperationException.class, () -> peers.add(peer));
 
         ServiceInstance gateway = instance("gateway", 10010);
         registry.register(gateway, RegistrationKind.STATIC);

@@ -23,6 +23,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -116,7 +117,7 @@ class ReplicationConfigurationWiringTest {
         new ReplicationConfiguration.ReplicationFlushTask(replicator).flush();
 
         verify(replicator).peers();
-        verify(replicator, org.mockito.Mockito.never()).flushAll();
+        verify(replicator, never()).flushAll();
     }
 
     @Test

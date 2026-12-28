@@ -369,7 +369,7 @@ class HttpRegistryTransportTest {
     }
 
     @Test
-    void givenAnUnusableUrl_whenFetching_thenTheFailureIsReportedAsUnreachable() throws Exception {
+    void givenAnUnusableUrl_whenFetching_thenTheFailureIsReportedAsUnreachable() {
         var transport = track(new HttpRegistryTransport(List.of("::not-a-url"), sslContext(), new RegistryCodec(),
             true, TIMEOUT_MS, TIMEOUT_MS, null));
 

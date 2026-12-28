@@ -176,12 +176,7 @@ class ServiceRegistryDefaultsTest {
     @Test
     void registrationInterceptorDefaultsToOrderZero() {
         ServiceInstance candidate = instance("GATEWAY", "gateway:1");
-        RegistrationInterceptor interceptor = new RegistrationInterceptor() {
-            @Override
-            public ServiceInstance intercept(ServiceInstance instance) {
-                return instance;
-            }
-        };
+        RegistrationInterceptor interceptor = instance -> instance;
 
         assertEquals(0, interceptor.order());
         assertSame(candidate, interceptor.intercept(candidate));

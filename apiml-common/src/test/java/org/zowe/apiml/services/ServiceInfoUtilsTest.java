@@ -22,7 +22,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ServiceInfoUtilsTest {
 
@@ -149,7 +148,6 @@ class ServiceInfoUtilsTest {
 
         assertEquals(InstanceStatus.UP, ServiceInfoUtils.getStatus(List.of(up, down)));
         assertEquals(InstanceStatus.DOWN, ServiceInfoUtils.getStatus(List.of(down)));
-        assertTrue(ServiceInfoUtils.getStatus(List.of(down)) == InstanceStatus.DOWN);
     }
 
 }

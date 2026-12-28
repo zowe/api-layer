@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -149,12 +150,12 @@ class RegistryControllerBranchesTest {
             .status(InstanceStatus.UP)
             .build();
         org.zowe.apiml.registry.ServiceRegistry stub = mock(org.zowe.apiml.registry.ServiceRegistry.class);
-        org.mockito.Mockito.when(stub.applications()).thenReturn(
+        when(stub.applications()).thenReturn(
             new org.zowe.apiml.registry.model.Applications(
                 List.of(new org.zowe.apiml.registry.model.Application("NOLEASE", List.of(noLease))),
                 1L, "UP_1_"));
-        org.mockito.Mockito.when(stub.size()).thenReturn(1);
-        org.mockito.Mockito.when(stub.evictionAllowed()).thenReturn(true);
+        when(stub.size()).thenReturn(1);
+        when(stub.evictionAllowed()).thenReturn(true);
         return stub;
     }
 

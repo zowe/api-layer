@@ -35,10 +35,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -175,26 +175,10 @@ class ApiMediationClientImplLifecycleTest {
             // The refresh on start is synchronous: the cached view exists right after register returns.
             verify(registryClient, times(1)).refresh();
 
-            long deadline = System.currentTimeMillis() + 8_000;
-            while (System.currentTimeMillis() < deadline
-                && (mockCount(registryClient, "heartbeat") < 2 || mockCount(registryClient, "refresh") < 3)) {
-                Thread.sleep(50);
-            }
-
-            verify(registryClient, atLeast(2)).heartbeat();
-            verify(registryClient, atLeast(3)).refresh();
+            verify(registryClient, timeout(8_000).atLeast(2)).heartbeat();
+            verify(registryClient, timeout(8_000).atLeast(3)).refresh();
         } finally {
             client.unregister();
-        }
-    }
-
-    private static int mockCount(RegistryClient client, String method) {
-        try {
-            return org.mockito.Mockito.mockingDetails(client).getInvocations().stream()
-                .filter(invocation -> invocation.getMethod().getName().equals(method))
-                .toList().size();
-        } catch (RuntimeException e) {
-            return 0;
         }
     }
 

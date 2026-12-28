@@ -87,7 +87,9 @@ class ModelValueObjectsTest {
 
         assertEquals(2, application.size(), "the constructor must copy the caller's list");
         assertEquals(2, application.instances().size());
-        assertThrows(UnsupportedOperationException.class, () -> application.instances().add(minimal("a:3")));
+        List<ServiceInstance> instances = application.instances();
+        ServiceInstance extra = minimal("a:3");
+        assertThrows(UnsupportedOperationException.class, () -> instances.add(extra));
         assertEquals("Application[APP x2]", application.toString());
     }
 
@@ -185,12 +187,12 @@ class ModelValueObjectsTest {
         ServiceInstance sameIdOtherHost = minimal("a:1").toBuilder().hostName("other").build();
         ServiceInstance otherId = minimal("a:2");
 
-        assertTrue(first.equals(first));
-        assertTrue(first.equals(sameIdOtherHost), "instance id is the registry key");
+        assertEquals(first, first);
+        assertEquals(first, sameIdOtherHost, "instance id is the registry key");
         assertEquals(first.hashCode(), sameIdOtherHost.hashCode());
-        assertFalse(first.equals(otherId));
-        assertFalse(first.equals(null));
-        assertFalse(first.equals("a:1"));
+        assertNotEquals(first, otherId);
+        assertNotEquals(null, first);
+        assertNotEquals("a:1", first);
         assertNotEquals(first.hashCode(), otherId.hashCode());
         assertEquals("ServiceInstance[a:1 UP]", first.toString());
     }
@@ -207,7 +209,8 @@ class ModelValueObjectsTest {
         assertNull(instance.appName());
         assertNull(instance.appGroupName());
         assertTrue(instance.metadata().isEmpty());
-        assertThrows(UnsupportedOperationException.class, () -> instance.metadata().put("k", "v"));
+        Map<String, String> metadata = instance.metadata();
+        assertThrows(UnsupportedOperationException.class, () -> metadata.put("k", "v"));
 
         ServiceInstance withGroup = minimal("a:2").toBuilder().appGroupName("zowe group").build();
         assertEquals("ZOWE GROUP", withGroup.appGroupName());
@@ -231,7 +234,8 @@ class ModelValueObjectsTest {
         assertEquals(List.of("a.first", "z.last"), new ArrayList<>(instance.metadata().keySet()),
             "metadata is stored in sorted order so the wire output is stable");
         assertEquals("1", instance.metadata().get("a.first"));
-        assertThrows(UnsupportedOperationException.class, () -> instance.metadata().put("k", "v"));
+        Map<String, String> metadata = instance.metadata();
+        assertThrows(UnsupportedOperationException.class, () -> metadata.put("k", "v"));
     }
 
     @Test

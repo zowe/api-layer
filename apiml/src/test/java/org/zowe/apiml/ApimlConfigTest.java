@@ -51,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -148,7 +149,7 @@ class ApimlConfigTest {
     // Modulith self-registration of the core services
     // ---------------------------------------------------------------------------------------------------------
 
-    private static ApimlConfig modulith(ApplicationContext context, ServiceRegistry registry,
+    private static ApimlConfig modulith(ApplicationContext context,
                                         ApplicationEventPublisher publisher, RegistryFetchProperties fetchProperties) {
         GatewayEurekaInstanceConfigBean gateway = new GatewayEurekaInstanceConfigBean();
         gateway.setMetadataMap(new java.util.HashMap<>(Map.of(
@@ -179,7 +180,7 @@ class ApimlConfigTest {
         Timer timer = mock(Timer.class);
         RegistryFetchProperties fetchProperties = mock(RegistryFetchProperties.class);
         when(fetchProperties.getInstanceInfoReplicationIntervalSeconds()).thenReturn(5);
-        ApimlConfig config = modulith(context, registry, mock(ApplicationEventPublisher.class), fetchProperties);
+        ApimlConfig config = modulith(context, mock(ApplicationEventPublisher.class), fetchProperties);
         ReflectionTestUtils.setField(config, "timer", timer);
 
         config.createLocalInstances();
@@ -210,7 +211,7 @@ class ApimlConfigTest {
         ApplicationContext context = mock(ApplicationContext.class);
         ServiceRegistry registry = mock(ServiceRegistry.class);
         when(context.getBean(ServiceRegistry.class)).thenReturn(registry);
-        ApimlConfig config = modulith(context, registry, mock(ApplicationEventPublisher.class), null);
+        ApimlConfig config = modulith(context, mock(ApplicationEventPublisher.class), null);
         ReflectionTestUtils.setField(config, "https", false);
 
         config.createLocalInstances();
@@ -230,7 +231,7 @@ class ApimlConfigTest {
         ApplicationContext context = mock(ApplicationContext.class);
         ServiceRegistry registry = mock(ServiceRegistry.class);
         when(context.getBean(ServiceRegistry.class)).thenReturn(registry);
-        ApimlConfig config = modulith(context, registry, mock(ApplicationEventPublisher.class), null);
+        ApimlConfig config = modulith(context, mock(ApplicationEventPublisher.class), null);
         ReflectionTestUtils.setField(config, "isServerAttlsEnabled", true);
 
         config.createLocalInstances();
@@ -257,7 +258,7 @@ class ApimlConfigTest {
         RegistryFetchProperties fetchProperties = mock(RegistryFetchProperties.class);
         when(fetchProperties.getInstanceInfoReplicationIntervalSeconds()).thenReturn(5);
         Timer timer = mock(Timer.class);
-        ApimlConfig config = modulith(context, registry, publisher, fetchProperties);
+        ApimlConfig config = modulith(context, publisher, fetchProperties);
         ReflectionTestUtils.setField(config, "timer", timer);
 
         config.onApplicationStart();
@@ -341,8 +342,7 @@ class ApimlConfigTest {
     @DisplayName("the self registration names the gateway instance computed from the configuration")
     void selfRegistrationExposesTheGatewayIdentity() {
         ApplicationContext context = mock(ApplicationContext.class);
-        ServiceRegistry registry = mock(ServiceRegistry.class);
-        ApimlConfig config = modulith(context, registry, mock(ApplicationEventPublisher.class), null);
+        ApimlConfig config = modulith(context, mock(ApplicationEventPublisher.class), null);
 
         org.zowe.apiml.registry.SelfRegistration self = config.selfRegistration();
 
@@ -410,11 +410,11 @@ class ApimlConfigTest {
 
     @Test
     @DisplayName("a servlet init failure surfaces as an unchecked exception")
-    void servletWithFiltersWrapsInitFailures() throws Exception {
+    void servletWithFiltersWrapsInitFailures() {
         org.springframework.http.server.reactive.TomcatHttpHandlerAdapter servlet =
             mock(org.springframework.http.server.reactive.TomcatHttpHandlerAdapter.class);
         jakarta.servlet.ServletConfig servletConfig = mock(jakarta.servlet.ServletConfig.class);
-        org.mockito.Mockito.doThrow(new jakarta.servlet.ServletException("init failed"))
+        doThrow(new jakarta.servlet.ServletException("init failed"))
             .when(servlet).init(servletConfig);
         var wrapper = new ApimlConfig.ServletWithFilters(
             mock(org.springframework.http.server.reactive.HttpHandler.class), servlet, List.of());

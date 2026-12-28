@@ -164,7 +164,8 @@ class HttpReplicationTransportTest {
         var transport = transport(new RegistryCodec(), true, true, "eureka", "password");
         var batch = new ReplicationBatch(List.of(ReplicationItem.heartbeat(instance("GATEWAY", "gateway-1"))));
 
-        var failure = assertThrows(UncheckedIOException.class, () -> transport.send(peer.url(), batch));
+        String url = peer.url();
+        var failure = assertThrows(UncheckedIOException.class, () -> transport.send(url, batch));
 
         assertEquals("Malformed registry payload", failure.getMessage());
         assertThat(failure.getCause()).isInstanceOf(IOException.class);

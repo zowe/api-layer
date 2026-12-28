@@ -42,8 +42,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MetadataFilterServiceTest {
@@ -152,11 +154,11 @@ class MetadataFilterServiceTest {
     void candidateOfInstanceWithoutMetadata() {
         ReflectionTestUtils.setField(metadataFilterService, "allowedDomains", "localhost:*");
         metadataFilterService.afterPropertiesSet();
-        var instance = org.mockito.Mockito.mock(org.springframework.cloud.client.ServiceInstance.class);
-        org.mockito.Mockito.when(instance.getInstanceId()).thenReturn("id");
-        org.mockito.Mockito.when(instance.getHost()).thenReturn("localhost");
-        org.mockito.Mockito.when(instance.getPort()).thenReturn(8080);
-        org.mockito.Mockito.when(instance.getMetadata()).thenReturn(null);
+        var instance = mock(org.springframework.cloud.client.ServiceInstance.class);
+        when(instance.getInstanceId()).thenReturn("id");
+        when(instance.getHost()).thenReturn("localhost");
+        when(instance.getPort()).thenReturn(8080);
+        when(instance.getMetadata()).thenReturn(null);
 
         var candidate = MetadataFilterService.Candidate.of(instance);
 

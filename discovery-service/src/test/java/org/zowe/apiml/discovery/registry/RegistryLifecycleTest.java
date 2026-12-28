@@ -35,6 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -146,7 +147,7 @@ class RegistryLifecycleTest {
     @DisplayName("a failure to register itself is logged and startup continues with traffic opened and static services")
     void selfRegistrationFailureDoesNotPreventStartup() {
         ServiceRegistry failingRegistry = mock(ServiceRegistry.class);
-        org.mockito.Mockito.doThrow(new IllegalStateException("registry refused self registration"))
+        doThrow(new IllegalStateException("registry refused self registration"))
             .when(failingRegistry).register(any(), any());
         RegistryLifecycle failingLifecycle = new RegistryLifecycle(
             applicationContext,

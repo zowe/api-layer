@@ -78,8 +78,9 @@ class ReplicationValueObjectsTest {
             InstanceStatus.UNKNOWN))));
         assertFalse(one.isEmpty());
         assertEquals(1, one.size());
-        assertThrows(UnsupportedOperationException.class, () -> one.items().add(ReplicationItem.heartbeat(
-            instance(InstanceStatus.UP, InstanceStatus.UNKNOWN))));
+        List<ReplicationItem> items = one.items();
+        ReplicationItem heartbeat = ReplicationItem.heartbeat(instance(InstanceStatus.UP, InstanceStatus.UNKNOWN));
+        assertThrows(UnsupportedOperationException.class, () -> items.add(heartbeat));
     }
 
     @Test
@@ -137,8 +138,9 @@ class ReplicationValueObjectsTest {
         assertFalse(response.requiresReRegistration(1));
         assertFalse(response.requiresReRegistration(2), "an index the peer did not answer needs no promotion");
         assertFalse(new ReplicationResponse(List.of()).requiresReRegistration(0));
-        assertThrows(UnsupportedOperationException.class,
-            () -> response.items().add(new ReplicationResponse.Item(200, null)));
+        List<ReplicationResponse.Item> responseItems = response.items();
+        ReplicationResponse.Item extra = new ReplicationResponse.Item(200, null);
+        assertThrows(UnsupportedOperationException.class, () -> responseItems.add(extra));
     }
 
     @Test
