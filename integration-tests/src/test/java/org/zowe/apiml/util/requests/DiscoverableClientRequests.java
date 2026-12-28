@@ -57,7 +57,9 @@ public class DiscoverableClientRequests {
             String health = healthResponse.read("$.status");
 
             return health.equals("UP");
-        } catch (Exception e) {
+        } catch (Exception | AssertionError e) {
+            // A 503 from the health endpoint while graceful shutdown is in progress is an expected
+            // "not up" signal; RestAssured reports it as AssertionError, not Exception.
             log.info("DiscoverableClientRequests#isUP", e);
 
             return false;
