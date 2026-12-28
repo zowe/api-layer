@@ -13,6 +13,7 @@ import { EMPTY, of, timer } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
 import { SEARCH_REQUEST } from '../constants/search-constants';
 import { searchFailed, searchSuccess } from '../actions/search-actions';
+import { userActions } from '../actions/user-actions';
 import getBaseUrl from '../helpers/urls';
 
 function getDebounce() {
@@ -45,7 +46,15 @@ export const searchEpic = (action$, _store, { ajax, scheduler }) =>
                     },
                 })),
                 map(({ response }) => Array.isArray(response) ? searchSuccess(query, response) : searchFailed(query)),
-                catchError(() => of(searchFailed(query)))
+                catchError((error) => {
+                    // An expired session is not a search that failed: the tiles are fetched with the same session
+                    // and log the user out on this answer, so the search must not claim it is unavailable while
+                    // the user is being sent back to the login.
+                    if (error.status === 401 || error.status === 403) {
+                        return of(userActions.authenticationFailure(error));
+                    }
+                    return of(searchFailed(query));
+                })
             );
         })
     );

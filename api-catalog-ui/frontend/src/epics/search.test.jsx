@@ -13,6 +13,7 @@ import { ofType } from 'redux-observable';
 import { TestScheduler } from 'rxjs/testing';
 import { searchEpic } from './search';
 import { searchCatalog, searchFailed, searchSuccess } from '../actions/search-actions';
+import userConstants from '../constants/user-constants';
 
 class ActionsObservable extends Observable {
     constructor(actionsSubject) {
@@ -82,6 +83,19 @@ describe('>>> the search epic', () => {
 
         expect(ajax).not.toHaveBeenCalled();
         expect(emitted).toEqual([]);
+    });
+
+    it('treats an expired session as a session failure, not a search failure', () => {
+        const expired = Object.assign(new Error('Unauthorized'), {
+            status: 401,
+            xhr: { getResponseHeader: jest.fn(() => null) },
+        });
+        const { emitted } = run(throwError(() => expired), [{ frame: 0, ...searchCatalog('certificates') }]);
+
+        expect(emitted).toHaveLength(1);
+        const dispatched = [];
+        emitted[0]((action) => dispatched.push(action));
+        expect(dispatched).toEqual([{ type: userConstants.AUTHENTICATION_FAILURE, error: expired }]);
     });
 
     it('says the endpoint search failed when the Catalog cannot be reached', () => {
