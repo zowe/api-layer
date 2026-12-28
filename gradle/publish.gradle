@@ -13,8 +13,6 @@ ext.javaLibraries = [
     'zosmf-jwt-check',
     'common-service-core',
     'security-service-client-spring',
-    'apiml-sample-extension',
-    'apiml-sample-extension-package',
     'apiml-extension-loader'
 ]
 

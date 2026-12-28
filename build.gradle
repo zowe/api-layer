@@ -235,8 +235,6 @@ ext.javaLibraries = [
     'zosmf-jwt-check',
     'common-service-core',
     'security-service-client-spring',
-    'apiml-sample-extension',
-    'apiml-sample-extension-package',
     'apiml-extension-loader'
 ]
 
@@ -265,7 +263,7 @@ task 'buildEnablers' {
 }
 
 task buildCore(dependsOn: [':apiml:build', ':api-catalog-ui:build',
-                           ':discoverable-client:build', ':zaas-client:build', ':apiml-sample-extension:build']) {
+                           ':discoverable-client:build', ':zaas-client:build']) {
     description "Build core components"
     group "build"
 }

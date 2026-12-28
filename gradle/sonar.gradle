@@ -99,20 +99,6 @@ project(":apiml-common-lib-package") {
 }
 
 // Packaging project; sonar does not apply
-project(":apiml-sample-extension-package") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
-project(":apiml-sample-extension") {
-    sonar {
-        skipProject = true
-    }
-}
-
-// Packaging project; sonar does not apply
 project(":mock-services") {
     sonar {
         skipProject = true

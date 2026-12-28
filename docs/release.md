@@ -36,7 +36,6 @@ The following sections of the manifest need to have their version tag updated to
 * `binaryDependencies` components released from this repository:
   * `org.zowe.apiml.apiml-package`
   * `org.zowe.apiml.apiml-common-lib-package`
-  * `org.zowe.apiml.sdk.apiml-sample-extension-package`
 * API ML component under `imageDependencies`:
   * `apiml`
 * `api-layer` repository under `sourceDependencies`
