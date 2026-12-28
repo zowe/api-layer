@@ -29,6 +29,9 @@ import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.config.ApiInfo;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.message.log.ApimlLogger;
+import org.zowe.apiml.product.gateway.GatewayClient;
+import org.zowe.apiml.product.gateway.GatewayNotAvailableException;
+import org.zowe.apiml.product.instance.ServiceAddress;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 import org.zowe.apiml.product.routing.RoutedServices;
 import org.zowe.apiml.product.routing.ServiceType;
@@ -57,6 +60,7 @@ public class ContainerService {
 
     private final DiscoveryClient discoveryClient;
     private final TransformService transformService;
+    private final GatewayClient gatewayClient;
     private final CustomStyleConfig customStyleConfig;
 
     @Value("${apiml.catalog.hide.serviceInfo:false}")
@@ -131,8 +135,13 @@ public class ContainerService {
         String serviceId = StringUtils.lowerCase(serviceInstance.getServiceId());
         String instanceHomePage = getHomePageUrl(serviceInstance);
 
-        //Gateway homePage is used to hold DVIPA address and must not be modified
-        if (hasHomePage(serviceInstance) && !GATEWAY.getServiceId().equals(serviceId)) {
+        if (hasHomePage(serviceInstance) && GATEWAY.getServiceId().equals(serviceId)) {
+            if (RegistrationType.of(serviceInstance.getMetadata()).isPrimary()) {
+                instanceHomePage = getGatewayHomePageUrl(instanceHomePage.trim());
+            }
+            // an additional registration of the Gateway is a Gateway of another API ML (multi-tenancy), its home
+            // page is the external URL of that Gateway and is used as it is
+        } else if (hasHomePage(serviceInstance)) {
             instanceHomePage = instanceHomePage.trim();
             RoutedServices routes = metadataParser.parseRoutes(serviceInstance.getMetadata());
             try {
@@ -151,6 +160,26 @@ public class ContainerService {
 
         log.debug("Homepage URL for {} service is: {}", serviceId, instanceHomePage);
         return instanceHomePage;
+    }
+
+    /**
+     * The home page of the Gateway of this API ML. The instance registers its own hostname (e.g. LPAR), but the
+     * clients reach the Gateway via its external address (e.g. DVIPA), so the home page is the root of the external
+     * address of the Gateway.
+     *
+     * @param instanceHomePage the home page URL registered by the Gateway instance
+     * @return the root URL of the external address of the Gateway, or the registered home page if the external
+     * address is not available
+     */
+    private String getGatewayHomePageUrl(String instanceHomePage) {
+        try {
+            ServiceAddress gatewayAddress = gatewayClient.getGatewayConfigProperties();
+            String scheme = isClientAttlsEnabled ? "https" : gatewayAddress.getScheme();
+            return String.format("%s://%s/", scheme, gatewayAddress.getHostname());
+        } catch (GatewayNotAvailableException e) {
+            log.debug("Cannot use the external address of the Gateway for its home page: {}", e.getMessage());
+            return instanceHomePage;
+        }
     }
 
     /**

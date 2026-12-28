@@ -14,6 +14,13 @@ import org.springframework.context.ApplicationEvent;
 
 import jakarta.validation.constraints.NotNull;
 
+/**
+ * Event published by {@link GatewayInstanceInitializer} when it finds the Gateway instance.
+ *
+ * @deprecated published only by {@link GatewayInstanceInitializer}, which is used only in the deprecated microservice
+ * deployment. It will be removed in v4 together with the microservice deployment.
+ */
+@Deprecated(since = "3.6.15", forRemoval = true)
 public class GatewayLookupCompleteEvent extends ApplicationEvent {
 
     /**

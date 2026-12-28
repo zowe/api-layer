@@ -50,8 +50,11 @@ class CachingServiceClientTest {
 
     @BeforeEach
     void setUp() {
+        // the caching service is called via the internal address, the external one (DVIPA) must not be used
+        ServiceAddress externalAddress = ServiceAddress.builder().scheme("https").hostname("dvipa:7554").build();
         ServiceAddress gatewayAddress = ServiceAddress.builder().scheme("https").hostname("localhost:10010").build();
-        GatewayClient gatewayClient = new GatewayClient(gatewayAddress);
+        GatewayClient gatewayClient = new GatewayClient(externalAddress);
+        gatewayClient.setInternalGatewayConfigProperties(gatewayAddress);
         underTest = new CachingServiceClient(restTemplate, gatewayClient);
         ReflectionTestUtils.setField(underTest, "CACHING_API_PATH", "/cachingservice/api/v1/cache");
         ReflectionTestUtils.setField(underTest, "CACHING_LIST_API_PATH", "/cachingservice/api/v1/cache-list/");

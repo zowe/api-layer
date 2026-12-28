@@ -13,13 +13,17 @@ package org.zowe.apiml.security.client.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpResponse;
+import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.Header;
 import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.HttpStatus;
+import org.apache.hc.core5.http.io.HttpClientResponseHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -76,7 +80,9 @@ class GatewaySecurityServiceTest {
             .scheme(GATEWAY_SCHEME)
             .hostname(GATEWAY_HOST)
             .build();
-        GatewayClient gatewayClient = new GatewayClient(gatewayConfigProperties);
+        // the Gateway is called via the internal address, the external one (DVIPA) must not be used
+        GatewayClient gatewayClient = new GatewayClient(ServiceAddress.builder().scheme("https").hostname("dvipa:443").build());
+        gatewayClient.setInternalGatewayConfigProperties(gatewayConfigProperties);
         authConfigurationProperties = new AuthConfigurationProperties();
 
         securityService = new GatewaySecurityService(
@@ -145,6 +151,52 @@ class GatewaySecurityServiceTest {
                 Exception exception = assertThrows(TokenNotValidException.class, () -> securityService.query("token"));
                 assertEquals("The request has not been applied because it lacks valid authentication credentials.", exception.getMessage());
             }
+        }
+
+        @Nested
+        class WhenCallGateway {
+
+            private String requestUri() throws Exception {
+                ArgumentCaptor<ClassicHttpRequest> request = ArgumentCaptor.forClass(ClassicHttpRequest.class);
+                verify(closeableHttpClient).execute(request.capture(), ArgumentMatchers.<HttpClientResponseHandler<Object>>any());
+                return request.getValue().getUri().toString();
+            }
+
+            private String internalUri(String endpoint) {
+                return GATEWAY_SCHEME + "://" + GATEWAY_HOST + endpoint;
+            }
+
+            @Test
+            void whenLogin_thenCallInternalAddress() throws Exception {
+                when(response.getCode()).thenReturn(HttpStatus.SC_NO_CONTENT);
+                when(response.getFirstHeader(HttpHeaders.SET_COOKIE)).thenReturn(header);
+                when(header.getValue()).thenReturn(cookie);
+
+                securityService.login(USERNAME, PASSWORD, null);
+
+                assertEquals(internalUri(authConfigurationProperties.getGatewayLoginEndpoint()), requestUri());
+            }
+
+            @Test
+            void whenQuery_thenCallInternalAddress() throws Exception {
+                QueryResponse queryResponse = new QueryResponse("domain", "user", new Date(), new Date(), null, null, null);
+                HttpClientMockHelper.mockResponse(response, HttpStatus.SC_OK, objectMapper.writeValueAsString(queryResponse));
+
+                securityService.query(TOKEN);
+
+                assertEquals(internalUri(authConfigurationProperties.getGatewayQueryEndpoint()), requestUri());
+            }
+
+            @Test
+            void whenVerifyOidc_thenCallInternalAddress() throws Exception {
+                // the response is not relevant here, only the target of the request
+                HttpClientMockHelper.mockResponse(response, HttpStatus.SC_UNAUTHORIZED, MESSAGE_KEY_STRING + "org.zowe.apiml.common.unauthorized\"");
+
+                assertThrows(TokenNotValidException.class, () -> securityService.verifyOidc(TOKEN));
+
+                assertEquals(internalUri(authConfigurationProperties.getGatewayOidcValidateEndpoint()), requestUri());
+            }
+
         }
 
         // TODO Verify what happens on an IOException / ParseException to add coverage to this class

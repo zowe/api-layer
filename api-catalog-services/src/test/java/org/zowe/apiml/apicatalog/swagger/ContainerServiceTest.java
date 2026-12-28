@@ -66,6 +66,7 @@ class ContainerServiceTest {
             containerService = new ContainerService(
                 discoveryClient,
                 transformService,
+                new GatewayClient(ServiceAddress.builder().scheme("https").hostname("localhost").build()),
                 customStyleConfig
             );
         }
@@ -232,27 +233,74 @@ class ContainerServiceTest {
     class MultiTenancy {
 
         private ContainerService containerService;
+        private GatewayClient gatewayClient;
 
         @BeforeEach
         void init() {
+            gatewayClient = new GatewayClient(ServiceAddress.builder().scheme("https").hostname("dvipa.example.com:443").build());
             containerService = new ContainerService(
                 mock(DiscoveryClient.class),
-                new TransformService(new GatewayClient(ServiceAddress.builder().scheme("https").hostname("localhost").build())),
+                new TransformService(gatewayClient),
+                gatewayClient,
                 new CustomStyleConfig()
             );
         }
 
         private APIService createDto(RegistrationType registrationType) {
+            return createDto(registrationType, null);
+        }
+
+        private APIService createDto(RegistrationType registrationType, String homePageUrl) {
             Map<String, String> metadata = new HashMap<>();
             metadata.put(APIML_ID, "apimlId");
             metadata.put(SERVICE_TITLE, "title");
             metadata.put(REGISTRATION_TYPE, registrationType.getValue());
             var service = new EurekaServiceInstance(InstanceInfo.Builder.newBuilder()
                 .setAppName(CoreService.GATEWAY.getServiceId())
+                .setHomePageUrlForDeser(homePageUrl)
                 .setMetadata(metadata)
                 .build()
             );
             return containerService.createAPIServiceFromInstance(service);
+        }
+
+        @Nested
+        class GatewayHomePage {
+
+            @Test
+            void givenPrimaryInstance_thenHomePageUsesExternalAddress() {
+                var dto = createDto(RegistrationType.PRIMARY, "https://lpar1.example.com:7554/");
+
+                assertEquals("https://dvipa.example.com:443/", dto.getHomePageUrl());
+                assertEquals("https://lpar1.example.com:7554/", dto.getBaseUrl());
+            }
+
+            @Test
+            void givenAttlsClient_thenHomePageUsesHttps() {
+                gatewayClient.setGatewayConfigProperties(ServiceAddress.builder().scheme("http").hostname("dvipa.example.com:443").build());
+                ReflectionTestUtils.setField(containerService, "isClientAttlsEnabled", true);
+
+                var dto = createDto(RegistrationType.PRIMARY, "http://lpar1.example.com:7554/");
+
+                assertEquals("https://dvipa.example.com:443/", dto.getHomePageUrl());
+            }
+
+            @Test
+            void givenGatewayAddressNotAvailable_thenHomePageIsTheRegisteredOne() {
+                gatewayClient.setGatewayConfigProperties(null);
+
+                var dto = createDto(RegistrationType.PRIMARY, "https://lpar1.example.com:7554/");
+
+                assertEquals("https://lpar1.example.com:7554/", dto.getHomePageUrl());
+            }
+
+            @Test
+            void givenAdditionalInstance_thenHomePageIsTheRegisteredOne() {
+                var dto = createDto(RegistrationType.ADDITIONAL, "https://domain-dvipa.example.com:7554/");
+
+                assertEquals("https://domain-dvipa.example.com:7554/", dto.getHomePageUrl());
+            }
+
         }
 
         @Test

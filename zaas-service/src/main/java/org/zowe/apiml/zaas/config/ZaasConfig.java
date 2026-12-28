@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.zaas.config;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -21,7 +22,14 @@ import org.zowe.apiml.product.instance.lookup.InstanceLookupExecutor;
 @Configuration
 public class ZaasConfig {
 
+    /**
+     * Looks up the Gateway in the Discovery Service. Not needed in the modulith, where the Gateway runs in the same
+     * process and its address is known from the configuration.
+     * GatewayInstanceInitializer is deprecated for removal in v4 together with the microservice deployment.
+     */
     @Bean
+    @ConditionalOnMissingBean(name = "modulithConfig")
+    @SuppressWarnings("removal")
     public GatewayInstanceInitializer gatewayInstanceInitializer(
             DiscoveryClient discoveryClient,
             ApplicationEventPublisher applicationEventPublisher,

@@ -58,7 +58,8 @@ public class GatewaySecurityService implements GatewaySecurity {
 
     @Override
     public Optional<String> login(String username, char[] password, char[] newPassword) {
-        ServiceAddress gatewayConfigProperties = gatewayClient.getGatewayConfigProperties();
+        // call to the own Gateway: internal address (Gateway instance as registered in Discovery Service)
+        ServiceAddress gatewayConfigProperties = gatewayClient.getInternalGatewayConfigProperties();
         String uri = String.format("%s://%s%s", gatewayConfigProperties.getScheme(),
             gatewayConfigProperties.getHostname(), authConfigurationProperties.getGatewayLoginEndpoint());
 
@@ -95,7 +96,8 @@ public class GatewaySecurityService implements GatewaySecurity {
 
     @Override
     public QueryResponse query(String token) {
-        ServiceAddress gatewayConfigProperties = gatewayClient.getGatewayConfigProperties();
+        // call to the own Gateway: internal address (Gateway instance as registered in Discovery Service)
+        ServiceAddress gatewayConfigProperties = gatewayClient.getInternalGatewayConfigProperties();
         String uri = String.format("%s://%s%s", gatewayConfigProperties.getScheme(),
             gatewayConfigProperties.getHostname(), authConfigurationProperties.getGatewayQueryEndpoint());
         String cookie = String.format("%s=%s", authConfigurationProperties.getCookieProperties().getCookieName(), token);
@@ -126,7 +128,8 @@ public class GatewaySecurityService implements GatewaySecurity {
 
     @Override
     public TokenAuthentication verifyOidc(String token) {
-        ServiceAddress gatewayConfigProperties = gatewayClient.getGatewayConfigProperties();
+        // call to the own Gateway: internal address (Gateway instance as registered in Discovery Service)
+        ServiceAddress gatewayConfigProperties = gatewayClient.getInternalGatewayConfigProperties();
         String uri = String.format("%s://%s%s", gatewayConfigProperties.getScheme(),
             gatewayConfigProperties.getHostname(), authConfigurationProperties.getGatewayOidcValidateEndpoint());
 

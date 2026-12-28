@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.product.gateway;
 
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.product.instance.ServiceAddress;
 
@@ -43,4 +44,35 @@ class GatewayClientTest {
         gatewayClient.setGatewayConfigProperties(null);
         assertFalse(gatewayClient.isInitialized());
     }
+
+    @Nested
+    class InternalGatewayConfigProperties {
+
+        private final ServiceAddress internal = ServiceAddress.builder()
+            .scheme("http")
+            .hostname("lpar1:7554")
+            .build();
+
+        @Test
+        void givenInternalAddress_thenReturnIt() {
+            gatewayClient.setInternalGatewayConfigProperties(internal);
+
+            assertSame(internal, gatewayClient.getInternalGatewayConfigProperties());
+            assertSame(gatewayConfigProperties, gatewayClient.getGatewayConfigProperties());
+        }
+
+        @Test
+        void givenNoInternalAddress_thenReturnExternalOne() {
+            assertSame(gatewayConfigProperties, gatewayClient.getInternalGatewayConfigProperties());
+        }
+
+        @Test
+        void givenNoAddress_thenThrowException() {
+            gatewayClient.setGatewayConfigProperties(null);
+
+            assertThrows(GatewayNotAvailableException.class, gatewayClient::getInternalGatewayConfigProperties);
+        }
+
+    }
+
 }

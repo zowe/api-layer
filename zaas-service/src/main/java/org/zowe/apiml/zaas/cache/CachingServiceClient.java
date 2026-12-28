@@ -144,7 +144,8 @@ public class CachingServiceClient implements CachingClient, InitializingBean {
     }
 
     private String getGatewayAddress() {
-        ServiceAddress gatewayAddress = gatewayClient.getGatewayConfigProperties();
+        // call to the own Gateway: internal address (Gateway instance as registered in Discovery Service)
+        ServiceAddress gatewayAddress = gatewayClient.getInternalGatewayConfigProperties();
         if (gatewayAddress.getScheme() == null || gatewayAddress.getHostname() == null) {
             throw new IllegalStateException("zaasProtocolHostPort has to have value in format <protocol>://<host>:<port> and not be null");
         }
