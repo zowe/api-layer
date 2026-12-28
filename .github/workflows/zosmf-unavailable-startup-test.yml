@@ -1,0 +1,46 @@
+name: ZAAS startup without z/OSMF
+
+on:
+    pull_request:
+        branches: [ v3.x.x ]
+        paths-ignore:
+            - '**.md'
+    workflow_dispatch:
+
+env:
+    JOB_ID: ${{ github.run_id }}-${{ github.run_number }}
+
+jobs:
+    ZosmfUnavailableStartupTest:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            EUREKA_INSTANCE_IPADDRESS: 127.0.0.1
+
+        steps:
+            -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+                with:
+                    ref: ${{ github.event.pull_request.head.sha || github.ref }}
+
+            -   uses: ./.github/actions/setup
+
+            -   name: Build with Gradle
+                run: >
+                    ./gradlew clean build -x test -x npmTest -x npmInstall -x npmBuild
+
+            -   name: Run ZAAS startup tests without z/OSMF
+                run: >
+                    ./gradlew :integration-tests:runZosmfUnavailableStartupTest --info
+                    -Partifactory_user=${{ secrets.ARTIFACTORY_USERNAME }} -Partifactory_password=${{ secrets.ARTIFACTORY_PASSWORD }}
+
+            -   name: Store results
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+                if: always()
+                with:
+                    name: ZosmfUnavailableStartupTest-${{ env.JOB_ID }}
+                    path: |
+                        */build/reports/**
+                        */build/test-results/**
+                        results/**
+
+            -   uses: ./.github/actions/teardown
