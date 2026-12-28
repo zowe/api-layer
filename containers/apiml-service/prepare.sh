@@ -40,13 +40,10 @@ copyDockerfileToInternalStructure $linux_distro $cpu_arch
 cleanUpWorkingFolder
 
 apiml_package="apiml-package"
-apiml_common_package="apiml-common-lib-package"
 
 buildPackage $apiml_package "packageApiml"
-buildApimlCommonPackage
 
 preparePackage $apiml_package
-preparePackage $apiml_common_package "apiml-common-lib"
 prepareBasicFiles
 
 copyToBuildContext $linux_distro $cpu_arch
