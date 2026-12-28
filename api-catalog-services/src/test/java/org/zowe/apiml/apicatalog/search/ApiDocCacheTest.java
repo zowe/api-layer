@@ -201,7 +201,7 @@ class ApiDocCacheTest {
         }
 
         @Test
-        void thenTheServiceIsAskedOnceAndBothAreAnswered() throws Exception {
+        void thenTheServiceIsAskedOnceAndBothAreAnswered() {
             // A search asks every registered service for its document at once, and the answer takes a round trip:
             // a second search arrives while the first one is still waiting for the same service.
             CompletableFuture<ApiDocument> first = underTest.defaultApiDoc("service").toFuture();
@@ -217,7 +217,7 @@ class ApiDocCacheTest {
         }
 
         @Test
-        void whenTheRetrievalFails_thenBothAreLeftWithNothingAndTheFailureIsKept() throws Exception {
+        void whenTheRetrievalFails_thenBothAreLeftWithNothingAndTheFailureIsKept() {
             CompletableFuture<ApiDocument> first = underTest.defaultApiDoc("service").toFuture();
             CompletableFuture<ApiDocument> second = underTest.defaultApiDoc("service").toFuture();
 
@@ -244,7 +244,7 @@ class ApiDocCacheTest {
         }
 
         @Test
-        void whenTheSearchThatAskedFirstGoesAway_thenTheDocumentIsStillKept() throws Exception {
+        void whenTheSearchThatAskedFirstGoesAway_thenTheDocumentIsStillKept() {
             Disposable first = underTest.defaultApiDoc("service").subscribe();
             first.dispose();
             document.tryEmitValue(DOCUMENT);
@@ -258,7 +258,7 @@ class ApiDocCacheTest {
         }
 
         @Test
-        void whenNobodyWaitsForTheAnswer_thenTheNextSearchIsAnswered() throws Exception {
+        void whenNobodyWaitsForTheAnswer_thenTheNextSearchIsAnswered() {
             underTest.defaultApiDoc("service"); // built and never subscribed to
             CompletableFuture<ApiDocument> answer = underTest.defaultApiDoc("service").toFuture();
 
