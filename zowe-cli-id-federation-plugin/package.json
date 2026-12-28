@@ -24,11 +24,11 @@
     "registry": "https://zowe.jfrog.io/zowe/api/npm/npm-local-release/"
   },
   "scripts": {
-    "copy-files": "copyfiles -u 2 src/api/templates/*.jcl lib/api/",
+    "copy-files": "node -e \"require(\\\"fs\\\").cpSync(\\\"src/api/templates\\\",\\\"lib/api/templates\\\",{recursive:true,filter:(s)=>require(\\\"fs\\\").statSync(s).isDirectory()||s.endsWith(\\\".jcl\\\")})\"",
     "build": "tsc --pretty && npm run checkTestsCompile && madge -c lib && npm run copy-files",
     "checkTestsCompile": "echo \"Checking that test source compiles...\" && tsc --project __tests__/test-tsconfig.json --noEmit ",
     "prebuild": "npm run clean && echo Using TypeScript && tsc --version",
-    "clean": "rimraf lib",
+    "clean": "node -e \"require(\\\"fs\\\").rmSync(\\\"lib\\\",{recursive:true,force:true})\"",
     "watch": "tsc --pretty --watch",
     "prepublishOnly": "npm run build",
     "lint": "eslint \"src/**/*.ts\" \"**/__tests__/**/*.ts\"",
@@ -45,43 +45,46 @@
   "imperative": {
     "configurationModule": "lib/imperative.js"
   },
-  "dependencies": {
-    "csv-parse": "5.5.6"
-  },
   "devDependencies": {
-    "@types/jest": "29.4.3",
-    "@types/node": "18.15.3 ",
-    "@typescript-eslint/eslint-plugin": "5.55.0",
-    "@typescript-eslint/parser": "5.55.0",
-    "@zowe/cli": "7.23.5",
-    "@zowe/cli-test-utils": "7.19.0",
-    "@zowe/imperative": "5.19.0",
-    "copyfiles": "2.4.1",
-    "env-cmd": "10.1.0",
-    "eslint": "8.36.0",
-    "eslint-plugin-jest": "27.2.1",
-    "eslint-plugin-license-header": "0.6.1",
-    "eslint-plugin-unused-imports": "2.0.0",
-    "husky": "8.0.3",
-    "jest": "29.5.0",
-    "jest-cli": "29.5.0",
-    "jest-environment-node": "29.5.0",
+    "@eslint/js": "9.39.5",
+    "@types/jest": "30.0.0",
+    "@types/node": "20.19.43",
+    "@typescript-eslint/eslint-plugin": "8.75.0",
+    "@typescript-eslint/parser": "8.75.0",
+    "@zowe/cli": "^8.44.3",
+    "@zowe/cli-test-utils": "^8.44.3",
+    "@zowe/imperative": "^8.44.3",
+    "env-cmd": "11.0.0",
+    "eslint": "9.39.5",
+    "eslint-plugin-jest": "29.17.5",
+    "eslint-plugin-license-header": "^0.9.0",
+    "eslint-plugin-unused-imports": "4.4.1",
+    "globals": "17.15.0",
+    "husky": "9.1.7",
+    "jest": "30.5.2",
+    "jest-cli": "30.5.2",
+    "jest-environment-node": "30.5.2",
     "jest-environment-node-debug": "2.0.0",
-    "jest-html-reporter": "3.7.0",
-    "jest-junit": "15.0.0",
+    "jest-html-reporter": "4.4.3",
+    "jest-junit": "17.0.0",
     "jest-stare": "2.5.3",
-    "madge": "6.0.0",
-    "ts-jest": "29.0.5",
+    "madge": "8.0.0",
+    "ts-jest": "29.4.15",
     "ts-node": "10.9.2",
-    "typedoc": "0.23.27",
-    "typescript": "4.9.5"
+    "typedoc": "0.28.20",
+    "typescript": "5.9.3"
   },
   "peerDependencies": {
     "@zowe/imperative": "5.9.1"
   },
   "overrides": {
-    "ip": "2.0.1",
-    "@babel/traverse": "7.24.7"
+    "glob": "15.0.3",
+    "test-exclude": {
+      "minimatch": "11.0.12"
+    },
+    "typedoc": {
+      "minimatch": "6.2.3"
+    }
   },
   "jest": {
     "modulePathIgnorePatterns": [
@@ -132,5 +135,8 @@
     "includeFailureMsg": true
   },
   "author": "Zowe",
-  "license": "EPL-2.0 or Apache-2.0"
+  "license": "EPL-2.0 or Apache-2.0",
+  "dependencies": {
+    "csv-parse": "7.0.3"
+  }
 }

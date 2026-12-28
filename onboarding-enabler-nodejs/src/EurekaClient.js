@@ -33,7 +33,7 @@
  */
 
 import fs from 'fs';
-import yaml from 'js-yaml';
+import * as yaml from 'js-yaml';
 import lodash from 'lodash';
 const { findIndex, merge } = lodash;
 import { findInstance, normalizeDelta } from './deltaUtils.js';
@@ -59,7 +59,7 @@ function noop() {}
 function fileExists(file) {
   try {
     return fs.statSync(file);
-  } catch (e) {
+  } catch {
     return false;
   }
 }
@@ -73,7 +73,7 @@ function getYaml(file) {
     yml = yaml.load(fs.readFileSync(file, 'utf8'));
   } catch (e) {
     // configuration file exists but was malformed
-    throw new Error(`Error loading YAML configuration file: ${file} ${e}`);
+    throw new Error(`Error loading YAML configuration file: ${file} ${e}`, { cause: e });
   }
   return yml;
 }
