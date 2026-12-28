@@ -30,6 +30,7 @@ import org.zowe.apiml.registry.model.ServiceInstance;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 
 /**
@@ -82,9 +83,11 @@ class RegistryDiscoveryClientAutoConfigurationTest {
         runner.run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context).hasSingleBean(ReactiveDiscoveryClient.class);
+            ReactiveDiscoveryClient reactive = context.getBean(ReactiveDiscoveryClient.class);
             assertInstanceOf(CachedRegistryReactiveDiscoveryClient.class,
-                context.getBean(ReactiveDiscoveryClient.class),
+                reactive,
                 "a reactive application reading the simple client would build no routes at all");
+            assertEquals("APIML registry reactive client", reactive.description());
         });
     }
 
