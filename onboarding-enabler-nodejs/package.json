@@ -6,9 +6,10 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js NODE_DEBUG=*",
-    "prepublish": "gulp",
-    "test": "gulp test",
-    "integration": "gulp test:integration"
+    "lint": "eslint src test",
+    "test": "npm run lint && npm run test:unit",
+    "test:unit": "c8 --reporter=text --reporter=lcov mocha --require test/setup.cjs \"test/**/*.test.js\" --ignore test/integration.test.js",
+    "integration": "mocha test/integration.test.js --timeout 120000"
   },
   "repository": {
     "type": "git",
@@ -19,39 +20,26 @@
   "homepage": ".",
   "dependencies": {
     "async": "3.2.6",
-    "js-yaml": "4.1.1",
-    "lodash": "4.17.23"
+    "js-yaml": "5.6.0",
+    "lodash": "4.18.1"
   },
   "devDependencies": {
-    "babel-core": "6.26.3",
-    "babel-istanbul": "0.12.2",
-    "babel-preset-env": "1.7.0",
-    "chai": "5.1.2",
-    "coveralls": "3.1.1",
-    "eslint": "^2.13.1",
-    "eslint-config-airbnb-base": "^3.0.1",
-    "eslint-plugin-import": "^1.16.0",
-    "gulp": "5.0.1",
-    "gulp-babel": "^7.0.0",
-    "gulp-env": "0.4.0",
-    "gulp-eslint": "6.0.0",
-    "gulp-istanbul": "1.1.3",
-    "gulp-mocha": "10.0.1",
-    "nock": "13.5.6",
-    "sinon": "19.0.5",
+    "@eslint/js": "10.0.1",
+    "c8": "12.0.0",
+    "chai": "6.3.0",
+    "eslint": "^10.17.0",
+    "globals": "17.15.0",
+    "mocha": "12.0.3",
+    "nock": "15.0.7",
+    "sinon": "22.1.0",
     "sinon-chai": "4.0.1"
   },
-  "greenkeeper": {
-    "ignore": [
-      "eslint",
-      "eslint-config-airbnb-base",
-      "eslint-plugin-import",
-      "gulp-eslint",
-      "gulp-mocha"
-    ]
+  "overrides": {
+    "minimatch": "11.0.12",
+    "glob": "15.0.3"
   },
-    "engines": {
-        "npm": "=10.9.11",
-        "node": "=20.20.2"
-    }
+  "engines": {
+    "npm": "=10.9.11",
+    "node": "=20.20.2"
+  }
 }
