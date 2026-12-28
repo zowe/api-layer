@@ -82,7 +82,7 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
         entry(TokenFormatNotValidException.class,
             (ex, ctx) -> handleTokenFormatException(ctx.requestUri, ctx.function, ex)),
         entry(AccessTokenInvalidBodyException.class,
-            (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, "org.zowe.apiml.accessToken.invalidFormat")),
+            (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, ErrorType.BAD_ACCESS_TOKEN_BODY.getErrorMessageKey())),
         entry(AccessTokenInvalidExpirationException.class,
             (ex, ctx) -> handleInvalidExpiration(ctx.function, ex)),
         entry(AccessTokenMissingBodyException.class,

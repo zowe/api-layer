@@ -22,6 +22,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.i18n.FixedLocaleContextResolver;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.common.auth.saf.PlatformReturned;
+import org.zowe.apiml.security.common.error.AccessTokenInvalidBodyException;
 import org.zowe.apiml.security.common.error.AccessTokenInvalidExpirationException;
 import org.zowe.apiml.security.common.error.AccessTokenTooManyScopesException;
 import org.zowe.apiml.security.common.error.ZosAuthenticationException;
@@ -120,6 +121,26 @@ class ApimlExceptionHandlerTest {
                 var messages = new ObjectMapper().readTree(response.getBodyAsString().block()).get("messages");
                 assertEquals("ZWEAT613E", messages.get(0).get("messageNumber").asText());
                 assertTrue(messages.get(0).get("messageContent").asText().contains("-1"), messages.toString());
+            }
+        }
+
+        @Nested
+        class WhenAccessTokenInvalidBodyException {
+
+            @Test
+            void thenAnswerBadRequest() throws Exception {
+                var messageService = new YamlMessageService("/security-common-log-messages.yml");
+                var handler = new ApimlExceptionHandler(new ObjectMapper(), messageService, new FixedLocaleContextResolver());
+                var exchange = MockServerWebExchange.from(MockServerHttpRequest
+                    .post("https://localhost/gateway/api/v1/auth/access-token/generate").build());
+
+                handler.handleAccessTokenBodyNotValidException(exchange,
+                    new AccessTokenInvalidBodyException("Format of the request body is invalid.")).block();
+
+                var response = exchange.getResponse();
+                assertEquals(400, response.getStatusCode().value());
+                var messages = new ObjectMapper().readTree(response.getBodyAsString().block()).get("messages");
+                assertEquals("ZWEAT605E", messages.get(0).get("messageNumber").asText());
             }
         }
 

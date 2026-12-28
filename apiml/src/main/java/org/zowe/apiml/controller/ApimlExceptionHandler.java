@@ -67,7 +67,7 @@ public class ApimlExceptionHandler extends GatewayExceptionHandler {
     @ExceptionHandler(AccessTokenInvalidBodyException.class)
     public Mono<Void> handleAccessTokenBodyNotValidException(ServerWebExchange exchange, AccessTokenInvalidBodyException ex) {
         log.debug("Invalid AccessToken body format, status: {}, message: {}", SC_BAD_REQUEST, ex.getMessage());
-        return setBodyResponse(exchange, SC_BAD_REQUEST, "org.zowe.apiml.accessToken.invalidFormat");
+        return setBodyResponse(exchange, SC_BAD_REQUEST, ErrorType.BAD_ACCESS_TOKEN_BODY.getErrorMessageKey());
     }
 
     @ExceptionHandler(AccessTokenMissingBodyException.class)

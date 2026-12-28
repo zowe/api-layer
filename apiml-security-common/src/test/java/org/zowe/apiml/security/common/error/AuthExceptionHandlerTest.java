@@ -249,6 +249,22 @@ class AuthExceptionHandlerTest {
     }
 
     @Test
+    void testAuthenticationFailure_whenExceptionIsAccessTokenInvalidBodyException() throws ServletException {
+        authExceptionHandler.handleException(
+            httpServletRequest.getRequestURI(), function, addHeader,
+            new AccessTokenInvalidBodyException("Format of the request body is invalid."));
+
+        Message message = messageService.createMessage(ErrorType.BAD_ACCESS_TOKEN_BODY.getErrorMessageKey(), httpServletRequest.getRequestURI());
+
+        verify(function).accept(message.mapToView(), HttpStatus.BAD_REQUEST);
+
+        ArgumentCaptor<ApiMessageView> captor = ArgumentCaptor.forClass(ApiMessageView.class);
+        verify(function).accept(captor.capture(), eq(HttpStatus.BAD_REQUEST));
+        ApiMessage apiMessage = captor.getValue().getMessages().get(0);
+        assertEquals("ZWEAT605E", apiMessage.getMessageNumber());
+    }
+
+    @Test
     void testAuthenticationFailure_whenExceptionIsAccessTokenInvalidExpirationException() throws ServletException {
         authExceptionHandler.handleException(
             httpServletRequest.getRequestURI(), function, addHeader,
