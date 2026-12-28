@@ -19,6 +19,8 @@ import org.zowe.apiml.apicatalog.swagger.ContainerService;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,6 +38,10 @@ import java.util.Optional;
  * <p>
  * A search runs on every word a user types, so it reads what the cache kept of each document rather than the
  * documents themselves: the paths and the operations are read once, when the document is retrieved.
+ * <p>
+ * A search answers within a deadline of its own: a service whose document has not arrived by then is left out of the
+ * answer rather than holding every other result back, and the services already known to answer by what they
+ * registered are always in it.
  */
 @Slf4j
 @Service
@@ -47,17 +53,20 @@ public class CatalogSearchService {
     private final ApiDocCache apiDocCache;
     private final int maximumResults;
     private final int maximumOperationsPerService;
+    private final Duration searchTimeout;
 
     public CatalogSearchService(
         ContainerService containerService,
         ApiDocCache apiDocCache,
         @Value("${apiml.catalog.search.maximumResults:50}") int maximumResults,
-        @Value("${apiml.catalog.search.maximumOperationsPerService:10}") int maximumOperationsPerService
+        @Value("${apiml.catalog.search.maximumOperationsPerService:10}") int maximumOperationsPerService,
+        @Value("${apiml.catalog.search.timeoutSeconds:8}") long timeoutSeconds
     ) {
         this.containerService = containerService;
         this.apiDocCache = apiDocCache;
         this.maximumResults = maximumResults;
         this.maximumOperationsPerService = maximumOperationsPerService;
+        this.searchTimeout = Duration.ofSeconds(timeoutSeconds);
     }
 
     /**
@@ -76,23 +85,34 @@ public class CatalogSearchService {
             return Mono.just(List.of());
         }
 
-        return Flux.fromIterable(services())
-            .flatMap(service -> resultFor(service, words), DOCUMENTS_AT_ONCE)
-            .collectList()
-            .map(results -> results.stream()
-                // A service that answers for itself is a surer answer than one that answers for an operation
-                // buried in its document, so it is offered first.
-                .sorted(Comparator.comparing((SearchResult result) -> result.operations().isEmpty() ? 0 : 1)
-                    .thenComparing(SearchResult::serviceId))
-                .limit(maximumResults)
-                .toList());
-    }
-
-    private Mono<SearchResult> resultFor(APIService service, List<String> words) {
-        if (matches(registrationTextOf(service), words)) {
-            return Mono.just(new SearchResult(service.getServiceId(), service.getTitle(), List.of()));
+        // What a service registered is known without asking it anything, so those services answer at once and do not
+        // wait behind the documents of the others.
+        List<SearchResult> answeredByRegistration = new ArrayList<>();
+        List<APIService> answeredByDocument = new ArrayList<>();
+        for (APIService service : services()) {
+            if (matches(registrationTextOf(service), words)) {
+                answeredByRegistration.add(new SearchResult(service.getServiceId(), service.getTitle(), List.of()));
+            } else {
+                answeredByDocument.add(service);
+            }
         }
 
+        return Flux.fromIterable(answeredByDocument)
+            .flatMap(service -> resultFromDocument(service, words), DOCUMENTS_AT_ONCE)
+            .timeout(searchTimeout, Flux.empty())
+            .collectList()
+            .map(fromDocuments -> {
+                List<SearchResult> results = new ArrayList<>(answeredByRegistration);
+                results.addAll(fromDocuments);
+                // A service that answers for itself is a surer answer than one that answers for an operation
+                // buried in its document, so it is offered first.
+                results.sort(Comparator.comparing((SearchResult result) -> result.operations().isEmpty() ? 0 : 1)
+                    .thenComparing(SearchResult::serviceId));
+                return results.stream().limit(maximumResults).toList();
+            });
+    }
+
+    private Mono<SearchResult> resultFromDocument(APIService service, List<String> words) {
         return apiDocCache.defaultApiDoc(service.getServiceId())
             .map(document -> matchingOperations(document, words))
             .filter(operations -> !operations.isEmpty())

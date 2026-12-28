@@ -77,7 +77,7 @@ public class ApiDocCache {
     public ApiDocCache(
         ApiDocService apiDocService,
         @Value("${apiml.catalog.search.cache.ttlSeconds:60}") long ttlSeconds,
-        @Value("${apiml.catalog.search.cache.failureTtlSeconds:5}") long failureTtlSeconds,
+        @Value("${apiml.catalog.search.cache.failureTtlSeconds:30}") long failureTtlSeconds,
         @Value("${apiml.catalog.search.cache.timeoutSeconds:5}") long timeoutSeconds,
         @Value("${apiml.catalog.search.cache.maximumSize:200}") long maximumSize
     ) {

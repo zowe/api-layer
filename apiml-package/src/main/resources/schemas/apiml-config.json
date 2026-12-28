@@ -72,8 +72,8 @@
                                         },
                                         "failureTtlSeconds": {
                                             "type": "integer",
-                                            "description": "How long the fact that an API document could not be retrieved is kept before the service is asked again.",
-                                            "default": 5
+                                            "description": "How long the fact that an API document could not be retrieved is kept before the service is asked again. Kept longer than timeoutSeconds so a search does not ask a service that is not answering over and over.",
+                                            "default": 30
                                         },
                                         "timeoutSeconds": {
                                             "type": "integer",
@@ -96,6 +96,11 @@
                                     "type": "integer",
                                     "description": "The greatest number of endpoints one service is listed with in a search answer.",
                                     "default": 10
+                                },
+                                "timeoutSeconds": {
+                                    "type": "integer",
+                                    "description": "How long a search waits for the API documents of the services before answering with what it has found.",
+                                    "default": 8
                                 }
                             }
                         },

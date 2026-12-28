@@ -17,7 +17,9 @@ import org.zowe.apiml.apicatalog.model.APIContainer;
 import org.zowe.apiml.apicatalog.model.APIService;
 import org.zowe.apiml.apicatalog.swagger.ContainerService;
 import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 
@@ -74,7 +76,7 @@ class CatalogSearchServiceTest {
         containerService = mock(ContainerService.class);
         apiDocCache = mock(ApiDocCache.class);
         when(apiDocCache.defaultApiDoc(anyString())).thenReturn(Mono.empty());
-        underTest = new CatalogSearchService(containerService, apiDocCache, 50, 10);
+        underTest = new CatalogSearchService(containerService, apiDocCache, 50, 10, 8);
     }
 
     @Nested
@@ -209,7 +211,7 @@ class CatalogSearchServiceTest {
 
         @Test
         void thenTheOperationsOfOneServiceAreLimited() {
-            CatalogSearchService limited = new CatalogSearchService(containerService, apiDocCache, 50, 1);
+            CatalogSearchService limited = new CatalogSearchService(containerService, apiDocCache, 50, 1, 8);
             registered(service("security", "Security Service", "Handles credentials"));
             when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT_READ));
 
@@ -218,13 +220,53 @@ class CatalogSearchServiceTest {
 
         @Test
         void thenTheServicesAreLimited() {
-            CatalogSearchService limited = new CatalogSearchService(containerService, apiDocCache, 1, 10);
+            CatalogSearchService limited = new CatalogSearchService(containerService, apiDocCache, 1, 10, 8);
             registered(
                 service("first", "First", "a service"),
                 service("second", "Second", "a service")
             );
 
             assertEquals(1, limited.search("a service").block().size());
+        }
+
+    }
+
+    @Nested
+    class GivenAServiceWhoseDocumentNeverArrives {
+
+        @BeforeEach
+        void sixSilentServices() {
+            registered(
+                service("certificates", "Certificates", "The certificate service"),
+                service("security", "Security Service", "Handles credentials"),
+                service("slow-1", "Slow One", "a service"),
+                service("slow-2", "Slow Two", "a service"),
+                service("slow-3", "Slow Three", "a service"),
+                service("slow-4", "Slow Four", "a service"),
+                service("slow-5", "Slow Five", "a service"),
+                service("slow-6", "Slow Six", "a service")
+            );
+            when(apiDocCache.defaultApiDoc("security")).thenReturn(Mono.just(DOCUMENT_READ));
+            for (int i = 1; i <= 6; i++) {
+                when(apiDocCache.defaultApiDoc("slow-" + i)).thenReturn(Mono.never());
+            }
+        }
+
+        @Test
+        void thenTheSearchAnswersWithinItsDeadlineWithWhatItHas() {
+            // Six services accept the connection and never answer: without a deadline of its own the search would
+            // wait for each of them in turn. It answers at the deadline with what arrived, the services that
+            // answered by what they registered always among them.
+            StepVerifier.withVirtualTime(() -> underTest.search("certificate"))
+                .thenAwait(Duration.ofSeconds(8))
+                .assertNext(results -> assertAll(
+                    () -> assertEquals(2, results.size()),
+                    () -> assertEquals("certificates", results.get(0).serviceId()),
+                    () -> assertEquals("security", results.get(1).serviceId()),
+                    () -> assertEquals("/api/v1/certificates", results.get(1).operations().get(0).path())
+                ))
+                .expectComplete()
+                .verify(Duration.ofSeconds(5));
         }
 
     }
