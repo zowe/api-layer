@@ -37,12 +37,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * The API documents the Catalog has already retrieved.
+ * The API documents the search reads.
  * <p>
- * Nothing on this path was cached, and the UI asks for the whole catalog twice a minute for every open tab: the
- * same document was fetched from the same service over and over. A failure is kept too, but only for a moment:
- * a search runs on every word a user types, and asking a service that is not answering over each of them would
- * make the search wait for that service every time.
+ * A search fans out to every registered service on every word a user types, so the document of a service is kept
+ * once retrieved rather than asked for again on the next word. A failure is kept too, longer than the wait for a
+ * document: asking a service that is not answering over each word would make every search wait for that service.
  */
 class ApiDocCacheTest {
 
