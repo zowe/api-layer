@@ -84,6 +84,7 @@ class McpNoTokenPassthroughTest {
             .header(ApimlConstants.PAT_HEADER_NAME, CLIENT_PAT)
             .header(HttpHeaders.COOKIE, String.join("; ",
                 SecurityUtils.COOKIE_AUTH_NAME + "=" + CLIENT_ZOWE_JWT,
+                SecurityUtils.COOKIE_AUTH_NAME + ".1=" + CLIENT_ZOWE_JWT,
                 "jwtToken=" + CLIENT_ZOWE_JWT,
                 "LtpaToken2=" + CLIENT_LTPA,
                 ApimlConstants.PAT_COOKIE_AUTH_NAME + "=" + CLIENT_PAT,
@@ -197,14 +198,13 @@ class McpNoTokenPassthroughTest {
         }
 
         @Test
-        void givenOidcFallback_whenMcp_thenChallengeWithoutForwarding() {
+        void givenOidcFallback_whenMcp_thenForbidWithoutChallengeOrForwarding() {
             var exchange = clientRequest(null);
             mcpRoute(zoweFilter(oidcFallback())).filter(exchange, chain).block();
 
             verifyNoInteractions(chain);
-            assertEquals(HttpStatus.UNAUTHORIZED, exchange.getResponse().getStatusCode());
-            assertEquals("Bearer resource_metadata=\"https://gateway.example.com/.well-known/oauth-protected-resource"
-                + REQUEST_PATH + "\"", exchange.getResponse().getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE));
+            assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
+            assertNull(exchange.getResponse().getHeaders().getFirst(HttpHeaders.WWW_AUTHENTICATE));
         }
 
         @Test
@@ -246,7 +246,7 @@ class McpNoTokenPassthroughTest {
             config.setApplicationName("APPLID");
 
             ServerHttpRequest forwarded = runFilter(
-                new SafIdtFilterFactory(zaasSchemeTransform, null, messageService).apply(config),
+                mcpRoute(new SafIdtFilterFactory(zaasSchemeTransform, null, messageService).apply(config)),
                 clientRequest(null)
             );
 
@@ -269,7 +269,7 @@ class McpNoTokenPassthroughTest {
             config.setServiceId(SERVICE_ID);
 
             ServerHttpRequest forwarded = runFilter(
-                new ZosmfFilterFactory(zaasSchemeTransform, null, messageService).apply(config),
+                mcpRoute(new ZosmfFilterFactory(zaasSchemeTransform, null, messageService).apply(config)),
                 clientRequest(null)
             );
 
@@ -296,7 +296,7 @@ class McpNoTokenPassthroughTest {
             config.setApplicationName("APPLID");
 
             ServerHttpRequest forwarded = runFilter(
-                new PassticketFilterFactory(zaasSchemeTransform, null, messageService).apply(config),
+                mcpRoute(new PassticketFilterFactory(zaasSchemeTransform, null, messageService).apply(config)),
                 clientRequest(null)
             );
 

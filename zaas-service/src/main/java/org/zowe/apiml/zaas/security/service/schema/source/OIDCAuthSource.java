@@ -40,5 +40,9 @@ public class OIDCAuthSource implements AuthSource {
     }
 
     @Setter
+    @EqualsAndHashCode.Include
+    private String mcpResource;
+
+    @Setter
     private List<String> distributedId;
 }
