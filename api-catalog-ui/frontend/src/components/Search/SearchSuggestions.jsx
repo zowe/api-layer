@@ -82,7 +82,8 @@ function SearchSuggestions({ searchCriteria, services, searchResults, limit, onC
             query.set('path', operation.path);
         }
         const parameters = query.toString();
-        void navigate(`/service/${serviceId}${parameters ? `?${parameters}` : ''}`);
+        const target = parameters ? `/service/${serviceId}?${parameters}` : `/service/${serviceId}`;
+        void navigate(target);
     };
 
     const servicesById = new Map(services.map((service) => [service.serviceId, { ...service, operations: [] }]));
