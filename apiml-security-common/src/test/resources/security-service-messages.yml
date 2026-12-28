@@ -111,6 +111,13 @@ messages:
       reason: "Validating a personal access token looks up one entry per scope plus two. A token issued above that limit could not be validated, so it is rejected at issuance instead."
       action: "Request fewer scopes, or issue several tokens."
 
+    - key: org.zowe.apiml.security.token.accessTokenInvalidExpiration
+      number: ZWEAT613
+      type: ERROR
+      text: "The HTTP request for Personal Access Token has an invalid validity of %s days"
+      reason: "The validity of a personal access token must be a whole number of days from 1 to 90. A missing validity is treated as 0."
+      action: "Set validity to a value from 1 to 90 in the request body."
+
     # Revoke personal access token
     - key: org.zowe.apiml.security.query.invalidRevokeRequestBody
       number: ZWEAT607

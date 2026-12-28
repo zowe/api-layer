@@ -61,7 +61,7 @@ public class ApimlExceptionHandler extends GatewayExceptionHandler {
     public Mono<Void> handleAccessTokenInvalidExpirationException(ServerWebExchange exchange, AccessTokenInvalidExpirationException
         ex) {
         log.debug("Invalid AccessToken expiration value, status: {}, message: {}", SC_BAD_REQUEST, ex.getMessage());
-        return setBodyResponse(exchange, SC_BAD_REQUEST, "org.zowe.apiml.accessToken.invalidExpiration", ex.getExpirationTime());
+        return setBodyResponse(exchange, SC_BAD_REQUEST, "org.zowe.apiml.security.token.accessTokenInvalidExpiration", ex.getExpirationTime());
     }
 
     @ExceptionHandler(AccessTokenInvalidBodyException.class)

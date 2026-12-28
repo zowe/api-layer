@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.i18n.FixedLocaleContextResolver;
+import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.common.auth.saf.PlatformReturned;
 import org.zowe.apiml.security.common.error.AccessTokenInvalidExpirationException;
 import org.zowe.apiml.security.common.error.AccessTokenTooManyScopesException;
@@ -25,6 +28,8 @@ import org.zowe.apiml.security.common.error.ZosAuthenticationException;
 import org.zowe.apiml.zaas.cache.CachingServiceClientException;
 import reactor.core.publisher.Mono;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.spy;
@@ -101,14 +106,20 @@ class ApimlExceptionHandlerTest {
         class WhenAccessTokenInvalidExpirationException {
 
             @Test
-            void thenAnswerBadRequest() {
-                var exchange = MockServerWebExchange.from(MockServerHttpRequest.delete("https://localhost/revoke").build());
+            void thenAnswerBadRequest() throws Exception {
+                var messageService = new YamlMessageService("/security-common-log-messages.yml");
+                var handler = new ApimlExceptionHandler(new ObjectMapper(), messageService, new FixedLocaleContextResolver());
+                var exchange = MockServerWebExchange.from(MockServerHttpRequest
+                    .post("https://localhost/gateway/api/v1/auth/access-token/generate").build());
 
-                exceptionHandler.handleAccessTokenInvalidExpirationException(exchange,
-                    new AccessTokenInvalidExpirationException("The expiration time must be greater than zero. Supplied value was -1", -1));
+                handler.handleAccessTokenInvalidExpirationException(exchange,
+                    new AccessTokenInvalidExpirationException("The expiration time must be greater than zero. Supplied value was -1", -1)).block();
 
-                verify(exceptionHandler).setBodyResponse(exchange, 400,
-                    "org.zowe.apiml.accessToken.invalidExpiration", -1);
+                var response = exchange.getResponse();
+                assertEquals(400, response.getStatusCode().value());
+                var messages = new ObjectMapper().readTree(response.getBodyAsString().block()).get("messages");
+                assertEquals("ZWEAT613E", messages.get(0).get("messageNumber").asText());
+                assertTrue(messages.get(0).get("messageContent").asText().contains("-1"), messages.toString());
             }
         }
 
