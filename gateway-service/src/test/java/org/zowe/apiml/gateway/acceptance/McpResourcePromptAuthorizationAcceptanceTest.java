@@ -10,12 +10,15 @@
 
 package org.zowe.apiml.gateway.acceptance;
 
+import com.sun.net.httpserver.Headers;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.MockService;
 import org.zowe.apiml.gateway.acceptance.common.AcceptanceTestWithMockServices;
 import org.zowe.apiml.gateway.acceptance.common.MicroservicesAcceptanceTest;
@@ -72,9 +75,23 @@ class McpResourcePromptAuthorizationAcceptanceTest extends AcceptanceTestWithMoc
         + "{\"name\":\"admin-prompt\",\"title\":\"Admin\",\"description\":\"Admin prompt\"}],"
         + "\"nextCursor\":\"page-3\"}}";
 
-    private MockService zaasWithUserId(String userId) throws IOException {
+    @Value("${apiml.service.externalUrl}")
+    private String externalUrl;
+
+    private String normalizedExternalUrl() {
+        while (externalUrl.endsWith("/")) {
+            externalUrl = externalUrl.substring(0, externalUrl.length() - 1);
+        }
+        return externalUrl;
+    }
+
+    private MockService zaasWithUserId(String userId, String path) throws IOException {
+        Headers headers = new Headers();
+        headers.add(ApimlConstants.HEADER_MCP_RESOURCE,
+            normalizedExternalUrl() + "/" + MCP_SERVICE_ID + "/api/v1/" + path);
         return mockService("zaas").scope(MockService.Scope.TEST)
             .addEndpoint("/zaas/scheme/zoweJwt").responseCode(200)
+            .headers(headers)
             .bodyJson(ZaasTokenResponse.builder()
                 .cookieName("token_cookie").token("jwt").agentId("agent-1").userId(userId).build())
             .and().start();
@@ -101,7 +118,7 @@ class McpResourcePromptAuthorizationAcceptanceTest extends AcceptanceTestWithMoc
 
     @Test
     void givenAllowedResourceRead_whenAuthorized_thenForwardedToTheService() throws IOException {
-        zaasWithUserId(USER_ID);
+        zaasWithUserId(USER_ID, "resource");
         MockService service = mcpService();
 
         given()
@@ -119,7 +136,7 @@ class McpResourcePromptAuthorizationAcceptanceTest extends AcceptanceTestWithMoc
 
     @Test
     void givenDeniedResourceRead_whenAuthorized_thenReturn403AndDoNotForward() throws IOException {
-        zaasWithUserId(USER_ID);
+        zaasWithUserId(USER_ID, "resource");
         MockService service = mcpService();
 
         given()
@@ -140,7 +157,7 @@ class McpResourcePromptAuthorizationAcceptanceTest extends AcceptanceTestWithMoc
 
     @Test
     void givenMixedResourceList_whenAuthorized_thenDeniedResourceIsRemovedAndCursorIsKept() throws IOException {
-        zaasWithUserId(USER_ID);
+        zaasWithUserId(USER_ID, "resources");
         MockService service = mcpService();
 
         String response = given()
@@ -162,7 +179,7 @@ class McpResourcePromptAuthorizationAcceptanceTest extends AcceptanceTestWithMoc
 
     @Test
     void givenMixedPromptList_whenAuthorized_thenDeniedPromptIsRemovedAndCursorIsKept() throws IOException {
-        zaasWithUserId(USER_ID);
+        zaasWithUserId(USER_ID, "prompts");
         MockService service = mcpService();
 
         String response = given()

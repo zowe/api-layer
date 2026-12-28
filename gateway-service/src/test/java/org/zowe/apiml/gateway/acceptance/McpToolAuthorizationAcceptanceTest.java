@@ -10,12 +10,15 @@
 
 package org.zowe.apiml.gateway.acceptance;
 
+import com.sun.net.httpserver.Headers;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.TestPropertySource;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.MockService;
 import org.zowe.apiml.gateway.acceptance.common.AcceptanceTestWithMockServices;
 import org.zowe.apiml.gateway.acceptance.common.MicroservicesAcceptanceTest;
@@ -62,9 +65,23 @@ class McpToolAuthorizationAcceptanceTest extends AcceptanceTestWithMockServices 
         + "\"inputSchema\":{\"type\":\"object\"}}],"
         + "\"nextCursor\":\"page-2\"}}";
 
-    private MockService zaasWithUserId(String userId) throws IOException {
+    @Value("${apiml.service.externalUrl}")
+    private String externalUrl;
+
+    private String normalizedExternalUrl() {
+        while (externalUrl.endsWith("/")) {
+            externalUrl = externalUrl.substring(0, externalUrl.length() - 1);
+        }
+        return externalUrl;
+    }
+
+    private MockService zaasWithUserId(String userId, String path) throws IOException {
+        Headers headers = new Headers();
+        headers.add(ApimlConstants.HEADER_MCP_RESOURCE,
+            normalizedExternalUrl() + "/" + MCP_SERVICE_ID + "/api/v1/" + path);
         return mockService("zaas").scope(MockService.Scope.TEST)
             .addEndpoint("/zaas/scheme/zoweJwt").responseCode(200)
+            .headers(headers)
             .bodyJson(ZaasTokenResponse.builder()
                 .cookieName("token_cookie").token("jwt").agentId("agent-1").userId(userId).build())
             .and().start();
@@ -88,7 +105,7 @@ class McpToolAuthorizationAcceptanceTest extends AcceptanceTestWithMockServices 
 
     @Test
     void givenAllowedToolCall_whenAuthorized_thenForwardedToTheService() throws IOException {
-        zaasWithUserId(USER_ID);
+        zaasWithUserId(USER_ID, "call");
         MockService service = mcpService();
 
         given()
@@ -106,7 +123,7 @@ class McpToolAuthorizationAcceptanceTest extends AcceptanceTestWithMockServices 
 
     @Test
     void givenDeniedToolCall_whenAuthorized_thenReturn403AndDoNotForward() throws IOException {
-        zaasWithUserId(USER_ID);
+        zaasWithUserId(USER_ID, "call");
         MockService service = mcpService();
 
         given()
@@ -127,7 +144,7 @@ class McpToolAuthorizationAcceptanceTest extends AcceptanceTestWithMockServices 
 
     @Test
     void givenMixedToolList_whenAuthorized_thenDeniedToolIsRemovedAndCursorIsKept() throws IOException {
-        zaasWithUserId(USER_ID);
+        zaasWithUserId(USER_ID, "tools");
         MockService service = mcpService();
 
         String response = given()
