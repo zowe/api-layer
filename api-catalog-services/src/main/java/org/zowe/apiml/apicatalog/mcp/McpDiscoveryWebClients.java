@@ -29,6 +29,7 @@ import reactor.netty.tcp.SslProvider;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.TrustManagerFactory;
 import java.security.KeyStore;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Builds the HTTP clients used by the MCP tool discovery and the Gateway registry proxy.
@@ -49,20 +50,21 @@ public class McpDiscoveryWebClients {
 
     private final McpDiscoveryProperties properties;
 
-    private volatile WebClient loginClient;
-    private volatile WebClient discoveryClient;
+    private final AtomicReference<WebClient> loginClient = new AtomicReference<>();
+    private final AtomicReference<WebClient> discoveryClient = new AtomicReference<>();
 
     /**
      * @return client presenting the technical user's client certificate, used to log in at the Gateway
      */
     public WebClient loginClient() {
-        WebClient client = loginClient;
+        WebClient client = loginClient.get();
         if (client == null) {
             synchronized (this) {
-                if (loginClient == null) {
-                    loginClient = buildLoginClient();
+                client = loginClient.get();
+                if (client == null) {
+                    client = buildLoginClient();
+                    loginClient.set(client);
                 }
-                client = loginClient;
             }
         }
         return client;
@@ -72,13 +74,14 @@ public class McpDiscoveryWebClients {
      * @return client without a client certificate, used for MCP calls and the Gateway registry proxy
      */
     public WebClient discoveryClient() {
-        WebClient client = discoveryClient;
+        WebClient client = discoveryClient.get();
         if (client == null) {
             synchronized (this) {
-                if (discoveryClient == null) {
-                    discoveryClient = buildDiscoveryClient();
+                client = discoveryClient.get();
+                if (client == null) {
+                    client = buildDiscoveryClient();
+                    discoveryClient.set(client);
                 }
-                client = discoveryClient;
             }
         }
         return client;
