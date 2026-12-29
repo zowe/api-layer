@@ -2,7 +2,7 @@ module.exports = {
     binarySource: "install",
     globalExtends: ["config:recommended", "helpers:pinGitHubActionDigests"], // using this instead of "extends" solves the problem with order of the configuration
     repositories: ['zowe/api-layer'],
-    baseBranches: ["v2.x.x", "v3.x.x"],
+    baseBranches: ["v2.x.x", "v3.x.x", "v4.x.x"],
     commitBody: "Signed-off-by: {{{gitAuthor}}}",
     dependencyDashboard: true,
     allowedPostUpgradeCommands: ['^npm install'],
@@ -28,9 +28,9 @@ module.exports = {
             "dependencyDashboardApproval": true,
         },
         {
-            //for v3.x.x branch find all packages which are minor and patches,
+            //for v3.x.x and v4.x.x branches find all packages which are minor and patches,
             // slug them and make PR with name "all non-major dependencies"
-            "matchBaseBranches": ["v3.x.x"],
+            "matchBaseBranches": ["v3.x.x", "v4.x.x"],
             "groupName": "all non-major dependencies",
             "groupSlug": "all-minor-patch",
             "matchPackageNames": ["*"],
@@ -42,8 +42,8 @@ module.exports = {
             }
         },
         {
-            //for v3.x.x make dashboard approval to all major dependencies updates
-            "matchBaseBranches": ["v3.x.x"],
+            //for v3.x.x and v4.x.x branches make dashboard approval to all major dependencies updates
+            "matchBaseBranches": ["v3.x.x", "v4.x.x"],
             "matchUpdateTypes": ["major"],
             "dependencyDashboardApproval": true,
         },
@@ -71,6 +71,17 @@ module.exports = {
             "matchBaseBranches": ["v2.x.x"],
             "matchManagers": ["github-actions"],
             "pinDigests": false,
+        },
+        {
+            // springdoc 3.2.1+ moves to swagger-core 3.0 / Jackson 3 (tools.jackson), while
+            // swagger-parser-v3 still builds against swagger-core 2.2.x / Jackson 2 and calls
+            // Yaml.mapper() with a Jackson 2 return type (NoSuchMethodError). The paired bump is
+            // documented above version('springDoc', ...) in gradle/versions.gradle. Renovate cannot
+            // read that comment, so hold the package here until swagger-parser-v3 3.0.0 is released;
+            // then delete this rule and bump springDoc and swagger3Parser together.
+            "matchBaseBranches": ["v3.x.x"],
+            "matchPackageNames": ["/^org\\.springdoc:/"],
+            "allowedVersions": "<3.2.1",
         }
     ],
     printConfig: true,
