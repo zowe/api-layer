@@ -26,8 +26,8 @@
         "uuid": "11.1.1"
     },
     "devDependencies": {
-        "@babel/core": "7.29.17",
-        "@babel/eslint-parser": "7.29.17",
+        "@babel/core": "7.29.21",
+        "@babel/eslint-parser": "7.29.20",
         "@babel/plugin-proposal-private-property-in-object": "7.21.11",
         "@babel/preset-react": "7.29.17",
         "@jest/globals": "29.7.0",
@@ -105,15 +105,15 @@
         "decode-uri-component": "0.5.1",
         "micromatch": "4.0.8",
         "nth-check": "2.1.1",
-        "postcss": "8.5.34",
+        "postcss": "8.5.35",
         "qs": "6.17.2",
         "simple-update-notifier": {
             "semver": "7.8.6"
         },
-        "serialize-javascript": "7.1.5",
+        "serialize-javascript": "7.1.7",
         "svgo": "4.1.0",
         "tough-cookie": "4.1.4",
-        "underscore": "1.13.8",
+        "underscore": "1.13.9",
         "websocket-driver": "0.8.3",
         "jsdom": "20.0.3",
         "http-proxy-agent": "7.0.2",
@@ -121,7 +121,7 @@
         "cheerio": "1.0.0-rc.12",
         "css-what": "8.1.0",
         "webpack-dev-middleware": "7.4.6",
-        "glob": "15.0.3",
+        "glob": "15.0.18",
         "webpack-dev-server": "5.2.7",
         "test-exclude": {
             ".": "7.0.2",
