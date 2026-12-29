@@ -158,7 +158,7 @@ class McpPolicyListFilteringTest {
     private static MockServerWebExchange exchange(McpMessage message) {
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.post(PATH).build());
         exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
-        McpRequestUserId.record(exchange, USER_ID);
+        McpRequestUserId.recordOn(exchange, USER_ID);
         return exchange;
     }
 

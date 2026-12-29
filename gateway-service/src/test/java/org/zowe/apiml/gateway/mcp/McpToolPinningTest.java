@@ -73,7 +73,7 @@ class McpToolPinningTest {
 
     private void recordTool(String name, String description) {
         try {
-            registry.record(SERVICE_ID, null, objectMapper.readTree("{\"tools\":[{\"name\":\"" + name + "\","
+            registry.recordPage(SERVICE_ID, null, objectMapper.readTree("{\"tools\":[{\"name\":\"" + name + "\","
                 + "\"title\":\"Weather\",\"description\":\"" + description + "\","
                 + "\"inputSchema\":{\"type\":\"object\"}}]}"));
         } catch (IOException e) {
@@ -234,7 +234,7 @@ class McpToolPinningTest {
     @Test
     void givenToolWithoutFilePin_whenListed_thenTrustOnFirstUseDoesNotOverrideTheFile() {
         try {
-            registry.record(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
+            registry.recordPage(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
                 + "{\"name\":\"weather\",\"title\":\"Weather\",\"description\":\"Forecast\","
                 + "\"inputSchema\":{\"type\":\"object\"}},"
                 + "{\"name\":\"forecast\",\"title\":\"Forecast\",\"description\":\"Another\","

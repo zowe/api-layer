@@ -17,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.jose4j.lang.HashUtil;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -468,8 +469,11 @@ public class WebSecurity {
         AuthExceptionHandlerReactive authExceptionHandlerReactive,
         SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager,
         McpAggregationProperties mcpAggregationProperties,
-        McpProperties mcpProperties
+        ObjectProvider<McpProperties> mcpPropertiesProvider
     ) {
+        // McpProperties exists only with the MCP feature on (apiml.features.mcp); the MCP
+        // endpoints are protected only then.
+        McpProperties mcpProperties = mcpPropertiesProvider.getIfAvailable();
         List<String> protectedPaths = new ArrayList<>(List.of(
             REGISTRY_PATH,
             REGISTRY_PATH + "/**",
@@ -477,21 +481,23 @@ public class WebSecurity {
             SERVICES_SHORT_URL + "/**",
             SERVICES_FULL_URL,
             SERVICES_FULL_URL + "/**",
-            MCP_SERVICES_URL,
-            MCP_SERVICES_URL + "/**",
-            MCP_PINS_URL,
-            MCP_PINS_URL + "/**",
             APPLICATION,
             APPLICATION_VERSION_GW,
             APPLICATION_VERSION_GW_ROUTE
         ));
-        if (mcpAggregationProperties.isEnabled()) {
-            protectedPaths.add(MCP_URL);
+        if (mcpProperties != null) {
+            protectedPaths.add(MCP_SERVICES_URL);
+            protectedPaths.add(MCP_SERVICES_URL + "/**");
+            protectedPaths.add(MCP_PINS_URL);
+            protectedPaths.add(MCP_PINS_URL + "/**");
+            if (mcpAggregationProperties.isEnabled()) {
+                protectedPaths.add(MCP_URL);
+            }
         }
         return defaultSecurityConfig(http)
             .securityMatcher(ServerWebExchangeMatchers.pathMatchers(protectedPaths.toArray(String[]::new)))
             .exceptionHandling(exceptionHandlingSpec -> exceptionHandlingSpec.authenticationEntryPoint(
-                (exchange, exception) -> isMcpAggregationRequest(exchange)
+                (exchange, exception) -> (mcpProperties != null) && isMcpAggregationRequest(exchange)
                     ? McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties)
                     : gatewayExceptionHandler().handleAuthenticationException(exchange, exception)
             ))

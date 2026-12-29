@@ -160,7 +160,7 @@ class McpToolsControllerTest {
 
     private void recordWeatherAndAdmin() {
         try {
-            registry.record(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
+            registry.recordPage(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
                 + "{\"name\":\"weather\",\"title\":\"Weather\",\"description\":\"Forecast\","
                 + "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}},"
                 + "{\"name\":\"admin\",\"title\":\"Administration\",\"description\":\"Administration tool\","

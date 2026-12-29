@@ -437,7 +437,7 @@ class RouteLocatorTest {
                 Arrays.asList(COMMON_FILTERS),
                 Arrays.asList(PRODUCERS),
                 Collections.emptyList(),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), new McpFeatureProperties(true)),
                 MCP_WORKLOAD_LIMITER
             ));
             locator.otelDisabled = true;
@@ -476,7 +476,7 @@ class RouteLocatorTest {
                 Arrays.asList(COMMON_FILTERS),
                 Arrays.asList(PRODUCERS),
                 Collections.emptyList(),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), new McpFeatureProperties(true)),
                 MCP_WORKLOAD_LIMITER
             ));
             locator.otelDisabled = true;
@@ -518,7 +518,7 @@ class RouteLocatorTest {
                 Arrays.asList(COMMON_FILTERS),
                 Arrays.asList(PRODUCERS),
                 Collections.emptyList(),
-                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), ""),
+                new McpAuthenticationPolicy(new YamlMessageService("/gateway-log-messages.yml"), new McpFeatureProperties(true)),
                 MCP_WORKLOAD_LIMITER
             ));
             locator.otelDisabled = true;

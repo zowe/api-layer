@@ -65,7 +65,7 @@ public class SchemeController {
                 .userId(authSourceParsed.getUserId())
                 .applicationName(ticketRequest.getApplicationName())
                 .ticket(ticket)
-                .agentId(AgentIdentity.from(authSource).orElse(null))
+                .agentId(agentIdentity.from(authSource).orElse(null))
                 .build());
     }
 
@@ -75,7 +75,7 @@ public class SchemeController {
                                                            @RequestAttribute(AUTH_SOURCE_PARSED_ATTR) AuthSource.Parsed authSourceParsed) throws ServiceNotFoundException {
 
         ZaasTokenResponse zaasTokenResponse = zosmfService.exchangeAuthenticationForZosmfToken(authSource.getRawSource().toString(), authSourceParsed);
-        zaasTokenResponse.setAgentId(AgentIdentity.from(authSource).orElse(null));
+        zaasTokenResponse.setAgentId(agentIdentity.from(authSource).orElse(null));
 
         return ResponseEntity
             .status(HttpStatus.OK)
@@ -99,7 +99,7 @@ public class SchemeController {
                 .cookieName(COOKIE_AUTH_NAME)
                 .token(token)
                 .userId((authSourceParsed == null) ? null : authSourceParsed.getUserId())
-                .agentId(AgentIdentity.from(authSource).orElse(null))
+                .agentId(agentIdentity.from(authSource).orElse(null))
                 .build());
     }
 
@@ -117,7 +117,7 @@ public class SchemeController {
         if (!mcpDelegationProperties.isActorClaim() || !McpDelegationRequest.isTrustedRouteMarker(request)) {
             return null;
         }
-        return AgentIdentity.from(authSource).orElse(null);
+        return agentIdentity.from(authSource).orElse(null);
     }
 
     /**
@@ -152,7 +152,7 @@ public class SchemeController {
                 .headerName(ApimlConstants.SAF_TOKEN_HEADER)
                 .token(safIdToken)
                 .userId(authSourceParsed.getUserId())
-                .agentId(AgentIdentity.from(authSource).orElse(null))
+                .agentId(agentIdentity.from(authSource).orElse(null))
                 .build());
 
     }

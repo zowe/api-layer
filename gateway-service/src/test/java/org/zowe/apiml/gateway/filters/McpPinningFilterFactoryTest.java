@@ -111,7 +111,7 @@ class McpPinningFilterFactoryTest {
 
     private void recordTool() {
         try {
-            registry.record(SERVICE_ID, null, objectMapper.readTree("{\"tools\":[{\"name\":\"" + TOOL + "\","
+            registry.recordPage(SERVICE_ID, null, objectMapper.readTree("{\"tools\":[{\"name\":\"" + TOOL + "\","
                 + "\"title\":\"Weather\",\"description\":\"Forecast\","
                 + "\"inputSchema\":{\"type\":\"object\"}}]}"));
         } catch (IOException e) {
@@ -166,7 +166,7 @@ class McpPinningFilterFactoryTest {
         if (message != null) {
             exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
         }
-        McpRequestUserId.record(exchange, USER_ID);
+        McpRequestUserId.recordOn(exchange, USER_ID);
         McpAgentIdentity.record(exchange, AGENT_ID);
         return exchange;
     }

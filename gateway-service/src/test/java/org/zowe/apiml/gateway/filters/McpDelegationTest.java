@@ -26,6 +26,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.gateway.filters.AbstractAuthSchemeFactory.AuthorizationResponse;
 import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
 import org.zowe.apiml.gateway.mcp.McpProperties;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.mcp.McpDelegation;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.SecurityUtils;
@@ -74,6 +75,11 @@ class McpDelegationTest {
             exchange.getRequestHeaders().forEach((name, values) -> headers.put(name.toLowerCase(), values.get(0)));
             headers.put(":path", exchange.getRequestURI().getPath());
             zaasRequests.add(headers);
+            // ZAAS acknowledges the protected resource of the call, as ExtractAuthSourceFilter does
+            String resource = exchange.getRequestHeaders().getFirst(ApimlConstants.HEADER_MCP_RESOURCE);
+            if (resource != null) {
+                exchange.getResponseHeaders().add(ApimlConstants.HEADER_MCP_RESOURCE, resource);
+            }
             String body = exchange.getRequestURI().getPath().endsWith("/ticket")
                 ? "{\"ticket\":\"PASSTICKET\",\"userId\":\"USER\",\"applicationName\":\"APPLID\"}"
                 : "{\"cookieName\":\"apimlAuthenticationToken\",\"token\":\"minted-token\"}";

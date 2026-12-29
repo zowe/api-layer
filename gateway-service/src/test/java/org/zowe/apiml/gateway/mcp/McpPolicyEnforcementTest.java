@@ -328,7 +328,7 @@ class McpPolicyEnforcementTest {
         McpMessage message = new McpMessage(McpMessage.Kind.REQUEST, McpMessageParser.METHOD_TOOLS_CALL, "7",
             "weather", "session-1", null);
         MockServerWebExchange exchange = exchange();
-        McpRequestUserId.record(exchange, USER_ID);
+        McpRequestUserId.recordOn(exchange, USER_ID);
         McpAgentIdentity.record(exchange, AGENT_ID);
         McpPolicyDecision decision = policy.decideCall(exchange, SERVICE_ID, McpMessageParser.METHOD_TOOLS_CALL,
             "weather", USER_ID, AGENT_ID, json("{\"city\":\"Prague\",\"password\":\"marker-password\"}"));
@@ -392,7 +392,7 @@ class McpPolicyEnforcementTest {
         McpMessage message = new McpMessage(McpMessage.Kind.REQUEST, McpMessageParser.METHOD_RESOURCES_READ, "7",
             null, "session-1", null, null, new McpTarget(McpSafProfile.Kind.RESOURCE, "secret://vault"));
         MockServerWebExchange exchange = exchange();
-        McpRequestUserId.record(exchange, USER_ID);
+        McpRequestUserId.recordOn(exchange, USER_ID);
         JsonNode params = json("{\"uri\":\"secret://vault\"}");
         McpPolicyDecision decision = policy.decideCall(exchange, SERVICE_ID, McpMessageParser.METHOD_RESOURCES_READ,
             message.target().name(), USER_ID, null, params);

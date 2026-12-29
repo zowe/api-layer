@@ -755,6 +755,7 @@ public class WebSecurityConfig {
      */
     @Bean
     @Order(4)
+    @ConditionalOnMcpEnabled
     @ConditionalOnProperty(name = "apiml.mcp.aggregation.enabled", havingValue = "true")
     SecurityWebFilterChain mcpAggregationFilterChain(ServerHttpSecurity http,
                                                       AuthConfigurationProperties authConfigurationProperties,

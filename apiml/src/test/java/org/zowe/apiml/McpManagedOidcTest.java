@@ -30,6 +30,7 @@ import org.zowe.apiml.gateway.filters.McpCredentialFilterFactory;
 import org.zowe.apiml.gateway.filters.ZoweFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpProperties;
 import org.zowe.apiml.mcp.McpFeatureProperties;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.common.token.QueryResponse;
 import org.zowe.apiml.security.common.token.TokenAuthentication;
@@ -39,6 +40,7 @@ import org.zowe.apiml.zaas.security.service.AuthenticationService;
 import org.zowe.apiml.zaas.security.service.TokenCreationService;
 import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.OIDCAuthSourceService;
+import org.zowe.apiml.zaas.security.service.schema.source.AgentIdentity;
 import org.zowe.apiml.zaas.security.service.schema.source.OidcAgentIdentity;
 import org.zowe.apiml.zaas.security.service.token.JWKResolver;
 import org.zowe.apiml.zaas.security.service.token.OIDCTokenProvider;
@@ -89,8 +91,8 @@ class McpManagedOidcTest {
         sources.afterPropertiesSet();
         var messages = new YamlMessageService("/zaas-log-messages.yml");
         var transform = new ZaasSchemeTransformApi(sources, null, null, tokens, messages,
-            new OidcAgentIdentity(new McpFeatureProperties(true)));
-        scheme = new ZoweFilterFactory(transform, null, messages);
+            new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(true))), McpDelegationProperties.defaults());
+        scheme = new ZoweFilterFactory(transform, null, messages, McpDelegationProperties.defaults());
         when(backend.filter(any())).thenReturn(Mono.empty());
     }
 

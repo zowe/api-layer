@@ -133,7 +133,7 @@ class McpLimitsFilterFactoryTest {
             exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
         }
         if (userId != null) {
-            McpRequestUserId.record(exchange, userId);
+            McpRequestUserId.recordOn(exchange, userId);
         }
         if (agentId != null) {
             McpAgentIdentity.record(exchange, agentId);

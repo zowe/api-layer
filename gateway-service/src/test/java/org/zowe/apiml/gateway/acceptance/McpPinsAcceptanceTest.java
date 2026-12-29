@@ -10,6 +10,9 @@
 
 package org.zowe.apiml.gateway.acceptance;
 
+import com.sun.net.httpserver.Headers;
+import com.sun.net.httpserver.HttpExchange;
+import org.springframework.test.context.TestPropertySource;
 import io.restassured.http.ContentType;
 import io.restassured.path.json.JsonPath;
 import org.junit.jupiter.api.AfterAll;
@@ -19,6 +22,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.zowe.apiml.auth.AuthenticationScheme;
+import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.MockService;
 import org.zowe.apiml.gateway.acceptance.common.AcceptanceTestWithMockServices;
 import org.zowe.apiml.gateway.acceptance.common.MicroservicesAcceptanceTest;
@@ -47,6 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * definition hash; removing the pin hides it again.
  */
 @MicroservicesAcceptanceTest
+@TestPropertySource(properties = {"apiml.features.mcp.enabled=true"})
 class McpPinsAcceptanceTest extends AcceptanceTestWithMockServices {
 
     private static final String MCP_SERVICE_ID = "mcpservice";
@@ -104,10 +109,31 @@ class McpPinsAcceptanceTest extends AcceptanceTestWithMockServices {
             .addEndpoint("/zaas/api/v1/auth/query").responseCode(200)
                 .contentType(MediaType.APPLICATION_JSON_VALUE).body("{\"userId\":\"" + userId + "\"}")
             .and()
-            .addEndpoint("/zaas/scheme/zoweJwt").responseCode(200)
-                .bodyJson(ZaasTokenResponse.builder()
-                    .cookieName("token_cookie").token("jwt").agentId("agent-1").userId(userId).build())
+            // ZAAS acknowledges the protected resource it authenticated the call for
+            .addEndpoint("/zaas/scheme/zoweJwt").responseProvider(exchange -> zoweJwtResponse(userId, exchange))
             .and().start();
+    }
+
+    private static MockService.Endpoint.Response zoweJwtResponse(String userId, HttpExchange exchange) {
+        Headers responseHeaders = new Headers();
+        String resource = exchange.getRequestHeaders().getFirst(ApimlConstants.HEADER_MCP_RESOURCE);
+        if (resource != null) {
+            responseHeaders.add(ApimlConstants.HEADER_MCP_RESOURCE, resource);
+        }
+        String body;
+        try {
+            body = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(
+                ZaasTokenResponse.builder()
+                    .cookieName("token_cookie").token("jwt").agentId("agent-1").userId(userId).build());
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            throw new IllegalStateException(e);
+        }
+        return MockService.Endpoint.Response.builder()
+            .responseCode(200)
+            .contentType(MediaType.APPLICATION_JSON_VALUE)
+            .headers(responseHeaders)
+            .body(body)
+            .build();
     }
 
     private MockService mcpService() throws IOException {

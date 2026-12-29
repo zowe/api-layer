@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.gateway.acceptance;
 
+import org.springframework.test.context.TestPropertySource;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
@@ -33,6 +34,7 @@ import static org.hamcrest.Matchers.is;
  * the SAF access receive the tools of the MCP-enabled service.
  */
 @MicroservicesAcceptanceTest
+@TestPropertySource(properties = {"apiml.features.mcp.enabled=true"})
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class McpToolsEndpointSecurityAcceptanceTest extends AcceptanceTestWithMockServices {
 

@@ -128,7 +128,7 @@ class McpToolCallAuditTest {
         if (message != null) {
             exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
         }
-        McpRequestUserId.record(exchange, USER_ID);
+        McpRequestUserId.recordOn(exchange, USER_ID);
         McpAgentIdentity.record(exchange, AGENT_ID);
         if (arguments != null) {
             exchange.getAttributes().put(McpToolCallArguments.EXCHANGE_ATTRIBUTE, json(arguments));

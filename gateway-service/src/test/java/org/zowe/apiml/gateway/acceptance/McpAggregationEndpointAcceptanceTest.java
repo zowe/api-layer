@@ -42,6 +42,7 @@ import static org.hamcrest.Matchers.notNullValue;
 @MicroservicesAcceptanceTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 @TestPropertySource(properties = {
+    "apiml.features.mcp.enabled=true",
     "apiml.mcp.aggregation.enabled=true",
     "apiml.security.oidc.issuer=" + McpAggregationEndpointAcceptanceTest.ISSUER
 })

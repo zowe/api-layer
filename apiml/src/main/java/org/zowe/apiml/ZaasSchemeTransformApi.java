@@ -163,7 +163,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .map(OIDCAuthSource::getDistributedId)
                     .orElse(null))
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
-                .agentId(AgentIdentity.from(authSource.orElse(null)).orElse(null))
+                .agentId(agentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
 
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
@@ -221,7 +221,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .orElse(null)
                 )
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
-                .agentId(AgentIdentity.from(authSource.orElse(null)).orElse(null))
+                .agentId(agentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
@@ -255,7 +255,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                 .map(OIDCAuthSource::getDistributedId)
                 .ifPresent(response::setDistributedIds);
             authSource.map(AuthSource::getType).map(Enum::name).ifPresent(response::setAuthSourceType);
-            response.setAgentId(AgentIdentity.from(authSource.orElse(null)).orElse(null));
+            response.setAgentId(agentIdentity.from(authSource.orElse(null)).orElse(null));
 
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {
@@ -283,7 +283,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
             // the actor claim is added only for an MCP call of an MCP route with the switch on;
             // the marker is an attribute of this request set by the MCP filter chain, never a header
             String actorId = (mcpDelegationProperties.isActorClaim() && requestCredentials.isMcpRoute())
-                ? AgentIdentity.from(authSource.get()).orElse(null)
+                ? agentIdentity.from(authSource.get()).orElse(null)
                 : null;
             var token = (actorId == null)
                 ? authSourceService.getJWT(authSource.get())
@@ -297,7 +297,7 @@ public class ZaasSchemeTransformApi implements ZaasSchemeTransform {
                     .orElse(null)
                 )
                 .authSourceType(authSource.map(AuthSource::getType).map(Enum::name).orElse(null))
-                .agentId(AgentIdentity.from(authSource.orElse(null)).orElse(null))
+                .agentId(agentIdentity.from(authSource.orElse(null)).orElse(null))
                 .build();
             return Mono.just(new AuthorizationResponse<>(EMPTY_HEADERS, response));
         } catch (Exception e) {

@@ -39,6 +39,7 @@ import static org.hamcrest.Matchers.notNullValue;
  */
 @AcceptanceTest
 @TestPropertySource(properties = {
+    "apiml.features.mcp.enabled=true",
     "apiml.mcp.aggregation.enabled=true",
     "apiml.security.oidc.issuer=" + McpAggregationModulithAcceptanceTest.ISSUER
 })

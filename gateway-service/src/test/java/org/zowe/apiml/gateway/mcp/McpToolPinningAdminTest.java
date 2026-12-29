@@ -81,7 +81,7 @@ class McpToolPinningAdminTest {
 
     private void recordTools() {
         try {
-            registry.record(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
+            registry.recordPage(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
                 + "{\"name\":\"" + TOOL + "\",\"title\":\"Weather\",\"description\":\"Forecast\","
                 + "\"inputSchema\":{\"type\":\"object\"}},"
                 + "{\"name\":\"" + OTHER_TOOL + "\",\"title\":\"Administration\",\"description\":\"Admin tool\","

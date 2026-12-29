@@ -36,6 +36,7 @@ import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
 import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.Operation;
 import org.zowe.apiml.gateway.mcp.McpOpenApiToolGenerator.Parameter;
 import org.zowe.apiml.gateway.mcp.McpOpenApiTools.ResolvedTool;
+import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
 import org.zowe.apiml.mcp.McpDelegation;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.routing.RoutedService;
@@ -92,6 +93,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Never logs arguments or bodies above debug level.
  */
 @Slf4j
+@ConditionalOnMcpEnabled
 @Component
 public class McpOpenApiToolExecutor {
 

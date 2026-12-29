@@ -120,7 +120,7 @@ class McpToolPinningListFilteringTest {
     private String definitionHash(String toolName) {
         try {
             McpToolRegistry scratch = new McpToolRegistry(objectMapper);
-            scratch.record(SERVICE_ID, null, objectMapper.readTree(TOOLS_BODY).get(McpJsonRpc.FIELD_RESULT));
+            scratch.recordPage(SERVICE_ID, null, objectMapper.readTree(TOOLS_BODY).get(McpJsonRpc.FIELD_RESULT));
             return scratch.getTools(SERVICE_ID).get(toolName).definitionHash();
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -159,7 +159,7 @@ class McpToolPinningListFilteringTest {
     private static MockServerWebExchange exchange(McpMessage message) {
         MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.post(PATH).build());
         exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
-        McpRequestUserId.record(exchange, USER_ID);
+        McpRequestUserId.recordOn(exchange, USER_ID);
         return exchange;
     }
 

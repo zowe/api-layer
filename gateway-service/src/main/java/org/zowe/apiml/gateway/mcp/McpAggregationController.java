@@ -309,7 +309,7 @@ public class McpAggregationController {
         }
 
         McpMessage message = result.message().withDelivery(sessionId(exchange), protocolVersion(exchange));
-        McpOtelAttributes.record(exchange, message);
+        McpOtelAttributes.recordOn(exchange, message);
         log.debug("Aggregated MCP message received: kind={}, method={}", message.kind(), message.method());
 
         if (message.isResponse()) {

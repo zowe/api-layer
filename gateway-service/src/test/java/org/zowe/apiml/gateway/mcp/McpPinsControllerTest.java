@@ -141,7 +141,7 @@ class McpPinsControllerTest {
 
     private void recordTools() {
         try {
-            registry.record(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
+            registry.recordPage(SERVICE_ID, null, objectMapper.readTree("{\"tools\":["
                 + "{\"name\":\"" + TOOL + "\",\"title\":\"Weather\",\"description\":\"Forecast\","
                 + "\"inputSchema\":{\"type\":\"object\"}},"
                 + "{\"name\":\"" + OTHER_TOOL + "\",\"title\":\"Administration\",\"description\":\"Administration tool\","
@@ -273,7 +273,7 @@ class McpPinsControllerTest {
         recordTools();
         String pins = pinFile("{\"" + SERVICE_ID + "\": {\"" + TOOL + "\": \"" + hash(TOOL) + "\", \""
             + OTHER_TOOL + "\": \"" + OTHER_HASH + "\", \"gone\": \"" + OTHER_HASH + "\"}}");
-        registry.record("otherservice", null, toolsOf("lonely"));
+        registry.recordPage("otherservice", null, toolsOf("lonely"));
 
         JsonNode json = get(controller(new McpPinningProperties("enforce", pins, false)), user(USER_ID), PINS_URL, 200);
 
