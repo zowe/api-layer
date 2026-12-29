@@ -21,7 +21,6 @@ ext.javaProjectsWithUnitTests = [
     'certificate-common',
     'zosmf-jwt-check',
     'apiml-tomcat-common',
-    'apiml-extension-loader',
     'zaas-service'
 ]
 
