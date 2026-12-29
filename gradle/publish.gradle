@@ -15,8 +15,7 @@ ext.javaLibraries = [
     'apiml-registry',
     'apiml-registry-client',
     'apiml-registry-client-spring',
-    'security-service-client-spring',
-    'apiml-extension-loader'
+    'security-service-client-spring'
 ]
 
 ext.servicesToPublish = [

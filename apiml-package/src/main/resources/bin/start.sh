@@ -106,7 +106,6 @@
 # - ZWE_configs_spring_profiles_active
 # - ZWE_configs_sslDebug
 # - ZWE_DISCOVERY_SERVICES_LIST
-# - ZWE_GATEWAY_SHARED_LIBS
 # - ZWE_haInstance_hostname
 # - ZWE_zowe_certificate_keystore_alias - The default alias of the key within the keystore
 # - ZWE_zowe_certificate_keystore_file - The default keystore to use for SSL certificates
@@ -143,13 +142,30 @@ if [ "$(uname)" = "OS/390" ]; then
     add_profile "zos"
 fi
 
-# Check if the directory containing the shared JARs was set and prepend it to the loader path
-if [ -n "${ZWE_GATEWAY_SHARED_LIBS}" ]; then
-    APIML_LOADER_PATH=${ZWE_GATEWAY_SHARED_LIBS}${APIML_LOADER_PATH:+,}${APIML_LOADER_PATH}
-fi
-if [ -n "${ZWE_DISCOVERY_SHARED_LIBS}" ]; then
-    APIML_LOADER_PATH=${ZWE_DISCOVERY_SHARED_LIBS}${APIML_LOADER_PATH:+,}${APIML_LOADER_PATH}
-fi
+# API ML v4 no longer loads extensions from the component manifest. Warn about leftover
+# extension jars in gatewaySharedLibs / discoverySharedLibs and keep starting.
+warn_about_ignored_extensions() {
+    shared_libs_dir="${1%/}"
+    if [ -n "${shared_libs_dir}" ] && [ -d "${shared_libs_dir}" ]; then
+        reported_extensions=""
+        find "${shared_libs_dir}" -name '*.jar' -type f -print 2>/dev/null | while IFS= read -r extension_jar; do
+            extension_path="${extension_jar#"${shared_libs_dir}"/}"
+            case "${extension_path}" in
+                */*) extension_name="${extension_path%%/*}" ;;
+                *) extension_name="${shared_libs_dir##*/}" ;;
+            esac
+            case "${reported_extensions}" in
+                *"/${extension_name}/"*) ;;
+                *)
+                    reported_extensions="${reported_extensions}/${extension_name}/"
+                    echo "WARNING: API ML v4 does not load extensions from the component manifest (gatewaySharedLibs/discoverySharedLibs). Ignoring ${extension_name} in ${shared_libs_dir}. Onboard it as a separate service instead."
+                    ;;
+            esac
+        done
+    fi
+}
+warn_about_ignored_extensions "${ZWE_GATEWAY_SHARED_LIBS}"
+warn_about_ignored_extensions "${ZWE_DISCOVERY_SHARED_LIBS}"
 echo "Setting loader path: ${APIML_LOADER_PATH}"
 
 # Pass the loader path only when there is something to load
