@@ -26,7 +26,6 @@ import org.zowe.apiml.apicatalog.swagger.api.AbstractApiDocService;
 import org.zowe.apiml.apicatalog.swagger.api.ApiDocV2Service;
 import org.zowe.apiml.apicatalog.swagger.api.ApiDocV3Service;
 import org.zowe.apiml.config.ApplicationInfo;
-import org.zowe.apiml.product.gateway.GatewayClient;
 
 import java.io.IOException;
 import java.util.function.Function;
@@ -38,7 +37,7 @@ import java.util.function.Function;
 public class ApiTransformationConfig {
 
     private final ApplicationInfo applicationInfo;
-    private final GatewayClient gatewayClient;
+    private final ExternalGatewayAddress externalGatewayAddress;
 
     @Bean
     public Function<String, AbstractApiDocService<?, ?>> beanApiDocFactory() {
@@ -61,11 +60,11 @@ public class ApiTransformationConfig {
             ObjectNode objectNode = mapper.readValue(content, ObjectNode.class);
             JsonNode openApiNode = objectNode.get("openapi");
             if (openApiNode != null) {
-                return new ApiDocV3Service(applicationInfo, gatewayClient);
+                return new ApiDocV3Service(applicationInfo, externalGatewayAddress.getGatewayClientForClients());
             } else {
                 JsonNode swaggerNode = objectNode.get("swagger");
                 if (swaggerNode != null) {
-                    return new ApiDocV2Service(applicationInfo, gatewayClient);
+                    return new ApiDocV2Service(applicationInfo, externalGatewayAddress.getGatewayClientForClients());
                 }
             }
         } catch (IOException e) {

@@ -29,10 +29,10 @@ import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.zowe.apiml.apicatalog.config.ExternalGatewayAddress;
 import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
 import org.zowe.apiml.apicatalog.model.ApiDocInfo;
 import org.zowe.apiml.config.ApiInfo;
-import org.zowe.apiml.product.gateway.GatewayClient;
 import reactor.core.publisher.Mono;
 
 import java.util.HashMap;
@@ -59,7 +59,7 @@ public class ApiDocRetrievalServiceLocal {
         OperationService operationParser,
         SpringDocConfigProperties springDocConfigProperties,
         SpringDocProviders springDocProviders,
-        GatewayClient gatewayClient
+        ExternalGatewayAddress externalGatewayAddress
     ) {
         groupedOpenApis
             .forEach(groupedOpenApi -> {
@@ -83,7 +83,7 @@ public class ApiDocRetrievalServiceLocal {
                 ) {
                     @Override
                     protected String getServerUrl(ServerHttpRequest serverHttpRequest, String apiDocsUrl) {
-                        var gw = gatewayClient.getGatewayConfigProperties();
+                        var gw = externalGatewayAddress.get();
                         return String.format("%s://%s%s", gw.getScheme(), gw.getHostname(), apiDocsUrl);
                     }
                 };

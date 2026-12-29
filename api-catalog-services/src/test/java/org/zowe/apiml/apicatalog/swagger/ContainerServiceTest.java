@@ -22,6 +22,7 @@ import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.cloud.netflix.eureka.EurekaServiceInstance;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.apicatalog.model.APIContainer;
+import org.zowe.apiml.apicatalog.config.ExternalGatewayAddress;
 import org.zowe.apiml.apicatalog.model.APIService;
 import org.zowe.apiml.apicatalog.model.CustomStyleConfig;
 import org.zowe.apiml.apicatalog.util.ServicesBuilder;
@@ -66,6 +67,7 @@ class ContainerServiceTest {
             containerService = new ContainerService(
                 discoveryClient,
                 transformService,
+                new ExternalGatewayAddress(new GatewayClient(ServiceAddress.builder().scheme("https").hostname("localhost").build()), null),
                 customStyleConfig
             );
         }
@@ -232,27 +234,75 @@ class ContainerServiceTest {
     class MultiTenancy {
 
         private ContainerService containerService;
+        private GatewayClient gatewayClient;
 
         @BeforeEach
         void init() {
+            gatewayClient = new GatewayClient(ServiceAddress.builder().scheme("https").hostname("lpar1.example.com:7554").build());
+            var externalGatewayAddress = new ExternalGatewayAddress(gatewayClient, "https://dvipa.example.com:443");
             containerService = new ContainerService(
                 mock(DiscoveryClient.class),
-                new TransformService(new GatewayClient(ServiceAddress.builder().scheme("https").hostname("localhost").build())),
+                new TransformService(externalGatewayAddress.getGatewayClientForClients()),
+                externalGatewayAddress,
                 new CustomStyleConfig()
             );
         }
 
         private APIService createDto(RegistrationType registrationType) {
+            return createDto(registrationType, null);
+        }
+
+        private APIService createDto(RegistrationType registrationType, String homePageUrl) {
             Map<String, String> metadata = new HashMap<>();
             metadata.put(APIML_ID, "apimlId");
             metadata.put(SERVICE_TITLE, "title");
             metadata.put(REGISTRATION_TYPE, registrationType.getValue());
             var service = new EurekaServiceInstance(InstanceInfo.Builder.newBuilder()
                 .setAppName(CoreService.GATEWAY.getServiceId())
+                .setHomePageUrlForDeser(homePageUrl)
                 .setMetadata(metadata)
                 .build()
             );
             return containerService.createAPIServiceFromInstance(service);
+        }
+
+        @Nested
+        class GatewayHomePage {
+
+            @Test
+            void givenPrimaryInstance_thenHomePageIsTheExternalAddress() {
+                var dto = createDto(RegistrationType.PRIMARY, "https://lpar1.example.com:7554/");
+
+                assertEquals("https://dvipa.example.com:443/", dto.getHomePageUrl());
+                assertEquals("https://lpar1.example.com:7554/", dto.getBaseUrl());
+            }
+
+            @Test
+            void givenAttlsClient_thenHomePageUsesHttps() {
+                gatewayClient.setGatewayConfigProperties(ServiceAddress.builder().scheme("http").hostname("lpar1.example.com:7554").build());
+                ReflectionTestUtils.setField(containerService, "isClientAttlsEnabled", true);
+
+                var dto = createDto(RegistrationType.PRIMARY, "http://lpar1.example.com:7554/");
+
+                assertEquals("https://dvipa.example.com:443/", dto.getHomePageUrl());
+            }
+
+            @Test
+            void givenGatewayNotAvailable_thenHomePageIsTheRegisteredOne() {
+                gatewayClient.setGatewayConfigProperties(null);
+
+                var dto = createDto(RegistrationType.PRIMARY, "https://lpar1.example.com:7554/");
+
+                assertEquals("https://lpar1.example.com:7554/", dto.getHomePageUrl());
+            }
+
+            @Test
+            void givenAdditionalInstance_thenHomePageIsTheRegisteredOne() {
+                var dto = createDto(RegistrationType.ADDITIONAL, "https://domain-dvipa.example.com:7554/");
+
+                assertEquals("https://domain-dvipa.example.com:7554/", dto.getHomePageUrl());
+            }
+
         }
 
         @Test

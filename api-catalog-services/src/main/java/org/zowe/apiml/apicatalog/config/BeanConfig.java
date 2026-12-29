@@ -18,7 +18,6 @@ import org.springframework.context.annotation.Primary;
 import org.zowe.apiml.config.ApplicationInfo;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
-import org.zowe.apiml.product.gateway.GatewayClient;
 import org.zowe.apiml.product.routing.transform.TransformService;
 
 /**
@@ -42,8 +41,9 @@ public class BeanConfig {
 
     @Bean
     @Lazy
-    public TransformService transformService(GatewayClient gatewayClient) {
-        return new TransformService(gatewayClient);
+    public TransformService transformService(ExternalGatewayAddress externalGatewayAddress) {
+        // the API Catalog uses it to build the URLs for the clients (home pages of the services)
+        return new TransformService(externalGatewayAddress.getGatewayClientForClients());
     }
 
     @Bean
