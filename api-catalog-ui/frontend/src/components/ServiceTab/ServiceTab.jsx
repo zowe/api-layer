@@ -295,8 +295,8 @@ function ServiceTab({service}) {
                         </div>
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
-{graphqlUrl === null && showMcpPanel && <McpPanel service={service} />}
-                    {graphqlUrl === null && !showMcpPanel && (
+                    {graphqlUrl === null && showMcpPanel && <McpPanel service={service} />}
+                    {graphqlUrl === null && !showMcpPanel && !isDialogOpen && (
                         <SwaggerContainer
                             selectedVersion={selectedVersion}
                             filterText={searchParams.get('q') ?? ''}

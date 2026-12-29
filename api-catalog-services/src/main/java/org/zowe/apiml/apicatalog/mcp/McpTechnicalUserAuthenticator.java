@@ -70,7 +70,7 @@ public class McpTechnicalUserAuthenticator {
         ObjectMapper objectMapper,
         AuthConfigurationProperties authConfigurationProperties
     ) {
-        this(() -> webClients.loginClient(), gatewayClient, objectMapper,
+        this(webClients::loginClient, gatewayClient, objectMapper,
             cookieName(authConfigurationProperties), Clock.systemUTC());
     }
 

@@ -30,7 +30,9 @@ import reactor.core.publisher.Mono;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Calls the backend MCP servers of the aggregated MCP endpoint. Every call goes through the
@@ -325,6 +327,31 @@ public class McpAggregationBackendClient {
      * Response of a backend MCP server whose body was read to be inspected.
      */
     private record BufferedResponse(HttpStatusCode statusCode, HttpHeaders headers, byte[] body) {
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof BufferedResponse that)) {
+                return false;
+            }
+            return Objects.equals(statusCode, that.statusCode)
+                && Objects.equals(headers, that.headers)
+                && Arrays.equals(body, that.body);
+        }
+
+        @Override
+        public int hashCode() {
+            return (31 * Objects.hash(statusCode, headers)) + Arrays.hashCode(body);
+        }
+
+        @Override
+        public String toString() {
+            return "BufferedResponse[statusCode=" + statusCode + ", headers=" + headers
+                + ", body=" + Arrays.toString(body) + "]";
+        }
+
     }
 
     /**
