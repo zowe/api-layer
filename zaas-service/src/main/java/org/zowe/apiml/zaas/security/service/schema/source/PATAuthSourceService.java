@@ -112,7 +112,7 @@ public class PATAuthSourceService extends TokenAuthSourceService {
             return getJWT(authSource);
         }
         ParsedTokenAuthSource parsed = (ParsedTokenAuthSource) parse(authSource);
-        return tokenService.createJwtTokenWithoutCredentials(parsed.getUserId(), actorId);
+        return (parsed == null) ? null : tokenService.createJwtTokenWithoutCredentials(parsed.getUserId(), actorId);
     }
 
 }

@@ -166,6 +166,6 @@ public class OIDCAuthSourceService extends TokenAuthSourceService implements Ini
             return getJWT(authSource);
         }
         AuthSource.Parsed parsed = parse(authSource);
-        return tokenService.createJwtTokenWithoutCredentials(parsed.getUserId(), actorId);
+        return (parsed == null) ? null : tokenService.createJwtTokenWithoutCredentials(parsed.getUserId(), actorId);
     }
 }

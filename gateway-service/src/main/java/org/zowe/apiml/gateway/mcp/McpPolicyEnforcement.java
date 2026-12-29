@@ -121,6 +121,10 @@ public class McpPolicyEnforcement {
             log.debug("Evaluation of the MCP policy failed closed: {}", e.getClass().getName());
             decision = McpPolicyDecision.DENY_BY_DEFAULT;
         }
+        if (decision == null) {
+            // a policy evaluator without a decision never allows the call
+            decision = McpPolicyDecision.DENY_BY_DEFAULT;
+        }
         OtelRequestContext.of(exchange)
             .mcpPolicyRule(ruleLabel(decision))
             .mcpPolicyDecision(decision.isDeny()
