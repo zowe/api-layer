@@ -63,7 +63,6 @@ dependencyResolutionManagement {
 
             // Jakarta EE 11 JAXB: swagger-core-jakarta needs jakarta.xml.bind.annotation.*, absent from the 2.3.x line.
             version('jaxbApi', '4.0.6')
-            version('jaxbImpl', '4.0.10')
             version('jbossLogging', '3.6.3.Final')
             version('jerseySun', '1.19.4')
             version('jettison', '1.5.8')
@@ -226,7 +225,6 @@ dependencyResolutionManagement {
             library('jakarta_inject', 'jakarta.inject', 'jakarta.inject-api').versionRef('jakartaInject')
             library('jakarta_servlet_api', 'jakarta.servlet', 'jakarta.servlet-api').versionRef('jakartaServlet')
             library('jaxbApi', 'jakarta.xml.bind', 'jakarta.xml.bind-api').versionRef('jaxbApi')
-            library('jaxbImpl', 'com.sun.xml.bind', 'jaxb-impl').versionRef('jaxbImpl')
             library('jboss_logging', 'org.jboss.logging', 'jboss-logging').versionRef('jbossLogging') // to define minimum version and avoid duplicity libraries in the classpath
             library('jettison', 'org.codehaus.jettison', 'jettison').versionRef('jettison')
             library('joda_time', 'joda-time', 'joda-time').versionRef('jodaTime') // to define minimum version and avoid duplicity libraries in the classpath
