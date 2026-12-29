@@ -31,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -60,7 +61,7 @@ public class McpTechnicalUserAuthenticator {
     private final Clock clock;
     private final Object lock = new Object();
 
-    private volatile Token token;
+    private final AtomicReference<Token> token = new AtomicReference<>();
 
     @Autowired
     public McpTechnicalUserAuthenticator(
@@ -69,7 +70,7 @@ public class McpTechnicalUserAuthenticator {
         ObjectMapper objectMapper,
         AuthConfigurationProperties authConfigurationProperties
     ) {
-        this(() -> webClients.loginClient(), gatewayClient, objectMapper,
+        this(webClients::loginClient, gatewayClient, objectMapper,
             cookieName(authConfigurationProperties), Clock.systemUTC());
     }
 
@@ -101,17 +102,18 @@ public class McpTechnicalUserAuthenticator {
      * @throws McpDiscoveryException when the login fails
      */
     public Token token() {
-        Token current = token;
+        Token current = token.get();
         if (isValid(current)) {
             return current;
         }
         synchronized (lock) {
-            current = token;
+            current = token.get();
             if (isValid(current)) {
                 return current;
             }
-            token = login();
-            return token;
+            Token renewed = login();
+            token.set(renewed);
+            return renewed;
         }
     }
 
@@ -126,14 +128,15 @@ public class McpTechnicalUserAuthenticator {
      */
     public Token reauthenticate(Token rejected) {
         synchronized (lock) {
-            Token current = token;
+            Token current = token.get();
             if ((current != null) && isValid(current)
                 && ((rejected == null) || !current.jwt().equals(rejected.jwt()))) {
                 return current;
             }
-            token = null;
-            token = login();
-            return token;
+            token.set(null);
+            Token renewed = login();
+            token.set(renewed);
+            return renewed;
         }
     }
 
@@ -141,7 +144,7 @@ public class McpTechnicalUserAuthenticator {
      * @return user id ({@code sub} claim) of the current token, {@code null} when not logged in
      */
     public String currentUserId() {
-        Token current = token;
+        Token current = token.get();
         return (current == null) ? null : current.userId();
     }
 

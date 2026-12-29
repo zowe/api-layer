@@ -273,10 +273,10 @@ function ServiceTab({service}) {
                     )}
                     {graphqlUrl !== null && <GraphQLUIApiml graphqlUrl={graphqlUrl} />}
                     {graphqlUrl === null && showMcpPanel && <McpPanel service={service} />}
-                    {graphqlUrl === null && !showMcpPanel && selectedVersion !== 'diff' && (
+                    {graphqlUrl === null && !showMcpPanel && !isDialogOpen && (
                         <SwaggerContainer selectedVersion={selectedVersion} />
                     )}
-                    {graphqlUrl === null && !showMcpPanel && selectedVersion === 'diff' && isDialogOpen && containsVersion() && (
+                    {graphqlUrl === null && !showMcpPanel && isDialogOpen && containsVersion() && (
                         <ServiceVersionDiffContainer
                             selectedVersion={previousVersion}
                             handleDialog={handleDialogClose}

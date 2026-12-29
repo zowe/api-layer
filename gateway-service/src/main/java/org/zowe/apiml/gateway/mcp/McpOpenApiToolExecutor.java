@@ -48,9 +48,11 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -553,6 +555,33 @@ public class McpOpenApiToolExecutor {
         Map<String, String> headers,
         byte[] body
     ) {
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof PreparedRequest that)) {
+                return false;
+            }
+            return Objects.equals(method, that.method)
+                && Objects.equals(path, that.path)
+                && Objects.equals(query, that.query)
+                && Objects.equals(headers, that.headers)
+                && Arrays.equals(body, that.body);
+        }
+
+        @Override
+        public int hashCode() {
+            return (31 * Objects.hash(method, path, query, headers)) + Arrays.hashCode(body);
+        }
+
+        @Override
+        public String toString() {
+            return "PreparedRequest[method=" + method + ", path=" + path + ", query=" + query
+                + ", headers=" + headers + ", body=" + Arrays.toString(body) + "]";
+        }
+
     }
 
     /**
@@ -578,9 +607,56 @@ public class McpOpenApiToolExecutor {
     }
 
     private record LimitedBody(byte[] bytes, boolean truncated) {
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof LimitedBody that)) {
+                return false;
+            }
+            return (truncated == that.truncated) && Arrays.equals(bytes, that.bytes);
+        }
+
+        @Override
+        public int hashCode() {
+            return (31 * Arrays.hashCode(bytes)) + Boolean.hashCode(truncated);
+        }
+
+        @Override
+        public String toString() {
+            return "LimitedBody[bytes=" + Arrays.toString(bytes) + ", truncated=" + truncated + "]";
+        }
+
     }
 
     private record HttpResult(HttpStatusCode status, byte[] body, boolean truncated) {
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof HttpResult that)) {
+                return false;
+            }
+            return Objects.equals(status, that.status)
+                && (truncated == that.truncated)
+                && Arrays.equals(body, that.body);
+        }
+
+        @Override
+        public int hashCode() {
+            return (31 * Objects.hash(status, truncated)) + Arrays.hashCode(body);
+        }
+
+        @Override
+        public String toString() {
+            return "HttpResult[status=" + status + ", body=" + Arrays.toString(body)
+                + ", truncated=" + truncated + "]";
+        }
+
     }
 
 }

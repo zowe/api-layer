@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -114,7 +115,7 @@ public class McpAggregationSession {
     public static final class BackendSession {
 
         private final McpAggregationBackend backend;
-        private volatile Mono<String> session;
+        private final AtomicReference<Mono<String>> session = new AtomicReference<>();
         private volatile String sessionId;
 
         private BackendSession(McpAggregationBackend backend) {
@@ -137,11 +138,11 @@ public class McpAggregationSession {
         }
 
         private Mono<String> session() {
-            return session;
+            return session.get();
         }
 
         private void session(Mono<String> session) {
-            this.session = session;
+            this.session.set(session);
         }
 
         private void resolved(String sessionId) {
