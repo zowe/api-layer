@@ -75,6 +75,5 @@ include 'certificate-analyser'
 include 'certificate-common'
 include 'zosmf-jwt-check'
 include 'apiml-tomcat-common'
-include 'apiml-extension-loader'
 include 'client-cert-auth-sample'
 

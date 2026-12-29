@@ -740,15 +740,70 @@ MOCK_JAVA
     ! grep -q -- '^-Dloader.path=' "${TEST_TEMP_DIR}/java-arguments"
 }
 
-@test "apiml-start: loader path carries the gateway shared libraries without a dangling comma" {
-    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS=/shared/gateway
-    assert_mapping_argument loader.path /shared/gateway
-    ! grep -qE -- '^-Dloader\.path=.*,$' "${TEST_TEMP_DIR}/java-arguments"
+@test "apiml-start: ignores shared libraries on the loader path off z/OS" {
+    mkdir -p "${TEST_TEMP_DIR}/shared-gateway/my-ext" "${TEST_TEMP_DIR}/shared-discovery/other-ext"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/my-ext.jar"
+    : > "${TEST_TEMP_DIR}/shared-discovery/other-ext/other-ext.jar"
+    capture_mapping_arguments \
+        ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-gateway" \
+        ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-discovery"
+    ! grep -q -- '^-Dloader.path=' "${TEST_TEMP_DIR}/java-arguments"
 }
 
-@test "apiml-start: loader path prepends discovery and gateway shared libraries" {
-    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS=/shared/gateway ZWE_DISCOVERY_SHARED_LIBS=/shared/discovery
-    assert_mapping_argument loader.path /shared/discovery,/shared/gateway
+@test "apiml-start: loader path contains only IRRRacf.jar on z/OS with shared libraries" {
+    mkdir -p "${TEST_TEMP_DIR}/zos-bin" "${TEST_TEMP_DIR}/shared-gateway/my-ext" "${TEST_TEMP_DIR}/shared-discovery/other-ext"
+    printf '#!/bin/sh\necho OS/390\n' > "${TEST_TEMP_DIR}/zos-bin/uname"
+    chmod +x "${TEST_TEMP_DIR}/zos-bin/uname"
+    export PATH="${TEST_TEMP_DIR}/zos-bin:${PATH}"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/my-ext.jar"
+    : > "${TEST_TEMP_DIR}/shared-discovery/other-ext/other-ext.jar"
+
+    capture_mapping_arguments \
+        ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-gateway" \
+        ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-discovery"
+    assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
+    [ "$(grep -c -- '^-Dloader\.path=' "${TEST_TEMP_DIR}/java-arguments")" = "1" ]
+}
+
+@test "apiml-start: warns once about a leftover gateway extension and still starts" {
+    mkdir -p "${TEST_TEMP_DIR}/shared-gateway/my-ext" "${TEST_TEMP_DIR}/shared-gateway/another-ext"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/one.jar"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/two.jar"
+    : > "${TEST_TEMP_DIR}/shared-gateway/another-ext/three.jar"
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-gateway"
+    [ "$(echo "${output}" | grep -c "WARNING")" = "2" ]
+    echo "${output}" | grep -q "WARNING.*my-ext in ${TEST_TEMP_DIR}/shared-gateway"
+    echo "${output}" | grep -q "WARNING.*another-ext in ${TEST_TEMP_DIR}/shared-gateway"
+}
+
+@test "apiml-start: warns once about a leftover discovery extension and still starts" {
+    mkdir -p "${TEST_TEMP_DIR}/shared-discovery/other-ext"
+    : > "${TEST_TEMP_DIR}/shared-discovery/other-ext/one.jar"
+    capture_mapping_arguments ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-discovery"
+    [ "$(echo "${output}" | grep -c "WARNING")" = "1" ]
+    echo "${output}" | grep -q "WARNING.*other-ext in ${TEST_TEMP_DIR}/shared-discovery"
+}
+
+@test "apiml-start: warns about an extension jar directly in the shared libraries directory" {
+    mkdir -p "${TEST_TEMP_DIR}/shared libs/gateway"
+    : > "${TEST_TEMP_DIR}/shared libs/gateway/loose.jar"
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared libs/gateway"
+    [ "$(echo "${output}" | grep -c "WARNING")" = "1" ]
+    echo "${output}" | grep -q "WARNING.*gateway in ${TEST_TEMP_DIR}/shared libs/gateway"
+}
+
+@test "apiml-start: prints no warning without leftover extension jars" {
+    mkdir -p "${TEST_TEMP_DIR}/empty-gateway" "${TEST_TEMP_DIR}/empty-gateway/not-a-jar"
+    : > "${TEST_TEMP_DIR}/empty-gateway/not-a-jar/readme.txt"
+
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/empty-gateway"
+    ! echo "${output}" | grep -q "WARNING"
+
+    capture_mapping_arguments ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/missing-discovery"
+    ! echo "${output}" | grep -q "WARNING"
+
+    capture_mapping_arguments
+    ! echo "${output}" | grep -q "WARNING"
 }
 
 @test "apiml-start: loader path contains IRRRacf.jar on z/OS" {
@@ -760,7 +815,4 @@ MOCK_JAVA
     capture_mapping_arguments
     assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
     ! grep -qE -- '^-Dloader\.path=,' "${TEST_TEMP_DIR}/java-arguments"
-
-    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS=/shared/gateway
-    assert_mapping_argument loader.path /shared/gateway,/usr/include/java_classes/IRRRacf.jar
 }

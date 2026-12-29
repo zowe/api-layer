@@ -8,7 +8,6 @@ normalization {
 dependencies {
     api project(':apiml-security-common')
     api project(':apiml-tomcat-common')
-    api project(':apiml-extension-loader')
 
     implementation libs.zowe.zos.utils
     implementation libs.spring.boot.starter.webflux
