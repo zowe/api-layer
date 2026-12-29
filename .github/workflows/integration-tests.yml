@@ -236,9 +236,11 @@ jobs:
                     APIML_GATEWAY_SERVICESTODISABLERETRY: discoverableclient
                     APIML_SERVICE_CORSENABLED: true
                     APIML_SERVICE_CORSDEFAULTALLOWEDORIGINS: https://localhost:10010,https://localhost2:10010
-                    # MCP integration tests (tag McpTest): per-tool SAF authorization of the mock
-                    # MCP service mcpmock (SAF rules in config/saf.yml), the aggregated MCP
-                    # endpoint and the OIDC issuer of the Protected Resource Metadata documents.
+                    # MCP integration tests (tag McpTest): the deployment-wide MCP feature switch
+                    # (apiml.features.mcp.enabled), per-tool SAF authorization of the mock MCP
+                    # service mcpmock (SAF rules in config/saf.yml), the aggregated MCP endpoint
+                    # and the OIDC issuer of the Protected Resource Metadata documents.
+                    APIML_FEATURES_MCP_ENABLED: true
                     APIML_MCP_AUTHORIZATION_ENABLED: true
                     APIML_MCP_AGGREGATION_ENABLED: true
                     APIML_SECURITY_OIDC_ISSUER: https://idp.example.com/realms/zowe
@@ -596,9 +598,11 @@ jobs:
                     logbackService: ZWEAGW1
                     APIML_SERVICE_CORSENABLED: true
                     APIML_SERVICE_CORSDEFAULTALLOWEDORIGINS: https://localhost:10010,https://localhost2:10010
-                    # MCP integration tests (tag McpTest): per-tool SAF authorization of the mock
-                    # MCP service mcpmock (SAF rules in config/saf.yml), the aggregated MCP
-                    # endpoint and the OIDC issuer of the Protected Resource Metadata documents.
+                    # MCP integration tests (tag McpTest): the deployment-wide MCP feature switch
+                    # (apiml.features.mcp.enabled), per-tool SAF authorization of the mock MCP
+                    # service mcpmock (SAF rules in config/saf.yml), the aggregated MCP endpoint
+                    # and the OIDC issuer of the Protected Resource Metadata documents.
+                    APIML_FEATURES_MCP_ENABLED: true
                     APIML_MCP_AUTHORIZATION_ENABLED: true
                     APIML_MCP_AGGREGATION_ENABLED: true
                     APIML_SECURITY_OIDC_ISSUER: https://idp.example.com/realms/zowe
