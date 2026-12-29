@@ -27,12 +27,10 @@
 
 # Optional variables:
 # - LAUNCH_COMPONENT
-# - CMMN_LB
 # - LIBPATH
 # - LIBRARY_PATH
 # - QUICK_START
 # - TMPDIR
-# - CMMN_LB
 # - LIBPATH
 # - LIBRARY_PATH
 # - ZWE_components_discovery_port - the port the discovery service will use
@@ -128,32 +126,37 @@
 # Source common APIML scripts (sets up common variables and functions)
 # JAR file location
 if [ -n "${LAUNCH_COMPONENT}" ]; then
-    JAR_FILE="${LAUNCH_COMPONENT}/apiml-lite.jar"
+    JAR_FILE="${LAUNCH_COMPONENT}/apiml.jar"
     . "scripts/apiml-common-scripts.sh"
     . "scripts/parse_jvm_args.sh"
 else
-    JAR_FILE="$(pwd)/bin/apiml-lite.jar"
+    JAR_FILE="$(pwd)/bin/apiml.jar"
     . "$(pwd)/bin/apiml-common-scripts.sh"
     . "$(pwd)/bin/parse_jvm_args.sh"
 fi
 echo "jar file: ${JAR_FILE}"
 
-# APIML-lite loader path (includes IRRRacf.jar on z/OS)
+# APIML loader path (includes IRRRacf.jar on z/OS)
+APIML_LOADER_PATH=""
 if [ "$(uname)" = "OS/390" ]; then
-    APIML_LOADER_PATH=${COMMON_LIB},/usr/include/java_classes/IRRRacf.jar
+    APIML_LOADER_PATH=/usr/include/java_classes/IRRRacf.jar
     add_profile "zos"
-else
-    APIML_LOADER_PATH=${COMMON_LIB}
 fi
 
-# Check if the directory containing the shared JARs was set and append it to the loader path
+# Check if the directory containing the shared JARs was set and prepend it to the loader path
 if [ -n "${ZWE_GATEWAY_SHARED_LIBS}" ]; then
-    APIML_LOADER_PATH=${ZWE_GATEWAY_SHARED_LIBS},${APIML_LOADER_PATH}
+    APIML_LOADER_PATH=${ZWE_GATEWAY_SHARED_LIBS}${APIML_LOADER_PATH:+,}${APIML_LOADER_PATH}
 fi
 if [ -n "${ZWE_DISCOVERY_SHARED_LIBS}" ]; then
-    APIML_LOADER_PATH=${ZWE_DISCOVERY_SHARED_LIBS},${APIML_LOADER_PATH}
+    APIML_LOADER_PATH=${ZWE_DISCOVERY_SHARED_LIBS}${APIML_LOADER_PATH:+,}${APIML_LOADER_PATH}
 fi
 echo "Setting loader path: ${APIML_LOADER_PATH}"
+
+# Pass the loader path only when there is something to load
+LOADER_PATH_OPTS=""
+if [ -n "${APIML_LOADER_PATH}" ]; then
+    LOADER_PATH_OPTS="-Dloader.path=${APIML_LOADER_PATH}"
+fi
 
 # Setup spring profiles
 if [ -n "${ZWE_configs_spring_profiles_active:-${ZWE_components_gateway_spring_profiles_active}}" ]; then
@@ -421,7 +424,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Djgroups.keyExchange.port=${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_port:-7601}} \
     -Djgroups.keyExchange.socketTimeout=${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout:-5000}} \
     -Djgroups.tcp.diag.enabled=${ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled:-false}} \
-    -Dloader.path=${APIML_LOADER_PATH} \
+    ${LOADER_PATH_OPTS} \
     -Dotel.exporter.otlp.endpoint="${ZWE_configs_telemetry_exporter_endpoint:-http://localhost:4318}" \
     -Dotel.exporter.otlp.protocol="${ZWE_configs_telemetry_exporter_protocol:-http/protobuf}" \
     -Dotel.logs.exporter="${ZWE_configs_telemetry_logs_exporter:-otlp}" \

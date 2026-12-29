@@ -36,7 +36,6 @@
 #   - LOGBACK
 #   - JVM_SECURITY_PROPERTIES
 #   - JAVA_BIN_DIR
-#   - COMMON_LIB
 #   - LIBRARY_PATH
 #   - ZWE_DISCOVERY_SERVICES_LIST
 #   - CERTIFICATES_URLS
@@ -58,16 +57,6 @@ add_profile() {
 ################################################################################
 # Common library path setup
 ################################################################################
-if [ -z "${CMMN_LB}" ]; then
-    if [ -d "apiml-common-lib/bin/BOOT-INF/lib/" ]; then
-        COMMON_LIB="apiml-common-lib/bin/BOOT-INF/lib/"
-    else
-        COMMON_LIB="../apiml-common-lib/bin/BOOT-INF/lib/"
-    fi
-else
-    COMMON_LIB="${CMMN_LB}"
-fi
-
 if [ -z "${LIBRARY_PATH}" ]; then
     if [ -d "common-java-lib/bin/" ]; then
         LIBRARY_PATH="common-java-lib/bin/"
@@ -81,10 +70,10 @@ fi
 ################################################################################
 JVM_SECURITY_PROPERTIES=""
 if [ "${JVM_SECURITY_PROPERTIES_OVERRIDE:-false}" = "true" ]; then
-    if [ -f "apiml-common-lib/bin/jvm.security.override.properties" ]; then
-        JVM_SECURITY_PROPERTIES="-Djava.security.properties=apiml-common-lib/bin/jvm.security.override.properties"
+    if [ -f "bin/jvm.security.override.properties" ]; then
+        JVM_SECURITY_PROPERTIES="-Djava.security.properties=bin/jvm.security.override.properties"
     else
-        JVM_SECURITY_PROPERTIES="-Djava.security.properties=../apiml-common-lib/bin/jvm.security.override.properties"
+        JVM_SECURITY_PROPERTIES="-Djava.security.properties=apiml-package/src/main/resources/bin/jvm.security.override.properties"
     fi
 fi
 

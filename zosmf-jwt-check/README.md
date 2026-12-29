@@ -284,7 +284,7 @@ On z/OS, if you are using SAF keyrings instead of file-based keystores/truststor
 
 ```bash
 java -Djava.protocol.handler.pkgs=com.ibm.crypto.provider \
-  -Djava.security.properties=/path/to/apiml-common-lib/bin/jvm.security.override.properties \
+  -Djava.security.properties=/path/to/apiml/bin/jvm.security.override.properties \
   -jar certificate-analyser/build/libs/certificate-analyser-<version>.jar --zosmf-jwt-check \
   --zosmf-host myzosmf.example.com \
   --zosmf-port 11443 \

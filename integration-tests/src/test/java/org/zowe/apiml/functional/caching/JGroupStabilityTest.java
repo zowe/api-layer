@@ -270,7 +270,6 @@ class JGroupStabilityTest {
 
             env.put("ZWE_ALLOWED_DOMAINS", "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
 
-            env.put("CMMN_LB", "build/libs/api-layer-lite-lib-all.jar");
             env.put("ZWE_configs_internal_discovery_port", String.valueOf(basePort + 1));
             env.put("ZWE_configs_apiml_security_authorization_provider", "dummy");
             env.put("ZWE_configs_apiml_security_auth_provider", "saf");

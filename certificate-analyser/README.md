@@ -82,7 +82,7 @@ On z/OS with IBM Java 17/21, if you are using SAF keyrings, provide apiml's secu
 
 ```bash
 java -Djava.protocol.handler.pkgs=com.ibm.crypto.provider \ 
--Djava.security.properties=/path/to/apiml-common-lib/bin/jvm.security.override.properties \
+-Djava.security.properties=/path/to/apiml/bin/jvm.security.override.properties \
   -jar certificate-analyser-<version>.jar \
   --keystore safkeyring://userId/keyRing \
   --keystoretype JCERACFKS \

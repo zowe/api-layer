@@ -26,8 +26,7 @@ ext.projectsNeedLicense = [
     'onboarding-enabler-python',
     'zaas-client',
     'mock-services',
-    'apiml-tomcat-common',
-    'apiml-sample-extension'
+    'apiml-tomcat-common'
 ]
 
 configure(subprojects.findAll { it.name in projectsNeedLicense }) {

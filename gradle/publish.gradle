@@ -16,15 +16,12 @@ ext.javaLibraries = [
     'apiml-registry-client',
     'apiml-registry-client-spring',
     'security-service-client-spring',
-    'apiml-sample-extension',
-    'apiml-sample-extension-package',
     'apiml-extension-loader'
 ]
 
 ext.servicesToPublish = [
     'apiml',
-    'apiml-package',
-    'apiml-common-lib-package'
+    'apiml-package'
 ]
 
 ext.zoweComponentsToPublish = ext.servicesToPublish + ext.javaLibraries
