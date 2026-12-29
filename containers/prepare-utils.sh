@@ -86,10 +86,6 @@ function buildPackage {
     fi
 }
 
-function buildApimlCommonPackage {
-    buildPackage "apiml-common-lib-package" "packageCommonLib"
-}
-
 function preparePackage {
     service_package=$1
     subdirectory=$2

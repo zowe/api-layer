@@ -30,13 +30,13 @@
 # - ZWE_configs_jvm_* - derived by zwe from components.apiml.jvm.* (shared Zowe component base schema)
 #
 # Internal or computed by the launcher:
-# - QUICK_START - internal-computed (scripts/apiml-common-scripts.sh:124-126, z/OS only)
-# - SHARED_CLASSES_OPTS - internal-computed (scripts/apiml-common-scripts.sh:126, z/OS only)
+# - QUICK_START - internal-computed (scripts/apiml-common-scripts.sh:113-116, z/OS only)
+# - SHARED_CLASSES_OPTS - internal-computed (scripts/apiml-common-scripts.sh:115, z/OS only)
 # - TMPDIR - internal-computed (standard OS temporary directory, default /tmp)
-# - LIBPATH - internal-computed (assembled in scripts/apiml-common-scripts.sh:163-171)
-# - LIBRARY_PATH - internal-computed (defaulted in scripts/apiml-common-scripts.sh:71-77)
+# - LIBPATH - internal-computed (assembled in scripts/apiml-common-scripts.sh:152-160)
+# - LIBRARY_PATH - internal-computed (defaulted in scripts/apiml-common-scripts.sh:60-66)
 # - JVM_SECURITY_PROPERTIES_OVERRIDE - internal-computed (switch for jvm.security.override.properties,
-#   scripts/apiml-common-scripts.sh:82-89)
+#   scripts/apiml-common-scripts.sh:71-78)
 #
 # Deprecated, with the replacement to use:
 # - ZWE_zosmf_applId - deprecated -> zOSMF.applId (ZWE_zOSMF_applId); the wrong-case name is no longer read (#4894)
@@ -54,8 +54,7 @@
 # - ZWE_DISCOVERY_SERVICES_LIST - origin pending SME confirmation
 # - ZWE_GATEWAY_LIBRARY_PATH - origin pending SME confirmation
 # - LAUNCH_COMPONENT - origin pending SME confirmation
-# - CMMN_LB - origin pending SME confirmation
-# - ZWE_java_home - origin pending SME confirmation
+# # - ZWE_java_home - origin pending SME confirmation
 # - JAVA_HOME - origin pending SME confirmation
 #
 # Optional variables:
@@ -141,7 +140,6 @@
 # - ZWE_configs_spring_profiles_active
 # - ZWE_configs_sslDebug
 # - ZWE_DISCOVERY_SERVICES_LIST
-# - ZWE_GATEWAY_SHARED_LIBS
 # - ZWE_haInstance_hostname
 # - ZWE_zowe_certificate_keystore_alias - The default alias of the key within the keystore
 # - ZWE_zowe_certificate_keystore_file - The default keystore to use for SSL certificates
@@ -161,31 +159,47 @@
 # Source common APIML scripts (sets up common variables and functions)
 # JAR file location
 if [ -n "${LAUNCH_COMPONENT}" ]; then
-    JAR_FILE="${LAUNCH_COMPONENT}/apiml-lite.jar"
+    JAR_FILE="${LAUNCH_COMPONENT}/apiml.jar"
     . "scripts/apiml-common-scripts.sh"
     . "scripts/parse_jvm_args.sh"
 else
-    JAR_FILE="$(pwd)/bin/apiml-lite.jar"
+    JAR_FILE="$(pwd)/bin/apiml.jar"
     . "$(pwd)/bin/apiml-common-scripts.sh"
     . "$(pwd)/bin/parse_jvm_args.sh"
 fi
 echo "jar file: ${JAR_FILE}"
 
-# APIML-lite loader path (includes IRRRacf.jar on z/OS)
+# APIML loader path (includes IRRRacf.jar on z/OS)
+APIML_LOADER_PATH=""
 if [ "$(uname)" = "OS/390" ]; then
-    APIML_LOADER_PATH=${COMMON_LIB},/usr/include/java_classes/IRRRacf.jar
+    APIML_LOADER_PATH=/usr/include/java_classes/IRRRacf.jar
     add_profile "zos"
-else
-    APIML_LOADER_PATH=${COMMON_LIB}
 fi
 
-# Check if the directory containing the shared JARs was set and append it to the loader path
-if [ -n "${ZWE_GATEWAY_SHARED_LIBS}" ]; then
-    APIML_LOADER_PATH=${ZWE_GATEWAY_SHARED_LIBS},${APIML_LOADER_PATH}
-fi
-if [ -n "${ZWE_DISCOVERY_SHARED_LIBS}" ]; then
-    APIML_LOADER_PATH=${ZWE_DISCOVERY_SHARED_LIBS},${APIML_LOADER_PATH}
-fi
+# API ML v4 no longer loads extensions from the component manifest. Warn about leftover
+# extension jars in gatewaySharedLibs / discoverySharedLibs and keep starting.
+warn_about_ignored_extensions() {
+    shared_libs_dir="${1%/}"
+    if [ -n "${shared_libs_dir}" ] && [ -d "${shared_libs_dir}" ]; then
+        reported_extensions=""
+        find "${shared_libs_dir}" -name '*.jar' -type f -print 2>/dev/null | while IFS= read -r extension_jar; do
+            extension_path="${extension_jar#"${shared_libs_dir}"/}"
+            case "${extension_path}" in
+                */*) extension_name="${extension_path%%/*}" ;;
+                *) extension_name="${shared_libs_dir##*/}" ;;
+            esac
+            case "${reported_extensions}" in
+                *"/${extension_name}/"*) ;;
+                *)
+                    reported_extensions="${reported_extensions}/${extension_name}/"
+                    echo "WARNING: API ML v4 does not load extensions from the component manifest (gatewaySharedLibs/discoverySharedLibs). Ignoring ${extension_name} in ${shared_libs_dir}. Onboard it as a separate service instead."
+                    ;;
+            esac
+        done
+    fi
+}
+warn_about_ignored_extensions "${ZWE_GATEWAY_SHARED_LIBS}"
+warn_about_ignored_extensions "${ZWE_DISCOVERY_SHARED_LIBS}"
 echo "Setting loader path: ${APIML_LOADER_PATH}"
 
 ################################################################################
@@ -353,6 +367,11 @@ ZWE_DEPRECATED_CONFIGURATION_KEYS
 }
 
 warn_deprecated_configuration_keys
+# Pass the loader path only when there is something to load
+LOADER_PATH_OPTS=""
+if [ -n "${APIML_LOADER_PATH}" ]; then
+    LOADER_PATH_OPTS="-Dloader.path=${APIML_LOADER_PATH}"
+fi
 
 # Setup spring profiles
 if [ -n "${ZWE_configs_spring_profiles_active:-${ZWE_components_gateway_spring_profiles_active}}" ]; then
@@ -621,7 +640,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Djgroups.keyExchange.port=${ZWE_configs_apiml_storage_infinispan_jgroups_keyExchange_port:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_port:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port:-7601}}} \
     -Djgroups.keyExchange.socketTimeout=${ZWE_configs_apiml_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout:-5000}}} \
     -Djgroups.tcp.diag.enabled=${ZWE_configs_apiml_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled:-false}}} \
-    -Dloader.path=${APIML_LOADER_PATH} \
+    ${LOADER_PATH_OPTS} \
     -Dotel.exporter.otlp.endpoint="${ZWE_configs_telemetry_exporter_endpoint:-http://localhost:4318}" \
     -Dotel.exporter.otlp.protocol="${ZWE_configs_telemetry_exporter_protocol:-http/protobuf}" \
     -Dotel.logs.exporter="${ZWE_configs_telemetry_logs_exporter:-otlp}" \

@@ -1,0 +1,81 @@
+services:
+
+    # Domain apiml instance (apiml1), registered in the central gateway registry
+    apiml:
+        image: ${APIML_IMAGE_PREFIX:-ghcr.io/zowe}/apiml:${APIML_TAG:-local}
+        hostname: apiml
+        environment:
+            ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS: https://central-gateway-service:30011/eureka
+            APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: "true"
+            APIML_SECURITY_X509_CERTIFICATESURL: https://central-gateway-service:30010/gateway/certificates
+            APIML_SERVICE_FORWARDCLIENTCERTENABLED: "true"
+            APIML_SECURITY_ENABLESTRICTURLVALIDATION: "false"
+            APIML_HEALTH_PROTECTED: "false"
+        ports:
+            - "127.0.0.1:10010:10010"
+            - "127.0.0.1:10011:10011"
+            - "127.0.0.1:5130:5130"
+            - "127.0.0.1:6310:6310"
+
+    # Second domain (apiml2), serving no discoverable client
+    apiml-2:
+        image: ${APIML_IMAGE_PREFIX:-ghcr.io/zowe}/apiml:${APIML_TAG:-local}
+        hostname: apiml-2
+        environment:
+            APIML_SERVICE_PORT: "20010"
+            APIML_INTERNAL_DISCOVERY_PORT: "20011"
+            APIML_SERVICE_HOSTNAME: apiml-2
+            APIML_SERVICE_APIMLID: apiml2
+            APIML_DISCOVERY_ALLPEERSURLS: https://apiml-2:20011/eureka
+            ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS: https://central-gateway-service:30011/eureka
+            APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: "true"
+            APIML_SECURITY_X509_CERTIFICATESURL: https://central-gateway-service:30010/gateway/certificates
+            APIML_SERVICE_FORWARDCLIENTCERTENABLED: "true"
+            APIML_SECURITY_ENABLESTRICTURLVALIDATION: "false"
+            logbackService: ZWEAGW2
+            APIML_HEALTH_PROTECTED: "false"
+        ports:
+            - "127.0.0.1:20010:20010"
+            - "127.0.0.1:20011:20011"
+            - "127.0.0.1:25130:5130"
+            - "127.0.0.1:26310:6310"
+
+    # Central apiml instance with the central gateway registry
+    central-gateway-service:
+        image: ${APIML_IMAGE_PREFIX:-ghcr.io/zowe}/apiml:${APIML_TAG:-local}
+        hostname: central-gateway-service
+        environment:
+            APIML_SERVICE_PORT: "30010"
+            APIML_INTERNAL_DISCOVERY_PORT: "30011"
+            APIML_SERVICE_APIMLID: central-apiml
+            APIML_SERVICE_HOSTNAME: central-gateway-service
+            APIML_GATEWAY_REGISTRY_ENABLED: "true"
+            APIML_DISCOVERY_ALLPEERSURLS: https://central-gateway-service:30011/eureka
+            APIML_SECURITY_X509_ACCEPTFORWARDEDCERT: "true"
+            APIML_SECURITY_X509_CERTIFICATESURL: https://central-gateway-service:30010/gateway/certificates
+            APIML_SERVICE_FORWARDCLIENTCERTENABLED: "true"
+            APIML_SECURITY_ENABLESTRICTURLVALIDATION: "false"
+            APIML_CONNECTION_TIMEOUT: "2000"
+            logbackService: ZWEAGW3
+            APIML_HEALTH_PROTECTED: "false"
+        ports:
+            - "127.0.0.1:30010:30010"
+            - "127.0.0.1:30011:30011"
+            - "127.0.0.1:35130:5130"
+            - "127.0.0.1:36310:6310"
+
+    discoverable-client:
+        image: ${APIML_IMAGE_PREFIX:-ghcr.io/zowe}/discoverable-client:${APIML_TAG:-local}
+        hostname: discoverable-client
+        environment:
+            APIML_SERVICE_DISCOVERYSERVICEURLS: https://apiml:10011/eureka
+        ports:
+            - "127.0.0.1:10012:10012"
+            - "127.0.0.1:5122:5122"
+
+    mock-services:
+        image: ${APIML_IMAGE_PREFIX:-ghcr.io/zowe}/mock-services:${APIML_TAG:-local}
+        hostname: mock-services
+        ports:
+            - "127.0.0.1:10013:10013"
+            - "127.0.0.1:5123:5123"

@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 public final class KeyringUtils {
 
     private static final String PROVIDER_HINT = "For JCECCARACFKS and JCEHYBRIDRACFKS keyrings the matching IBM security provider must be registered:"
-        + " start the JVM with -Djava.security.properties=<apiml-common-lib>/bin/jvm.security.override.properties"
+        + " start the JVM with -Djava.security.properties=<apiml component>/bin/jvm.security.override.properties"
         + " and -Djava.protocol.handler.pkgs=com.ibm.crypto.provider.";
 
     private static final Pattern KEYRING_PATTERN = Pattern.compile("^(safkeyring[^:]*):/{2,4}([^/]+)/([^/]+)$");

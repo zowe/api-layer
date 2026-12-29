@@ -65,9 +65,10 @@ teardown() {
     # Unset test environment variables
     unset ATTLS_SERVER_ENABLED
     unset ATTLS_CLIENT_ENABLED
-    unset CMMN_LB
     unset JVM_SECURITY_PROPERTIES_OVERRIDE
     unset LIBRARY_PATH
+    unset ZWE_DISCOVERY_SHARED_LIBS
+    unset ZWE_GATEWAY_SHARED_LIBS
     unset ZWE_components_discovery_port
     unset ZWE_components_gateway_debug
     unset ZWE_configs_certificate_keystore_file
@@ -910,4 +911,120 @@ assert_deprecation_warning() {
             return 1
         fi
     done
+}
+
+@test "apiml-start: launches the self-contained apiml.jar from LAUNCH_COMPONENT" {
+    capture_mapping_arguments
+    jar_file=$(grep -A1 -x -- '-jar' "${TEST_TEMP_DIR}/java-arguments" | sed -n '2p')
+    [ "${jar_file}" = "${TEST_TEMP_DIR}/apiml.jar" ]
+}
+
+@test "apiml-start: launches bin/apiml.jar in the component layout" {
+    component_root="$(cd "${TEST_TEMP_DIR}" && pwd -P)/component"
+    mkdir -p "${component_root}/bin"
+    cp "${APIML_DIR}/start.sh" "${component_root}/bin/start.sh"
+    cp "${PROJECT_ROOT}/scripts/apiml-common-scripts.sh" \
+        "${PROJECT_ROOT}/scripts/parse_jvm_args.sh" \
+        "${component_root}/bin/"
+    : > "${component_root}/bin/apiml.jar"
+
+    cat > "${ZWE_java_home}/bin/java" << 'MOCK_JAVA'
+#!/bin/sh
+printf '%s\n' "$@" > "${JAVA_ARGUMENTS_FILE}"
+MOCK_JAVA
+    chmod +x "${ZWE_java_home}/bin/java"
+
+    cd "${component_root}"
+    # env -i leaves LAUNCH_COMPONENT unset so start.sh resolves the installed component layout
+    run env -i PATH="${PATH}" \
+        JAVA_ARGUMENTS_FILE="${TEST_TEMP_DIR}/java-arguments" \
+        ZWE_java_home="${ZWE_java_home}" \
+        "${component_root}/bin/start.sh"
+    [ "$status" -eq 0 ]
+    [ -f "${TEST_TEMP_DIR}/java-arguments" ]
+
+    jar_file=$(grep -A1 -x -- '-jar' "${TEST_TEMP_DIR}/java-arguments" | sed -n '2p')
+    [ "${jar_file}" = "${component_root}/bin/apiml.jar" ]
+}
+
+@test "apiml-start: passes no loader path off z/OS without shared libraries" {
+    capture_mapping_arguments
+    ! grep -q -- '^-Dloader.path=' "${TEST_TEMP_DIR}/java-arguments"
+}
+
+@test "apiml-start: ignores shared libraries on the loader path off z/OS" {
+    mkdir -p "${TEST_TEMP_DIR}/shared-gateway/my-ext" "${TEST_TEMP_DIR}/shared-discovery/other-ext"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/my-ext.jar"
+    : > "${TEST_TEMP_DIR}/shared-discovery/other-ext/other-ext.jar"
+    capture_mapping_arguments \
+        ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-gateway" \
+        ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-discovery"
+    ! grep -q -- '^-Dloader.path=' "${TEST_TEMP_DIR}/java-arguments"
+}
+
+@test "apiml-start: loader path contains only IRRRacf.jar on z/OS with shared libraries" {
+    mkdir -p "${TEST_TEMP_DIR}/zos-bin" "${TEST_TEMP_DIR}/shared-gateway/my-ext" "${TEST_TEMP_DIR}/shared-discovery/other-ext"
+    printf '#!/bin/sh\necho OS/390\n' > "${TEST_TEMP_DIR}/zos-bin/uname"
+    chmod +x "${TEST_TEMP_DIR}/zos-bin/uname"
+    export PATH="${TEST_TEMP_DIR}/zos-bin:${PATH}"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/my-ext.jar"
+    : > "${TEST_TEMP_DIR}/shared-discovery/other-ext/other-ext.jar"
+
+    capture_mapping_arguments \
+        ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-gateway" \
+        ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-discovery"
+    assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
+    [ "$(grep -c -- '^-Dloader\.path=' "${TEST_TEMP_DIR}/java-arguments")" = "1" ]
+}
+
+@test "apiml-start: warns once about a leftover gateway extension and still starts" {
+    mkdir -p "${TEST_TEMP_DIR}/shared-gateway/my-ext" "${TEST_TEMP_DIR}/shared-gateway/another-ext"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/one.jar"
+    : > "${TEST_TEMP_DIR}/shared-gateway/my-ext/two.jar"
+    : > "${TEST_TEMP_DIR}/shared-gateway/another-ext/three.jar"
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-gateway"
+    [ "$(echo "${output}" | grep -c "WARNING")" = "2" ]
+    echo "${output}" | grep -q "WARNING.*my-ext in ${TEST_TEMP_DIR}/shared-gateway"
+    echo "${output}" | grep -q "WARNING.*another-ext in ${TEST_TEMP_DIR}/shared-gateway"
+}
+
+@test "apiml-start: warns once about a leftover discovery extension and still starts" {
+    mkdir -p "${TEST_TEMP_DIR}/shared-discovery/other-ext"
+    : > "${TEST_TEMP_DIR}/shared-discovery/other-ext/one.jar"
+    capture_mapping_arguments ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-discovery"
+    [ "$(echo "${output}" | grep -c "WARNING")" = "1" ]
+    echo "${output}" | grep -q "WARNING.*other-ext in ${TEST_TEMP_DIR}/shared-discovery"
+}
+
+@test "apiml-start: warns about an extension jar directly in the shared libraries directory" {
+    mkdir -p "${TEST_TEMP_DIR}/shared libs/gateway"
+    : > "${TEST_TEMP_DIR}/shared libs/gateway/loose.jar"
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared libs/gateway"
+    [ "$(echo "${output}" | grep -c "WARNING")" = "1" ]
+    echo "${output}" | grep -q "WARNING.*gateway in ${TEST_TEMP_DIR}/shared libs/gateway"
+}
+
+@test "apiml-start: prints no warning without leftover extension jars" {
+    mkdir -p "${TEST_TEMP_DIR}/empty-gateway" "${TEST_TEMP_DIR}/empty-gateway/not-a-jar"
+    : > "${TEST_TEMP_DIR}/empty-gateway/not-a-jar/readme.txt"
+
+    capture_mapping_arguments ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/empty-gateway"
+    ! echo "${output}" | grep -q "WARNING"
+
+    capture_mapping_arguments ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/missing-discovery"
+    ! echo "${output}" | grep -q "WARNING"
+
+    capture_mapping_arguments
+    ! echo "${output}" | grep -q "WARNING"
+}
+
+@test "apiml-start: loader path contains IRRRacf.jar on z/OS" {
+    mkdir -p "${TEST_TEMP_DIR}/zos-bin"
+    printf '#!/bin/sh\necho OS/390\n' > "${TEST_TEMP_DIR}/zos-bin/uname"
+    chmod +x "${TEST_TEMP_DIR}/zos-bin/uname"
+    export PATH="${TEST_TEMP_DIR}/zos-bin:${PATH}"
+
+    capture_mapping_arguments
+    assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
+    ! grep -qE -- '^-Dloader\.path=,' "${TEST_TEMP_DIR}/java-arguments"
 }
