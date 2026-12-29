@@ -153,7 +153,7 @@ public class RegistryController {
         @RequestParam("value") String value,
         @Nullable @RequestParam(value = "lastDirtyTimestamp", required = false) Long lastDirtyTimestamp
     ) {
-        return toResponse(endpoints.overrideStatus(appId, instanceId, value));
+        return toResponse(endpoints.overrideStatus(appId, instanceId, value, lastDirtyTimestamp));
     }
 
     @DeleteMapping("/apps/{appId}/{instanceId}/status")

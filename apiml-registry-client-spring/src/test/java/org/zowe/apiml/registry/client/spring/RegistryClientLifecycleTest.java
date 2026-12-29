@@ -166,9 +166,6 @@ class RegistryClientLifecycleTest {
             // Registered as STARTING so nothing routes to it before it is ready, then promoted.
             assertEquals(InstanceStatus.STARTING, transport.registrations.get(0).status());
             assertEquals(InstanceStatus.UP, transport.registrations.get(1).status());
-            // A health change is not an operator override - see RegistryClient.updateStatus.
-            assertEquals(List.of(), transport.statusUpdates,
-                "a health-driven status change must not be written as a status override");
             assertEquals(1, transport.fullFetches.get(), "The first view must be fetched before serving requests");
 
             assertInstanceOf(RegistryCacheRefreshedEvent.class, events.get(0));
@@ -219,8 +216,6 @@ class RegistryClientLifecycleTest {
 
             assertEquals(2, transport.registrations.size());
             assertEquals(InstanceStatus.DOWN, transport.registrations.get(1).status());
-            assertEquals(List.of(), transport.statusUpdates,
-                "an unhealthy service must report its own status, not an operator override");
         }
 
         @Test
@@ -230,7 +225,6 @@ class RegistryClientLifecycleTest {
 
             // Only the initial STARTING registration: an unknown status changes nothing.
             assertEquals(1, transport.registrations.size());
-            assertEquals(List.of(), transport.statusUpdates);
         }
 
         @Test
@@ -294,7 +288,6 @@ class RegistryClientLifecycleTest {
 
             assertEquals(2, transport.registrations.size());
             assertEquals(InstanceStatus.UP, transport.registrations.get(1).status());
-            assertEquals(List.of(), transport.statusUpdates);
         }
 
     }
@@ -401,7 +394,7 @@ class RegistryClientLifecycleTest {
             lifecycle.start();
             try {
                 await().atMost(Duration.ofSeconds(10)).until(() ->
-                    logged(Level.DEBUG, "Lease renewal failed; will retry in 3600s"));
+                    logged(Level.DEBUG, "Lease renewal failed; will retry in 1s"));
             } finally {
                 lifecycle.stop();
             }
@@ -591,7 +584,6 @@ class RegistryClientLifecycleTest {
 
         private final List<ServiceInstance> registrations = new CopyOnWriteArrayList<>();
         private final List<InstanceStatus> registrationAttempts = new CopyOnWriteArrayList<>();
-        private final List<InstanceStatus> statusUpdates = new CopyOnWriteArrayList<>();
         private final List<Long> renewals = new CopyOnWriteArrayList<>();
         private final List<String> cancellations = new CopyOnWriteArrayList<>();
         private final AtomicInteger fullFetches = new AtomicInteger();
@@ -659,11 +651,6 @@ class RegistryClientLifecycleTest {
         @Override
         public void cancel(String appName, String instanceId) {
             cancellations.add(appName + "/" + instanceId);
-        }
-
-        @Override
-        public void updateStatus(String appName, String instanceId, InstanceStatus status) {
-            statusUpdates.add(status);
         }
 
     }

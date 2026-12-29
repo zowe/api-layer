@@ -143,11 +143,20 @@ class PrefixRewritingServiceRegistryTest {
 
     @Test
     void overrideStatusRewritesAndReturnsTheDelegatesVerdict() {
-        when(delegate.overrideStatus(NEW_APP, NEW_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, false))
+        when(delegate.overrideStatus(NEW_APP, NEW_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, null, false))
             .thenReturn(true);
 
         assertTrue(registry.overrideStatus(OLD_APP, OLD_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, false));
-        verify(delegate).overrideStatus(NEW_APP, NEW_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, false);
+        verify(delegate).overrideStatus(NEW_APP, NEW_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, null, false);
+    }
+
+    @Test
+    void overrideStatusPassesTheDirtyTimestampThrough() {
+        when(delegate.overrideStatus(NEW_APP, NEW_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, 9000L, true))
+            .thenReturn(true);
+
+        assertTrue(registry.overrideStatus(OLD_APP, OLD_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, 9000L, true));
+        verify(delegate).overrideStatus(NEW_APP, NEW_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, 9000L, true);
     }
 
     @Test

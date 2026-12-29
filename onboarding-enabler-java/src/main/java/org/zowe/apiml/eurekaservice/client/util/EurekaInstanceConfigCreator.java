@@ -96,10 +96,16 @@ public class EurekaInstanceConfigCreator {
 
         switch (protocol) {
             case "http":
+                // The disabled port carries 0 and the secure one is disabled, as the Eureka-based enabler emitted
+                // them: the wire serialises both ports, and a disabled field holding Eureka's 7001/7002 defaults
+                // would show a client a plausible port that is not the one this service listens on.
                 result.port(new PortInfo(port, true));
+                result.securePort(new PortInfo(0, false));
                 result.healthCheckUrl(config.getBaseUrl() + config.getHealthCheckRelativeUrl());
                 break;
             case "https":
+                // Both carry the URL port; only the secure one is enabled.
+                result.port(new PortInfo(port, false));
                 result.securePort(new PortInfo(port, true));
                 result.secureHealthCheckUrl(config.getBaseUrl() + config.getHealthCheckRelativeUrl());
                 break;

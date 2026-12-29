@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.zowe.apiml.registry.client.RegistryClient;
 import org.zowe.apiml.registry.client.RegistryTransport;
 import org.zowe.apiml.registry.model.Applications;
-import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.List;
@@ -127,11 +126,6 @@ class RegistryClientVersionEndpointTest {
 
         @Override
         public void cancel(String appName, String instanceId) {
-            // nothing to do
-        }
-
-        @Override
-        public void updateStatus(String appName, String instanceId, InstanceStatus status) {
             // nothing to do
         }
 

@@ -44,7 +44,22 @@ public interface ServiceRegistry extends RegistryView {
     boolean cancel(String appName, String instanceId, boolean fromPeer);
 
     /** Set an operator status override. */
-    boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer);
+    default boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer) {
+        return overrideStatus(appName, instanceId, status, null, fromPeer);
+    }
+
+    /**
+     * Set an operator status override, as {@code PUT /eureka/apps/{app}/{id}/status?value=...&lastDirtyTimestamp=...}
+     * and a replicated {@code StatusUpdate} item carry it.
+     * <p>
+     * Eureka's {@code statusUpdate} renews the instance's lease and, when the supplied timestamp is newer than the
+     * stored one, records it as the instance's {@code lastDirtyTimestamp} - so a registration or heartbeat that
+     * was already in flight with the older timestamp cannot win over the status decided here.
+     *
+     * @param lastDirtyTimestamp the timestamp supplied with the request, or null when none was
+     */
+    boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
+                           boolean fromPeer);
 
     /** Clear an override. A null replacement restores local CORE services to UP and leaves others UNKNOWN. */
     boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer);

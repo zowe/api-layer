@@ -32,7 +32,9 @@ import org.zowe.apiml.registry.model.PortInfo;
 import org.zowe.apiml.registry.model.ServiceInstance;
 import org.zowe.apiml.product.service.ServiceStartupEventHandler;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Brings the registry up and keeps it swept.
@@ -80,15 +82,22 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
     private long evictionIntervalMs;
 
     private final AtomicBoolean startUpInfoPublished = new AtomicBoolean(false);
+    /** Start of the previous eviction sweep, in {@link System#nanoTime()} units; 0 before the first run. */
+    private final AtomicLong lastEvictionNanos = new AtomicLong();
 
     @Override
     public void onApplicationEvent(@Nonnull ApplicationReadyEvent event) {
-        // ApimlConfig registers the modulith's core services, including Discovery, with permanent leases.
+        // ApimlConfig registers the modulith's core services, including the Gateway, with permanent leases.
         //
         // Everything else below has to happen in both deployments, which is what this class originally got
         // wrong: it was gated to servlet applications wholesale, leaving the modulith with no RegistryAvailable
         // event, no static service definitions and, worst of all, no lease eviction at all.
-        if (!applicationContext.containsBean("modulithConfig")) {
+        //
+        // The bean name is `apimlConfig`: the class was called ModulithConfig until the multi-service deployment
+        // was removed (#5121) and the bean name follows the class name. Checking a name nothing defines makes the
+        // guard permanently false, and the modulith then registers its Gateway here as a bare SELF instance -
+        // empty metadata - with the same instance id ApimlConfig registers with the full Gateway registration.
+        if (!applicationContext.containsBean("apimlConfig")) {
             try {
                 registerSelf();
             } catch (RuntimeException e) {
@@ -174,6 +183,9 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
      * <p>
      * The slack passed to {@code evict} compensates for this task not firing exactly on schedule - a long GC
      * pause or a busy scheduler would otherwise make leases look older than they are and evict healthy services.
+     * This is Eureka's {@code EvictionTask.getCompensationTimeMs}: the time since the previous sweep minus the
+     * configured interval, floored at zero, so a sweep that ran on time adds no slack and one that ran 10
+     * seconds late lets leases live 10 seconds longer.
      */
     @Scheduled(fixedDelayString = "${apiml.registry.server.evictionIntervalTimerInMs:60000}")
     public void evictExpiredLeases() {
@@ -181,10 +193,30 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
             log.debug("Lease expiration is currently disabled by self-preservation");
             return;
         }
-        int evicted = registry.evict(0);
+        long compensationMs = compensationTimeMs();
+        if (compensationMs > 0) {
+            log.debug("Running the evict task with compensationTime {}ms", compensationMs);
+        }
+        int evicted = registry.evict(compensationMs);
         if (evicted > 0) {
             log.info("Evicted {} expired instance(s)", evicted);
         }
+    }
+
+    /**
+     * How much later than its interval this sweep runs, in milliseconds.
+     * <p>
+     * {@link #lastEvictionNanos} holds the start of the previous sweep, so the first run after startup stakes
+     * the clock and adds no slack. Eureka measured the same thing from {@code System.nanoTime()}.
+     */
+    long compensationTimeMs() {
+        long now = System.nanoTime();
+        long previous = lastEvictionNanos.getAndSet(now);
+        if (previous == 0) {
+            return 0;
+        }
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(now - previous);
+        return Math.max(0, elapsedMs - evictionIntervalMs);
     }
 
 }

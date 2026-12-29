@@ -361,7 +361,8 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     }
 
     @Override
-    public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer) {
+    public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
+                                  boolean fromPeer) {
         long now = clock.getAsLong();
         String app = key(appName);
         synchronized (lock) {
@@ -372,13 +373,24 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             }
             statusOverrides.put(instanceId, status);
 
+            // Eureka's statusUpdate renews the lease: an operator's decision is also a sign of life, and the
+            // instance must not be evicted out from under an override just because its own heartbeats lagged.
+            Lease lease = entry.lease() == null ? null : entry.lease().renewedAt(now);
+            // A supplied timestamp advances the stored one when it is newer, exactly as Eureka did; it never
+            // moves it backwards, so a delayed status message cannot loosen the stale-registration guard.
+            long dirty = lastDirtyTimestamp != null && lastDirtyTimestamp > entry.instance().lastDirtyTimestamp()
+                ? lastDirtyTimestamp
+                : entry.instance().lastDirtyTimestamp();
+
             ServiceInstance updated = entry.instance().toBuilder()
                 .overriddenStatus(status)
                 .status(status)
+                .lease(lease)
+                .lastDirtyTimestamp(dirty)
                 .lastUpdatedTimestamp(now)
                 .actionType(ActionType.MODIFIED)
                 .build();
-            instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
+            instances.put(instanceId, new Entry(updated, lease, entry.kind()));
             recordChange(now, app, instanceId, !fromPeer);
             publish(new RegistryEvent.StatusChanged(app, instanceId, status, fromPeer, entry.kind()));
             return true;

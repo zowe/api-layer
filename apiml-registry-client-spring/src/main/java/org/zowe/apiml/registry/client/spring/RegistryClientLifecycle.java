@@ -171,7 +171,7 @@ public class RegistryClientLifecycle implements SmartLifecycle {
             boolean wasRegistered = client.registered();
             if (!client.heartbeat()) {
                 log.debug("Lease renewal failed; will retry in {}s",
-                    config.getInstanceInfoReplicationIntervalSeconds());
+                    instanceConfig.getLeaseRenewalIntervalInSeconds());
                 return;
             }
             if (!wasRegistered) {

@@ -216,11 +216,6 @@ public class AdditionalRegistrationGatewayRegistryTest {
             // read-only in these cases
         }
 
-        @Override
-        public void updateStatus(String appName, String instanceId, InstanceStatus status) {
-            // read-only in these cases
-        }
-
     }
 
 }

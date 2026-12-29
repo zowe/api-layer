@@ -88,11 +88,6 @@ class ApiMediationClientImplTest {
             cancelled.add(appName + "/" + instanceId);
         }
 
-        @Override
-        public void updateStatus(String appName, String instanceId, InstanceStatus status) {
-            // not exercised by these tests
-        }
-
     }
 
     ApiMediationServiceConfig getValidConfiguration() {

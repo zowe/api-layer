@@ -19,7 +19,9 @@ import org.zowe.apiml.registry.model.ServiceInstance;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.hasEntry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class EurekaInstanceConfigCreatorTest {
 
@@ -53,6 +55,31 @@ class EurekaInstanceConfigCreatorTest {
             () -> eurekaInstanceConfigCreator.createServiceInstance(testConfig),
             "Expected exception is not MetadataValidationException");
         assertEquals("'ftp' is not valid protocol for baseUrl property", exception.getMessage());
+    }
+
+    @Test
+    void givenPlainHttpBaseUrl_thenTheSecurePortIsZeroAndDisabledAsEurekaEmitted() throws ServiceDefinitionException {
+        ApiMediationServiceConfig testConfig = configReader.loadConfiguration("service-configuration.yml");
+
+        ServiceInstance instance = eurekaInstanceConfigCreator.createServiceInstance(testConfig);
+
+        assertTrue(instance.port().enabled());
+        assertEquals(10021, instance.port().port());
+        assertFalse(instance.securePort().enabled());
+        assertEquals(0, instance.securePort().port(),
+            "a disabled port must carry 0, not Eureka's 7002 default, which is not a port this service listens on");
+    }
+
+    @Test
+    void givenHttpsBaseUrl_thenTheNonSecurePortCarriesTheUrlPortDisabledAsEurekaEmitted() throws ServiceDefinitionException {
+        ApiMediationServiceConfig testConfig = configReader.loadConfiguration("https-service-configuration.yml");
+
+        ServiceInstance instance = eurekaInstanceConfigCreator.createServiceInstance(testConfig);
+
+        assertFalse(instance.port().enabled());
+        assertEquals(10021, instance.port().port());
+        assertTrue(instance.securePort().enabled());
+        assertEquals(10021, instance.securePort().port());
     }
 
 }

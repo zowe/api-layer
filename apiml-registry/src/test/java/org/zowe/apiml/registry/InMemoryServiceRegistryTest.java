@@ -259,6 +259,65 @@ class InMemoryServiceRegistryTest {
             assertEquals(InstanceStatus.OUT_OF_SERVICE,
                 registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow().overriddenStatus());
         }
+
+        @Test
+        @DisplayName("an operator status override renews the lease, as Eureka's statusUpdate did")
+        void overrideStatusRenewsTheLease() {
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            long registered = registry.instance("GATEWAY", "localhost:gateway:10010")
+                .orElseThrow().lease().lastRenewalTimestamp();
+
+            now += 5_000;
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE, false);
+
+            ServiceInstance stored = registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
+            assertEquals(now, stored.lease().lastRenewalTimestamp());
+            assertNotEquals(registered, stored.lease().lastRenewalTimestamp());
+        }
+
+        @Test
+        @DisplayName("a status update carrying a newer lastDirtyTimestamp advances the stored one")
+        void aNewerDirtyTimestampIsRecorded() {
+            registry.register(instance("gateway", 10010).toBuilder().lastDirtyTimestamp(T0).build(),
+                RegistrationKind.DYNAMIC);
+
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE,
+                T0 + 9_000, false);
+
+            ServiceInstance stored = registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
+            assertEquals(T0 + 9_000, stored.lastDirtyTimestamp());
+            assertEquals(InstanceStatus.OUT_OF_SERVICE, stored.effectiveStatus());
+        }
+
+        @Test
+        @DisplayName("an older lastDirtyTimestamp on a status update never moves the stored one backwards")
+        void anOlderDirtyTimestampIsIgnored() {
+            registry.register(instance("gateway", 10010).toBuilder().lastDirtyTimestamp(T0 + 5_000).build(),
+                RegistrationKind.DYNAMIC);
+
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE,
+                T0 + 1_000, false);
+
+            assertEquals(T0 + 5_000,
+                registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow().lastDirtyTimestamp());
+        }
+
+        @Test
+        @DisplayName("a status override with a newer dirty timestamp wins over a registration that was in flight")
+        void aNewerOverrideTimestampBeatsAnOlderRegistration() {
+            registry.register(instance("gateway", 10010).toBuilder().lastDirtyTimestamp(T0).build(),
+                RegistrationKind.DYNAMIC);
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE,
+                T0 + 9_000, false);
+
+            // The service's delayed re-registration carries the older timestamp and is ignored.
+            registry.register(instance("gateway", 10010).toBuilder()
+                .status(InstanceStatus.UP).lastDirtyTimestamp(T0 + 1_000).build(), RegistrationKind.DYNAMIC);
+
+            ServiceInstance stored = registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow();
+            assertEquals(InstanceStatus.OUT_OF_SERVICE, stored.effectiveStatus());
+            assertEquals(T0 + 9_000, stored.lastDirtyTimestamp());
+        }
     }
 
     // -----------------------------------------------------------------------------------------------------

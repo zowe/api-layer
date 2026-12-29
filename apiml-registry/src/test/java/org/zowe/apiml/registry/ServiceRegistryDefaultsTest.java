@@ -79,7 +79,8 @@ class ServiceRegistryDefaultsTest {
         }
 
         @Override
-        public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer) {
+        public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
+                                      boolean fromPeer) {
             throw new UnsupportedOperationException();
         }
 

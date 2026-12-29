@@ -37,6 +37,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -238,6 +239,23 @@ class RegistryControllerBranchesTest {
         assertEquals(InstanceStatus.DOWN,
             registry.instance("DISCOVERABLECLIENT", "localhost:discoverableclient:10012")
                 .orElseThrow().effectiveStatus());
+        assertEquals(9000L, registry.instance("DISCOVERABLECLIENT", "localhost:discoverableclient:10012")
+            .orElseThrow().lastDirtyTimestamp(),
+            "the timestamp carried by the replicated status update is recorded, as Eureka did");
+    }
+
+    @Test
+    @DisplayName("PUT /status carries the lastDirtyTimestamp query parameter through to the registry")
+    void putStatusForwardsTheDirtyTimestamp() throws Exception {
+        mvc.perform(put("/eureka/apps/DISCOVERABLECLIENT/localhost:discoverableclient:10012/status")
+                .param("value", "OUT_OF_SERVICE")
+                .param("lastDirtyTimestamp", "9000"))
+            .andExpect(status().isOk());
+
+        ServiceInstance stored = registry.instance("DISCOVERABLECLIENT", "localhost:discoverableclient:10012")
+            .orElseThrow();
+        assertEquals(InstanceStatus.OUT_OF_SERVICE, stored.effectiveStatus());
+        assertEquals(9000L, stored.lastDirtyTimestamp());
     }
 
     @Test

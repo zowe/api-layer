@@ -19,6 +19,7 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.cloud.commons.util.InetUtils;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.mockito.ArgumentCaptor;
 import org.zowe.apiml.discovery.staticdef.StaticServicesRegistrationService;
 import org.zowe.apiml.product.service.ServiceStartupEventHandler;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
@@ -28,6 +29,8 @@ import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,6 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -133,14 +137,25 @@ class RegistryLifecycleTest {
     }
 
     @Test
-    @DisplayName("the modulith skips self-registration because ModulithConfig registers all services")
+    @DisplayName("the modulith skips self-registration because ApimlConfig registers all services")
     void modulithSkipsSelfRegistration() {
-        when(applicationContext.containsBean("modulithConfig")).thenReturn(true);
+        when(applicationContext.containsBean("apimlConfig")).thenReturn(true);
 
         lifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
 
         assertTrue(registry.instance("DISCOVERY", "localhost:discovery:10011").isEmpty());
         verify(inetUtils, never()).findFirstNonLoopbackHostInfo();
+    }
+
+    @Test
+    @DisplayName("a bean name nothing defines does not count as the modulith: the standalone service still registers")
+    void aMissingModulithBeanStillSelfRegisters() {
+        when(applicationContext.containsBean("apimlConfig")).thenReturn(false);
+        when(applicationContext.containsBean("modulithConfig")).thenReturn(false);
+
+        lifecycle.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+        assertTrue(registry.instance("DISCOVERY", "localhost:discovery:10011").isPresent());
     }
 
     @Test
@@ -240,12 +255,12 @@ class RegistryLifecycleTest {
 
         evicting.evictExpiredLeases();
 
-        verify(suspended, never()).evict(0);
+        verify(suspended, never()).evict(anyLong());
     }
 
     @Test
-    @DisplayName("lease eviction runs with no slack and reports how many instances it removed")
-    void evictionCallsTheRegistryAndReportsTheCount() {
+    @DisplayName("the first eviction sweep after startup runs with no lease slack")
+    void firstEvictionRunsWithoutSlack() {
         ServiceRegistry allowed = mock(ServiceRegistry.class);
         when(allowed.evictionAllowed()).thenReturn(true);
         when(allowed.evict(0)).thenReturn(2);
@@ -255,6 +270,38 @@ class RegistryLifecycleTest {
         evicting.evictExpiredLeases();
 
         verify(allowed).evict(0);
+    }
+
+    @Test
+    @DisplayName("a sweep that fires later than its interval passes the lateness as lease slack, as Eureka did")
+    void delayedEvictionPassesTheDelayAsSlack() {
+        ServiceRegistry allowed = mock(ServiceRegistry.class);
+        when(allowed.evictionAllowed()).thenReturn(true);
+        RegistryLifecycle evicting = new RegistryLifecycle(
+            applicationContext, allowed, staticServicesRegistrationService, startupEventHandler, inetUtilsProvider);
+        ReflectionTestUtils.setField(evicting, "evictionIntervalMs", 60_000L);
+        // The previous sweep ran 90 seconds ago: 30 seconds later than the 60 second interval.
+        ReflectionTestUtils.setField(evicting, "lastEvictionNanos",
+            new AtomicLong(System.nanoTime() - TimeUnit.SECONDS.toNanos(90)));
+
+        evicting.evictExpiredLeases();
+
+        ArgumentCaptor<Long> slack = ArgumentCaptor.forClass(Long.class);
+        verify(allowed).evict(slack.capture());
+        assertTrue(slack.getValue() >= 20_000L && slack.getValue() <= 40_000L,
+            "expected roughly 30s of slack, got " + slack.getValue() + "ms");
+    }
+
+    @Test
+    @DisplayName("a sweep that runs ahead of its interval never adds negative slack")
+    void anEarlySweepAddsNoSlack() {
+        RegistryLifecycle evicting = new RegistryLifecycle(
+            applicationContext, registry, staticServicesRegistrationService, startupEventHandler, inetUtilsProvider);
+        ReflectionTestUtils.setField(evicting, "evictionIntervalMs", 60_000L);
+        ReflectionTestUtils.setField(evicting, "lastEvictionNanos",
+            new AtomicLong(System.nanoTime() - TimeUnit.SECONDS.toNanos(30)));
+
+        assertEquals(0L, evicting.compensationTimeMs());
     }
 
 }

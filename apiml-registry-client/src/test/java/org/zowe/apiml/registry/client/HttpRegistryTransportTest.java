@@ -239,22 +239,6 @@ class HttpRegistryTransportTest {
         assertEquals(2, server.requests().size());
     }
 
-    @Test
-    void givenAStatusOverride_whenUpdated_thenItIsPutAsAQueryParameter() throws Exception {
-        var server = server().respond(200);
-        var transport = transport(server.url(), new RegistryCodec(), null, true);
-
-        transport.updateStatus("GATEWAY", "gateway-1", InstanceStatus.UP);
-
-        var request = server.only();
-        assertEquals("PUT", request.method());
-        assertEquals("/eureka/apps/GATEWAY/gateway-1/status", request.path());
-        assertEquals("value=UP", request.query());
-
-        server.respond(404);
-        assertDoesNotThrow(() -> transport.updateStatus("GATEWAY", "gateway-1", InstanceStatus.DOWN));
-    }
-
     // ---------------------------------------------------------------------------------------------------------
     // Reads
     // ---------------------------------------------------------------------------------------------------------

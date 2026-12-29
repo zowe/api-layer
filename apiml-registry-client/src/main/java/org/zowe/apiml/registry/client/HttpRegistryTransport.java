@@ -31,7 +31,6 @@ import org.apache.hc.core5.util.Timeout;
 import org.zowe.apiml.registry.codec.RegistryCodec;
 import org.zowe.apiml.registry.codec.WireFormat;
 import org.zowe.apiml.registry.model.Applications;
-import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import javax.net.ssl.SSLContext;
@@ -253,14 +252,6 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
     public void cancel(String appName, String instanceId) throws RegistryTransportException {
         execute(new HttpDelete(PLACEHOLDER_URI), path(appName, instanceId),
             status -> (status >= 200 && status < 300) || status == 404);
-    }
-
-    @Override
-    public void updateStatus(String appName, String instanceId, InstanceStatus status)
-        throws RegistryTransportException {
-
-        execute(new HttpPut(PLACEHOLDER_URI), path(appName, instanceId) + "/status?value=" + status.name(),
-            code -> (code >= 200 && code < 300) || code == 404);
     }
 
     private static String path(String appName, String instanceId) {

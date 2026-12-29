@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
 import org.zowe.apiml.registry.RegistrationKind;
 import org.zowe.apiml.registry.RegistrySettings;
+import org.zowe.apiml.registry.ServiceRegistry;
 import org.zowe.apiml.registry.model.ActionType;
 import org.zowe.apiml.registry.model.Application;
 import org.zowe.apiml.registry.model.Applications;
@@ -98,11 +99,6 @@ class RegistryClientTest {
             if (failCancel) {
                 throw new RegistryTransportException("Discovery Service is unreachable");
             }
-        }
-
-        @Override
-        public void updateStatus(String appName, String instanceId, InstanceStatus status) {
-            calls.add("updateStatus");
         }
     }
 
@@ -217,8 +213,8 @@ class RegistryClientTest {
         void addsAnInstanceFromADelta() {
             var gateway = instance("gateway", 10010, InstanceStatus.UP);
             // Seeded directly rather than by a full fetch: a fetchDelta() of null is how a transport declares it
-            // has no deltas at all (LocalRegistryTransport does exactly that), and it latches. Using it to set up
-            // a delta test would disable the very path under test.
+            // has no deltas at all, and it latches. Using it to set up a delta test would disable the very path
+            // under test.
             client.cache().replace(snapshot(List.of(gateway), 1L));
 
             var catalog = instance("apicatalog", 10014, InstanceStatus.UP).toBuilder()
@@ -450,19 +446,58 @@ class RegistryClientTest {
     }
 
     // -----------------------------------------------------------------------------------------------------
-    // Local transport
+    // In-process transport
     // -----------------------------------------------------------------------------------------------------
 
+    /**
+     * A transport whose registry is in the same JVM, with no HTTP and no delta support. The module ships only the
+     * HTTP transport, so this stands in for the in-process case and shows the client needs nothing from a
+     * transport beyond the interface.
+     */
+    private static final class InProcessTransport implements RegistryTransport {
+
+        private final ServiceRegistry registry;
+
+        private InProcessTransport(ServiceRegistry registry) {
+            this.registry = registry;
+        }
+
+        @Override
+        public Applications fetchApplications() {
+            return registry.applications();
+        }
+
+        @Override
+        public Applications fetchDelta() {
+            return null;
+        }
+
+        @Override
+        public void register(ServiceInstance instance) {
+            registry.register(instance, RegistrationKind.DYNAMIC);
+        }
+
+        @Override
+        public boolean renew(String appName, String instanceId) {
+            return registry.renew(appName, instanceId, false);
+        }
+
+        @Override
+        public void cancel(String appName, String instanceId) {
+            registry.cancel(appName, instanceId, false);
+        }
+    }
+
     @Nested
-    class Local {
+    class InProcess {
 
         @Test
-        @DisplayName("the local transport reads the registry directly, with no HTTP and no delta reconciliation")
+        @DisplayName("a client over an in-process registry reads it directly, with no HTTP and no delta reconciliation")
         void readsTheRegistryInProcess() {
             var registry = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> NOW);
             registry.register(instance("gateway", 10010, InstanceStatus.UP), RegistrationKind.DYNAMIC);
 
-            var local = new RegistryClient(new LocalRegistryTransport(registry));
+            var local = new RegistryClient(new InProcessTransport(registry));
             assertTrue(local.refresh());
 
             assertEquals(1, local.cache().size());
@@ -473,7 +508,7 @@ class RegistryClientTest {
         void writesGoStraightToTheRegistry() {
             var registry = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> NOW);
             var self = instance("gateway", 10010, InstanceStatus.UP);
-            var local = new RegistryClient(new LocalRegistryTransport(registry), self);
+            var local = new RegistryClient(new InProcessTransport(registry), self);
 
             assertTrue(local.register());
             assertEquals(1, registry.size());

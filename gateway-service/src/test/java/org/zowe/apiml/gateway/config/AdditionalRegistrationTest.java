@@ -245,11 +245,6 @@ class AdditionalRegistrationTest {
             cancellations.add(appName + "/" + instanceId);
         }
 
-        @Override
-        public void updateStatus(String appName, String instanceId, InstanceStatus status) {
-            // recorded elsewhere; not what these cases are about
-        }
-
     }
 
 }

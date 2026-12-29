@@ -189,8 +189,8 @@ public class RegistryEndpoints {
         return registry.cancel(appId, instanceId, false) ? Result.empty(200) : Result.notFound();
     }
 
-    public Result overrideStatus(String appId, String instanceId, String value) {
-        return registry.overrideStatus(appId, instanceId, InstanceStatus.fromWire(value), false)
+    public Result overrideStatus(String appId, String instanceId, String value, Long lastDirtyTimestamp) {
+        return registry.overrideStatus(appId, instanceId, InstanceStatus.fromWire(value), lastDirtyTimestamp, false)
             ? Result.empty(200)
             : Result.notFound();
     }
@@ -346,7 +346,7 @@ public class RegistryEndpoints {
             }
             case CANCEL -> applied = registry.cancel(item.appName(), item.id(), true);
             case STATUS_UPDATE -> applied = isStale(item) || registry.overrideStatus(
-                item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
+                item.appName(), item.id(), InstanceStatus.fromWire(item.status()), item.lastDirtyTimestamp(), true);
             case DELETE_STATUS_OVERRIDE -> applied = isStale(item) || registry.clearStatusOverride(
                 item.appName(), item.id(), item.status() == null ? null : InstanceStatus.fromWire(item.status()), true);
             default -> applied = false;

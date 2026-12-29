@@ -67,7 +67,7 @@ public class GatewayRegistrationConfig {
         List<AdditionalRegistration> additionalRegistrations,
         ServiceInstance selfServiceInstance,
         // Present only inside the modulith, where the Gateway's registration is assembled from the
-        // apiml.gateway.registry.instance.* properties rather than from apiml.registry.instance.* - see ModulithConfig.
+        // apiml.gateway.registry.instance.* properties rather than from apiml.registry.instance.* - see ApimlConfig.
         @Qualifier("gatewaySelfServiceInstance") ObjectProvider<ServiceInstance> selfServiceInstanceOverride,
         RegistryFetchProperties primaryConfig,
         RegistryInstanceProperties instanceConfig,
