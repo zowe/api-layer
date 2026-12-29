@@ -61,12 +61,14 @@ import static org.mockito.Mockito.when;
  * mainframe identity, while an unmapped, invalid or unparseable token must not produce any credential for the service.
  * <p>
  * Replaces the microservice-era {@code OIDCTokenProviderEndpointTest} which called the ZAAS
- * {@code /zaas/scheme/zoweJwt} endpoint.
+ * {@code /zaas/scheme/zoweJwt} endpoint. The required audience ({@code apiml.security.oidc.aud}) is
+ * enforced for every case: the accepted token carries it, the wrong-audience token does not.
  */
 @AcceptanceTest
 @TestPropertySource(properties = {
     "apiml.security.oidc.enabled=true",
-    "apiml.security.oidc.userInfo.uri=https://oidc.provider.com/user/info"
+    "apiml.security.oidc.userInfo.uri=https://oidc.provider.com/user/info",
+    "apiml.security.oidc.aud=" + OidcSchemeTest.REQUIRED_AUDIENCE
 })
 class OidcSchemeTest extends AcceptanceTestWithMockServices {
 
@@ -77,6 +79,8 @@ class OidcSchemeTest extends AcceptanceTestWithMockServices {
 
     private static final String VALID_TOKEN = "ewogICJ0eXAiOiAiSldUIiwKICAibm9uY2UiOiAiYVZhbHVlVG9CZVZlcmlmaWVkIiwKICAiYWxnIjogIlJTMjU2IiwKICAia2lkIjogIlNlQ1JldEtleSIKfQ.ewogICJhdWQiOiAiMDAwMDAwMDMtMDAwMC0wMDAwLWMwMDAtMDAwMDAwMDAwMDAwIiwKICAiaXNzIjogImh0dHBzOi8vb2lkYy5wcm92aWRlci5vcmcvYXBwIiwKICAiaWF0IjogMTcyMjUxNDEyOSwKICAibmJmIjogMTcyMjUxNDEyOSwKICAiZXhwIjogODcyMjUxODEyNSwKICAic3ViIjogIm9pZGMudXNlcm5hbWUiCn0.c29tZVNpZ25lZEhhc2hDb2Rl";
     private static final String INVALID_TOKEN = "ewogICJ0eXAiOiAiSldUIiwKICAibm9uY2UiOiAiYVZhbHVlVG9CZVZlcmlmaWVkIiwKICAiYWxnIjogIlJTMjU2IiwKICAia2lkIjogIlNlQ1JldEtleSIKfQ.ewogICJhdWQiOiAiMDAwMDAwMDMtMDAwMC0wMDAwLWMwMDAtMDAwMDAwMDAwMDAwIiwKICAiaXNzIjogImh0dHBzOi8vb2lkYy5wcm92aWRlci5vcmcvYXBwIiwKICAiaWF0IjogMTcyMjUxNDEyOSwKICAibmJmIjogMTcyMjUxNDEyOSwKICAiZXhwIjogODcyMjUxODEyNSwKICAic3ViIjogIm9pZGMudXNlcm5hbWUiLAogICJ0eXBlIjogImludmFsaWQiCn0.c29tZVNpZ25lZEhhc2hDb2Rl";
+    static final String REQUIRED_AUDIENCE = "00000003-0000-0000-c000-000000000000";
+    private static final String WRONG_AUDIENCE_TOKEN = "eyJ0eXAiOiJKV1QiLCJub25jZSI6ImFWYWx1ZVRvQmVWZXJpZmllZCIsImFsZyI6IlJTMjU2Iiwia2lkIjoiU2VDUmV0S2V5In0.eyJhdWQiOiJBUElNTC1vdGhlci1hdWRpZW5jZSIsImlzcyI6Imh0dHBzOi8vb2lkYy5wcm92aWRlci5vcmcvYXBwIiwiaWF0IjoxNzIyNTE0MTI5LCJuYmYiOjE3MjI1MTQxMjksImV4cCI6ODcyMjUxODEyNSwic3ViIjoib2lkYy51c2VybmFtZSJ9.c29tZVNpZ25lZEhhc2hDb2Rl";
 
     @MockitoBean(name = "oidcMapper")
     AuthenticationMapper oidcMapper;
@@ -152,7 +156,8 @@ class OidcSchemeTest extends AcceptanceTestWithMockServices {
         Mockito.doAnswer(invocation -> {
             HttpGet request = invocation.getArgument(0);
             String authHeader = request.getFirstHeader(HttpHeaders.AUTHORIZATION).getValue();
-            if (Strings.CS.equals(BEARER + VALID_TOKEN, authHeader)) {
+            if (Strings.CS.equals(BEARER + VALID_TOKEN, authHeader)
+                || Strings.CS.equals(BEARER + WRONG_AUDIENCE_TOKEN, authHeader)) {
                 return HttpClientMockHelper.invokeResponseHandler(invocation, createResponse(HttpStatus.SC_OK, "{\"detail\":\"information\"}"));
             }
             return HttpClientMockHelper.invokeResponseHandler(invocation, createResponse(HttpStatus.SC_UNAUTHORIZED, "{\"error\":\"message\"}"));
@@ -212,6 +217,21 @@ class OidcSchemeTest extends AcceptanceTestWithMockServices {
 
         given()
             .header(HttpHeaders.AUTHORIZATION, BEARER + "X" + INVALID_TOKEN)
+            .cookie(COOKIE + ".2", "stale")
+        .when()
+            .get(basePath + "/" + SERVICE_ID + "/api/v1/rejected")
+        .then()
+            .statusCode(SC_OK);
+
+        assertNotEquals(0, servicesCalled("/" + SERVICE_ID + "/rejected"));
+    }
+
+    @Test
+    void givenTokenWithoutRequiredAudience_whenCallingZoweJwtService_thenNoZoweTokenIsIssued() {
+        when(oidcMapper.mapToMainframeUserId(any())).thenReturn(MF_USER);
+
+        given()
+            .header(HttpHeaders.AUTHORIZATION, BEARER + WRONG_AUDIENCE_TOKEN)
             .cookie(COOKIE + ".2", "stale")
         .when()
             .get(basePath + "/" + SERVICE_ID + "/api/v1/rejected")

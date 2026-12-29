@@ -215,6 +215,30 @@ assert_catalog_settings() {
     assert_mapping_argument apiml.gateway.registry.metadata-key-allow-list ''
 }
 
+@test "apiml-start: OIDC audience mapping uses Gateway component settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_security_oidc_aud=apiml-gateway
+    assert_mapping_argument apiml.security.oidc.aud apiml-gateway
+}
+
+@test "apiml-start: OIDC audience mapping falls back to APIML settings" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_security_oidc_aud=apiml-config
+    assert_mapping_argument apiml.security.oidc.aud apiml-config
+}
+
+@test "apiml-start: Gateway OIDC audience mapping takes precedence over APIML settings" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_security_oidc_aud=apiml-gateway \
+        ZWE_configs_apiml_security_oidc_aud=apiml-config
+    assert_mapping_argument apiml.security.oidc.aud apiml-gateway
+}
+
+@test "apiml-start: OIDC audience mapping is empty when unset" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.security.oidc.aud ''
+}
+
 @test "apiml-start: When apiml.debug=true, then debug profile is active and logging to file enabled" {
     export ZWE_configs_debug=true
     run "${APIML_DIR}/start.sh"
