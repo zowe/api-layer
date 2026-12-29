@@ -71,6 +71,17 @@ module.exports = {
             "matchBaseBranches": ["v2.x.x"],
             "matchManagers": ["github-actions"],
             "pinDigests": false,
+        },
+        {
+            // springdoc 3.2.1+ moves to swagger-core 3.0 / Jackson 3 (tools.jackson), while
+            // swagger-parser-v3 still builds against swagger-core 2.2.x / Jackson 2 and calls
+            // Yaml.mapper() with a Jackson 2 return type (NoSuchMethodError). The paired bump is
+            // documented above version('springDoc', ...) in gradle/versions.gradle. Renovate cannot
+            // read that comment, so hold the package here until swagger-parser-v3 3.0.0 is released;
+            // then delete this rule and bump springDoc and swagger3Parser together.
+            "matchBaseBranches": ["v3.x.x"],
+            "matchPackageNames": ["/^org\\.springdoc:/"],
+            "allowedVersions": "<3.2.1",
         }
     ],
     printConfig: true,
