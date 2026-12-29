@@ -517,6 +517,26 @@ class RegistryClientTest {
             local.unregister();
             assertEquals(0, registry.size());
         }
+
+        @Test
+        @DisplayName("a service recovers after an override with a newer timestamp than its registration is cleared")
+        void recoversAfterATimestampedOverrideIsCleared() {
+            var registry = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> NOW);
+            var self = instance("gateway", 10010, InstanceStatus.UP).toBuilder().lastDirtyTimestamp(NOW).build();
+            var local = new RegistryClient(new InProcessTransport(registry), self);
+            assertTrue(local.register());
+
+            registry.overrideStatus("GATEWAY", self.instanceId(), InstanceStatus.OUT_OF_SERVICE, NOW + 1_000, false);
+            registry.clearStatusOverride("GATEWAY", self.instanceId(), null, false);
+            assertEquals(InstanceStatus.UNKNOWN,
+                registry.instance("GATEWAY", self.instanceId()).orElseThrow().effectiveStatus());
+
+            assertTrue(local.heartbeat());
+
+            var recovered = registry.instance("GATEWAY", self.instanceId()).orElseThrow();
+            assertEquals(InstanceStatus.UP, recovered.effectiveStatus());
+            assertTrue(recovered.lastDirtyTimestamp() > NOW + 1_000);
+        }
     }
 
     @Test

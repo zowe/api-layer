@@ -177,6 +177,10 @@ public final class RegistryClient {
                 registered.set(true);
                 return true;
             }
+            // As Eureka did, stamp the re-registration as new. The registry can hold a newer timestamp from a status
+            // override, and would discard this registration as stale while still answering that it succeeded.
+            long now = System.currentTimeMillis();
+            self.updateAndGet(latest -> latest.toBuilder().lastUpdatedTimestamp(now).lastDirtyTimestamp(now).build());
             return register();
         } catch (RegistryTransport.RegistryTransportException e) {
             log.debug("The registry rejected this service's lease renewal: {}", e.getMessage());

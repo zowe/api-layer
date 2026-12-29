@@ -189,11 +189,12 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
      */
     @Scheduled(fixedDelayString = "${apiml.registry.server.evictionIntervalTimerInMs:60000}")
     public void evictExpiredLeases() {
+        // Measured on every sweep, as Eureka did: time under self-preservation is not scheduler delay.
+        long compensationMs = compensationTimeMs();
         if (!registry.evictionAllowed()) {
             log.debug("Lease expiration is currently disabled by self-preservation");
             return;
         }
-        long compensationMs = compensationTimeMs();
         if (compensationMs > 0) {
             log.debug("Running the evict task with compensationTime {}ms", compensationMs);
         }

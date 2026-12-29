@@ -293,6 +293,23 @@ class RegistryLifecycleTest {
     }
 
     @Test
+    @DisplayName("time spent under self-preservation is not passed on as lease slack")
+    void suspendedSweepsDoNotAccumulateSlack() {
+        ServiceRegistry recovering = mock(ServiceRegistry.class);
+        when(recovering.evictionAllowed()).thenReturn(false, true);
+        RegistryLifecycle evicting = new RegistryLifecycle(
+            applicationContext, recovering, staticServicesRegistrationService, startupEventHandler, inetUtilsProvider);
+        ReflectionTestUtils.setField(evicting, "evictionIntervalMs", 60_000L);
+        ReflectionTestUtils.setField(evicting, "lastEvictionNanos",
+            new AtomicLong(System.nanoTime() - TimeUnit.SECONDS.toNanos(240)));
+
+        evicting.evictExpiredLeases();
+        evicting.evictExpiredLeases();
+
+        verify(recovering).evict(0);
+    }
+
+    @Test
     @DisplayName("a sweep that runs ahead of its interval never adds negative slack")
     void anEarlySweepAddsNoSlack() {
         RegistryLifecycle evicting = new RegistryLifecycle(
