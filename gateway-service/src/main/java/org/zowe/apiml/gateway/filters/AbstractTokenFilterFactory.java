@@ -103,7 +103,7 @@ public abstract class AbstractTokenFilterFactory<T extends AbstractTokenFilterFa
                 // the identity of the validated access token is recorded only after a successful authentication
                 String agentId = Optional.ofNullable(responseBody).map(ZaasTokenResponse::getAgentId).orElse(null);
                 recordAgentIdentity(exchange, agentId);
-                McpRequestUserId.record(exchange, Optional.ofNullable(responseBody).map(ZaasTokenResponse::getUserId).orElse(null));
+                McpRequestUserId.recordOn(exchange, Optional.ofNullable(responseBody).map(ZaasTokenResponse::getUserId).orElse(null));
             }
             if (failureHeader.isPresent()) {
                 if (request != null) {

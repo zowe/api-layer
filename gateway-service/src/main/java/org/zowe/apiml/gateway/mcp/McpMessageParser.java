@@ -113,44 +113,75 @@ public class McpMessageParser {
             return Result.rejected(Error.PARSE_ERROR);
         }
 
-        if ((root == null) || !root.isObject()) {
-            return Result.rejected(Error.INVALID_REQUEST);
-        }
-        JsonNode version = root.get(FIELD_JSONRPC);
-        if ((version == null) || !version.isTextual() || !McpJsonRpc.VERSION.equals(version.asText())) {
-            return Result.rejected(Error.INVALID_REQUEST);
-        }
+        return classify(root);
+    }
 
+    /**
+     * Classifies a parsed JSON document as one JSON-RPC 2.0 message or the error it is rejected
+     * with.
+     *
+     * @param root parsed JSON document of the request body, may be {@code null}
+     * @return the parsed message, or the JSON-RPC error to answer with
+     */
+    private static Result classify(JsonNode root) {
+        if ((root == null) || !root.isObject() || !isVersion2(root)) {
+            return Result.rejected(Error.INVALID_REQUEST);
+        }
         JsonNode methodNode = root.get(FIELD_METHOD);
-        if (methodNode != null) {
-            if (!methodNode.isTextual() || StringUtils.isBlank(methodNode.asText())) {
-                return Result.rejected(Error.INVALID_REQUEST);
-            }
-            String method = methodNode.asText();
-            JsonNode idNode = root.get(FIELD_ID);
-            if (idNode == null) {
-                return Result.parsed(new McpMessage(
-                    McpMessage.Kind.NOTIFICATION, method, null, toolName(method, root), null, null,
-                    cursor(method, root), target(method, root)));
-            }
-            if (!isScalarId(idNode)) {
-                return Result.rejected(Error.INVALID_REQUEST);
-            }
+        if (methodNode == null) {
+            return parseResponse(root);
+        }
+        return parseMethodMessage(root, methodNode);
+    }
+
+    private static boolean isVersion2(JsonNode root) {
+        JsonNode version = root.get(FIELD_JSONRPC);
+        return (version != null) && version.isTextual() && McpJsonRpc.VERSION.equals(version.asText());
+    }
+
+    /**
+     * Parses a JSON-RPC request (a message with {@code method} and {@code id}) or a notification
+     * (a message with {@code method} and no {@code id}).
+     *
+     * @param root       root of the JSON-RPC message
+     * @param methodNode value of the {@code method} field, already known to be present
+     * @return the parsed message, or the JSON-RPC error to answer with
+     */
+    private static Result parseMethodMessage(JsonNode root, JsonNode methodNode) {
+        if (!methodNode.isTextual() || StringUtils.isBlank(methodNode.asText())) {
+            return Result.rejected(Error.INVALID_REQUEST);
+        }
+        String method = methodNode.asText();
+        JsonNode idNode = root.get(FIELD_ID);
+        if (idNode == null) {
             return Result.parsed(new McpMessage(
-                McpMessage.Kind.REQUEST, method, idNode.toString(), toolName(method, root), null, null,
+                McpMessage.Kind.NOTIFICATION, method, null, toolName(method, root), null, null,
                 cursor(method, root), target(method, root)));
         }
-
-        if (root.has(FIELD_RESULT) || root.has(FIELD_ERROR)) {
-            JsonNode idNode = root.get(FIELD_ID);
-            if ((idNode == null) || !isScalarId(idNode)) {
-                return Result.rejected(Error.INVALID_REQUEST);
-            }
-            return Result.parsed(new McpMessage(
-                McpMessage.Kind.RESPONSE, null, idNode.toString(), null, null, null));
+        if (!isScalarId(idNode)) {
+            return Result.rejected(Error.INVALID_REQUEST);
         }
+        return Result.parsed(new McpMessage(
+            McpMessage.Kind.REQUEST, method, idNode.toString(), toolName(method, root), null, null,
+            cursor(method, root), target(method, root)));
+    }
 
-        return Result.rejected(Error.INVALID_REQUEST);
+    /**
+     * Parses a JSON-RPC response (a message with {@code result} or {@code error}).
+     *
+     * @param root root of the JSON-RPC message
+     * @return the parsed message, or the JSON-RPC error to answer with
+     */
+    private static Result parseResponse(JsonNode root) {
+        if (!root.has(FIELD_RESULT) && !root.has(FIELD_ERROR)) {
+            return Result.rejected(Error.INVALID_REQUEST);
+        }
+        JsonNode idNode = root.get(FIELD_ID);
+        if ((idNode == null) || !isScalarId(idNode)) {
+            return Result.rejected(Error.INVALID_REQUEST);
+        }
+        return Result.parsed(new McpMessage(
+            McpMessage.Kind.RESPONSE, null, idNode.toString(), null, null, null));
     }
 
     private static boolean isScalarId(JsonNode idNode) {

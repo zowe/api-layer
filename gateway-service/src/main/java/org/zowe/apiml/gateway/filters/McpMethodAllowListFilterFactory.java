@@ -82,6 +82,7 @@ public class McpMethodAllowListFilterFactory extends AbstractGatewayFilterFactor
             (message == null) ? null : message.rawId());
     }
 
+    @SuppressWarnings("squid:S2094")
     public static class Config {
     }
 

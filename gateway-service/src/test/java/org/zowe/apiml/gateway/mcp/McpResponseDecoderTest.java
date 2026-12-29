@@ -108,8 +108,11 @@ class McpResponseDecoderTest {
 
         @Test
         void givenProgressNotificationBeforeResponse_whenDecode_thenNotificationIsUntouchedAndResponseFound() {
-            String progress = "event: message\n"
-                + "data: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progress\":1}}\n\n";
+            String progress = """
+                event: message
+                data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}
+
+                """;
             String responseEvent = "event: message\n"
                 + "data: " + TOOLS_RESULT + "\n\n";
             String replacement = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"tools\":[]}}";
@@ -124,8 +127,11 @@ class McpResponseDecoderTest {
 
         @Test
         void givenResponseInMultiLineData_whenDecode_thenLinesAreJoined() {
-            String body = "data: {\"jsonrpc\":\"2.0\",\n"
-                + "data: \"id\":1,\"result\":{\"tools\":[{\"name\":\"weather\"}]}}\n\n";
+            String body = """
+                data: {"jsonrpc":"2.0",
+                data: "id":1,"result":{"tools":[{"name":"weather"}]}}
+
+                """;
 
             McpResponseDecoder.Decoded decoded = decoder.decode(MediaType.TEXT_EVENT_STREAM, body, "1");
 

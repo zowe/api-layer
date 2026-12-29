@@ -23,7 +23,7 @@ import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFac
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferFactory;
-import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.core.io.buffer.DataBuffers;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
@@ -45,6 +45,7 @@ import org.zowe.apiml.gateway.mcp.McpToolRegistry;
 import org.zowe.apiml.message.core.MessageService;
 import reactor.core.publisher.BaseSubscriber;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.FluxSink;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
@@ -182,39 +183,6 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
 
     }
 
-    /**
-     * Marks an over-sized response as not inspectable and relays it unchanged.
-     *
-     * @param serviceId service id of the MCP-enabled service
-     * @param limit     configured maximum inspected response body size in bytes
-     */
-    private void warnNotInspected(String serviceId, int limit) {
-        log.warn(messageService.createMessage(RESPONSE_NOT_INSPECTED_KEY, serviceId, String.valueOf(limit))
-            .mapToLogMessage());
-    }
-
-    private void recordTools(McpMessage message, String serviceId, MediaType contentType, byte[] bytes) {
-        try {
-            McpResponseDecoder.Decoded decoded = decoder.decode(
-                contentType, new String(bytes, StandardCharsets.UTF_8), message.rawId());
-            if (!decoded.hasResponse()) {
-                log.debug("MCP tools/list response of service '{}' is not decodable", serviceId);
-                return;
-            }
-            JsonNode response = decoded.response();
-            if (response.has(McpJsonRpc.FIELD_ERROR) || !response.has(McpJsonRpc.FIELD_RESULT)) {
-                log.debug("MCP tools/list response of service '{}' is not successful", serviceId);
-                return;
-            }
-            JsonNode result = response.get(McpJsonRpc.FIELD_RESULT);
-            if (result.isObject()) {
-                registry.record(serviceId, message.cursor(), result);
-            }
-        } catch (RuntimeException e) {
-            log.debug("MCP tools/list response of service '{}' could not be recorded", serviceId, e);
-        }
-    }
-
     private static byte[] copyBytes(List<DataBuffer> buffers) {
         int length = 0;
         for (DataBuffer buffer : buffers) {
@@ -232,7 +200,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
 
     private static void release(List<DataBuffer> buffers) {
         for (DataBuffer buffer : buffers) {
-            DataBufferUtils.release(buffer);
+            DataBuffers.release(buffer);
         }
     }
 
@@ -380,7 +348,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             MediaType contentType = getHeaders().getContentType();
             DataBufferFactory bufferFactory = getDelegate().bufferFactory();
             return Flux.from(body)
-                .doOnNext(DataBufferUtils::release)
+                .doOnNext(DataBuffers::release)
                 .then(Mono.fromSupplier(() -> bufferFactory.wrap(failClosed(message, contentType))))
                 .flux();
         }
@@ -416,77 +384,145 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
             DataBufferFactory bufferFactory = getDelegate().bufferFactory();
             MediaType contentType = getHeaders().getContentType();
             return Flux.create(sink -> {
-                List<DataBuffer> buffered = new ArrayList<>();
-                long[] total = {0L};
-                boolean[] overflow = {false};
-                AtomicReference<Subscription> upstream = new AtomicReference<>();
-                sink.onRequest(requested -> {
-                    Subscription subscription = upstream.get();
-                    if (subscription != null) {
-                        subscription.request(requested);
+                RecordingSubscriber subscriber =
+                    new RecordingSubscriber(sink, message, contentType, limit, bufferFactory);
+                sink.onRequest(subscriber::requestMore);
+                sink.onCancel(subscriber::cancelUpstream);
+                body.subscribe(subscriber);
+            });
+        }
+
+        /**
+         * Buffers the chunks of a response up to the configured cap while forwarding the first
+         * chunk that would exceed it, the already buffered chunks and every further chunk.
+         */
+        private final class RecordingSubscriber extends BaseSubscriber<DataBuffer> {
+
+            private final FluxSink<DataBuffer> sink;
+            private final McpMessage message;
+            private final MediaType contentType;
+            private final int limit;
+            private final DataBufferFactory bufferFactory;
+            private final List<DataBuffer> buffered = new ArrayList<>();
+            private final AtomicReference<Subscription> upstream = new AtomicReference<>();
+            private long total;
+            private boolean overflow;
+
+            private RecordingSubscriber(
+                FluxSink<DataBuffer> sink,
+                McpMessage message,
+                MediaType contentType,
+                int limit,
+                DataBufferFactory bufferFactory
+            ) {
+                this.sink = sink;
+                this.message = message;
+                this.contentType = contentType;
+                this.limit = limit;
+                this.bufferFactory = bufferFactory;
+            }
+
+            private void requestMore(long requested) {
+                Subscription subscription = upstream.get();
+                if (subscription != null) {
+                    subscription.request(requested);
+                }
+            }
+
+            private void cancelUpstream() {
+                Subscription subscription = upstream.get();
+                if (subscription != null) {
+                    subscription.cancel();
+                }
+                release(buffered);
+                buffered.clear();
+            }
+
+            /**
+             * Marks the response as not inspectable and relays it unchanged.
+             */
+            private void warnNotInspected() {
+                log.warn(messageService.createMessage(RESPONSE_NOT_INSPECTED_KEY, serviceId, String.valueOf(limit))
+                    .mapToLogMessage());
+            }
+
+            /**
+             * Records the tools of the fully buffered response in the registry.
+             */
+            private void recordTools(byte[] bytes) {
+                try {
+                    McpResponseDecoder.Decoded decoded = decoder.decode(
+                        contentType, new String(bytes, StandardCharsets.UTF_8), message.rawId());
+                    if (!decoded.hasResponse()) {
+                        log.debug("MCP tools/list response of service '{}' is not decodable", serviceId);
+                        return;
                     }
-                });
-                sink.onCancel(() -> {
-                    Subscription subscription = upstream.get();
-                    if (subscription != null) {
-                        subscription.cancel();
+                    JsonNode response = decoded.response();
+                    if (response.has(McpJsonRpc.FIELD_ERROR) || !response.has(McpJsonRpc.FIELD_RESULT)) {
+                        log.debug("MCP tools/list response of service '{}' is not successful", serviceId);
+                        return;
                     }
+                    JsonNode result = response.get(McpJsonRpc.FIELD_RESULT);
+                    if (result.isObject()) {
+                        registry.recordPage(serviceId, message.cursor(), result);
+                    }
+                } catch (RuntimeException e) {
+                    log.debug("MCP tools/list response of service '{}' could not be recorded", serviceId, e);
+                }
+            }
+
+            @Override
+            protected void hookOnSubscribe(Subscription subscription) {
+                upstream.set(subscription);
+                subscription.request(Long.MAX_VALUE);
+            }
+
+            @Override
+            protected void hookOnNext(DataBuffer buffer) {
+                if (overflow) {
+                    sink.next(buffer);
+                    return;
+                }
+                int readable = buffer.readableByteCount();
+                if (total + readable > limit) {
+                    overflow = true;
+                    warnNotInspected();
+                    passThroughBuffered();
+                    sink.next(buffer);
+                    return;
+                }
+                total += readable;
+                buffered.add(buffer);
+            }
+
+            @Override
+            protected void hookOnComplete() {
+                if (!overflow) {
+                    byte[] bytes = copyBytes(buffered);
                     release(buffered);
                     buffered.clear();
-                });
-                body.subscribe(new BaseSubscriber<DataBuffer>() {
-
-                    @Override
-                    protected void hookOnSubscribe(Subscription subscription) {
-                        upstream.set(subscription);
-                        subscription.request(Long.MAX_VALUE);
+                    recordTools(bytes);
+                    if (bytes.length > 0) {
+                        sink.next(bufferFactory.wrap(bytes));
                     }
+                }
+                sink.complete();
+            }
 
-                    @Override
-                    protected void hookOnNext(DataBuffer buffer) {
-                        if (overflow[0]) {
-                            sink.next(buffer);
-                            return;
-                        }
-                        int readable = buffer.readableByteCount();
-                        if (total[0] + readable > limit) {
-                            overflow[0] = true;
-                            warnNotInspected(serviceId, limit);
-                            for (DataBuffer held : buffered) {
-                                sink.next(held);
-                            }
-                            buffered.clear();
-                            total[0] = 0L;
-                            sink.next(buffer);
-                            return;
-                        }
-                        total[0] += readable;
-                        buffered.add(buffer);
-                    }
+            @Override
+            protected void hookOnError(Throwable throwable) {
+                release(buffered);
+                buffered.clear();
+                sink.error(throwable);
+            }
 
-                    @Override
-                    protected void hookOnComplete() {
-                        if (!overflow[0]) {
-                            byte[] bytes = copyBytes(buffered);
-                            release(buffered);
-                            buffered.clear();
-                            recordTools(message, serviceId, contentType, bytes);
-                            if (bytes.length > 0) {
-                                sink.next(bufferFactory.wrap(bytes));
-                            }
-                        }
-                        sink.complete();
-                    }
+            private void passThroughBuffered() {
+                for (DataBuffer held : buffered) {
+                    sink.next(held);
+                }
+                buffered.clear();
+            }
 
-                    @Override
-                    protected void hookOnError(Throwable throwable) {
-                        release(buffered);
-                        buffered.clear();
-                        sink.error(throwable);
-                    }
-
-                });
-            });
         }
 
         /**
@@ -546,7 +582,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
                 if (kind.recorded() && !response.has(McpJsonRpc.FIELD_ERROR)
                     && (result != null) && result.isObject()) {
                     // the registry always sees the unfiltered tools list
-                    registry.record(serviceId, message.cursor(), result);
+                    registry.recordPage(serviceId, message.cursor(), result);
                 }
                 String userId = McpRequestUserId.recorded(exchange);
                 McpResponseListFilter.Outcome outcome = McpResponseListFilter.filter(
@@ -651,14 +687,14 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
          */
         private void add(DataBuffer buffer) {
             if (overflow) {
-                DataBufferUtils.release(buffer);
+                DataBuffers.release(buffer);
                 return;
             }
             int readable = buffer.readableByteCount();
             if (total + readable > limit) {
                 overflow = true;
                 release();
-                DataBufferUtils.release(buffer);
+                DataBuffers.release(buffer);
                 return;
             }
             total += readable;

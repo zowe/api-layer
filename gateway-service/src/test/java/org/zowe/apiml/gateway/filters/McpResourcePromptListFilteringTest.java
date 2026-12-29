@@ -150,7 +150,7 @@ class McpResourcePromptListFilteringTest {
             exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
         }
         if (userId != null) {
-            McpRequestUserId.record(exchange, userId);
+            McpRequestUserId.recordOn(exchange, userId);
         }
         return exchange;
     }
@@ -238,8 +238,11 @@ class McpResourcePromptListFilteringTest {
         @Test
         void givenMixedResourcesInSseResponse_whenAuthorizationEnabled_thenDeniedResourceIsRemovedAndEventsKept() {
             allowResource(RESOURCE_ALLOWED_URI);
-            String progressEvent = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\","
-                + "\"params\":{\"progress\":1}}\n\n";
+            String progressEvent = """
+                event: message
+                data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}
+
+                """;
             String body = progressEvent + "event: message\ndata: " + RESOURCES_BODY + "\n\n";
             MockServerWebExchange exchange = exchange(resourcesList("7"));
 
@@ -412,8 +415,11 @@ class McpResourcePromptListFilteringTest {
         @Test
         void givenMixedPromptsInSseResponse_whenAuthorizationEnabled_thenDeniedPromptIsRemovedAndEventsKept() {
             allowPrompt(PROMPT_ALLOWED_NAME);
-            String progressEvent = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\","
-                + "\"params\":{\"progress\":1}}\n\n";
+            String progressEvent = """
+                event: message
+                data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}
+
+                """;
             String body = progressEvent + "event: message\ndata: " + PROMPTS_BODY + "\n\n";
             MockServerWebExchange exchange = exchange(promptsList("8"));
 
@@ -609,9 +615,15 @@ class McpResourcePromptListFilteringTest {
 
         @Test
         void givenAuthorizationDisabled_whenResourcesListRuns_thenResponseIsByteIdenticalAndSafIsNeverCalled() {
-            String spacedBody = "{\n  \"jsonrpc\" : \"2.0\",\n  \"id\" : 7,\n  \"result\" : {\n"
-                + "    \"resources\" : [ {\"uri\":\"file:///a/b.txt\"}, {\"uri\":\"zos://dataset/USER.JCL(MEMBER)\"} ],\n"
-                + "    \"nextCursor\" : \"r1\"\n  }\n}";
+            String spacedBody = """
+                {
+                  "jsonrpc" : "2.0",
+                  "id" : 7,
+                  "result" : {
+                    "resources" : [ {"uri":"file:///a/b.txt"}, {"uri":"zos://dataset/USER.JCL(MEMBER)"} ],
+                    "nextCursor" : "r1"
+                  }
+                }""";
             MockServerWebExchange exchange = exchange(resourcesList("7"));
 
             filter(false).filter(exchange, writeResponse(HttpStatus.OK, MediaType.APPLICATION_JSON, spacedBody))
@@ -627,9 +639,15 @@ class McpResourcePromptListFilteringTest {
 
         @Test
         void givenAuthorizationDisabled_whenPromptsListRuns_thenResponseIsByteIdenticalAndSafIsNeverCalled() {
-            String spacedBody = "{\n  \"jsonrpc\" : \"2.0\",\n  \"id\" : 8,\n  \"result\" : {\n"
-                + "    \"prompts\" : [ {\"name\":\"greeting\"}, {\"name\":\"admin-prompt\"} ],\n"
-                + "    \"nextCursor\" : \"p1\"\n  }\n}";
+            String spacedBody = """
+                {
+                  "jsonrpc" : "2.0",
+                  "id" : 8,
+                  "result" : {
+                    "prompts" : [ {"name":"greeting"}, {"name":"admin-prompt"} ],
+                    "nextCursor" : "p1"
+                  }
+                }""";
             MockServerWebExchange exchange = exchange(promptsList("8"));
 
             filter(false).filter(exchange, writeResponse(HttpStatus.OK, MediaType.APPLICATION_JSON, spacedBody))

@@ -171,7 +171,7 @@ class McpToolRegistryFilterFactoryTest {
 
         @Test
         void givenErrorResponse_whenFilterRuns_thenRegistryIsUnchangedAndBodyRelayed() {
-            registry.record("service1", null, readTree("{\"tools\":[{\"name\":\"kept\","
+            registry.recordPage("service1", null, readTree("{\"tools\":[{\"name\":\"kept\","
                 + "\"inputSchema\":{\"type\":\"object\"}}]}"));
             String errorBody = "{\"jsonrpc\":\"2.0\",\"id\":1,\"error\":{\"code\":-32603,\"message\":\"boom\"}}";
             MockServerWebExchange exchange = exchange(toolsList("1", null));

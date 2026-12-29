@@ -38,7 +38,7 @@ class McpToolRegistryTest {
 
     @Test
     void givenToolsListPage_whenRecorded_thenToolEntriesAreStored() {
-        boolean recorded = registry.record("service1", null, result(
+        boolean recorded = registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"weather\",\"title\":\"Weather\",\"description\":\"Forecast\","
                 + "\"inputSchema\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}}]}"));
 
@@ -56,7 +56,7 @@ class McpToolRegistryTest {
 
     @Test
     void givenToolWithoutTitleDescription_whenRecorded_thenTheyAreNull() {
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"ping\",\"inputSchema\":{\"type\":\"object\"}}]}"));
 
         McpTool tool = registry.getTools("service1").get("ping");
@@ -66,14 +66,14 @@ class McpToolRegistryTest {
 
     @Test
     void givenPaginatedPages_whenRecorded_thenPagesAreMergedByCursor() {
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"weather\",\"inputSchema\":{\"type\":\"object\"}},"
                 + "{\"name\":\"forecast\",\"description\":\"first\",\"inputSchema\":{\"type\":\"object\"}}],"
                 + "\"nextCursor\":\"page-2\"}"));
 
         assertEquals(2, registry.getTools("service1").size());
 
-        registry.record("service1", "page-2", result(
+        registry.recordPage("service1", "page-2", result(
             "{\"tools\":[{\"name\":\"forecast\",\"description\":\"second\",\"inputSchema\":{\"type\":\"object\"}},"
                 + "{\"name\":\"calendar\",\"inputSchema\":{\"type\":\"object\"}}]}"));
 
@@ -86,10 +86,10 @@ class McpToolRegistryTest {
 
     @Test
     void givenEarlierList_whenFirstPageIsReListed_thenPreviousToolsAreReplaced() {
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"old-tool\",\"inputSchema\":{\"type\":\"object\"}}]}"));
 
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"new-tool\",\"inputSchema\":{\"type\":\"object\"}}]}"));
 
         Map<String, McpTool> tools = registry.getTools("service1");
@@ -100,7 +100,7 @@ class McpToolRegistryTest {
 
     @Test
     void givenSameSchemaWithDifferentFieldOrder_whenRecorded_thenHashIsCanonical() {
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":["
                 + "{\"name\":\"one\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"string\"}}}},"
                 + "{\"name\":\"two\",\"inputSchema\":{\"properties\":{\"a\":{\"type\":\"string\"}},\"type\":\"object\"}}"
@@ -112,11 +112,11 @@ class McpToolRegistryTest {
 
     @Test
     void givenChangedSchema_whenRecorded_thenHashChanges() {
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"tool\",\"inputSchema\":{\"type\":\"object\"}}]}"));
         String firstHash = registry.getTools("service1").get("tool").inputSchemaHash();
 
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"tool\",\"inputSchema\":{\"type\":\"object\",\"required\":[\"city\"]}}]}"));
         String secondHash = registry.getTools("service1").get("tool").inputSchemaHash();
 
@@ -125,7 +125,7 @@ class McpToolRegistryTest {
 
     @Test
     void givenMixedCaseServiceId_whenRecorded_thenRegistryKeyIsLowerCaseAndIsolated() {
-        registry.record("ServiceOne", null, result(
+        registry.recordPage("ServiceOne", null, result(
             "{\"tools\":[{\"name\":\"tool\",\"inputSchema\":{\"type\":\"object\"}}]}"));
 
         assertEquals(1, registry.getTools("serviceone").size());
@@ -135,13 +135,13 @@ class McpToolRegistryTest {
 
     @Test
     void givenResultWithoutTools_whenRecorded_thenRegistryIsUnchanged() {
-        registry.record("service1", null, result(
+        registry.recordPage("service1", null, result(
             "{\"tools\":[{\"name\":\"kept\",\"inputSchema\":{\"type\":\"object\"}}]}"));
 
-        assertFalse(registry.record("service1", null, result("{\"nextCursor\":\"c1\"}")));
-        assertFalse(registry.record("service1", null, result("{\"tools\":{}}")));
-        assertFalse(registry.record("", null, result("{\"tools\":[]}")));
-        assertFalse(registry.record("service1", null, null));
+        assertFalse(registry.recordPage("service1", null, result("{\"nextCursor\":\"c1\"}")));
+        assertFalse(registry.recordPage("service1", null, result("{\"tools\":{}}")));
+        assertFalse(registry.recordPage("", null, result("{\"tools\":[]}")));
+        assertFalse(registry.recordPage("service1", null, null));
 
         assertEquals(1, registry.getTools("service1").size());
         assertTrue(registry.getTools("service1").containsKey("kept"));

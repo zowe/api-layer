@@ -24,8 +24,8 @@ import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class McpOtelAttributesTest {
 
@@ -53,7 +53,7 @@ class McpOtelAttributesTest {
     private JsonNode attributes(MockServerWebExchange exchange) {
         OtelRequestContext context =
             (OtelRequestContext) exchange.getAttributes().get(OtelRequestContext.OTEL_CONTEXT);
-        assertTrue(context != null, "the MCP OTel context must be created");
+        assertNotNull(context, "the MCP OTel context must be created");
         try {
             return objectMapper.readTree(context.toString());
         } catch (Exception e) {

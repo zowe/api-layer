@@ -87,7 +87,7 @@ class McpToolAuthorizationAcceptanceTest extends AcceptanceTestWithMockServices 
             .and().start();
     }
 
-    private MockService mcpService() throws IOException {
+    private MockService mcpService() {
         return mockService(MCP_SERVICE_ID).scope(MockService.Scope.TEST)
             .authenticationScheme(AuthenticationScheme.ZOWE_JWT)
             .additionalMetadata(Map.of(McpServiceMetadata.MCP_ENABLED, "true"))

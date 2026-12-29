@@ -38,7 +38,7 @@ public final class McpOtelAttributes {
      * @param exchange exchange of the request
      * @param message  parsed MCP message of the request
      */
-    public static void record(ServerWebExchange exchange, McpMessage message) {
+    public static void recordOn(ServerWebExchange exchange, McpMessage message) {
         OtelRequestContext context = OtelRequestContext.of(exchange);
         if (StringUtils.isNotBlank(message.method())) {
             context.mcpMethodName(message.method());

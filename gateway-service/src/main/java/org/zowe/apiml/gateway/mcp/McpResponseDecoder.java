@@ -284,15 +284,7 @@ public class McpResponseDecoder {
     /**
      * One Server-Sent Events event of the stream.
      */
-    private static final class SseEvent {
-
-        private final String raw;
-        private final String data;
-
-        private SseEvent(String raw, String data) {
-            this.raw = raw;
-            this.data = data;
-        }
+    private record SseEvent(String raw, String data) {
 
         static SseEvent parse(String raw) {
             List<String> dataLines = new ArrayList<>();
@@ -312,14 +304,6 @@ public class McpResponseDecoder {
 
         private static String fieldValue(String value) {
             return value.startsWith(" ") ? value.substring(1) : value;
-        }
-
-        String raw() {
-            return raw;
-        }
-
-        String data() {
-            return data;
         }
 
         /**

@@ -124,7 +124,7 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
                         target.kind().label(), target.name(), e.getClass().getName());
                     return Mono.just(false);
                 })
-                .flatMap(allowed -> allowed
+                .flatMap(allowed -> Boolean.TRUE.equals(allowed)
                     ? allow(exchange, chain)
                     : deny(exchange, message, target, serviceId, userId, agentId));
         };

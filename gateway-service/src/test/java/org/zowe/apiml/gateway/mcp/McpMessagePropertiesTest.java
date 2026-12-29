@@ -63,12 +63,13 @@ class McpMessagePropertiesTest {
     void givenCustomList_whenBuilt_thenOnlyListedMethodsAreAllowed() {
         McpMessageProperties properties = new McpMessageProperties(2048, " tools/list , ,tools/call ");
 
-        assertEquals(Set.of("tools/list", "tools/call"), properties.getAllowedMethods());
+        Set<String> allowedMethods = properties.getAllowedMethods();
+        assertEquals(Set.of("tools/list", "tools/call"), allowedMethods);
         assertEquals(2048, properties.getMaxRequestBodySize());
         assertTrue(properties.isAllowed("tools/list"));
         assertFalse(properties.isAllowed("initialize"));
         assertFalse(properties.isAllowed(null));
-        assertThrows(UnsupportedOperationException.class, () -> properties.getAllowedMethods().add("ping"));
+        assertThrows(UnsupportedOperationException.class, () -> allowedMethods.add("ping"));
     }
 
 }

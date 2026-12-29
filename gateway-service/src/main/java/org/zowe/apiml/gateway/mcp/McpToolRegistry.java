@@ -74,7 +74,7 @@ public class McpToolRegistry {
      * @param result        the {@code result} object of the JSON-RPC response
      * @return {@code true} when the result carried a {@code tools} array and the page was stored
      */
-    public synchronized boolean record(String serviceId, String requestCursor, JsonNode result) {
+    public synchronized boolean recordPage(String serviceId, String requestCursor, JsonNode result) {
         if (StringUtils.isBlank(serviceId) || (result == null) || !result.isObject()) {
             return false;
         }

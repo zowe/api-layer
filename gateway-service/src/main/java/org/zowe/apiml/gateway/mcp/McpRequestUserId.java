@@ -37,7 +37,7 @@ public final class McpRequestUserId {
      * @param exchange exchange of the request
      * @param userId   mapped z/OS user id, ignored when blank
      */
-    public static void record(ServerWebExchange exchange, String userId) {
+    public static void recordOn(ServerWebExchange exchange, String userId) {
         if (StringUtils.isNotBlank(userId)) {
             exchange.getAttributes().put(ATTRIBUTE, userId);
         }

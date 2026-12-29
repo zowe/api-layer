@@ -120,7 +120,7 @@ class McpToolListFilteringTest {
             exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
         }
         if (userId != null) {
-            McpRequestUserId.record(exchange, userId);
+            McpRequestUserId.recordOn(exchange, userId);
         }
         return exchange;
     }
@@ -238,8 +238,11 @@ class McpToolListFilteringTest {
         @Test
         void givenMixedToolsInSseResponse_whenAuthorizationEnabled_thenDeniedToolIsRemovedAndOtherEventsKept() {
             allowTool("weather");
-            String progressEvent = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\","
-                + "\"params\":{\"progress\":1}}\n\n";
+            String progressEvent = """
+                event: message
+                data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}
+
+                """;
             String body = progressEvent + "event: message\ndata: " + TOOLS_BODY + "\n\n";
             MockServerWebExchange exchange = toolsListExchange();
 
@@ -313,7 +316,7 @@ class McpToolListFilteringTest {
             allowTool("weather");
             MockServerWebExchange exchange = exchange(toolsList("7", null), null);
             GatewayFilterChain chain = chainExchange -> {
-                McpRequestUserId.record(chainExchange, USER_ID);
+                McpRequestUserId.recordOn(chainExchange, USER_ID);
                 return writeResponse(HttpStatus.OK, MediaType.APPLICATION_JSON, TOOLS_BODY).filter(chainExchange);
             };
 
@@ -482,9 +485,15 @@ class McpToolListFilteringTest {
 
         @Test
         void givenAuthorizationDisabled_whenFilterRuns_thenResponseIsByteIdenticalAndSafIsNeverCalled() {
-            String spacedBody = "{\n  \"jsonrpc\" : \"2.0\",\n  \"id\" : 7,\n  \"result\" : {\n"
-                + "    \"tools\" : [ {\"name\":\"weather\"}, {\"name\":\"admin\"} ],\n"
-                + "    \"nextCursor\" : \"c1\"\n  }\n}";
+            String spacedBody = """
+                {
+                  "jsonrpc" : "2.0",
+                  "id" : 7,
+                  "result" : {
+                    "tools" : [ {"name":"weather"}, {"name":"admin"} ],
+                    "nextCursor" : "c1"
+                  }
+                }""";
             MockServerWebExchange exchange = toolsListExchange();
 
             filter(false).filter(exchange, writeResponse(HttpStatus.OK, MediaType.APPLICATION_JSON, spacedBody))

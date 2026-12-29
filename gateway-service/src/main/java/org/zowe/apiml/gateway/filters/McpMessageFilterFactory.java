@@ -17,6 +17,7 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.core.io.buffer.DataBuffers;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -93,7 +94,7 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
             request.getHeaders().getFirst(McpMessage.PROTOCOL_VERSION_HEADER)
         );
         exchange.getAttributes().put(McpMessage.EXCHANGE_ATTRIBUTE, message);
-        McpOtelAttributes.record(exchange, message);
+        McpOtelAttributes.recordOn(exchange, message);
         log.debug("MCP message parsed: kind={}, method={}", message.kind(), message.method());
         return chain.filter(withBody(exchange, bytes));
     }
@@ -120,7 +121,7 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
             buffer.read(bytes);
             return bytes;
         } finally {
-            DataBufferUtils.release(buffer);
+            DataBuffers.release(buffer);
         }
     }
 
@@ -134,6 +135,7 @@ public class McpMessageFilterFactory extends AbstractGatewayFilterFactory<McpMes
         return exchange.mutate().request(decorated).build();
     }
 
+    @SuppressWarnings("squid:S2094")
     public static class Config {
     }
 
