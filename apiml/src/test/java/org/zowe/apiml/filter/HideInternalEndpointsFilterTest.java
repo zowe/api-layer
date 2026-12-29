@@ -66,17 +66,17 @@ public class HideInternalEndpointsFilterTest {
         lenient().doNothing().when(chain).doFilter(any(), any());
 
         filter = new HideInternalEndpointsFilter(messageService);
-        ReflectionTestUtils.setField(filter, "externalPort", 10010);
+        ReflectionTestUtils.setField(filter, "discoveryPort", 10011);
     }
 
     @Nested
     class WhenUsingExternalPort {
 
         @ParameterizedTest
-        @ValueSource(strings = {"/eureka", "/eureka/", "/eureka/apps"})
+        @ValueSource(strings = {"/eureka", "/eureka/", "/eureka/apps", "/%65ureka/apps"})
         void whenFilterWithEurekaPath_thenBlock(String path) throws IOException, ServletException {
             var request = new MockHttpServletRequest();
-            request.setServerPort(10010);
+            request.setLocalPort(10010);
             request.setRequestURI(path);
 
             var response = new MockHttpServletResponse();
@@ -84,16 +84,41 @@ public class HideInternalEndpointsFilterTest {
             filter.doFilter(request, response, chain);
 
             assertEquals(APPLICATION_JSON_VALUE, response.getHeader(CONTENT_TYPE));
-            assertTrue(response.getContentAsString() != null && response.getContentAsString().contains(""));
+            assertTrue(response.getContentAsString().contains("ZWEA1"));
             assertEquals(404, response.getStatus());
             verify(chain, never()).doFilter(request, response);
+        }
+
+        @Test
+        void hidesRegistryWritesRegardlessOfTheAdvertisedPort() throws Exception {
+            var request = new MockHttpServletRequest("POST", "/eureka/apps");
+            request.setLocalPort(10010);
+            request.setServerPort(10011);
+            var response = new MockHttpServletResponse();
+
+            filter.doFilter(request, response, chain);
+
+            assertEquals(404, response.getStatus());
+            verifyNoInteractions(chain);
+        }
+
+        @Test
+        void rejectsMalformedPathsBeforeDispatch() throws Exception {
+            var request = new MockHttpServletRequest("GET", "/invalid%");
+            request.setLocalPort(10010);
+            var response = new MockHttpServletResponse();
+
+            filter.doFilter(request, response, chain);
+
+            assertEquals(400, response.getStatus());
+            verifyNoInteractions(chain);
         }
 
         @ParameterizedTest
         @ValueSource(strings = {"/discovery", "/discovery/api/v1/staticApi", "/discovery/test", "/eureka-client", "/gateway"})
         void whenFilterWithOtherPath_thenContinue(String path) throws IOException, ServletException {
             var request = new MockHttpServletRequest();
-            request.setServerPort(10010);
+            request.setLocalPort(10010);
             request.setRequestURI(path);
 
             var response = mock(HttpServletResponse.class);
@@ -112,7 +137,7 @@ public class HideInternalEndpointsFilterTest {
         @Test
         void whenFilterWithEurekaPath_thenContinue() throws IOException, ServletException {
             var request = new MockHttpServletRequest();
-            request.setServerPort(10011);
+            request.setLocalPort(10011);
             request.setRequestURI("/eureka/apps");
 
             var response = mock(HttpServletResponse.class);
@@ -126,7 +151,7 @@ public class HideInternalEndpointsFilterTest {
         @Test
         void whenFilterWithOtherPath_thenContinue() throws IOException, ServletException {
             var request = new MockHttpServletRequest();
-            request.setServerPort(10011);
+            request.setLocalPort(10011);
             request.setRequestURI("/discovery/test");
 
             var response = mock(HttpServletResponse.class);

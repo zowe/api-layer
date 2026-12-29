@@ -49,7 +49,7 @@ public class EurekaDashBoardRedirectFilterTest {
     @BeforeEach
     void setUp() throws IOException, ServletException {
         lenient().doNothing().when(chain).doFilter(any(), any());
-        ReflectionTestUtils.setField(filter, "externalPort", 10010);
+        ReflectionTestUtils.setField(filter, "discoveryPort", 10011);
     }
 
     @Nested
@@ -58,7 +58,7 @@ public class EurekaDashBoardRedirectFilterTest {
         @Test
         void whenFilter_thenContinue() throws IOException, ServletException {
             var request = new MockHttpServletRequest();
-            request.setServerPort(10010);
+            request.setLocalPort(10010);
 
             var response = mock(HttpServletResponse.class);
 
@@ -80,7 +80,7 @@ public class EurekaDashBoardRedirectFilterTest {
             var session = mock(HttpSession.class);
             var servletContext = mock(ServletContext.class);
             var requestDispatcher = mock(RequestDispatcher.class);
-            when(request.getServerPort()).thenReturn(10011);
+            when(request.getLocalPort()).thenReturn(10011);
             when(request.getRequestURI()).thenReturn("/");
             when(request.getSession()).thenReturn(session);
             when(session.getServletContext()).thenReturn(servletContext);
@@ -95,7 +95,7 @@ public class EurekaDashBoardRedirectFilterTest {
         @Test
         void whenFilterWithOtherURL_thenContinue() throws IOException, ServletException {
             var request = new MockHttpServletRequest();
-            request.setServerPort(10011);
+            request.setLocalPort(10011);
 
             var response = mock(HttpServletResponse.class);
 
