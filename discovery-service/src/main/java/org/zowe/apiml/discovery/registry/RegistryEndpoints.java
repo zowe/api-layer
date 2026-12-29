@@ -196,7 +196,8 @@ public class RegistryEndpoints {
     }
 
     public Result clearStatusOverride(String appId, String instanceId, String value) {
-        return registry.clearStatusOverride(appId, instanceId, InstanceStatus.fromWire(value), false)
+        InstanceStatus revertTo = value == null ? null : InstanceStatus.fromWire(value);
+        return registry.clearStatusOverride(appId, instanceId, revertTo, false)
             ? Result.empty(200)
             : Result.notFound();
     }
@@ -347,7 +348,7 @@ public class RegistryEndpoints {
             case STATUS_UPDATE -> applied = isStale(item) || registry.overrideStatus(
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
             case DELETE_STATUS_OVERRIDE -> applied = isStale(item) || registry.clearStatusOverride(
-                item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
+                item.appName(), item.id(), item.status() == null ? null : InstanceStatus.fromWire(item.status()), true);
             default -> applied = false;
         }
         return new ReplicationResponse.Item(applied ? 200 : 404, null);

@@ -13,6 +13,8 @@ package org.zowe.apiml.discovery.registry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
@@ -24,6 +26,8 @@ import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * The reactive adapter the modulith serves {@code /eureka} with. Every endpoint delegates to
@@ -142,6 +146,22 @@ class ReactiveRegistryControllerTest {
             .expectStatus().isOk();
         org.junit.jupiter.api.Assertions.assertTrue(
             registry.instance("NEWREACTIVE", "localhost:newreactive:10016").isEmpty());
+    }
+
+    @ParameterizedTest
+    @CsvSource({", UP", "DOWN, DOWN", "UNKNOWN, UNKNOWN"})
+    void clearingCoreOverrideRestoresUpOnlyWhenNoValueWasSupplied(String value, InstanceStatus expected) {
+        var core = registry.instance("REACTIVE", "localhost:reactive:10015").orElseThrow();
+        registry.register(core, RegistrationKind.CORE);
+        registry.overrideStatus(core.appName(), core.instanceId(), InstanceStatus.OUT_OF_SERVICE, false);
+
+        String path = "/eureka/apps/REACTIVE/localhost:reactive:10015/status";
+        client.delete().uri(value == null ? path : path + "?value=" + value).exchange()
+            .expectStatus().isOk();
+
+        var restored = registry.instance(core.appName(), core.instanceId()).orElseThrow();
+        assertEquals(expected, restored.effectiveStatus());
+        assertEquals(InstanceStatus.UNKNOWN, restored.overriddenStatus());
     }
 
     @Test

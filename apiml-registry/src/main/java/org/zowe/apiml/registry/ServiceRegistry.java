@@ -46,7 +46,7 @@ public interface ServiceRegistry extends RegistryView {
     /** Set an operator status override. */
     boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer);
 
-    /** Clear an operator status override, reverting to the instance's own reported status. */
+    /** Clear an override. A null replacement restores local CORE services to UP and leaves others UNKNOWN. */
     boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer);
 
     /** Merge metadata into a registered instance, as used by PUT /eureka/apps/{app}/{id}/metadata. */

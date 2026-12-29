@@ -399,7 +399,11 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 return true;
             }
 
-            InstanceStatus restored = revertTo == null ? InstanceStatus.UNKNOWN : revertTo;
+            // Local CORE entries start UP and have no local heartbeat to trigger a fresh registration.
+            InstanceStatus restored = revertTo;
+            if (restored == null) {
+                restored = entry.kind() == RegistrationKind.CORE ? InstanceStatus.UP : InstanceStatus.UNKNOWN;
+            }
             ServiceInstance updated = entry.instance().toBuilder()
                 .overriddenStatus(InstanceStatus.UNKNOWN)
                 .status(restored)
