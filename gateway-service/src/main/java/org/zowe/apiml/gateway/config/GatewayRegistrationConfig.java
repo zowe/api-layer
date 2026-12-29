@@ -14,13 +14,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.cloud.commons.util.InetUtils;
-import org.springframework.cloud.commons.util.InetUtilsProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.SmartLifecycle;
-import org.springframework.core.env.Environment;
 import org.zowe.apiml.config.AdditionalRegistration;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.gateway.filters.proxyheaders.AdditionalRegistrationGatewayRegistry;
@@ -30,7 +27,6 @@ import org.zowe.apiml.registry.client.RegistryClient;
 import org.zowe.apiml.registry.client.spring.HealthStatusSource;
 import org.zowe.apiml.registry.client.spring.RegistryClientLifecycle;
 import org.zowe.apiml.registry.client.spring.RegistryFetchProperties;
-import org.zowe.apiml.registry.client.spring.RegistryInstanceDefaults;
 import org.zowe.apiml.registry.client.spring.RegistryInstanceProperties;
 import org.zowe.apiml.registry.client.spring.SelfInstanceFactory;
 import org.zowe.apiml.registry.codec.RegistryCodec;
@@ -50,41 +46,12 @@ import static org.zowe.apiml.constants.EurekaMetadataDefinition.ROUTES_GATEWAY_U
 import static org.zowe.apiml.constants.EurekaMetadataDefinition.ROUTES_SERVICE_URL;
 
 /**
- * How the Gateway puts itself into the registry - its own, and any others it has been told to join.
- * <p>
- * Replaces the Eureka registration machinery that lived in {@code ConnectionsConfig}: a hand-built
- * {@code CloudEurekaClient} for the primary registration, one more per additional registration, a
- * {@code EurekaFactory} to construct them, an {@code AdditionalEurekaClientsHolder} to keep them from
- * colliding with Spring Cloud's autoconfigured client, a 90-line copy of Netflix's
- * {@code InstanceInfoFactory.create}, and an {@code EurekaInstanceConfig} decorator that existed only because
- * Netflix's client re-derived the registration from its config on every refresh.
- * <p>
- * The primary registration is now the autoconfiguration's; this class only overrides the instance it
- * advertises, because the Gateway advertises {@code apiml.service.externalUrl} rather than the address it
- * binds to.
+ * Registers the Gateway with other API ML instances at its external address.
+ * The primary client uses the node address supplied by registry client autoconfiguration.
  */
 @Slf4j
 @Configuration
 public class GatewayRegistrationConfig {
-
-    /**
-     * The Gateway's own registration, advertised at its external URL.
-     * <p>
-     * Overrides {@code RegistryClientAutoConfiguration.selfServiceInstance} by bean name.
-     */
-    @Bean
-    ServiceInstance selfServiceInstance(
-        RegistryInstanceProperties instanceConfig,
-        Environment environment,
-        ObjectProvider<InetUtils> inetUtils,
-        @Value("${apiml.service.externalUrl:#{null}}") String externalUrl
-    ) {
-        RegistryInstanceDefaults.apply(
-            instanceConfig,
-            environment.getProperty("spring.application.name"),
-            inetUtils.getIfAvailable(() -> new InetUtils(new InetUtilsProperties())));
-        return SelfInstanceFactory.create(instanceConfig, System.currentTimeMillis(), externalUrl);
-    }
 
     /**
      * Registrations into other API ML instances.
@@ -110,14 +77,14 @@ public class GatewayRegistrationConfig {
         @Qualifier("secureSslContext") ObjectProvider<SSLContext> secureSslContext,
         @Value("${apiml.security.ssl.verifySslCertificatesOfServices:true}") boolean verifyCertificates,
         @Value("${apiml.security.ssl.nonStrictVerifySslCertificatesOfServices:false}") boolean nonStrictVerify,
-        @Value("${apiml.service.discoveryServiceUserid:eureka}") String userid,
-        @Value("${apiml.service.discoveryServicePassword:password}") String password
+        @Value("${apiml.service.externalUrl:}") String externalUrl,
+        HttpRegistryTransport.Credentials credentials
     ) {
-        var advertised = selfServiceInstanceOverride.getIfAvailable(() -> selfServiceInstance);
+        var gateway = selfServiceInstanceOverride.getIfAvailable(() -> selfServiceInstance);
         List<RegistryClientLifecycle> lifecycles = new ArrayList<>(additionalRegistrations.size());
 
         for (AdditionalRegistration registration : additionalRegistrations) {
-            List<String> urls = discoveryUrls(registration, verifyCertificates, userid, password);
+            List<String> urls = discoveryUrls(registration, verifyCertificates, credentials.userid(), credentials.password());
             if (urls.isEmpty()) {
                 log.warn("Additional registration has no discovery service URLs configured; skipping it");
                 continue;
@@ -126,6 +93,7 @@ public class GatewayRegistrationConfig {
             // Service credentials into the URLs when TLS verification is off, and those must not reach a log.
             log.debug("Additional registration into {}", registration.getDiscoveryServiceUrls());
 
+            var advertised = SelfInstanceFactory.advertise(gateway, instanceConfig, externalUrl);
             var transport = new HttpRegistryTransport(
                 urls,
                 secureSslContext.getIfAvailable(),
@@ -133,7 +101,7 @@ public class GatewayRegistrationConfig {
                 verifyCertificates && !nonStrictVerify,
                 primaryConfig.getEurekaServerConnectTimeoutSeconds() * 1000,
                 primaryConfig.getEurekaServerReadTimeoutSeconds() * 1000,
-                new HttpRegistryTransport.Credentials(userid, password));
+                credentials);
 
             lifecycles.add(newAdditionalRegistration(
                 transport, forAdditionalRegistration(advertised, registration), primaryConfig, instanceConfig,

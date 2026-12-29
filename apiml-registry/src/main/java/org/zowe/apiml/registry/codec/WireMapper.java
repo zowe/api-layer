@@ -50,7 +50,8 @@ final class WireMapper {
             .secureHealthCheckUrl(node.string("secureHealthCheckUrl"))
             .vipAddress(node.string("vipAddress"))
             .secureVipAddress(node.string("secureVipAddress"))
-            .status(InstanceStatus.fromWire(node.string("status")))
+            // Eureka's InstanceInfo starts UP and only parses a status when the field is present.
+            .status(node.child("status") == null ? InstanceStatus.UP : InstanceStatus.fromWire(node.string("status")))
             .actionType(ActionType.fromWire(node.string("actionType")))
             .asgName(node.string("asgName"))
             .coordinatingDiscoveryServer(node.bool(false, "isCoordinatingDiscoveryServer"))

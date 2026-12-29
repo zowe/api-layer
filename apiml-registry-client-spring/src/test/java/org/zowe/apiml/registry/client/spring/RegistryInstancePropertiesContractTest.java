@@ -254,7 +254,7 @@ class RegistryInstancePropertiesContractTest {
     }
 
     /**
-     * The Gateway advertises {@code apiml.service.externalUrl} rather than the address it binds to. Netflix's
+     * For additional registrations the Gateway advertises {@code apiml.service.externalUrl} rather than the address it binds to. Netflix's
      * factory could not do that, so ConnectionsConfig carried its own 90-line copy of
      * {@code InstanceInfoFactory.create} to override the host, the port and every URL. This asserts the
      * replacement produces the same registration that copy did, so the copy can be deleted.
@@ -302,7 +302,7 @@ class RegistryInstancePropertiesContractTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"invalidUrl", "localhost:10010", "https://apiml.example.com", "/relative"})
+        @ValueSource(strings = {"invalidUrl", "localhost:10010", "ftp://apiml.example.com", "/relative"})
         @DisplayName("Then anything that is not a full URL is rejected rather than registered")
         void thenAMalformedExternalUrlIsRejected(String externalUrl) throws IOException {
             RegistryInstanceProperties config = ourConfig(binderFor("gateway-instance.yml"));

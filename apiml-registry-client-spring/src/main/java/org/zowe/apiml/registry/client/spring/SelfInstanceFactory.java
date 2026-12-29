@@ -33,25 +33,7 @@ public final class SelfInstanceFactory {
     }
 
     public static ServiceInstance create(RegistryInstanceProperties config, long now) {
-        return create(config, now, null);
-    }
-
-    /**
-     * Registers under a base URL other than the one the service binds to.
-     * <p>
-     * The Gateway needs this: behind a load balancer or an ingress it must advertise the address clients can
-     * actually reach ({@code apiml.service.externalUrl}), not its own host and port. Every URL is rebuilt from
-     * that base and its configured path, and metadata values carrying the old base are rewritten - a service's
-     * {@code swaggerUrl} pointing at an unreachable host is a broken API Catalog entry.
-     *
-     * @param advertisedBaseUrl scheme, host and port to advertise, e.g. {@code https://apiml.example.com:443};
-     *                          null registers the service as configured
-     */
-    public static ServiceInstance create(RegistryInstanceProperties config, long now, String advertisedBaseUrl) {
-        Endpoints endpoints = advertisedBaseUrl == null
-            ? configuredEndpoints(config)
-            : advertisedEndpoints(config, advertisedBaseUrl);
-        String hostname = endpoints.hostname();
+        String hostname = config.resolvedHostname();
 
         // Netflix registered a new instance as STARTING unless instanceEnabledOnit was set, so that peers and
         // the routing table learn about it before it can receive traffic. The lifecycle promotes it to UP once
@@ -70,12 +52,12 @@ public final class SelfInstanceFactory {
             .appGroupName(config.getAppGroupName())
             .hostName(hostname)
             .ipAddr(config.getIpAddress())
-            .port(new PortInfo(endpoints.port(), config.isNonSecurePortEnabled()))
-            .securePort(new PortInfo(endpoints.securePort(), config.isSecurePortEnabled()))
-            .homePageUrl(endpoints.homePageUrl())
-            .statusPageUrl(endpoints.statusPageUrl())
-            .healthCheckUrl(endpoints.healthCheckUrl())
-            .secureHealthCheckUrl(endpoints.secureHealthCheckUrl())
+            .port(new PortInfo(config.getNonSecurePort(), config.isNonSecurePortEnabled()))
+            .securePort(new PortInfo(config.getSecurePort(), config.isSecurePortEnabled()))
+            .homePageUrl(config.resolvedHomePageUrl())
+            .statusPageUrl(config.resolvedStatusPageUrl())
+            .healthCheckUrl(config.resolvedHealthCheckUrl())
+            .secureHealthCheckUrl(config.resolvedSecureHealthCheckUrl())
             .vipAddress(config.getVirtualHostName())
             .secureVipAddress(config.getSecureVirtualHostName())
             .dataCenterInfo(DataCenterInfo.MY_OWN)
@@ -84,63 +66,46 @@ public final class SelfInstanceFactory {
                 config.getLeaseRenewalIntervalInSeconds(),
                 config.getLeaseExpirationDurationInSeconds(),
                 now))
-            .metadata(endpoints.metadata())
+            .metadata(config.getMetadataMap())
             .lastUpdatedTimestamp(now)
             .lastDirtyTimestamp(now)
             .build();
     }
 
-    /** Where the instance is reached and what its metadata says - either as configured or as advertised. */
-    private record Endpoints(String hostname, int port, int securePort, String homePageUrl, String statusPageUrl,
-                             String healthCheckUrl, String secureHealthCheckUrl, Map<String, String> metadata) {
+    public static ServiceInstance create(RegistryInstanceProperties config, long now, String advertisedBaseUrl) {
+        return advertise(create(config, now), config, advertisedBaseUrl);
     }
 
-    private static Endpoints configuredEndpoints(RegistryInstanceProperties config) {
-        return new Endpoints(
-            config.resolvedHostname(),
-            config.getNonSecurePort(),
-            config.getSecurePort(),
-            config.resolvedHomePageUrl(),
-            config.resolvedStatusPageUrl(),
-            config.resolvedHealthCheckUrl(),
-            config.resolvedSecureHealthCheckUrl(),
-            config.getMetadataMap()
-        );
-    }
-
-    private static Endpoints advertisedEndpoints(RegistryInstanceProperties config, String advertisedBaseUrl) {
+    /**
+     * Rebase an additional registration while preserving the node identity, lease and Gateway metadata.
+     * In the modulith the Gateway instance is assembled separately from the client configuration.
+     */
+    public static ServiceInstance advertise(ServiceInstance gateway, RegistryInstanceProperties config, String advertisedBaseUrl) {
+        if (advertisedBaseUrl == null || advertisedBaseUrl.isBlank()) {
+            return gateway;
+        }
         URI advertised = URI.create(advertisedBaseUrl);
-        if (advertised.getScheme() == null || advertised.getHost() == null || advertised.getPort() < 0) {
-            // Checked rather than allowed through: "localhost:10010" parses as a URI with no host, and a
-            // registration with a null host is accepted by the registry and then unreachable by everyone.
-            throw new IllegalArgumentException(
-                "apiml.service.externalUrl must be a full URL with scheme, host and port, but was: "
-                    + advertisedBaseUrl);
+        boolean https = "https".equalsIgnoreCase(advertised.getScheme());
+        if (advertised.getHost() == null || (!https && !"http".equalsIgnoreCase(advertised.getScheme()))) {
+            throw new IllegalArgumentException("apiml.service.externalUrl must be an HTTP or HTTPS URL with a host");
         }
         String base = trimTrailingSlash(advertisedBaseUrl);
         String hostname = advertised.getHost();
-        // Both ports become the advertised one. A reverse proxy terminating TLS on 443 and forwarding to
-        // 10010 makes the bound ports meaningless to a client.
-        int port = advertised.getPort();
-
+        int port = advertised.getPort() < 0 ? (https ? 443 : 80) : advertised.getPort();
         String healthCheckPath = config.getHealthCheckUrlPath();
-        String healthCheckUrl = healthCheckPath == null || !config.isNonSecurePortEnabled()
-            ? null
-            : "http://" + hostname + ":" + port + healthCheckPath;
-        String secureHealthCheckUrl = healthCheckPath == null || !config.isSecurePortEnabled()
-            ? null
-            : "https://" + hostname + ":" + port + healthCheckPath;
 
-        return new Endpoints(
-            hostname,
-            port,
-            port,
-            base + orSlash(config.getHomePageUrlPath()),
-            advertisedStatusPageUrl(config.getStatusPageUrlPath(), base),
-            healthCheckUrl,
-            secureHealthCheckUrl,
-            rewriteBase(config.getMetadataMap(), config.resolvedHomePageUrl(), base)
-        );
+        return gateway.toBuilder()
+            .hostName(hostname)
+            .port(port, gateway.port().enabled())
+            .securePort(port, gateway.securePort().enabled())
+            .homePageUrl(base + orSlash(config.getHomePageUrlPath()))
+            .statusPageUrl(advertisedStatusPageUrl(config.getStatusPageUrlPath(), base))
+            .healthCheckUrl(healthCheckPath == null || !gateway.port().enabled()
+                ? null : "http://" + hostname + ":" + port + healthCheckPath)
+            .secureHealthCheckUrl(healthCheckPath == null || !gateway.securePort().enabled()
+                ? null : "https://" + hostname + ":" + port + healthCheckPath)
+            .metadata(rewriteBase(gateway.metadata(), gateway.homePageUrl(), base))
+            .build();
     }
 
     /**

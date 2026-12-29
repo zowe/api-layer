@@ -12,114 +12,96 @@ package org.zowe.apiml.gateway.config;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.support.DefaultListableBeanFactory;
-import org.springframework.cloud.commons.util.InetUtils;
-import org.springframework.core.env.Environment;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.convert.ApplicationConversionService;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.zowe.apiml.config.AdditionalRegistration;
 import org.zowe.apiml.gateway.filters.proxyheaders.AdditionalRegistrationGatewayRegistry;
+import org.zowe.apiml.registry.client.HttpRegistryTransport;
 import org.zowe.apiml.registry.client.RegistryClient;
 import org.zowe.apiml.registry.client.spring.HealthStatusSource;
+import org.zowe.apiml.registry.client.spring.RegistryClientAutoConfiguration;
 import org.zowe.apiml.registry.client.spring.RegistryFetchProperties;
 import org.zowe.apiml.registry.client.spring.RegistryInstanceProperties;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import javax.net.ssl.SSLContext;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The Gateway's own registrations. The primary one advertises {@code apiml.service.externalUrl} instead of the
- * bound address; every additional one gets its own client, its own transport and its own lifecycle, and is
- * skipped - with a warning - when it has no discovery service URLs to talk to.
- */
 class GatewayRegistrationConfigTest {
 
-    private static ObjectProvider<InetUtils> inetUtilsProvider(InetUtils inetUtils) {
-        @SuppressWarnings("unchecked")
-        ObjectProvider<InetUtils> provider = mock(ObjectProvider.class);
-        when(provider.getIfAvailable(any())).thenReturn(inetUtils);
-        return provider;
-    }
-
-    private static InetUtils inetUtils(String hostname, String ip) {
-        InetUtils inetUtils = mock(InetUtils.class);
-        InetUtils.HostInfo hostInfo = mock(InetUtils.HostInfo.class);
-        when(hostInfo.getHostname()).thenReturn(hostname);
-        when(hostInfo.getIpAddress()).thenReturn(ip);
-        when(inetUtils.findFirstNonLoopbackHostInfo()).thenReturn(hostInfo);
-        return inetUtils;
-    }
-
-    private static Environment environment() {
-        Environment environment = mock(Environment.class);
-        when(environment.getProperty("spring.application.name")).thenReturn("gateway");
-        return environment;
-    }
-
     @Test
-    @DisplayName("the primary registration advertises the external URL as host and port")
-    void selfServiceInstanceUsesTheExternalUrl() {
-        RegistryInstanceProperties config = new RegistryInstanceProperties();
-        config.setHealthCheckUrlPath("/gateway/health");
-        config.setNonSecurePort(443);
-        config.setSecurePort(443);
-        config.setSecurePortEnabled(true);
-
-        ServiceInstance instance = new GatewayRegistrationConfig().selfServiceInstance(
-            config, environment(), inetUtilsProvider(inetUtils("localhost", "127.0.0.1")),
-            "https://apiml.example.com:443");
-
-        assertEquals("apiml.example.com", instance.hostName());
-        assertEquals("GATEWAY", instance.appName());
-        assertEquals(443, instance.port().port());
-        assertEquals("https://apiml.example.com:443/", instance.homePageUrl());
-        assertEquals("http://apiml.example.com:443/gateway/health", instance.healthCheckUrl());
-        assertEquals("apiml.example.com:gateway:443", instance.instanceId());
+    void primaryRegistrationKeepsTheNodeAddressBehindALoadBalancer() {
+        new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(RegistryClientAutoConfiguration.class))
+            .withUserConfiguration(GatewayRegistrationConfig.class)
+            .withInitializer(context -> context.getBeanFactory().setConversionService(ApplicationConversionService.getSharedInstance()))
+            .withBean(AdditionalRegistrationGatewayRegistry.class)
+            .withPropertyValues(
+                "spring.application.name=gateway",
+                "server.port=10010",
+                "apiml.registry.client.registerWithEureka=false",
+                "apiml.registry.client.fetchRegistry=false",
+                "apiml.registry.instance.hostname=gateway-1",
+                "apiml.service.externalUrl=https://public.example.com")
+            .run(context -> {
+                ServiceInstance instance = context.getBean("selfServiceInstance", ServiceInstance.class);
+                assertEquals("gateway-1", instance.hostName());
+                assertEquals(10010, instance.port().port());
+                assertEquals("gateway-1:gateway:10010", instance.instanceId());
+            });
     }
 
-    @Test
-    @DisplayName("without an external URL the registration uses the address resolved by the configured InetUtils")
-    void selfServiceInstanceUsesTheResolvedAddressWithoutExternalUrl() {
-        RegistryInstanceProperties config = new RegistryInstanceProperties();
-        config.setNonSecurePort(10010);
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void additionalRegistrationUsesExternalAddressAndPreservesGatewayIdentity(boolean modulith) throws Exception {
+        ServiceInstance gateway = gatewayInstance().toBuilder()
+            .port(10010, false)
+            .securePort(10010, true)
+            .homePageUrl("https://localhost:10010/")
+            .metadata(Map.of("apiml.service.apimlId", "cluster", "swaggerUrl", "https://localhost:10010/docs"))
+            .build();
+        var override = emptyOverrideProvider();
+        if (modulith) {
+            doReturn(gateway).when(override).getIfAvailable(any());
+        }
+        var registry = mock(AdditionalRegistrationGatewayRegistry.class);
+        var registration = AdditionalRegistration.builder().discoveryServiceUrls("https://other:10011/eureka").build();
+        new GatewayRegistrationConfig().additionalRegistrations(
+            List.of(registration), modulith ? gatewayInstance() : gateway, override,
+            new RegistryFetchProperties(), new RegistryInstanceProperties(), registry, event -> { },
+            emptyHealthProvider(), sslContextProvider(), true, false,
+            "https://public.example.com", HttpRegistryTransport.Credentials.NONE);
 
-        ServiceInstance instance = new GatewayRegistrationConfig().selfServiceInstance(
-            config, environment(), inetUtilsProvider(inetUtils("gateway-host", "10.0.0.5")), null);
-
-        assertEquals("gateway-host", instance.hostName());
-        assertEquals("10.0.0.5", instance.ipAddr());
-        assertEquals("GATEWAY", instance.appName());
-        assertEquals(10010, instance.port().port());
-        assertEquals("gateway-host:gateway:10010", instance.instanceId());
+        var captured = ArgumentCaptor.forClass(RegistryClient.class);
+        verify(registry).watch(captured.capture());
+        ServiceInstance additional = captured.getValue().self();
+        assertEquals(gateway.instanceId(), additional.instanceId());
+        assertEquals("public.example.com", additional.hostName());
+        assertEquals(443, additional.securePort().port());
+        assertTrue(additional.securePort().enabled());
+        assertEquals("https://public.example.com/", additional.homePageUrl());
+        assertEquals("https://public.example.com/docs", additional.metadata().get("swaggerUrl"));
+        assertEquals("cluster", additional.metadata().get("apiml.service.apimlId"));
+        assertEquals("additional", additional.metadata().get("apiml.registrationType"));
+        assertEquals("localhost", gateway.hostName());
     }
-
-    @Test
-    @DisplayName("with no InetUtils bean in the context a default one is constructed and still resolves a host")
-    void selfServiceInstanceFallsBackToADefaultInetUtils() {
-        RegistryInstanceProperties config = new RegistryInstanceProperties();
-        ObjectProvider<InetUtils> empty = new DefaultListableBeanFactory().getBeanProvider(InetUtils.class);
-
-        ServiceInstance instance = new GatewayRegistrationConfig().selfServiceInstance(
-            config, environment(), empty, null);
-
-        assertNotNull(instance.hostName());
-        assertEquals("GATEWAY", instance.appName());
-        assertNotNull(instance.ipAddr());
-    }
-
-    // ---------------------------------------------------------------------------------------------------------
-    // Additional registrations
-    // ---------------------------------------------------------------------------------------------------------
 
     @SuppressWarnings("unchecked")
     private static ObjectProvider<ServiceInstance> emptyOverrideProvider() {
@@ -168,8 +150,8 @@ class GatewayRegistrationConfigTest {
             sslContextProvider(),
             verifyCertificates,
             nonStrictVerify,
-            "eureka",
-            "password");
+            "",
+            new HttpRegistryTransport.Credentials("eureka", "password"));
     }
 
     private static ServiceInstance gatewayInstance() {

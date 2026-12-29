@@ -95,28 +95,21 @@ public final class RegistryClient {
      * @return true when the view changed
      */
     public boolean refresh() {
-        if (deltaSupported) {
+        // After a complete outage rebuild the base once. The missed changes may have aged out of the delta.
+        if (deltaSupported && consecutiveFetchFailures.get() == 0) {
             Applications delta = null;
             try {
                 delta = transport.fetchDelta();
+                // Only a null response declares a transport without delta support.
+                deltaSupported = delta != null;
             } catch (RegistryTransport.RegistryTransportException e) {
-                // A delta that cannot be fetched must not abandon the refresh. The full fetch below is the way
-                // out, and reaching the catch at the end instead would leave a client whose registry rejects or
-                // fails the delta with a permanently empty view - while its own registration carries on working,
-                // so it looks like a registry problem rather than a client one.
-                deltaSupported = false;
+                // A failed request only requires a full fetch for this refresh.
             }
-            if (delta == null) {
-                // The transport has no delta to offer. Both cases give up on deltas rather than retrying one the
-                // registry cannot serve, which would keep the view stale on every refresh.
-                deltaSupported = false;
-            } else if (cache.applyDelta(delta)) {
+            if (delta != null && cache.applyDelta(delta)) {
                 consecutiveFetchFailures.set(0);
                 notifyListeners();
                 return true;
             }
-            // Either the delta left us inconsistent, or there was none: fall through to a full fetch rather than
-            // serve a divergent view.
         }
         try {
             cache.replace(transport.fetchApplications());

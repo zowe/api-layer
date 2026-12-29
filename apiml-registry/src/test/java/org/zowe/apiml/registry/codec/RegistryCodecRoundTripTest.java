@@ -143,6 +143,18 @@ class RegistryCodecRoundTripTest {
     }
 
     @Test
+    void defaultsAnOmittedStatusToUpInBothFormats() {
+        for (String payload : List.of(
+            """
+            {"instance":{"instanceId":"h:s:1","app":"S"}}""",
+            "<instance><instanceId>h:s:1</instanceId><app>S</app></instance>")) {
+            ServiceInstance instance = codec.decodeInstance(payload);
+            assertEquals(InstanceStatus.UP, instance.effectiveStatus());
+            assertEquals(InstanceStatus.UNKNOWN, instance.overriddenStatus());
+        }
+    }
+
+    @Test
     void mapsAnUnrecognisedStatusToUnknownRatherThanFailing() {
         ServiceInstance instance = codec.decodeInstance("""
             {"instance":{"instanceId":"h:s:1","app":"S","status":"SOMETHING_NEW"}}""");

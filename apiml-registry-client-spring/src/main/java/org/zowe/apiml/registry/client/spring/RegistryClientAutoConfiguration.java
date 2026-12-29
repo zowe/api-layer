@@ -121,6 +121,16 @@ public class RegistryClientAutoConfiguration {
         };
     }
 
+    /** Shared by the primary client and the Gateway's additional registrations, including in the modulith. */
+    @Bean
+    @ConditionalOnMissingBean
+    HttpRegistryTransport.Credentials discoveryCredentials(
+        @Value("${apiml.discovery.userid:${apiml.service.discoveryServiceUserid:eureka}}") String userid,
+        @Value("${apiml.discovery.password:${apiml.service.discoveryServicePassword:password}}") String password
+    ) {
+        return new HttpRegistryTransport.Credentials(userid, password);
+    }
+
     /**
      * The client and everything that drives it.
      * <p>
@@ -147,8 +157,7 @@ public class RegistryClientAutoConfiguration {
             @Qualifier("secureSslContext") ObjectProvider<SSLContext> secureSslContext,
             @Value("${apiml.security.ssl.verifySslCertificatesOfServices:true}") boolean verifyCertificates,
             @Value("${apiml.security.ssl.nonStrictVerifySslCertificatesOfServices:false}") boolean nonStrictVerify,
-            @Value("${apiml.service.discoveryServiceUserid:eureka}") String userid,
-            @Value("${apiml.service.discoveryServicePassword:password}") String password
+            HttpRegistryTransport.Credentials credentials
         ) {
             List<String> urls = clientConfig.discoveryServiceUrls();
             if (urls.isEmpty()) {
@@ -162,7 +171,7 @@ public class RegistryClientAutoConfiguration {
                 verifyCertificates && !nonStrictVerify,
                 clientConfig.getEurekaServerConnectTimeoutSeconds() * 1000,
                 clientConfig.getEurekaServerReadTimeoutSeconds() * 1000,
-                new HttpRegistryTransport.Credentials(userid, password)
+                credentials
             );
         }
 

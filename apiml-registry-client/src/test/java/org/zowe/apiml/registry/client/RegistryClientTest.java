@@ -304,18 +304,30 @@ class RegistryClientTest {
         }
 
         @Test
-        @DisplayName("the client stops asking for deltas once the registry fails one")
-        void givesUpOnDeltasAfterAFailure() {
+        void retriesDeltasAfterATransientFailure() {
             transport.failDelta = true;
             transport.full = snapshot(List.of(instance("discovery", 10011, InstanceStatus.UP)), 1L);
-            client.refresh();
+            assertTrue(client.refresh());
 
             transport.calls.clear();
-            client.refresh();
+            transport.failDelta = false;
+            transport.delta = new Applications(List.of(), 2L, transport.full.appsHashCode());
+            assertTrue(client.refresh());
+            assertEquals(List.of("fetchDelta"), transport.calls);
+        }
 
-            assertFalse(transport.calls.contains("fetchDelta"),
-                "retrying a delta the registry cannot serve would keep the view stale on every refresh");
-            assertTrue(transport.calls.contains("fetchApplications"));
+        @Test
+        void rebuildsTheCacheOnceAfterAnOutageThenResumesDeltas() {
+            transport.failFetch = true;
+            assertFalse(client.refresh());
+
+            transport.calls.clear();
+            transport.failFetch = false;
+            transport.full = snapshot(List.of(instance("discovery", 10011, InstanceStatus.UP)), 1L);
+            transport.delta = new Applications(List.of(), 2L, transport.full.appsHashCode());
+            assertTrue(client.refresh());
+            assertTrue(client.refresh());
+            assertEquals(List.of("fetchApplications", "fetchDelta"), transport.calls);
         }
     }
 

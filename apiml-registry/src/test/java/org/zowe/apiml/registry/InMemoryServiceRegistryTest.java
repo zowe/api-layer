@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.zowe.apiml.registry.model.ActionType;
 import org.zowe.apiml.registry.model.Application;
 import org.zowe.apiml.registry.model.InstanceStatus;
@@ -278,30 +280,32 @@ class InMemoryServiceRegistryTest {
             assertEquals(1, registry.expectedClientsSendingRenews());
         }
 
-        @Test
-        void countsOnlyRenewableClientsIncludingThoseRegisteredBeforeStartup() {
+        @ParameterizedTest
+        @CsvSource({"6, 10, 0", "7, 11, 1", "8, 13, 1", "9, 15, 1", "10, 17, 1", "11, 18, 1", "12, 20, 1"})
+        void countsOnlyRenewableClientsIncludingThoseRegisteredBeforeStartup(int clients, int threshold, int evictions) {
             registry.register(instance("discovery", 10011), RegistrationKind.SELF);
             registry.register(instance("gateway", 10010), RegistrationKind.CORE);
             registry.register(instance("static", 10012), RegistrationKind.STATIC);
             registry.register(instance("service0", 10100), RegistrationKind.REPLICATED);
             registry.openForTraffic(0);
-            for (int i = 1; i < 8; i++) {
+            for (int i = 1; i < clients; i++) {
                 registry.register(instance("service" + i, 10100 + i), RegistrationKind.DYNAMIC);
             }
-            assertEquals(8, registry.expectedClientsSendingRenews());
-            assertEquals(13, registry.renewalThresholdPerMinute());
+            assertEquals(clients, registry.expectedClientsSendingRenews());
+            assertEquals(threshold, registry.renewalThresholdPerMinute());
 
             for (int beat = 0; beat < 8; beat++) {
                 now += 30_000;
-                for (int i = 1; i < 8; i++) {
+                for (int i = 1; i < clients; i++) {
                     registry.renew("SERVICE" + i, "localhost:service" + i + ":" + (10100 + i), false);
                 }
             }
 
-            assertEquals(14, registry.renewalsInLastMinute());
-            assertEquals(1, registry.evict(0));
-            assertTrue(registry.instance("SERVICE0", "localhost:service0:10100").isEmpty());
-            assertEquals(7, registry.expectedClientsSendingRenews());
+            // With six clients the five survivors deliver exactly the threshold, so protection still applies.
+            assertEquals(2 * (clients - 1), registry.renewalsInLastMinute());
+            assertEquals(evictions, registry.evict(0));
+            assertEquals(evictions == 1, registry.instance("SERVICE0", "localhost:service0:10100").isEmpty());
+            assertEquals(clients - evictions, registry.expectedClientsSendingRenews());
         }
 
         @Test

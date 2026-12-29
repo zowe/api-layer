@@ -139,6 +139,32 @@ class RegistryClientAutoConfigurationTest {
     class GivenClientConfiguration {
 
         @Test
+        void discoveryCredentialsFromStartScriptTakePrecedenceOverServiceFallbacks() {
+            runner().withPropertyValues(
+                "apiml.discovery.userid=custom",
+                "apiml.discovery.password=secret",
+                "apiml.service.discoveryServiceUserid=legacy",
+                "apiml.service.discoveryServicePassword=old").run(context -> {
+                    var credentials = context.getBean(HttpRegistryTransport.Credentials.class);
+                    assertEquals("custom", credentials.userid());
+                    assertEquals("secret", credentials.password());
+                });
+        }
+
+        @Test
+        void additionalRegistrationsCanUseServiceFallbacksWithThePrimaryClientInactive() {
+            runner().withPropertyValues(
+                "apiml.registry.client.registerWithEureka=false",
+                "apiml.registry.client.fetchRegistry=false",
+                "apiml.service.discoveryServiceUserid=legacy",
+                "apiml.service.discoveryServicePassword=old").run(context -> {
+                    var credentials = context.getBean(HttpRegistryTransport.Credentials.class);
+                    assertEquals("legacy", credentials.userid());
+                    assertEquals("old", credentials.password());
+                });
+        }
+
+        @Test
         @DisplayName("Then the transport is built for the configured Discovery Service")
         void thenTheTransportIsBuilt() {
             runner().run(context -> {

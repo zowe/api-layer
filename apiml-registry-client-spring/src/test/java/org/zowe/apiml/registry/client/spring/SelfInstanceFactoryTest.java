@@ -116,6 +116,13 @@ class SelfInstanceFactoryTest {
     class GivenAnExternalUrl {
 
         @Test
+        void defaultsToPort80ForHttpWithoutAPort() {
+            ServiceInstance instance = SelfInstanceFactory.create(config(), 1L, "http://public.example.com");
+            assertEquals(80, instance.port().port());
+            assertEquals("http://public.example.com/", instance.homePageUrl());
+        }
+
+        @Test
         @DisplayName("Then every URL is rebuilt on the advertised base and the enabled ports")
         void thenUrlsAreRebuiltOnTheAdvertisedBase() {
             ServiceInstance instance = advertised(config());
