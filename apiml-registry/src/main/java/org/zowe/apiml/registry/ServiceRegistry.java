@@ -37,7 +37,7 @@ public interface ServiceRegistry extends RegistryView {
      */
     void register(ServiceInstance instance, RegistrationKind kind);
 
-    /** Record a heartbeat. Returns false when the instance is not known, which tells the client to re-register. */
+    /** Record a heartbeat. Missing instances and UNKNOWN status require the client to re-register. */
     boolean renew(String appName, String instanceId, boolean fromPeer);
 
     /** Remove an instance. Returns false when it was not there. */

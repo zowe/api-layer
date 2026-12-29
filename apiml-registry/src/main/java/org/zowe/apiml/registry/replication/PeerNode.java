@@ -11,6 +11,8 @@
 package org.zowe.apiml.registry.replication;
 
 import lombok.extern.slf4j.Slf4j;
+import org.zowe.apiml.registry.RegistrationKind;
+import org.zowe.apiml.registry.ServiceRegistry;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import java.util.ArrayList;
@@ -19,8 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BiFunction;
-import java.util.function.LongSupplier;
 
 /**
  * One peer Discovery Service, with an outbound queue.
@@ -35,9 +35,8 @@ import java.util.function.LongSupplier;
  * <ul>
  *     <li><b>De-duplication.</b> Only the newest change per instance per action is kept. Without it a slow peer
  *         accumulates a queue of stale heartbeats it can never drain.</li>
- *     <li><b>404 means re-register.</b> When a peer reports 404 for a replicated heartbeat it has never seen the
- *         instance, and the correct response is to send it the full registration. Dropping that leaves the
- *         instance permanently missing from that peer after a partition.</li>
+ *     <li><b>Heartbeat reconciliation.</b> A 404 requests a missing or newer registration. A 409 carries
+ *         the peer's more recent copy. This repairs a missed update after an outage in either direction.</li>
  * </ul>
  * Ordering: every queued change carries the sequence number it was created at, and a batch is sent in sequence
  * order. Replacing an entry (or re-queuing a failed batch) therefore never moves an older change after a newer
@@ -52,14 +51,7 @@ public final class PeerNode {
     private final int maxRetries;
     private final int maxBatchSize;
 
-    /**
-     * Resolves an instance for re-registration after a 404. Supplied rather than holding a registry reference so
-     * this class stays independent of how the registry is stored.
-     */
-    private final BiFunction<String, String, ServiceInstance> instanceLookup;
-
-    /** The source node's current registry version; stamped on a re-registration promoted from a 404. */
-    private final LongSupplier versionSupplier;
+    private final ServiceRegistry registry;
 
     /** A queued change together with the point in time it was created, used to order a batch. */
     private record Queued(ReplicationItem item, long sequence) {
@@ -75,15 +67,13 @@ public final class PeerNode {
         ReplicationTransport transport,
         int maxRetries,
         int maxBatchSize,
-        BiFunction<String, String, ServiceInstance> instanceLookup,
-        LongSupplier versionSupplier
+        ServiceRegistry registry
     ) {
         this.peerUrl = peerUrl;
         this.transport = transport;
         this.maxRetries = maxRetries;
         this.maxBatchSize = maxBatchSize;
-        this.instanceLookup = instanceLookup;
-        this.versionSupplier = versionSupplier;
+        this.registry = registry;
     }
 
     public String peerUrl() {
@@ -186,6 +176,20 @@ public final class PeerNode {
         return accepted;
     }
 
+    /** A newer peer copy can repair a missed registration after the client fails over to this node. */
+    private void reconcile(ReplicationItem sent, ServiceInstance newer) {
+        if (newer == null || !sent.appName().equalsIgnoreCase(newer.appName()) || !sent.id().equals(newer.instanceId())) {
+            return;
+        }
+        try {
+            registry.register(newer, RegistrationKind.RECONCILED);
+        } catch (RuntimeException e) {
+            // A local registration interceptor can reject this copy. Keep processing the rest of the batch.
+            log.warn("Rejected heartbeat conflict response from {} for {}/{}: {}",
+                peerUrl, sent.appName(), sent.id(), e.getMessage());
+        }
+    }
+
     /**
      * @return 1 when the peer accepted the item
      */
@@ -193,12 +197,14 @@ public final class PeerNode {
         if (verdict.success()) {
             return 1;
         }
+        if (sent.action() == ReplicationAction.HEARTBEAT && verdict.statusCode() == 409) {
+            reconcile(sent, verdict.responseEntity());
+            return 0;
+        }
         if (verdict.notFound() && sent.action() != ReplicationAction.REGISTER) {
-            // The peer does not know this instance. Promote to a full registration so it learns about it.
-            ServiceInstance instance = instanceLookup.apply(sent.appName(), sent.id());
-            if (instance != null) {
-                enqueue(ReplicationItem.register(instance).withVersion(versionSupplier.getAsLong()));
-            }
+            // The peer has a missing or stale registration.
+            registry.instance(sent.appName(), sent.id())
+                .ifPresent(instance -> enqueue(ReplicationItem.register(instance).withVersion(registry.version())));
             return 0;
         }
         // Refused for this item only (for instance an allow-list rejection on a peer with a different policy).

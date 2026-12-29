@@ -53,20 +53,18 @@ public class SpringRegistryEventBridge implements RegistryListener {
         if (event instanceof RegistryEvent.InstanceRegistered registered) {
             publisher.publishEvent(
                 new RegistryInstanceRegisteredEvent(this, registered.instance(), registered.fromPeer()));
-            publishHeartbeat();
         } else if (event instanceof RegistryEvent.MetadataChanged changed) {
             // A metadata change is a change of what the Gateway routes and the Catalog presents, so it goes to
             // listeners the same way a registration does.
             registry.instance(changed.appName(), changed.instanceId()).ifPresent(instance ->
                 publisher.publishEvent(new RegistryInstanceRegisteredEvent(this, instance, changed.fromPeer())));
-            publishHeartbeat();
         } else if (event instanceof RegistryEvent.RegistryAvailable) {
             publisher.publishEvent(new RegistryAvailableEvent(this));
+        }
+        // The modulith has no periodic cache refresh. Every routing change must invalidate its routes.
+        if (!(event instanceof RegistryEvent.InstanceRenewed)) {
             publishHeartbeat();
         }
-        // Renew, cancel and status-change are deliberately not republished. Renewals arrive once per service
-        // every thirty seconds; turning each into a Spring event would rebuild the Gateway route table
-        // continuously for no benefit. Listeners that need those can subscribe to the registry directly.
     }
 
     /**

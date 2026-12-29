@@ -17,6 +17,7 @@ import org.zowe.apiml.discovery.registry.event.RegistryAvailableEvent;
 import org.zowe.apiml.discovery.registry.event.RegistryInstanceRegisteredEvent;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
 import org.zowe.apiml.registry.RegistrationKind;
+import org.zowe.apiml.registry.RegistryEvent;
 import org.zowe.apiml.registry.RegistrySettings;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
@@ -97,6 +98,24 @@ class SpringRegistryEventBridgeHeartbeatTest {
     }
 
     @Test
+    void routingChangesPublishHeartbeatsIncludingReplicatedChangesAndEvictions() {
+        var service = instance("gateway", 10010);
+        registry.register(service, RegistrationKind.DYNAMIC);
+        published.clear();
+
+        registry.overrideStatus(service.appName(), service.instanceId(), InstanceStatus.OUT_OF_SERVICE, false);
+        registry.clearStatusOverride(service.appName(), service.instanceId(), InstanceStatus.UP, true);
+        registry.cancel(service.appName(), service.instanceId(), true);
+        assertEquals(3, published.stream().filter(HeartbeatEvent.class::isInstance).count());
+
+        published.clear();
+        var bridge = new SpringRegistryEventBridge(registry, published::add);
+        bridge.onRegistryEvent(new RegistryEvent.InstanceCancelled(service.appName(), service.instanceId(),
+            false, true, RegistrationKind.DYNAMIC));
+        assertEquals(1, published.stream().filter(HeartbeatEvent.class::isInstance).count());
+    }
+
+    @Test
     void givenTheFirstHeartbeat_whenConsumersCompareValues_thenEachOneIsDistinct() {
         registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
         registry.register(instance("zaas", 10023), RegistrationKind.DYNAMIC);
@@ -137,7 +156,7 @@ class SpringRegistryEventBridgeHeartbeatTest {
         SpringRegistryEventBridge racingBridge = new SpringRegistryEventBridge(registry, published::add);
 
         racingBridge.onRegistryEvent(
-            new org.zowe.apiml.registry.RegistryEvent.MetadataChanged("GHOST", "localhost:ghost:1", false));
+            new RegistryEvent.MetadataChanged("GHOST", "localhost:ghost:1", false, RegistrationKind.DYNAMIC));
 
         assertEquals(0, published.stream().filter(RegistryInstanceRegisteredEvent.class::isInstance).count(),
             "an instance cancelled between the event and its delivery must not resurrect an event");

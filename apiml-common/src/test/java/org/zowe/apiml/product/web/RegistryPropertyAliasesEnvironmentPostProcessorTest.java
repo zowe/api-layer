@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.core.Ordered;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.mock.env.MockEnvironment;
 
@@ -27,7 +28,6 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RegistryPropertyAliasesEnvironmentPostProcessorTest {
@@ -94,8 +94,7 @@ class RegistryPropertyAliasesEnvironmentPostProcessorTest {
         assertEquals("canonical-host", environment.getProperty("apiml.registry.instance.hostname"));
         assertEquals("https://canonical:10011/eureka/",
             environment.getProperty("apiml.registry.client.serviceUrl.defaultZone"));
-        assertNull(environment.getPropertySources().get(RegistryPropertyAliasesEnvironmentPostProcessor.PROPERTY_SOURCE_NAME),
-            "no alias source is needed when every legacy key is shadowed by its canonical name");
+        assertNoAliases(environment);
     }
 
     @Test
@@ -180,7 +179,7 @@ class RegistryPropertyAliasesEnvironmentPostProcessorTest {
 
         postProcessor.postProcessEnvironment(environment, null);
 
-        assertNull(environment.getPropertySources().get(RegistryPropertyAliasesEnvironmentPostProcessor.PROPERTY_SOURCE_NAME));
+        assertNoAliases(environment);
         assertEquals("canonical-host", environment.getProperty("apiml.registry.instance.hostname"));
     }
 
@@ -188,6 +187,30 @@ class RegistryPropertyAliasesEnvironmentPostProcessorTest {
     void givenThePostProcessor_whenOrdered_thenItRunsBeforeBasicAuth() {
         assertEquals(Ordered.LOWEST_PRECEDENCE - 1, postProcessor.getOrder());
         assertTrue(postProcessor.getOrder() < new EurekaBasicAuthEnvironmentPostProcessor().getOrder());
+    }
+
+    private static void assertNoAliases(MockEnvironment environment) {
+        assertFalse(environment.getPropertySources().stream().anyMatch(source -> source.getName()
+            .startsWith(RegistryPropertyAliasesEnvironmentPostProcessor.PROPERTY_SOURCE_NAME + ":")));
+    }
+
+    @Test
+    void legacyOverridesKeepTheirPrecedenceOverPackagedDefaults() {
+        MockEnvironment environment = new MockEnvironment();
+        environment.setProperty("apiml.registry.client.registerWithEureka", "true");
+        environment.setProperty("apiml.registry.instance.hostname", "packaged");
+        environment.getPropertySources().addFirst(new MapPropertySource("commandLine",
+            Map.of("eureka.client.registerWithEureka", "false", "eureka.instance.hostname", "command-line")));
+        environment.getPropertySources().addFirst(new SystemEnvironmentPropertySource("testEnvironment",
+            Map.of("EUREKA_INSTANCE_HOSTNAME", "environment")));
+
+        postProcessor.postProcessEnvironment(environment, null);
+        postProcessor.postProcessEnvironment(environment, null);
+
+        assertEquals("false", environment.getProperty("apiml.registry.client.registerWithEureka"));
+        assertFalse(Binder.get(environment).bind("apiml.registry.client.register-with-eureka", Boolean.class).get());
+        assertEquals("environment", environment.getProperty("apiml.registry.instance.hostname"));
+        assertEquals("environment", Binder.get(environment).bind("apiml.registry.instance.hostname", String.class).get());
     }
 
     private static Map<String, String> metadataMap(MockEnvironment environment, String prefix) {

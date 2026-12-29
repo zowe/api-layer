@@ -199,8 +199,11 @@ public final class ServiceInstance {
         return appName == null ? null : appName.toLowerCase();
     }
 
-    /** Whether the instance is routable: it must be UP, unless an override says otherwise. */
+    /** Match StatusOverridePolicy: a negative health report takes precedence over an operator override. */
     public InstanceStatus effectiveStatus() {
+        if (status != InstanceStatus.UP && status != InstanceStatus.OUT_OF_SERVICE) {
+            return status == null ? InstanceStatus.UNKNOWN : status;
+        }
         if (overriddenStatus != null && overriddenStatus != InstanceStatus.UNKNOWN) {
             return overriddenStatus;
         }

@@ -172,7 +172,7 @@ class ApimlConfigTest {
     }
 
     @Test
-    @DisplayName("on startup all four core services are registered as static, with the discovery service on its own port")
+    @DisplayName("on startup all four core services get permanent leases, with the discovery service on its own port")
     void createLocalInstancesRegistersAllCoreServices() {
         ApplicationContext context = mock(ApplicationContext.class);
         ServiceRegistry registry = mock(ServiceRegistry.class);
@@ -187,7 +187,7 @@ class ApimlConfigTest {
 
         org.mockito.ArgumentCaptor<ServiceInstance> captor = org.mockito.ArgumentCaptor.forClass(ServiceInstance.class);
         verify(registry, times(4)).register(captor.capture(),
-            eq(org.zowe.apiml.registry.RegistrationKind.STATIC));
+            eq(org.zowe.apiml.registry.RegistrationKind.CORE));
         Map<String, ServiceInstance> byApp = new java.util.HashMap<>();
         for (ServiceInstance instance : captor.getAllValues()) {
             byApp.put(instance.appName(), instance);

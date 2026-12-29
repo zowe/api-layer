@@ -120,9 +120,9 @@ class StatusOverridePolicyTest {
         assertFalse(policy.routable(instance(InstanceStatus.OUT_OF_SERVICE)));
         assertFalse(policy.routable(instance(InstanceStatus.STARTING)));
 
-        assertTrue(policy.routable(instance(InstanceStatus.DOWN).toBuilder()
+        assertFalse(policy.routable(instance(InstanceStatus.DOWN).toBuilder()
             .overriddenStatus(InstanceStatus.UP).build()),
-            "an operator override to UP makes an instance routable");
+            "an UP override must not mask a subsequent DOWN report");
         assertFalse(policy.routable(instance(InstanceStatus.UP).toBuilder()
             .overriddenStatus(InstanceStatus.OUT_OF_SERVICE).build()),
             "an operator override out of service makes an UP instance unroutable");

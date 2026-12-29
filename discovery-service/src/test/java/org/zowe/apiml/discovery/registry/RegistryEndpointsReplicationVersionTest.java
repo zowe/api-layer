@@ -14,15 +14,20 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
+import org.zowe.apiml.registry.RegistrationKind;
 import org.zowe.apiml.registry.RegistrySettings;
 import org.zowe.apiml.registry.codec.RegistryCodec;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.replication.PeerNode;
+import org.zowe.apiml.registry.replication.PeerReplicator;
 import org.zowe.apiml.registry.replication.ReplicationBatch;
 import org.zowe.apiml.registry.replication.ReplicationItem;
+import org.zowe.apiml.registry.replication.ReplicationTransport;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,6 +66,71 @@ class RegistryEndpointsReplicationVersionTest {
 
     private String batch(ReplicationItem... items) {
         return codec.encode(new ReplicationBatch(List.of(items)));
+    }
+
+    @Test
+    void heartbeatRepairsARegistrationLostAfterRetryExhaustion() {
+        var origin = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> NOW);
+        var offline = new AtomicBoolean();
+        var peer = new PeerNode("peer", (url, changes) -> {
+            if (offline.get()) {
+                throw new ReplicationTransport.ReplicationTransportException("peer unavailable");
+            }
+            return codec.decodeReplicationResponse(endpoints.replicate(codec.encode(changes)).body());
+        }, 0, 10, origin);
+        origin.addListener(new PeerReplicator(List.of(peer), origin));
+        var up = instance("gateway", 10010).toBuilder().lastDirtyTimestamp(NOW).build();
+        origin.register(up, RegistrationKind.DYNAMIC);
+        assertEquals(1, peer.flush());
+
+        offline.set(true);
+        var down = up.toBuilder().lastDirtyTimestamp(NOW + 1).status(InstanceStatus.DOWN).build();
+        origin.register(down, RegistrationKind.DYNAMIC);
+        assertEquals(0, peer.flush());
+        assertTrue(peer.exhausted());
+
+        offline.set(false);
+        origin.renew(up.appName(), up.instanceId(), false);
+        assertEquals(0, peer.flush());
+        assertTrue(registry.version() < origin.version());
+        assertEquals(1, peer.flush());
+        assertEquals(InstanceStatus.DOWN, registry.instance(up.appName(), up.instanceId()).orElseThrow().status());
+        assertEquals(origin.version(), registry.version());
+        origin.renew(up.appName(), up.instanceId(), false);
+        assertEquals(1, peer.flush());
+        assertEquals(0, peer.pendingCount());
+    }
+
+    @Test
+    void staleSenderAdoptsANewerPeerRegistrationWithoutEchoingIt() {
+        var sender = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> NOW);
+        var up = instance("gateway", 10010).toBuilder().lastDirtyTimestamp(NOW).build();
+        sender.register(up, RegistrationKind.DYNAMIC);
+        registry.register(up.toBuilder().status(InstanceStatus.DOWN).lastDirtyTimestamp(NOW + 1).build(),
+            RegistrationKind.DYNAMIC);
+        var peer = new PeerNode("peer", (url, changes) ->
+            codec.decodeReplicationResponse(endpoints.replicate(codec.encode(changes)).body()), 0, 10, sender);
+        sender.addListener(new PeerReplicator(List.of(peer), sender));
+
+        sender.renew(up.appName(), up.instanceId(), false);
+        peer.flush();
+
+        assertEquals(InstanceStatus.DOWN, sender.instance(up.appName(), up.instanceId()).orElseThrow().status());
+        assertEquals(0, peer.pendingCount());
+    }
+
+    @Test
+    void matchingTimestampWithDifferentHealthRequestsRegistrationButOlderHeartbeatDoesNot() {
+        var up = instance("gateway", 10010).toBuilder().lastDirtyTimestamp(NOW).build();
+        registry.register(up, RegistrationKind.DYNAMIC);
+        var down = up.toBuilder().status(InstanceStatus.DOWN).build();
+        var result = endpoints.replicate(batch(ReplicationItem.heartbeat(down),
+            ReplicationItem.heartbeat(down.toBuilder().lastDirtyTimestamp(NOW - 1).build())));
+        var response = codec.decodeReplicationResponse(result.body());
+        assertEquals(404, response.items().get(0).statusCode());
+        assertEquals(409, response.items().get(1).statusCode());
+        assertEquals(NOW, response.items().get(1).responseEntity().lastDirtyTimestamp());
+        assertEquals(InstanceStatus.UP, registry.instance(up.appName(), up.instanceId()).orElseThrow().status());
     }
 
     @Test

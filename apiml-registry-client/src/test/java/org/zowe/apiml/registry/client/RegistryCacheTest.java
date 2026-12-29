@@ -107,7 +107,7 @@ class RegistryCacheTest {
         cache.replace(snapshot(apps, 1L));
 
         List<String> routable = cache.upInstances("APP").stream().map(ServiceInstance::instanceId).toList();
-        assertEquals(List.of("up", "down-with-up-override"), routable);
+        assertEquals(List.of("up"), routable);
     }
 
     @Test

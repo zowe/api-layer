@@ -298,10 +298,10 @@ class ModelValueObjectsTest {
     }
 
     @Test
-    void effectiveStatusPrefersANonNullOverrideThatIsNotUnknown() {
+    void effectiveStatusRespectsHealthBeforeOverrides() {
         assertEquals(InstanceStatus.UP, minimal("a:1").effectiveStatus());
         assertEquals(InstanceStatus.DOWN, minimal("a:2").toBuilder().status(InstanceStatus.DOWN).build().effectiveStatus());
-        assertEquals(InstanceStatus.UP, minimal("a:3").toBuilder()
+        assertEquals(InstanceStatus.DOWN, minimal("a:3").toBuilder()
             .status(InstanceStatus.DOWN).overriddenStatus(InstanceStatus.UP).build().effectiveStatus());
         assertEquals(InstanceStatus.OUT_OF_SERVICE, minimal("a:4").toBuilder()
             .status(InstanceStatus.UP).overriddenStatus(InstanceStatus.OUT_OF_SERVICE).build().effectiveStatus());

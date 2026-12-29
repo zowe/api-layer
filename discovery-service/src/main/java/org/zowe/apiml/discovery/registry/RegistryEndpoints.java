@@ -196,8 +196,7 @@ public class RegistryEndpoints {
     }
 
     public Result clearStatusOverride(String appId, String instanceId, String value) {
-        InstanceStatus revertTo = value == null ? InstanceStatus.UP : InstanceStatus.fromWire(value);
-        return registry.clearStatusOverride(appId, instanceId, revertTo, false)
+        return registry.clearStatusOverride(appId, instanceId, InstanceStatus.fromWire(value), false)
             ? Result.empty(200)
             : Result.notFound();
     }
@@ -302,12 +301,16 @@ public class RegistryEndpoints {
      * different domain allow list. Without this, the exception escaped the loop: the items before it were
      * applied, the ones after it were not, the whole batch came back as one HTTP 400, and the sender requeued
      * and resubmitted it until its retry budget was gone, then dropped all of it. The verdict is per item, as
-     * Eureka's {@code ReplicationListResponse} was: the 200/404 semantics for the accepted and unknown cases,
-     * 400 for the refused item alone.
+     * Eureka's {@code ReplicationListResponse} was. A heartbeat can request a registration (404) or return
+     * the newer copy (409). A refusal is a 400 for that item alone.
      */
     private ReplicationResponse.Item applySafely(ReplicationItem item) {
         try {
-            return new ReplicationResponse.Item(apply(item), null);
+            ReplicationResponse.Item result = apply(item);
+            if (result.success() && item.version() != null) {
+                registry.adoptVersion(item.version());
+            }
+            return result;
         } catch (RuntimeException e) {
             log.warn("Refused replicated {} for {}/{}: {}", item.action(), item.appName(), item.id(),
                 e.getMessage());
@@ -322,10 +325,10 @@ public class RegistryEndpoints {
      * instance, send me the full registration". Answering 200 instead leaves the instance permanently absent from
      * this node after a partition heals.
      */
-    private int apply(ReplicationItem item) {
+    private ReplicationResponse.Item apply(ReplicationItem item) {
         ReplicationAction action = item.action();
         if (action == null) {
-            return 400;
+            return new ReplicationResponse.Item(400, null);
         }
         boolean applied;
         switch (action) {
@@ -337,7 +340,9 @@ public class RegistryEndpoints {
                     applied = true;
                 }
             }
-            case HEARTBEAT -> applied = registry.renew(item.appName(), item.id(), true);
+            case HEARTBEAT -> {
+                return renewFromPeer(item);
+            }
             case CANCEL -> applied = registry.cancel(item.appName(), item.id(), true);
             case STATUS_UPDATE -> applied = isStale(item) || registry.overrideStatus(
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
@@ -345,14 +350,24 @@ public class RegistryEndpoints {
                 item.appName(), item.id(), InstanceStatus.fromWire(item.status()), true);
             default -> applied = false;
         }
-        // A replicated change comes stamped with the version the origin had after applying it. Adopt that
-        // value rather than incrementing the local counter: the origin counted every write it made, while the
-        // replication queue de-duplicates repeated changes to one item, so counting on receipt leaves the two
-        // nodes reporting different versions for the same converged registry.
-        if (applied && item.version() != null) {
-            registry.adoptVersion(item.version());
+        return new ReplicationResponse.Item(applied ? 200 : 404, null);
+    }
+
+    /** A 404 requests the sender's full registration. A 409 returns our newer copy to the sender. */
+    private ReplicationResponse.Item renewFromPeer(ReplicationItem item) {
+        ServiceInstance stored = registry.instance(item.appName(), item.id()).orElse(null);
+        if (stored == null || !registry.renew(item.appName(), item.id(), true)) {
+            return new ReplicationResponse.Item(404, null);
         }
-        return applied ? 200 : 404;
+        Long dirty = item.lastDirtyTimestamp();
+        if (dirty != null && dirty < stored.lastDirtyTimestamp()) {
+            return new ReplicationResponse.Item(409, stored);
+        }
+        // Some registrants omit the timestamp or send two different states in the same millisecond.
+        boolean healthChanged = item.status() != null && InstanceStatus.fromWire(item.status()) != stored.status()
+            && stored.overriddenStatus() == InstanceStatus.fromWire(item.overriddenStatus());
+        boolean needsRegistration = (dirty != null && dirty > stored.lastDirtyTimestamp()) || healthChanged;
+        return new ReplicationResponse.Item(needsRegistration ? 404 : 200, null);
     }
 
     /**

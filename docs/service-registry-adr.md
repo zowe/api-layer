@@ -86,11 +86,11 @@ The canonical names are `apiml.registry.*`: the Discovery Service reads `apiml.r
 `eureka.instance.*` and `eureka.client.*` names — and the modulith's nested `apiml.<service>.eureka.instance.*`
 keys — remain accepted for at least one release as deprecated aliases.
 
-`RegistryPropertyAliasesEnvironmentPostProcessor` maps a legacy key to its `apiml.registry.*` equivalent when the
-canonical key is not set, for both plain dotted keys and environment-variable forms (for example
-`EUREKA_INSTANCE_IPADDRESS`). Canonical `apiml.registry.*` values always win over a legacy alias, and one
-deprecation warning names the legacy properties in use. Repositories, start scripts and deployment configuration
-now use `apiml.registry.*`; deployments should migrate `zowe.yaml` before the aliases are removed.
+`RegistryPropertyAliasesEnvironmentPostProcessor` maps dotted keys and environment variables such as
+`EUREKA_INSTANCE_IPADDRESS` to their `apiml.registry.*` equivalents. Spring property source precedence applies,
+so a legacy command-line setting overrides a packaged default. Within one source the canonical key wins.
+A single warning lists the legacy properties in use. Deployments should migrate `zowe.yaml` before the
+aliases are removed.
 
 The scoped refresh deliberately does not apply to `eureka.*` names that no longer configure anything because the
 component they described is gone; the dependency audit below names the remaining test-scope and textual hits.

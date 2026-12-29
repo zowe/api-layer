@@ -199,6 +199,18 @@ class InMemoryServiceRegistryTest {
         }
 
         @Test
+        void aSubsequentHealthFailureWinsOverAnUpOverride() {
+            ServiceInstance service = instance("gateway", 10010);
+            registry.register(service, RegistrationKind.DYNAMIC);
+            registry.overrideStatus(service.appName(), service.instanceId(), InstanceStatus.UP, false);
+            registry.register(service.toBuilder().status(InstanceStatus.DOWN).build(), RegistrationKind.DYNAMIC);
+            registry.renew(service.appName(), service.instanceId(), false);
+            var stored = registry.instance(service.appName(), service.instanceId()).orElseThrow();
+            assertEquals(InstanceStatus.DOWN, stored.status());
+            assertEquals(InstanceStatus.DOWN, stored.effectiveStatus());
+        }
+
+        @Test
         void anOverrideSurvivesCancellationAndReappearance() {
             registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
             registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE, false);
@@ -253,6 +265,66 @@ class InMemoryServiceRegistryTest {
 
     @Nested
     class SelfPreservationBehaviour {
+
+        @Test
+        void firstClientAfterOpeningOrEmptyingTheRegistryCountsTowardsRenewals() {
+            registry.openForTraffic(0);
+            var service = instance("gateway", 10010);
+            registry.register(service, RegistrationKind.DYNAMIC);
+            assertEquals(1, registry.expectedClientsSendingRenews());
+            registry.cancel(service.appName(), service.instanceId(), false);
+            assertEquals(0, registry.expectedClientsSendingRenews());
+            registry.register(service, RegistrationKind.DYNAMIC);
+            assertEquals(1, registry.expectedClientsSendingRenews());
+        }
+
+        @Test
+        void countsOnlyRenewableClientsIncludingThoseRegisteredBeforeStartup() {
+            registry.register(instance("discovery", 10011), RegistrationKind.SELF);
+            registry.register(instance("gateway", 10010), RegistrationKind.CORE);
+            registry.register(instance("static", 10012), RegistrationKind.STATIC);
+            registry.register(instance("service0", 10100), RegistrationKind.REPLICATED);
+            registry.openForTraffic(0);
+            for (int i = 1; i < 8; i++) {
+                registry.register(instance("service" + i, 10100 + i), RegistrationKind.DYNAMIC);
+            }
+            assertEquals(8, registry.expectedClientsSendingRenews());
+            assertEquals(13, registry.renewalThresholdPerMinute());
+
+            for (int beat = 0; beat < 8; beat++) {
+                now += 30_000;
+                for (int i = 1; i < 8; i++) {
+                    registry.renew("SERVICE" + i, "localhost:service" + i + ":" + (10100 + i), false);
+                }
+            }
+
+            assertEquals(14, registry.renewalsInLastMinute());
+            assertEquals(1, registry.evict(0));
+            assertTrue(registry.instance("SERVICE0", "localhost:service0:10100").isEmpty());
+            assertEquals(7, registry.expectedClientsSendingRenews());
+        }
+
+        @Test
+        void renewalsBetweenSelectionAndEvictionProtectTheNewLease() {
+            var settings = new RegistrySettings(false, 0, 30, 180_000, 90, 30);
+            var sweeping = newRegistry(settings, List.of());
+            sweeping.openForTraffic(0);
+            sweeping.register(instance("app", 1), RegistrationKind.DYNAMIC);
+            sweeping.register(instance("app", 2), RegistrationKind.DYNAMIC);
+            // Both leases were selected. Renew the other one as soon as the first eviction commits.
+            sweeping.addListener(event -> {
+                if (event instanceof RegistryEvent.InstanceCancelled cancelled) {
+                    String survivor = cancelled.instanceId().endsWith(":1") ? "localhost:app:2" : "localhost:app:1";
+                    assertTrue(sweeping.renew("APP", survivor, false));
+                }
+            });
+            now += 181_000;
+
+            assertEquals(1, sweeping.evict(0));
+            assertEquals(1, sweeping.size());
+            assertEquals(1, sweeping.expectedClientsSendingRenews());
+            assertEquals(now, sweeping.instances("APP").get(0).lease().lastRenewalTimestamp());
+        }
 
         @Test
         @DisplayName("threshold is expected * (60 / interval) * 0.85, truncated")

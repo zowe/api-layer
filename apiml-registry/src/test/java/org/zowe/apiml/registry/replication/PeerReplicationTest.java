@@ -93,8 +93,7 @@ class PeerReplicationTest {
         now = NOW;
         transport = new StubTransport();
         registry = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> now);
-        peer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250,
-            (app, id) -> registry.instance(app, id).orElse(null), registry::version);
+        peer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250, registry);
         replicator = new PeerReplicator(List.of(peer), registry);
         registry.addListener(replicator);
     }
@@ -186,8 +185,7 @@ class PeerReplicationTest {
     void doesNotReplicateEvictions() {
         InMemoryServiceRegistry evicting = new InMemoryServiceRegistry(
             RegistrySettings.defaults().withSelfPreservation(false), List.of(), () -> now);
-        PeerNode evictingPeer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250,
-            (app, id) -> evicting.instance(app, id).orElse(null), evicting::version);
+        PeerNode evictingPeer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250, evicting);
         evicting.addListener(new PeerReplicator(List.of(evictingPeer), evicting));
 
         evicting.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
@@ -213,6 +211,44 @@ class PeerReplicationTest {
         peer.flush();
 
         assertEquals(ReplicationAction.CANCEL, transport.sent.get(0).items().get(0).action());
+    }
+
+    @Test
+    void localYamlTakesOwnershipEvenWhenAPeerRegisteredFirst() {
+        var local = instance("catalog", 10014);
+        registry.register(local.toBuilder().hostName("peer").lastDirtyTimestamp(NOW).build(),
+            RegistrationKind.REPLICATED);
+        registry.openForTraffic(0);
+        assertEquals(1, registry.expectedClientsSendingRenews());
+
+        registry.register(local, RegistrationKind.STATIC);
+
+        var stored = registry.instance(local.appName(), local.instanceId()).orElseThrow();
+        assertTrue(stored.lease().permanent());
+        assertEquals(local.hostName(), stored.hostName());
+        assertEquals(0, registry.expectedClientsSendingRenews());
+        assertEquals(0, peer.pendingCount());
+    }
+
+    @Test
+    void yamlDefinitionsStayLocalAndKeepTheirPermanentLease() {
+        var local = instance("catalog", 10014);
+        registry.openForTraffic(0);
+        registry.register(local, RegistrationKind.STATIC);
+        registry.register(local.toBuilder().hostName("peer").lastDirtyTimestamp(NOW).build(),
+            RegistrationKind.REPLICATED);
+
+        var stored = registry.instance(local.appName(), local.instanceId()).orElseThrow();
+        assertTrue(stored.lease().permanent());
+        assertEquals(local.hostName(), stored.hostName());
+        assertEquals(0, registry.expectedClientsSendingRenews());
+        registry.updateMetadata(local.appName(), local.instanceId(), Map.of("description", "updated"));
+        registry.cancel(local.appName(), local.instanceId(), false);
+        assertEquals(0, peer.pendingCount());
+
+        registry.register(instance("gateway", 10010), RegistrationKind.CORE);
+        assertEquals(1, peer.flush());
+        assertEquals(ReplicationAction.REGISTER, transport.sent.get(0).items().get(0).action());
     }
 
     @Test
@@ -389,8 +425,7 @@ class PeerReplicationTest {
 
         @Test
         void respectsTheMaximumBatchSize() {
-            PeerNode small = new PeerNode("https://peer:10011/eureka/", transport, 3, 2,
-                (app, id) -> registry.instance(app, id).orElse(null), registry::version);
+            PeerNode small = new PeerNode("https://peer:10011/eureka/", transport, 3, 2, registry);
             for (int i = 0; i < 5; i++) {
                 small.enqueue(ReplicationItem.register(instance("service" + i, 10100 + i)));
             }
@@ -460,8 +495,7 @@ class PeerReplicationTest {
         @Test
         void oneDeadPeerDoesNotStopTheOthers() {
             StubTransport deadTransport = new StubTransport();
-            PeerNode dead = new PeerNode("https://dead:10011/eureka/", deadTransport, 0, 250,
-                (app, id) -> null, registry::version);
+            PeerNode dead = new PeerNode("https://dead:10011/eureka/", deadTransport, 0, 250, registry);
             PeerReplicator two = new PeerReplicator(List.of(peer, dead), registry);
             registry.addListener(two);
 
@@ -500,6 +534,22 @@ class PeerReplicationTest {
         assertEquals(ReplicationAction.REGISTER, followUp.items().get(0).action());
         assertNotNull(followUp.items().get(0).instance(),
             "the follow-up has to carry the instance body, which is the whole point");
+    }
+
+    @Test
+    void delayedConflictCannotRecreateACancelledInstance() {
+        var gateway = instance("gateway", 10010);
+        registry.register(gateway, RegistrationKind.DYNAMIC);
+        peer.flush();
+        registry.renew(gateway.appName(), gateway.instanceId(), false);
+        registry.cancel(gateway.appName(), gateway.instanceId(), false);
+        transport.willRespond(new ReplicationResponse(List.of(
+            new ReplicationResponse.Item(409, gateway.toBuilder().lastDirtyTimestamp(NOW).build()),
+            new ReplicationResponse.Item(200, null))));
+
+        assertEquals(1, peer.flush());
+        assertTrue(registry.instance(gateway.appName(), gateway.instanceId()).isEmpty());
+        assertEquals(0, registry.size());
     }
 
     @Test

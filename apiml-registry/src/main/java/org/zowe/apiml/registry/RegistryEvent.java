@@ -28,19 +28,27 @@ public sealed interface RegistryEvent {
         return false;
     }
 
+    /** The registration kind describes ownership even when the change came from another node. */
+    sealed interface InstanceEvent extends RegistryEvent {
+
+        RegistrationKind kind();
+    }
+
     record InstanceRegistered(ServiceInstance instance, RegistrationKind kind, boolean fromPeer)
-        implements RegistryEvent {
+        implements InstanceEvent {
     }
 
-    record InstanceCancelled(String appName, String instanceId, boolean fromPeer, boolean expired)
-        implements RegistryEvent {
+    record InstanceCancelled(String appName, String instanceId, boolean fromPeer, boolean expired, RegistrationKind kind)
+        implements InstanceEvent {
     }
 
-    record InstanceRenewed(String appName, String instanceId, boolean fromPeer) implements RegistryEvent {
+    record InstanceRenewed(String appName, String instanceId, boolean fromPeer, RegistrationKind kind)
+        implements InstanceEvent {
     }
 
-    record StatusChanged(String appName, String instanceId, InstanceStatus status, boolean fromPeer)
-        implements RegistryEvent {
+    record StatusChanged(String appName, String instanceId, InstanceStatus status,
+                         boolean fromPeer, RegistrationKind kind)
+        implements InstanceEvent {
     }
 
     /**
@@ -50,12 +58,14 @@ public sealed interface RegistryEvent {
      * while a peer replicating a clear must remove the override it holds. Folding both into one event left the
      * "restored" status pinned as a permanent override on every peer, masking later genuine health reports.
      */
-    record StatusOverrideCleared(String appName, String instanceId, InstanceStatus status, boolean fromPeer)
-        implements RegistryEvent {
+    record StatusOverrideCleared(String appName, String instanceId, InstanceStatus status,
+                                 boolean fromPeer, RegistrationKind kind)
+        implements InstanceEvent {
     }
 
     /** Metadata of a registered instance was updated. Peers need the full registration to apply it. */
-    record MetadataChanged(String appName, String instanceId, boolean fromPeer) implements RegistryEvent {
+    record MetadataChanged(String appName, String instanceId, boolean fromPeer, RegistrationKind kind)
+        implements InstanceEvent {
     }
 
     /** Published once the registry is ready to serve and accept registrations. */

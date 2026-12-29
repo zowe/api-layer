@@ -25,13 +25,19 @@ public enum RegistrationKind {
     DYNAMIC,
 
     /**
-     * Registered from a static YAML definition. Never heartbeats, never expires, and is deliberately excluded
-     * from the renew threshold so its presence cannot suppress eviction of real services.
+     * Registered from a local YAML definition. Each node loads its own copy. These instances never
+     * heartbeat, expire or replicate.
      */
     STATIC,
 
+    /** A local modulith service. Its owner sends periodic heartbeats to peers. */
+    CORE,
+
     /** Arrived from a peer node. Counts as a real client but must not be replicated onward. */
     REPLICATED,
+
+    /** A heartbeat conflict can update an existing copy but cannot recreate a cancelled one. */
+    RECONCILED,
 
     /**
      * This node registering its own identity.
@@ -48,11 +54,11 @@ public enum RegistrationKind {
     SELF;
 
     public boolean countsTowardsRenewThreshold() {
-        return this != STATIC && this != SELF;
+        return !permanentLease();
     }
 
     public boolean permanentLease() {
-        return this == STATIC || this == SELF;
+        return this == STATIC || this == CORE || this == SELF;
     }
 
     /** Whether the registration interceptors apply. See {@link #SELF}. */
@@ -61,7 +67,7 @@ public enum RegistrationKind {
     }
 
     public boolean fromPeer() {
-        return this == REPLICATED;
+        return this == REPLICATED || this == RECONCILED;
     }
 
 }

@@ -36,8 +36,8 @@ import java.util.regex.Pattern;
  * Keeps the legacy {@code eureka.*} property names working as deprecated aliases for the renamed
  * {@code apiml.registry.*} properties.
  * <p>
- * A property is aliased only when the equivalent canonical {@code apiml.registry.*} key is absent from the
- * environment: the new names always win, even over a legacy key in a higher-precedence property source. Both
+ * An alias follows its original property source in Spring's precedence order. A canonical name wins
+ * within the same source, and a user-supplied alias can override a packaged default. Both
  * plain dotted keys and environment-variable-style names ({@code EUREKA_INSTANCE_IPADDRESS},
  * {@code APIML_CATALOG_EUREKA_INSTANCE_*}) are mapped. One deprecation warning names every legacy property in
  * use.
@@ -50,7 +50,6 @@ import java.util.regex.Pattern;
 public class RegistryPropertyAliasesEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
     static final String PROPERTY_SOURCE_NAME = "apimlRegistryPropertyAliases";
-    static final String PROPERTY_SOURCE_NAME_ENVIRONMENT = "apimlRegistryPropertyAliases-systemEnvironment";
 
     private static final Pattern SUB_SERVICE_LEGACY_PROPERTY =
         Pattern.compile("^apiml\\.([^.]+)\\.eureka\\.instance\\.(.+)$");
@@ -64,21 +63,22 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        environment.getPropertySources().remove(PROPERTY_SOURCE_NAME);
-        environment.getPropertySources().remove(PROPERTY_SOURCE_NAME_ENVIRONMENT);
+        var sources = environment.getPropertySources();
+        sources.stream().map(PropertySource::getName)
+            .filter(name -> name.startsWith(PROPERTY_SOURCE_NAME + ":"))
+            .toList().forEach(sources::remove);
 
-        List<LegacyProperty> legacyProperties = new ArrayList<>();
+        Set<String> deprecatedNames = new LinkedHashSet<>();
         Set<String> canonicalNames = new HashSet<>();
-        for (PropertySource<?> source : environment.getPropertySources()) {
+        for (PropertySource<?> source : sources.stream().toList()) {
             if (source instanceof EnumerablePropertySource<?> enumerable) {
+                List<LegacyProperty> legacyProperties = new ArrayList<>();
                 collectProperties(enumerable, legacyProperties, canonicalNames);
+                legacyProperties.forEach(property -> deprecatedNames.add(property.legacyName()));
+                addAliasSources(environment, source.getName(), legacyProperties, canonicalNames);
             }
         }
 
-        addAliasSources(environment, legacyProperties, canonicalNames);
-
-        Set<String> deprecatedNames = new LinkedHashSet<>();
-        legacyProperties.forEach(legacyProperty -> deprecatedNames.add(legacyProperty.legacyName()));
         if (!deprecatedNames.isEmpty()) {
             log.warn("Deprecated Eureka configuration properties are in use: {}. Use the equivalent "
                 + "apiml.registry.* properties instead; the legacy eureka.* names are deprecated and will be "
@@ -106,14 +106,14 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
      * Registers an alias for every legacy property whose canonical name is not configured. Property sources were
      * iterated in precedence order, so the first legacy value for a canonical name wins.
      */
-    private static void addAliasSources(ConfigurableEnvironment environment, List<LegacyProperty> legacyProperties,
-                                        Set<String> canonicalNames) {
+    private static void addAliasSources(ConfigurableEnvironment environment, String sourceName,
+                                        List<LegacyProperty> legacyProperties, Set<String> canonicalNames) {
         Map<String, Object> dottedAliases = new LinkedHashMap<>();
         Map<String, Object> environmentAliases = new LinkedHashMap<>();
-        Set<String> aliasedTargets = new HashSet<>();
+        String aliasName = PROPERTY_SOURCE_NAME + ":" + sourceName;
         for (LegacyProperty legacyProperty : legacyProperties) {
             String normalizedTarget = normalize(legacyProperty.canonicalName());
-            if (canonicalNames.contains(normalizedTarget) || !aliasedTargets.add(normalizedTarget)) {
+            if (!canonicalNames.add(normalizedTarget)) {
                 continue;
             }
             if (legacyProperty.environmentVariableStyle()) {
@@ -126,13 +126,13 @@ public class RegistryPropertyAliasesEnvironmentPostProcessor implements Environm
 
         if (!dottedAliases.isEmpty()) {
             environment.getPropertySources()
-                .addLast(new RelaxedMapPropertySource(PROPERTY_SOURCE_NAME, dottedAliases));
+                .addAfter(sourceName, new RelaxedMapPropertySource(aliasName, dottedAliases));
         }
         if (!environmentAliases.isEmpty()) {
             // Keep environment-variable names in the form Spring Boot's environment property mapper expects,
             // so map keys and dashed property names bind the same way as a directly configured env variable.
             environment.getPropertySources()
-                .addLast(new SystemEnvironmentPropertySource(PROPERTY_SOURCE_NAME_ENVIRONMENT, environmentAliases));
+                .addAfter(sourceName, new SystemEnvironmentPropertySource(aliasName + "-systemEnvironment", environmentAliases));
         }
     }
 

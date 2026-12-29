@@ -24,7 +24,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -81,8 +80,7 @@ class PeerReplicationEdgeCasesTest {
     void setUp() {
         transport = new ScriptedTransport();
         registry = new InMemoryServiceRegistry(RegistrySettings.defaults(), List.of(), () -> NOW);
-        peer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250,
-            (app, id) -> registry.instance(app, id).orElse(null), registry::version);
+        peer = new PeerNode("https://peer:10011/eureka/", transport, 3, 250, registry);
     }
 
     private ServiceInstance instance(String service, int port) {
@@ -175,7 +173,8 @@ class PeerReplicationEdgeCasesTest {
         assertThrows(UnsupportedOperationException.class, () -> peers.add(peer));
 
         ServiceInstance gateway = instance("gateway", 10010);
-        registry.register(gateway, RegistrationKind.STATIC);
+        registry.register(gateway, RegistrationKind.CORE);
+        registry.overrideStatus(gateway.appName(), gateway.instanceId(), InstanceStatus.OUT_OF_SERVICE, false);
         replicator.flushAll();
         transport.sent.clear();
 
@@ -188,7 +187,7 @@ class PeerReplicationEdgeCasesTest {
         assertEquals("GATEWAY", item.appName());
         assertEquals("localhost:gateway:10010", item.id());
         assertEquals(registry.version(), item.version(), "the heartbeat carries the registry's current version");
-        assertNotNull(item.status());
+        assertEquals(InstanceStatus.OUT_OF_SERVICE.name(), item.status());
         assertFalse(replicator.flushAll().anyExhausted());
     }
 

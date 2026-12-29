@@ -71,13 +71,9 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
     private String configuredIpAddress;
 
     /**
-     * How many clients we expect to be heartbeating once things settle.
-     * <p>
-     * Eureka called the equivalent {@code defaultOpenForTrafficCount} and defaulted it to 1. It seeds the
-     * self-preservation threshold before any real client has registered; too high a value suspends eviction
-     * indefinitely on a small deployment.
+     * Optional initial count for self-preservation. Local permanent registrations send no renewals.
      */
-    @Value("${apiml.registry.server.defaultOpenForTrafficCount:1}")
+    @Value("${apiml.registry.server.defaultOpenForTrafficCount:0}")
     private int expectedClientsSendingRenews;
 
     @Value("${apiml.registry.server.evictionIntervalTimerInMs:60000}")
@@ -87,10 +83,7 @@ public class RegistryLifecycle implements ApplicationListener<ApplicationReadyEv
 
     @Override
     public void onApplicationEvent(@Nonnull ApplicationReadyEvent event) {
-        // Inside the modulith one process is the Discovery Service and four other services at once, and
-        // ModulithConfig.onApplicationStart() puts all five into the registry itself. Registering here as well
-        // produced a second, competing `discovery` instance - one SELF, one STATIC - so that the two nodes of
-        // the same registry disagreed about what was present.
+        // ApimlConfig registers the modulith's core services, including Discovery, with permanent leases.
         //
         // Everything else below has to happen in both deployments, which is what this class originally got
         // wrong: it was gated to servlet applications wholesale, leaving the modulith with no RegistryAvailable

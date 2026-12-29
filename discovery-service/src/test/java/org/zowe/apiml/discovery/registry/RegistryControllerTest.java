@@ -247,6 +247,33 @@ class RegistryControllerTest {
         }
 
         @Test
+        void clearingAnAbsentOverrideLeavesAnUnhealthyInstanceAlone() throws Exception {
+            var service = discoverableClient().toBuilder().status(InstanceStatus.DOWN).build();
+            registry.register(service, RegistrationKind.DYNAMIC);
+            long version = registry.version();
+
+            mvc.perform(delete("/eureka/apps/DISCOVERABLECLIENT/localhost:discoverableclient:10012/status"))
+                .andExpect(status().isOk());
+
+            assertEquals(InstanceStatus.DOWN, registry.instance(service.appName(), service.instanceId())
+                .orElseThrow().effectiveStatus());
+            assertEquals(version, registry.version());
+        }
+
+        @Test
+        void clearingAnOverrideWithoutAValueRequestsFreshHealthOnRenewal() throws Exception {
+            var service = discoverableClient();
+            registry.overrideStatus(service.appName(), service.instanceId(), InstanceStatus.OUT_OF_SERVICE, false);
+            String path = "/eureka/apps/DISCOVERABLECLIENT/localhost:discoverableclient:10012";
+            mvc.perform(delete(path + "/status")).andExpect(status().isOk());
+            assertEquals(InstanceStatus.UNKNOWN, registry.instance(service.appName(), service.instanceId())
+                .orElseThrow().effectiveStatus());
+            mvc.perform(put(path)).andExpect(status().isNotFound());
+            registry.register(service, RegistrationKind.DYNAMIC);
+            mvc.perform(put(path)).andExpect(status().isOk());
+        }
+
+        @Test
         void mergesMetadataFromQueryParameters() throws Exception {
             mvc.perform(put("/eureka/apps/DISCOVERABLECLIENT/localhost:discoverableclient:10012/metadata")
                     .param("apiml.externalUrl", "https://example.org"))

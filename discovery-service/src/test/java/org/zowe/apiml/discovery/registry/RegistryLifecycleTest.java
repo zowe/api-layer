@@ -80,7 +80,6 @@ class RegistryLifecycleTest {
         ReflectionTestUtils.setField(lifecycle, "port", 10011);
         ReflectionTestUtils.setField(lifecycle, "sslEnabled", true);
         ReflectionTestUtils.setField(lifecycle, "configuredIpAddress", null);
-        ReflectionTestUtils.setField(lifecycle, "expectedClientsSendingRenews", 1);
     }
 
     @Test
@@ -90,6 +89,7 @@ class RegistryLifecycleTest {
 
         Optional<ServiceInstance> self = registry.instance("DISCOVERY", "localhost:discovery:10011");
         assertTrue(self.isPresent(), "the Discovery Service must be registered in its own registry");
+        assertEquals(0, registry.expectedClientsSendingRenews());
         assertEquals("10.1.2.3", self.get().ipAddr());
         assertNotNull(self.get().ipAddr());
         verify(staticServicesRegistrationService).registerServices();

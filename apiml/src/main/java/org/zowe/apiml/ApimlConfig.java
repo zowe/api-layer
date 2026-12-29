@@ -232,14 +232,14 @@ public class ApimlConfig {
         instances.put(CoreService.API_CATALOG.getServiceId(), getInstanceInfo(CoreService.API_CATALOG.getServiceId()));
 
         var registry = registry();
-        instances.values().forEach(instance -> registry.register(instance, RegistrationKind.STATIC));
+        instances.values().forEach(instance -> registry.register(instance, RegistrationKind.CORE));
     }
 
     @EventListener(ApplicationReadyEvent.class)
     public void onApplicationStart() {
         createLocalInstances();
 
-        log.info("Initialize timer for static services peer-replicated heartbeats");
+        log.info("Initialize peer heartbeat timer for core services");
         eventPublisher.publishEvent(new ApiCatalogServiceAvailableEvent(new Object()));
 
         // Keeps the peers' copies of the locally-registered core services alive. Their leases here are

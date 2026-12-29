@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.registry.replication;
 
+import org.zowe.apiml.registry.RegistrationKind;
 import org.zowe.apiml.registry.RegistryEvent;
 import org.zowe.apiml.registry.RegistryListener;
 import org.zowe.apiml.registry.ServiceRegistry;
@@ -57,7 +58,9 @@ public final class PeerReplicator implements RegistryListener {
      * on the Java 17 baseline this project targets.
      */
     private Optional<ReplicationItem> replicationItemFor(RegistryEvent event) {
-        if (event.fromPeer()) {
+        // Each node loads its own YAML definitions. Only core services have a peer heartbeat timer.
+        if (!(event instanceof RegistryEvent.InstanceEvent instanceEvent)
+            || event.fromPeer() || instanceEvent.kind() == RegistrationKind.STATIC) {
             return Optional.empty();
         }
         if (event instanceof RegistryEvent.InstanceRegistered registered) {
@@ -85,7 +88,6 @@ public final class PeerReplicator implements RegistryListener {
             // service that is alive on the peer, and the peer in turn removes it here.
             return Optional.of(cancelTombstone(cancelled));
         }
-        // RegistryAvailable needs no replication; peers learn about us from our own registration.
         return Optional.empty();
     }
 
@@ -118,7 +120,9 @@ public final class PeerReplicator implements RegistryListener {
      * Eureka-based implementation did the same thing by calling {@code peerAwareHeartbeat} from a timer.
      */
     public void replicateHeartbeat(ServiceInstance instance) {
-        broadcast(ReplicationItem.heartbeat(instance).withVersion(registry.version()));
+        // The timer retains the original instance. Read the current status before comparing it with peers.
+        lookup(instance.appName(), instance.instanceId())
+            .ifPresent(current -> broadcast(ReplicationItem.heartbeat(current).withVersion(registry.version())));
     }
 
     private void broadcast(ReplicationItem item) {

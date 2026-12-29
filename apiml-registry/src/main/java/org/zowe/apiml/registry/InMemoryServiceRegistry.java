@@ -149,14 +149,30 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         synchronized (lock) {
             // Inside the lock: a concurrent cancel of the last instance removes the application map, and a map
             // computed outside the lock would then be orphaned - the instance stored into it would vanish.
-            Map<String, Entry> instances = registry.computeIfAbsent(appName, name -> new ConcurrentHashMap<>());
-            Entry existing = instances.get(incoming.instanceId());
+            Map<String, Entry> instances = registry.get(appName);
+            Entry existing = instances == null ? null : instances.get(incoming.instanceId());
+            // A 409 response may arrive after cancellation or another successful registration.
+            if (kind == RegistrationKind.RECONCILED && (existing == null
+                || existing.instance().lastDirtyTimestamp() >= incoming.lastDirtyTimestamp())) {
+                return;
+            }
+            if (instances == null) {
+                instances = new ConcurrentHashMap<>();
+                registry.put(appName, instances);
+            }
+
+            // A peer cannot replace a definition owned by this node with a renewable copy.
+            if (kind.fromPeer() && existing != null && existing.kind().permanentLease()) {
+                return;
+            }
 
             // Eureka's stale-registration guard. A registrant whose lastDirtyTimestamp is older than the copy we
             // already hold is a delayed or retried message, not a newer state; letting it overwrite the newer
             // copy puts a dead endpoint set or a stale status back into rotation after a partition heals. The
             // fresh copy is kept and the arrival still counts as a sign of life, so its lease is renewed.
-            if (existing != null
+            // An older peer can have replicated a definition before this node loaded its own YAML.
+            boolean takingOwnership = existing != null && existing.kind().fromPeer() && kind.permanentLease();
+            if (existing != null && !takingOwnership
                 && existing.instance().lastDirtyTimestamp() > incoming.lastDirtyTimestamp()) {
                 keepFresherCopy(instances, existing, appName, kind, now);
                 return;
@@ -167,7 +183,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
             InstanceStatus resolved = statusPolicy.resolve(
                 incoming,
-                existing == null ? null : existing.instance(),
+                existing == null || takingOwnership ? null : existing.instance(),
                 kind.fromPeer(),
                 statusOverrides
             );
@@ -212,7 +228,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         ServiceInstance kept = existing.instance().toBuilder().lease(lease).build();
         instances.put(kept.instanceId(), new Entry(kept, lease, existing.kind()));
         renewals.increment(now);
-        publish(new RegistryEvent.InstanceRenewed(appName, kept.instanceId(), kind.fromPeer()));
+        publish(new RegistryEvent.InstanceRenewed(appName, kept.instanceId(), kind.fromPeer(), existing.kind()));
     }
 
     /**
@@ -223,9 +239,6 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
      * or disabling eviction for everyone. Caller holds {@code lock} and applies the returned delta.
      */
     private int expectedRenewalsDelta(Entry existing, RegistrationKind kind) {
-        if (expectedClientsSendingRenews <= 0) {
-            return 0;
-        }
         boolean willCount = kind.countsTowardsRenewThreshold();
         if (existing == null) {
             return willCount ? 1 : 0;
@@ -251,16 +264,8 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     }
 
     /**
-     * Builds the lease for a dynamic registration, carrying over {@code serviceUpTimestamp} from any lease being
-     * replaced so that "how long has this been up" survives a re-registration - matching Eureka.
-     * <p>
-     * A permanent lease never arrives here for a local STATIC or SELF registration; but one can arrive in a
-     * replicated registration, because the owner registered the instance as static and the copy carries its
-     * permanent lease on the wire. Applying that duration verbatim would give the peer a renewable lease of
-     * ~50 days for an instance the owner will stop heartbeating the moment it dies, and would count it as an
-     * expected client that never renews - both leaving a dead node's statics UP on the peer indefinitely and
-     * skewing self-preservation. The peer therefore holds the copy on the ordinary lease cadence: the owner's
-     * replicated heartbeats keep it alive, and it expires like any other instance when they stop.
+     * A peer holds a core service on a renewable lease. Only its owner has a permanent lease.
+     * Preserve the original service start time when refreshing an existing registration.
      */
     private Lease leaseFor(ServiceInstance incoming, long now, Entry existing, RegistrationKind kind) {
         Lease requested = incoming.lease();
@@ -298,6 +303,10 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 return false;
             }
 
+            // Clearing an override without a replacement status requires a fresh health report.
+            if (entry.instance().status() == InstanceStatus.UNKNOWN) {
+                return false;
+            }
             Lease renewed = entry.lease().renewedAt(now);
             // A renewal is also the moment an override applied while the instance was away takes effect.
             InstanceStatus override = statusOverrides.get(instanceId);
@@ -308,27 +317,24 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
             instances.put(instanceId, new Entry(updated, renewed, entry.kind()));
             renewals.increment(now);
-            publish(new RegistryEvent.InstanceRenewed(app, instanceId, fromPeer));
+            publish(new RegistryEvent.InstanceRenewed(app, instanceId, fromPeer, entry.kind()));
             return true;
         }
     }
 
     @Override
     public boolean cancel(String appName, String instanceId, boolean fromPeer) {
-        return internalCancel(appName, instanceId, fromPeer, false);
+        return internalCancel(appName, instanceId, fromPeer, null);
     }
 
-    private boolean internalCancel(String appName, String instanceId, boolean fromPeer, boolean expired) {
+    private boolean internalCancel(String appName, String instanceId, boolean fromPeer, Entry evictionCandidate) {
         long now = clock.getAsLong();
         String app = key(appName);
-        Map<String, Entry> instances = registry.get(app);
-        if (instances == null) {
-            return false;
-        }
-
         synchronized (lock) {
-            Entry existing = instances.get(instanceId);
-            if (existing == null) {
+            Map<String, Entry> instances = registry.get(app);
+            Entry existing = instances == null ? null : instances.get(instanceId);
+            // Entries are immutable. A renewal or re-registration since the sweep replaces the entry.
+            if (existing == null || (evictionCandidate != null && existing != evictionCandidate)) {
                 return false;
             }
             if (fromPeer && existing.kind().permanentLease()) {
@@ -348,7 +354,8 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 registry.remove(app, instances);
             }
             recordChange(now, app, instanceId, !fromPeer);
-            publish(new RegistryEvent.InstanceCancelled(app, instanceId, fromPeer, expired));
+            publish(new RegistryEvent.InstanceCancelled(
+                app, instanceId, fromPeer, evictionCandidate != null, removed.kind()));
             return true;
         }
     }
@@ -373,7 +380,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 .build();
             instances.put(instanceId, new Entry(updated, entry.lease(), entry.kind()));
             recordChange(now, app, instanceId, !fromPeer);
-            publish(new RegistryEvent.StatusChanged(app, instanceId, status, fromPeer));
+            publish(new RegistryEvent.StatusChanged(app, instanceId, status, fromPeer, entry.kind()));
             return true;
         }
     }
@@ -388,7 +395,9 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             if (entry == null) {
                 return false;
             }
-            statusOverrides.remove(instanceId);
+            if (statusOverrides.remove(instanceId) == null) {
+                return true;
+            }
 
             InstanceStatus restored = revertTo == null ? InstanceStatus.UNKNOWN : revertTo;
             ServiceInstance updated = entry.instance().toBuilder()
@@ -401,7 +410,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             recordChange(now, app, instanceId, !fromPeer);
             // Its own event, not StatusChanged: a peer must remove the override it holds rather than store the
             // restored status as a new override (which would mask its own later DOWN/OUT_OF_SERVICE reports).
-            publish(new RegistryEvent.StatusOverrideCleared(app, instanceId, restored, fromPeer));
+            publish(new RegistryEvent.StatusOverrideCleared(app, instanceId, restored, fromPeer, entry.kind()));
             return true;
         }
     }
@@ -442,7 +451,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             recordChange(now, app, instanceId, true);
             // Published so the change is replicated to peers and surfaced to listeners; without it a metadata
             // update (gatewayUrl, serviceUrl) stayed node-local while the client believed it was applied.
-            publish(new RegistryEvent.MetadataChanged(app, instanceId, false));
+            publish(new RegistryEvent.MetadataChanged(app, instanceId, false, entry.kind()));
             return true;
         }
     }
@@ -491,7 +500,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             Entry chosen = expired.get(next);
             expired.set(next, expired.get(i));
             expired.set(i, chosen);
-            if (internalCancel(chosen.instance().appName(), chosen.instance().instanceId(), false, true)) {
+            if (internalCancel(chosen.instance().appName(), chosen.instance().instanceId(), false, chosen)) {
                 evicted++;
             }
         }
@@ -618,7 +627,8 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     @Override
     public void openForTraffic(int expectedClients) {
         synchronized (lock) {
-            this.expectedClientsSendingRenews = expectedClients;
+            // Registrations may already have arrived before ApplicationReadyEvent.
+            this.expectedClientsSendingRenews = Math.max(expectedClientsSendingRenews, expectedClients);
             this.openForTraffic = true;
         }
         publish(new RegistryEvent.RegistryAvailable());
