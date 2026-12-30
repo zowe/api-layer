@@ -30,13 +30,13 @@ describe('>>> GraphiQL Playground page test', () => {
     it('Detail page test', () => {
         login();
 
-        cy.get('#grid-container').contains('Discoverable client with GraphQL').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'Discoverable client with GraphQL').click();
 
         cy.url().should('contain', '/service/graphqlclient');
 
         cy.get('#go-back-button').should('exist');
 
-        cy.get('.api-description-container').should('exist');
+        cy.get('[data-testid="service-description"]').should('exist');
     });
 
     it('Should display the service information in the detail page', () => {
@@ -48,7 +48,8 @@ describe('>>> GraphiQL Playground page test', () => {
 
         cy.get('.tabs-container').should('not.exist');
 
-        cy.get('.serviceTab').should('exist').and('contain', 'Discoverable client with GraphQL');
+        cy.get('.serviceTab').should('exist');
+        cy.get('[data-testid="service-title"]').should('contain', 'Discoverable client with GraphQL');
 
         cy.contains('Service Homepage').should('exist');
 
@@ -62,7 +63,11 @@ describe('>>> GraphiQL Playground page test', () => {
 
         cy.get('#swagger-label').should('contain', 'GraphQL');
 
-        cy.get(`a[href="#/service/graphqlclient"]`).should('have.class', 'Mui-selected');
+        cy.get('nav[aria-label="Services"] a[href="#/service/graphqlclient"]').should(
+            'have.attr',
+            'aria-current',
+            'page'
+        );
     });
 
     it('Should display the GraphiQL Playground', () => {

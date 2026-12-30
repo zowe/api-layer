@@ -49,7 +49,7 @@ describe('>>> Overview and navigation', () => {
 
         cy.url().should('contain', '/catalog');
         cy.get('.header').should('exist');
-        cy.get('#search').should('exist');
+        cy.get('#catalog-search').should('exist');
         cy.logoutFromHeader();
         cy.url().should('contain', '/login');
     });
@@ -61,7 +61,7 @@ describe('>>> Overview and navigation', () => {
 
         cy.url().should('contain', '/catalog');
         cy.url().should('not.contain', '/dashboard');
-        cy.get('#search').should('exist');
+        cy.get('#catalog-search').should('exist');
         cy.logoutFromHeader();
     });
 
@@ -71,7 +71,7 @@ describe('>>> Overview and navigation', () => {
         cy.visit(`${catalogHomePage}/index.html`);
 
         cy.url().should('contain', '/catalog');
-        cy.get('#search').should('exist');
+        cy.get('#catalog-search').should('exist');
 
         cy.get('nav[aria-label="Primary"]').contains('a', 'Overview').click();
 

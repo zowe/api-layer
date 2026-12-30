@@ -34,21 +34,15 @@ describe('Swagger rendering', () => {
         },
     ].forEach((service) => {
         it(`Rendering Swagger for ${service.serviceName}`, () => {
-            cy.get('#grid-container').contains(service.serviceName).click();
+            cy.get('[data-testid="catalog-table"]').contains('a', service.serviceName).click();
 
-            cy.get('div.tabs-swagger').should('exist');
+            cy.get('.serviceTab').should('exist');
 
-            cy.get('div.tabs-swagger > div.serviceTab > div.header > h4').should('contain', service.serviceName);
+            cy.get('[data-testid="service-title"]').should('contain', service.serviceName);
 
-            cy.get('div.tabs-swagger > div.serviceTab > div.header > a:nth-child(2)')
-                .as('serviceHomepage')
-                .should('contain', 'Service Homepage');
+            cy.get('[data-testid="service-homepage"]').as('serviceHomepage').should('contain', 'Service homepage');
 
-            cy.get('@serviceHomepage').should('have.attr', 'title', 'Open Service Homepage');
-
-            cy.get('div.tabs-swagger').find('.apiInfo-item').get('h6:nth-Child(1)').as('basePath');
-
-            cy.get('@basePath').get('label').should('contain', 'API Base Path:');
+            cy.get('[data-testid="base-path"]').as('basePath');
 
             let regexContent = `^/${service.serviceId}/api`;
             if (service.serviceId === 'gateway') {
@@ -57,17 +51,12 @@ describe('Swagger rendering', () => {
             const regex = new RegExp(regexContent);
 
             cy.get('@basePath')
-                .get('#apiBasePath')
                 .invoke('text')
                 .should((text) => {
                     expect(text).to.match(regex);
                 });
 
-            cy.get('div.tabs-swagger').find('.apiInfo-item').get('h6:nth-Child(2)').as('sId');
-
-            cy.get('@sId').get('label').should('contain', 'Service ID:');
-
-            cy.get('@sId').get('#serviceId').should('contain', service.serviceId);
+            cy.get('[data-testid="service-id"]').should('contain', service.serviceId);
 
             cy.get('#swagger-label').should('exist').should('contain', 'Swagger');
 

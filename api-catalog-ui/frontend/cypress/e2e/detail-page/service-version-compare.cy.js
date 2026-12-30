@@ -34,15 +34,13 @@ describe('>>> Service version compare Test', () => {
     it('Should show compare tab', () => {
         // Location of the compare has changed, it's no longer a specific tab
         cy.get('.tabs-container').should('not.exist');
-        cy.get('div.MuiTabs-root.custom-tabs.MuiTabs-vertical > div.MuiTabs-scroller.MuiTabs-scrollable > div').should(
-            'exist'
-        );
+        cy.get('nav[aria-label="Services"]').should('exist');
 
         const expectedServicesCount = 18;
 
-        cy.get('div.MuiTabs-flexContainer.MuiTabs-flexContainerVertical') // Select the parent div
-            .find('a.MuiTab-root') // Find all the anchor elements within the div
-            .should('have.length', expectedServicesCount); // Check if there are 16 anchor elements within the div
+        cy.get('nav[aria-label="Services"]') // The searchable service navigation
+            .find('a') // Find all the service links
+            .should('have.length', expectedServicesCount);
         cy.contains('Compare API Versions').should('exist');
     });
 

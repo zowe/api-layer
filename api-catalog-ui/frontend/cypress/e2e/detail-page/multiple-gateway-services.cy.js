@@ -12,21 +12,22 @@
 
 /// <reference types="Cypress" />
 
+const API_CATALOG_DESCRIPTION =
+    'The API Mediation Layer for z/OS internal API services. The API Mediation Layer provides a single point of access to mainframe REST APIs and offers enterprise cloud-like features such as high-availability, scalability, dynamic API discovery, and documentation.';
+
 describe('>>> Multi-tenancy deployment test', () => {
     it('Detail page test', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
-        cy.get('#grid-container').contains('API Gateway (apiml2)').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway (apiml2)').click();
 
         cy.url().should('contain', '/service/apiml2');
 
         cy.get('#go-back-button').should('exist');
 
-        cy.get('.api-description-container').should('exist');
+        cy.get('[data-testid="service-description"]').should('exist').should('contain', API_CATALOG_DESCRIPTION);
 
-        cy.contains(
-            'The API Mediation Layer for z/OS internal API services. The API Mediation Layer provides a single point of access to mainframe REST APIs and offers enterprise cloud-like features such as high-availability, scalability, dynamic API discovery, and documentation.'
-        );
+        cy.get('[data-testid="base-path"]').should('contain', '/apiml2/gateway/api/v1');
 
         cy.contains('Version: ');
     });
@@ -35,7 +36,7 @@ describe('>>> Multi-tenancy deployment test', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
         cy.contains('Version: ');
-        cy.get('#grid-container').contains('API Gateway (apiml2)').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway (apiml2)').click();
 
         cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/service/apiml2`);
 
@@ -48,9 +49,10 @@ describe('>>> Multi-tenancy deployment test', () => {
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/apiml2/gateway/api/v1`);
 
         cy.get('.tabs-container').should('not.exist');
-        cy.get('.serviceTab').should('exist').and('contain', 'API Gateway');
+        cy.get('.serviceTab').should('exist');
+        cy.get('[data-testid="service-title"]').should('contain', 'API Gateway');
 
-        cy.contains('Service Homepage').should('exist');
+        cy.get('[data-testid="service-homepage"]').should('exist');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
@@ -61,7 +63,7 @@ describe('>>> Multi-tenancy deployment test', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
         cy.contains('Version: ');
-        cy.contains('API Gateway').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway').click();
 
         cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/service/gateway`);
 
@@ -74,9 +76,10 @@ describe('>>> Multi-tenancy deployment test', () => {
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/`);
 
         cy.get('.tabs-container').should('not.exist');
-        cy.get('.serviceTab').should('exist').and('contain', 'API Gateway');
+        cy.get('.serviceTab').should('exist');
+        cy.get('[data-testid="service-title"]').should('contain', 'API Gateway');
 
-        cy.contains('Service Homepage').should('exist');
+        cy.get('[data-testid="service-homepage"]').should('exist');
 
         cy.get('pre.version').should('contain', 'OAS');
 
@@ -84,31 +87,27 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         cy.get('.opblock-tag-section').should('have.length.gte', 1);
 
-        cy.get(
-            '#root > div > div.content > div.main > div.main-content2.detail-content > div.content-description-container > div > div.tabs-swagger > div.serviceTab > div.header > h6:nth-child(4)'
-        )
-            .should('exist')
-            .should(
-                'contain',
-                'API Gateway service to route requests to services registered in the API Mediation Layer and provides an API for mainframe security.'
-            );
+        cy.get('[data-testid="service-description"]').should(
+            'contain',
+            'API Gateway service to route requests to services registered in the API Mediation Layer and provides an API for mainframe security.'
+        );
     });
 
     it('Should go to the detail page, go back to the dashboard page and check if the search bar works', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
         cy.contains('Version: ');
-        cy.contains('API Gateway').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway').click();
 
         cy.url().should('contain', '/service/gateway');
 
         cy.get('#go-back-button').should('exist').click();
 
-        cy.get('#search > div > div > input').should('exist');
+        cy.get('#catalog-search').should('exist');
         cy.should('not.contain', 'Available API Services'); // Removed in last version
 
-        cy.get('#search > div > div > input').as('search').type('API Gateway');
+        cy.get('#catalog-search').as('search').type('API Gateway');
 
-        cy.get('.grid-tile').should('have.length', 2).should('contain', 'API Gateway');
+        cy.get('[data-testid="service-row"]').should('have.length', 2).should('contain', 'API Gateway');
     });
 });
