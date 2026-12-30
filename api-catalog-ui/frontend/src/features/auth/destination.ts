@@ -26,7 +26,7 @@ export const DESTINATION_STORAGE_KEY = 'apiml.session.destination';
  * only restored when it names a page of this application, so a link such as
  * `/#/login?from=https://evil.example` or a crafted history state can never redirect off-site.
  */
-const ALLOWED_DESTINATIONS: readonly string[] = ['/catalog', '/service/'];
+const ALLOWED_DESTINATIONS: readonly string[] = ['/catalog', '/service/', '/onboarding'];
 
 function isAllowedPath(path: string): boolean {
     return ALLOWED_DESTINATIONS.some((allowed) =>

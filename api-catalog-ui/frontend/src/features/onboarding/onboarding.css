@@ -1,0 +1,239 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+/*
+ * Onboarding wizard screen. It uses the shared design tokens declared in `app/tokens.css`
+ * (`--accent` navy, `--primary` blue, `--surface` white panels, `--border`, `--text`).
+ */
+.onboarding-page {
+    max-width: 70rem;
+    margin: 0 auto;
+    padding: 1.5rem;
+    color: var(--text, #102f60);
+}
+
+.onboarding-page h1 {
+    font-size: 1.75rem;
+    margin: 0 0 0.5rem;
+}
+
+.onboarding-page h2 {
+    font-size: 1.25rem;
+    margin: 1.5rem 0 0.75rem;
+    color: var(--accent, #102f60);
+}
+
+.onboarding-page h3 {
+    font-size: 1.05rem;
+    margin: 1.25rem 0 0.5rem;
+}
+
+.onboarding-page h4 {
+    font-size: 1rem;
+    margin: 0.75rem 0 0.5rem;
+}
+
+.onboarding-stepper {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    margin: 1rem 0 1.5rem;
+}
+
+.onboarding-stepper button {
+    border: 1px solid var(--border, #d5dce6);
+    background: var(--surface, #ffffff);
+    color: var(--accent, #102f60);
+    border-radius: 0.25rem;
+    padding: 0.375rem 0.75rem;
+    cursor: pointer;
+}
+
+.onboarding-stepper button:disabled {
+    color: #8b97a8;
+    cursor: not-allowed;
+}
+
+.onboarding-stepper .onboarding-step-current {
+    background: var(--primary, #155bc7);
+    border-color: var(--primary, #155bc7);
+    color: #ffffff;
+}
+
+.onboarding-methods {
+    border: 1px solid var(--border, #d5dce6);
+    border-radius: 0.375rem;
+    padding: 1rem;
+    background: var(--surface, #ffffff);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 0.5rem 1rem;
+}
+
+.onboarding-method-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.onboarding-method-description {
+    margin: 0.75rem 0;
+    color: #344563;
+}
+
+.onboarding-import {
+    margin-top: 1.25rem;
+}
+
+.onboarding-category {
+    background: var(--surface, #ffffff);
+    border: 1px solid var(--border, #d5dce6);
+    border-radius: 0.375rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+}
+
+.onboarding-category-help {
+    color: #344563;
+    white-space: pre-line;
+}
+
+.onboarding-set {
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+.onboarding-set legend {
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+}
+
+.onboarding-field {
+    margin-bottom: 1rem;
+}
+
+.onboarding-field label {
+    display: block;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.onboarding-field input[type='text'],
+.onboarding-field input[type='password'],
+.onboarding-field select {
+    width: 100%;
+    max-width: 36rem;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid var(--border, #d5dce6);
+    border-radius: 0.25rem;
+    font: inherit;
+}
+
+.onboarding-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.onboarding-checkbox label {
+    margin: 0;
+    font-weight: 600;
+}
+
+.onboarding-help {
+    color: #5a6b80;
+    font-size: 0.85rem;
+    margin: 0.25rem 0 0;
+}
+
+.onboarding-field-error {
+    color: #b00020;
+    font-size: 0.9rem;
+    margin: 0.25rem 0 0;
+}
+
+.onboarding-error {
+    border-left: 4px solid #b00020;
+    background: #fdecef;
+    padding: 0.75rem 1rem;
+    border-radius: 0.25rem;
+    margin: 1rem 0;
+}
+
+.onboarding-warning {
+    border-left: 4px solid var(--primary, #155bc7);
+    background: #eef3fb;
+    padding: 0.75rem 1rem;
+    border-radius: 0.25rem;
+    margin: 1rem 0;
+}
+
+.onboarding-success {
+    border-left: 4px solid #1c7c54;
+    background: #eaf6ef;
+    padding: 0.75rem 1rem;
+    border-radius: 0.25rem;
+    margin: 1rem 0;
+}
+
+.onboarding-conflict {
+    border: 2px solid var(--primary, #155bc7);
+    border-radius: 0.375rem;
+    padding: 1rem;
+    margin-top: 1rem;
+    background: #f7fafe;
+}
+
+.onboarding-output {
+    background: #0f1d33;
+    color: #e6edf5;
+    border-radius: 0.375rem;
+    padding: 1rem;
+    overflow: auto;
+    max-height: 24rem;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-size: 0.85rem;
+    line-height: 1.45;
+    white-space: pre;
+}
+
+.onboarding-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.25rem 0;
+}
+
+.onboarding-page button {
+    border: 1px solid var(--primary, #155bc7);
+    background: var(--primary, #155bc7);
+    color: #ffffff;
+    border-radius: 0.25rem;
+    padding: 0.45rem 0.9rem;
+    font: inherit;
+    cursor: pointer;
+}
+
+.onboarding-page button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.onboarding-page button.onboarding-secondary {
+    background: var(--surface, #ffffff);
+    color: var(--primary, #155bc7);
+}
+
+.onboarding-save {
+    margin-top: 1.5rem;
+}

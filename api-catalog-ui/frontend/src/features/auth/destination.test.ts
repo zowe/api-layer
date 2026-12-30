@@ -29,6 +29,7 @@ describe('internal sign-in destination', () => {
         expect(isInternalDestination('/catalog?q=cache&status=UP&sso=true')).toBe(true);
         expect(isInternalDestination('/service/discoverableclient')).toBe(true);
         expect(isInternalDestination('/service/my%20service?version=1')).toBe(true);
+        expect(isInternalDestination('/onboarding')).toBe(true);
     });
 
     it('rejects external URLs, other routes and crafted values', () => {
@@ -43,7 +44,6 @@ describe('internal sign-in destination', () => {
             '/catalog/../admin',
             '/catalog#/login',
             '/catalog with space',
-            '/onboarding',
             '',
             null,
             undefined,

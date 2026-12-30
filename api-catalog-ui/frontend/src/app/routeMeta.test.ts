@@ -22,6 +22,7 @@ describe('route title', () => {
         expect(routeTitle('/login')).toEqual('Sign in');
         expect(routeTitle('/catalog')).toEqual('API Catalog');
         expect(routeTitle('/dashboard')).toEqual('API Catalog');
+        expect(routeTitle('/onboarding')).toEqual('Onboard a new API');
         expect(routeTitle('/elsewhere')).toEqual('Page not found');
     });
 });

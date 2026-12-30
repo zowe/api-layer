@@ -33,6 +33,7 @@ import './app-shell.css';
 const AsyncCatalogPage = lazy(() => import('../features/catalog/CatalogPage'));
 const AsyncServiceDetailsPage = lazy(() => import('../features/service/ServiceDetailsPage'));
 const AsyncComparePage = lazy(() => import('../features/comparison/ComparePage'));
+const AsyncOnboardingPage = lazy(() => import('../features/onboarding/OnboardingPage'));
 
 interface RouteBoundaryProps {
     name: string;
@@ -258,6 +259,18 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
                     }
                 />
                 <Route
+                    path="onboarding"
+                    element={
+                        <RouteBoundary name="Onboarding wizard">
+                            <RequireSession>
+                                <Suspense fallback={<RouteLoading label="Loading the onboarding wizard…" />}>
+                                    <AsyncOnboardingPage />
+                                </Suspense>
+                            </RequireSession>
+                        </RouteBoundary>
+                    }
+                />
+                <Route
                     path="*"
                     element={
                         <RouteBoundary name="Page not found">
@@ -272,8 +285,9 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
 
 /**
  * Application shell: one product header, the hash routes of the URL contract, the session provider and
- * route-level error boundaries. The Catalog and service screens own their server data through TanStack
- * Query; the onboarding wizard and error dialogs are still Redux-owned until the administration milestone.
+ * route-level error boundaries. The Catalog, service, comparison and onboarding screens own their server
+ * data through TanStack Query (the onboarding wizard keeps its draft state in a screen-scoped reducer);
+ * the refresh-static-APIs action and error dialogs are still Redux-owned until the administration milestone.
  */
 /** Drops cached catalog answers and the remembered catalog filters when the session ends or another account signs in (brief §4 "State and lifecycle"). */
 function PrivateCacheBoundary() {

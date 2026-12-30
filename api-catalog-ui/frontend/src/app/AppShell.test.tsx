@@ -57,6 +57,14 @@ jest.mock('../features/comparison/ComparePage', () => {
     };
 });
 
+jest.mock('../features/onboarding/OnboardingPage', () => {
+    const React = jest.requireActual('react');
+    return {
+        __esModule: true,
+        default: () => React.createElement('div', { 'data-testid': 'onboarding-screen' }, 'Onboarding screen'),
+    };
+});
+
 const OVERVIEW = {
     authenticationReady: true,
     instanceCount: 2,
@@ -238,6 +246,33 @@ describe('application shell', () => {
 
         expect(await screen.findByTestId('compare-screen')).toBeInTheDocument();
         expect(screen.getByTestId('location').textContent).toEqual('/service/discoverableclient/compare?from=a&to=b');
+    });
+
+    it('protects the onboarding route and returns the user there after sign-in', async () => {
+        const fetchMock = installFetch();
+        renderShell({ entries: ['/onboarding'] });
+
+        await screen.findByTestId('login-form');
+        expect(screen.getByTestId('location').textContent).toEqual('/login');
+        expect(screen.queryByTestId('onboarding-screen')).not.toBeInTheDocument();
+        expect(
+            fetchMock.mock.calls
+                .map((call) => String(call[0]))
+                .filter((url) => !url.endsWith('/overview') && !url.endsWith('/oidc/provider'))
+        ).toEqual([]);
+
+        await signInThroughForm();
+
+        expect(await screen.findByTestId('onboarding-screen')).toBeInTheDocument();
+        expect(screen.getByTestId('location').textContent).toEqual('/onboarding');
+    });
+
+    it('opens the onboarding route directly for an authenticated visitor with its route title', async () => {
+        installFetch();
+        renderShell({ entries: ['/onboarding'], authenticated: true });
+
+        expect(await screen.findByTestId('onboarding-screen')).toBeInTheDocument();
+        expect(document.title).toEqual('Onboard a new API · API Catalog');
     });
 
     it('opens the comparison route directly for an authenticated visitor with its route title', async () => {

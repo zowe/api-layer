@@ -25,6 +25,9 @@ export function routeTitle(pathname: string): string {
     if (pathname.startsWith('/service/')) {
         return pathname.endsWith('/compare') ? 'Compare API versions' : 'Service details';
     }
+    if (pathname === '/onboarding') {
+        return 'Onboard a new API';
+    }
     return 'Page not found';
 }
 
