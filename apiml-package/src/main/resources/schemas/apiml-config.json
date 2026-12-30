@@ -292,7 +292,7 @@
                             "properties": {
                                 "trustedProxies": {
                                     "type": "string",
-                                    "description": "IP address regular expression pattern used to identify trusted proxies from which X-Forwarded-* headers are accepted and forwarded. The rate limiter uses it to find the client address of a request without a validated identity."
+                                    "description": "Regular expression that allow-lists the proxies whose X-Forwarded-* headers are accepted and forwarded. It must match the whole client IP address or host name, for example 10\\.0\\.0\\.1|10\\.0\\.0\\.2; an empty value trusts no proxy. A pattern that matches every client address (for example .*) trusts every client and is reported as a warning at startup, an invalid pattern fails startup. The rate limiter uses it to find the client address of a request without a validated identity."
                                 }
                             }
                         },

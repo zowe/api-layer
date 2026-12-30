@@ -87,6 +87,13 @@ messages:
       reason: "The gateway could not complete the OpenID Connect login."
       action: "Start a new login attempt. If the problem persists, ask your administrator to check the API ML authentication logs using the request ID."
 
+    - key: org.zowe.apiml.gateway.proxyHeaders.trustedProxiesMatchAll
+      number: ZWEAG725
+      type: WARNING
+      text: "The apiml.security.forwardHeader.trustedProxies pattern '%s' matches every client address, so every client is treated as a trusted proxy and its X-Forwarded-* headers are forwarded to routed services."
+      reason: "The trusted proxies setting is an allow-list of proxy addresses, but the configured regular expression accepts any address ('.*' for example)."
+      action: "Set apiml.security.forwardHeader.trustedProxies to the addresses or host names of the proxies you operate (for example 10\\.0\\.0\\.1|10\\.0\\.0\\.2), or leave it empty when no proxy forwards requests to the Gateway."
+
     # Legacy messages
 
     - key: org.zowe.apiml.security.authRequired

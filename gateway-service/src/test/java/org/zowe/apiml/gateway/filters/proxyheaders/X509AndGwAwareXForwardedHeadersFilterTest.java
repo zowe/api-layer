@@ -10,12 +10,18 @@
 
 package org.zowe.apiml.gateway.filters.proxyheaders;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.SslInfo;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
+import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.zowe.apiml.security.HttpsConfig;
 
 import java.io.FileInputStream;
@@ -24,10 +30,15 @@ import java.net.InetSocketAddress;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.util.Collections;
+import java.util.List;
 import java.util.Set;
+import java.util.regex.PatternSyntaxException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeadersFilter.FORWARDED_HEADER;
@@ -49,6 +60,7 @@ class X509AndGwAwareXForwardedHeadersFilterTest {
     private static final String TRUSTED_PROXY_ADDRESS = "6.6.6.6";
     private static final String UNTRUSTED_ADDRESS = "1.2.3.4";
     private static final String ADDITIONAL_GATEWAY_ADDRESS = "7.7.7.7";
+    private static final String TRUSTED_PROXIES_WARNING_NUMBER = "ZWEAG725W";
 
     private static final String REQUEST_URL = "https://localhost:40985/service/api/v1/test";
     private static final String FORGED_FOR = "1.1.1.1";
@@ -60,6 +72,7 @@ class X509AndGwAwareXForwardedHeadersFilterTest {
 
     @BeforeAll
     static void loadCertificates() throws Exception {
+        YamlMessageServiceInstance.getInstance().loadMessages("/gateway-log-messages.yml");
         gatewayCertificate = loadCertificate("../keystore/service/service.keystore.p12", "localhost");
         otherCertificate = loadCertificate("../keystore/client/client-certs.p12", "apimtst");
     }
@@ -193,6 +206,50 @@ class X509AndGwAwareXForwardedHeadersFilterTest {
 
         assertEquals(FORGED_FOR + "," + ADDITIONAL_GATEWAY_ADDRESS, headers.getFirst(X_FORWARDED_FOR_HEADER));
         assertEquals(FORGED_PREFIX, headers.getFirst(X_FORWARDED_PREFIX_HEADER));
+    }
+
+    @Test
+    void whenTrustedProxiesPatternAcceptsEveryClient_thenStartupWarnsAboutIt() throws Exception {
+        List<ILoggingEvent> warnings = filterLoggingWarnings(".*");
+
+        assertEquals(1, warnings.size());
+        String text = warnings.get(0).getFormattedMessage();
+        assertTrue(text.startsWith(TRUSTED_PROXIES_WARNING_NUMBER), text);
+        assertTrue(text.contains("pattern '.*'"), text);
+        assertTrue(text.contains("matches every client address"), text);
+    }
+
+    @Test
+    void whenTrustedProxiesPatternIsAnAllowList_thenNoEveryClientWarning() throws Exception {
+        assertTrue(filterLoggingWarnings(TRUSTED_PROXIES_PATTERN).isEmpty());
+        assertTrue(filterLoggingWarnings(null).isEmpty());
+        assertTrue(filterLoggingWarnings("").isEmpty());
+    }
+
+    @Test
+    void whenTrustedProxiesPatternIsNotAValidRegex_thenConstructionFailsNamingTheProperty() {
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+            () -> filter("10.0.0.[", Collections.emptySet()));
+
+        assertTrue(error.getMessage().contains("apiml.security.forwardHeader.trustedProxies"), error.getMessage());
+        assertTrue(error.getMessage().contains("10.0.0.["), error.getMessage());
+        assertInstanceOf(PatternSyntaxException.class, error.getCause());
+    }
+
+    /** Builds the filter and returns the WARN events that construction logged for it. */
+    private static List<ILoggingEvent> filterLoggingWarnings(String trustedProxies) throws Exception {
+        Logger logger = (Logger) LoggerFactory.getLogger(X509AndGwAwareXForwardedHeadersFilter.class);
+        ListAppender<ILoggingEvent> events = new ListAppender<>();
+        events.start();
+        logger.addAppender(events);
+        try {
+            filter(trustedProxies, Collections.emptySet());
+        } finally {
+            logger.detachAppender(events);
+        }
+        return events.list.stream()
+            .filter(event -> event.getLevel() == Level.WARN)
+            .toList();
     }
 
 }

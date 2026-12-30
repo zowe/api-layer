@@ -112,7 +112,7 @@
 # - ZWE_configs_apiml_security_domains_onlyWarn
 # - ZWE_configs_apiml_security_domains_portValidationDisabled
 # - ZWE_configs_apiml_security_enableStrictUrlValidation
-# - ZWE_configs_apiml_security_forwardHeader_trustedProxies - IP address regular expression pattern of trusted proxies whose X-Forwarded-* headers are accepted
+# - ZWE_configs_apiml_security_forwardHeader_trustedProxies - Regular expression allow-list of trusted proxy addresses or host names (a full match) whose X-Forwarded-* headers are accepted; empty trusts no proxy
 # - ZWE_configs_apiml_security_jwtVerificationKeyAliases
 # - ZWE_configs_apiml_security_x509_acceptForwardedCert
 # - ZWE_configs_apiml_security_x509_certificatesUrl
