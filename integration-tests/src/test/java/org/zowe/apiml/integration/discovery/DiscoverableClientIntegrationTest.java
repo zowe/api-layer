@@ -90,12 +90,19 @@ class DiscoverableClientIntegrationTest implements TestWithStartedInstances {
             @Nested
             class GivenUrlsNotInAllowList {
 
-                // register with invalid URL
+                /*
+                The domain allow list governs the URLs a registration advertises: the instance's own home page,
+                health check and status page URLs, and the apiml.apiInfo.* entries. Route metadata
+                (apiml.gatewayUrl, apiml.routes.*) carries path prefixes rather than URLs, so it is deliberately
+                outside the policy - a route prefix is never dereferenced by API ML. The disallowed URL therefore
+                has to be one the policy actually inspects, which is what this case registers.
+                */
                 @Test
                 void whenRegisteringWithUrlNotInAllowList_thenReject() {
                     isRegistered(false, MEDIATION_CLIENT_URI);
 
-                    register(MEDIATION_CLIENT_URI, Collections.singletonMap("apiml.gatewayUrl", "http://www.invalid.com"))
+                    register(MEDIATION_CLIENT_URI,
+                        Collections.singletonMap("apiml.apiInfo.api-v1.externalUrl", "https://baddomain.net"))
                         .and()
                         .statusCode(is(SC_OK));
 
@@ -111,7 +118,7 @@ class DiscoverableClientIntegrationTest implements TestWithStartedInstances {
                         .statusCode(is(SC_OK));
                     isRegistered(true, MEDIATION_CLIENT_URI);
 
-                    var instanceId = discoverableClientConfig.getHost() + ":registrationtest:10013";
+                    var instanceId = discoverableClientConfig.getFirstHost() + ":registrationtest:10013";
 
                     // Not public API, 500 is fine
                     given()
@@ -138,7 +145,7 @@ class DiscoverableClientIntegrationTest implements TestWithStartedInstances {
                         .config(SslContext.clientCertValid)
                         .contentType(ContentType.JSON)
                     .when()
-                        .put(DiscoveryUtils.getDiscoveryUrl() + String.format("/eureka/apps/REGISTRATIONTEST/%s/metadata?apiml.externalUrl=https://www.zowe.org", discoverableClientConfig.getHost() + ":registrationtest:10013" ))
+                        .put(DiscoveryUtils.getDiscoveryUrl() + String.format("/eureka/apps/REGISTRATIONTEST/%s/metadata?apiml.externalUrl=https://www.zowe.org", discoverableClientConfig.getFirstHost() + ":registrationtest:10013" ))
                     .then()
                         .statusCode(is(SC_OK));
 

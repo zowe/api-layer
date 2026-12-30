@@ -8,7 +8,6 @@
  * Copyright Contributors to the Zowe Project.
  */
 import {
-    defaultMicronaut,
     defaultPJE,
     defaultSpring,
     defaultNonJava
@@ -58,58 +57,6 @@ export const enablerData = [
             { name: 'SSL', indentation: 'apiml/service/ssl', nav: 'Auth & SSL' },
         ],
         defaults: defaultSpring,
-    },
-    {
-        text: 'Micronaut Enabler',
-        categories: [
-            { name: 'Prefer IP address', indentation: 'apiml/service', nav: 'Basics' },
-            { name: 'Basic info', indentation: 'apiml/service', nav: 'Basics' },
-            { name: 'Description', indentation: 'apiml/service', nav: 'Basics' },
-            { name: 'Discovery Service URL', indentation: 'apiml/service', nav: 'Scheme Info' },
-            { name: 'Scheme info', indentation: 'apiml/service', nav: 'Scheme Info' },
-            { name: 'Base URL', indentation: 'apiml/service', nav: 'URL' },
-            { name: 'URL', indentation: 'apiml/service', nav: 'URL' },
-            {
-                name: 'Routes',
-                indentation: 'apiml/service/routes',
-                multiple: true,
-                minions: { 'API Info': ['gatewayUrl'] },
-            },
-            { name: 'API Info for Micronaut', indentation: 'apiml/service/apiInfo', nav: 'API info', multiple: true },
-            { name: 'SSL detailed', indentation: 'apiml/service/ssl', nav: 'SSL', multiple: true },
-            { name: 'Micronaut', indentation: 'micronaut/application', nav: 'Micronaut configuration' },
-            { name: 'Micronaut ports', indentation: 'micronaut/server', nav: 'Micronaut configuration' },
-            { name: 'Micronaut SSL enable', indentation: 'micronaut/ssl', nav: 'Micronaut SSL configuration' },
-            {
-                name: 'Micronaut SSL key-store',
-                indentation: 'micronaut/ssl/key-store',
-                nav: 'Micronaut SSL configuration',
-            },
-            { name: 'Micronaut SSL key', indentation: 'micronaut/ssl/key', nav: 'Micronaut SSL configuration' },
-            {
-                name: 'Micronaut SSL trust-store',
-                indentation: 'micronaut/ssl/trust-store',
-                nav: 'Micronaut configuration',
-            },
-            { name: 'Micronaut config', indentation: 'micronaut/ssl', nav: 'Micronaut configuration' },
-            { name: 'Micronaut Eureka', indentation: 'eureka/client/serviceUrl', nav: 'Micronaut management' },
-            {
-                name: 'Micronaut management base-path',
-                indentation: 'management/endpoints/web',
-                nav: 'Micronaut management',
-            },
-            {
-                name: 'Micronaut management exposure',
-                indentation: 'management/endpoints/web/exposure',
-                nav: 'Micronaut management',
-            },
-            {
-                name: 'Micronaut management health',
-                indentation: 'management/endpoints/health/defaults',
-                nav: 'Micronaut management',
-            },
-        ],
-        defaults: defaultMicronaut,
     },
     {
         text: 'Node JS Enabler',

@@ -56,9 +56,8 @@ PASSWORD_CA=${2}
 
 # Both tools are required. keytool comes with the JDK, which is a prerequisite for
 # building this repository at all, but openssl is absent from minimal container
-# images - ubuntu:latest, which the CI jobs run in, does not ship it. Check up
-# front so the failure names the missing tool instead of surfacing as
-# "openssl: not found" from somewhere in the middle of generation.
+# images. Check up front so the failure names the missing tool instead of
+# surfacing as "openssl: not found" from somewhere in the middle of generation.
 for tool in openssl keytool; do
     if ! command -v "${tool}" > /dev/null 2>&1; then
         echo "Cannot generate certificates: '${tool}' is not on the PATH." >&2

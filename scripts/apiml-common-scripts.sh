@@ -36,7 +36,6 @@
 #   - LOGBACK
 #   - JVM_SECURITY_PROPERTIES
 #   - JAVA_BIN_DIR
-#   - COMMON_LIB
 #   - LIBRARY_PATH
 #   - ZWE_DISCOVERY_SERVICES_LIST
 #   - CERTIFICATES_URLS
@@ -58,16 +57,6 @@ add_profile() {
 ################################################################################
 # Common library path setup
 ################################################################################
-if [ -z "${CMMN_LB}" ]; then
-    if [ -d "apiml-common-lib/bin/BOOT-INF/lib/" ]; then
-        COMMON_LIB="apiml-common-lib/bin/BOOT-INF/lib/"
-    else
-        COMMON_LIB="../apiml-common-lib/bin/BOOT-INF/lib/"
-    fi
-else
-    COMMON_LIB="${CMMN_LB}"
-fi
-
 if [ -z "${LIBRARY_PATH}" ]; then
     if [ -d "common-java-lib/bin/" ]; then
         LIBRARY_PATH="common-java-lib/bin/"
@@ -81,10 +70,10 @@ fi
 ################################################################################
 JVM_SECURITY_PROPERTIES=""
 if [ "${JVM_SECURITY_PROPERTIES_OVERRIDE:-false}" = "true" ]; then
-    if [ -f "apiml-common-lib/bin/jvm.security.override.properties" ]; then
-        JVM_SECURITY_PROPERTIES="-Djava.security.properties=apiml-common-lib/bin/jvm.security.override.properties"
+    if [ -f "bin/jvm.security.override.properties" ]; then
+        JVM_SECURITY_PROPERTIES="-Djava.security.properties=bin/jvm.security.override.properties"
     else
-        JVM_SECURITY_PROPERTIES="-Djava.security.properties=../apiml-common-lib/bin/jvm.security.override.properties"
+        JVM_SECURITY_PROPERTIES="-Djava.security.properties=apiml-package/src/main/resources/bin/jvm.security.override.properties"
     fi
 fi
 
@@ -292,9 +281,9 @@ if [ -n "${ZWE_java_home}" ]; then
 fi
 
 ################################################################################
-# Eureka instance IP address override - falls back to Eureka's own auto-detection by leaving the value unset when none of envs below are set
+# Registry instance IP address override - falls back to the registry's own auto-detection by leaving the value unset when none of envs below are set
 ################################################################################
 TMP_EUREKA_IP_ADDRESS=${ZWE_configs_apiml_service_ipAddress:-${ZWE_components_gateway_apiml_service_ipAddress:-${ZWE_configs_zowe_network_server_listenAddresses_0:-${ZWE_zowe_network_server_listenAddresses_0}}}}
 if [ -n "${TMP_EUREKA_IP_ADDRESS}" ] && [ "${TMP_EUREKA_IP_ADDRESS}" != "0.0.0.0" ]; then
-    EUREKA_IP_ADDRESS="-Deureka.instance.ipAddress=${TMP_EUREKA_IP_ADDRESS}"
+    EUREKA_IP_ADDRESS="-Dapiml.registry.instance.ipAddress=${TMP_EUREKA_IP_ADDRESS}"
 fi

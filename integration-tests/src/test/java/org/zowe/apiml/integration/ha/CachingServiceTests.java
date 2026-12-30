@@ -26,12 +26,10 @@ import org.zowe.apiml.util.config.*;
 import org.zowe.apiml.util.requests.Endpoints;
 
 import java.io.Serializable;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
-import java.util.stream.Collectors;
 
 import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
@@ -114,10 +112,10 @@ class CachingServiceTests {
 
         KEY_VALUE.setServiceId(SERVICE);
 
-        assumeTrue(cachingServiceConfiguration.getHost() != null);
-        baseUrls = Arrays.stream(cachingServiceConfiguration.getHost().split("[,;]"))
-            .map(host -> String.format("%s://%s:%d", cachingServiceConfiguration.getScheme(), host, cachingServiceConfiguration.getPort()))
-            .collect(Collectors.toList());
+        assumeTrue(cachingServiceConfiguration.getFirstHost() != null);
+        baseUrls = cachingServiceConfiguration.getHosts().stream()
+            .map(host -> String.format("%s://%s:%d", cachingServiceConfiguration.getScheme(), host, cachingServiceConfiguration.getPortForHost(host)))
+            .toList();
         baseUrls = baseUrls.subList(0, Integer.getInteger("caching.instances", baseUrls.size()));
         assumeTrue(baseUrls.size() > 1, "This test requires multiple instances of Caching service.");
         credentials = ConfigReader.environmentConfiguration().getCredentials();

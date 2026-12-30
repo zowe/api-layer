@@ -16,19 +16,24 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.server.RequestPath;
 import org.springframework.stereotype.Component;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
 import org.zowe.apiml.message.core.MessageService;
 
 import java.io.IOException;
 
-import static jakarta.ws.rs.core.MediaType.APPLICATION_JSON;
-import static org.apache.http.HttpHeaders.CONTENT_TYPE;
+import static org.springframework.http.HttpHeaders.CONTENT_TYPE;
+import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 
 /**
  * Hides Eureka endpoints on the external gateway port.
  */
 @Component
 public class HideInternalEndpointsFilter extends PreFluxFilter {
+
+    private static final PathPattern DISCOVERY_PATH = PathPatternParser.defaultInstance.parse("/eureka/**");
 
     private final String error404Message;
 
@@ -41,17 +46,21 @@ public class HideInternalEndpointsFilter extends PreFluxFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws IOException, ServletException {
-        if (isInternalEndpoint(request.getRequestURI())) {
-            response.addHeader(CONTENT_TYPE, APPLICATION_JSON);
+        // Use the same segment decoding and path boundaries as WebFlux controller mappings.
+        RequestPath path;
+        try {
+            path = RequestPath.parse(request.getRequestURI(), request.getContextPath());
+        } catch (IllegalArgumentException e) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
+        if (DISCOVERY_PATH.matches(path.pathWithinApplication())) {
+            response.addHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE);
             response.getOutputStream().print(error404Message);
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
         } else {
             chain.doFilter(request, response);
         }
-    }
-
-    private boolean isInternalEndpoint(String requestURI) {
-        return "/eureka".equals(requestURI) || requestURI.startsWith("/eureka/");
     }
 
 }

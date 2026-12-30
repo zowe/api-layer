@@ -19,7 +19,6 @@ import org.springframework.http.HttpStatus;
 import org.zowe.apiml.util.TestWithStartedInstances;
 import org.zowe.apiml.util.categories.CachingServiceTest;
 import org.zowe.apiml.util.categories.NotAttlsTest;
-import org.zowe.apiml.util.config.ConfigReader;
 import org.zowe.apiml.util.config.ItSslConfigFactory;
 import org.zowe.apiml.util.config.SslContext;
 import org.zowe.apiml.util.service.DiscoveryUtils;
@@ -40,7 +39,7 @@ class CachingAuthenticationTest implements TestWithStartedInstances {
     private static final String INFO_PATH = "/cachingservice/application/info";
     private static final String APIDOC_PATH = "/cachingservice/v3/api-docs";
 
-    private String caching_url = ConfigReader.environmentConfiguration().getCachingServiceConfiguration().getUrl();
+    private String cachingUrl;
     private static final String CERT_HEADER_NAME = "X-Certificate-DistinguishedName";
     private static String clientCertValue;
 
@@ -55,8 +54,8 @@ class CachingAuthenticationTest implements TestWithStartedInstances {
     void setupCachingUrl() {
         // TODO: Move to the DiscoveryRequests
         List<DiscoveryUtils.InstanceInfo> cachingInstances = DiscoveryUtils.getInstances("cachingservice");
-        if (StringUtils.isEmpty(caching_url)) {
-            caching_url = cachingInstances.stream().findFirst().map(i -> String.format("%s", i.getUrl()))
+        if (StringUtils.isEmpty(cachingUrl)) {
+            cachingUrl = cachingInstances.stream().findFirst().map(i -> String.format("%s", i.getUrl()))
                 .orElseThrow(() -> new RuntimeException("Cannot determine Caching service from Discovery"));
         }
         clearSsl();
@@ -80,7 +79,7 @@ class CachingAuthenticationTest implements TestWithStartedInstances {
                 .config(SslContext.selfSignedUntrusted)
                 .header(CERT_HEADER_NAME, "value")
                 .when()
-                .get(caching_url + CACHING_PATH)
+                .get(cachingUrl + CACHING_PATH)
                 .then()
                 .statusCode(HttpStatus.FORBIDDEN.value());
         }
@@ -90,7 +89,7 @@ class CachingAuthenticationTest implements TestWithStartedInstances {
             given()
                 .header(CERT_HEADER_NAME, "value")
                 .when()
-                .get(caching_url + CACHING_PATH)
+                .get(cachingUrl + CACHING_PATH)
                 .then()
                 .log().ifValidationFails()
                 .statusCode(HttpStatus.FORBIDDEN.value());
@@ -100,7 +99,7 @@ class CachingAuthenticationTest implements TestWithStartedInstances {
         void givenNoCertificateAndNoHeader_cachingApiEndpointsAreInaccessible() {
             given()
                 .when()
-                .get(caching_url + CACHING_PATH)
+                .get(cachingUrl + CACHING_PATH)
                 .then()
                 .statusCode(HttpStatus.FORBIDDEN.value());
         }
@@ -114,7 +113,7 @@ class CachingAuthenticationTest implements TestWithStartedInstances {
                 .config(SslContext.clientCertApiml)
                 .header(CLIENT_CERT_HEADER, clientCertValue)
                 .when()
-                .get(caching_url + CACHING_PATH)
+                .get(cachingUrl + CACHING_PATH)
                 .then()
                 .statusCode(HttpStatus.OK.value());
         }

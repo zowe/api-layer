@@ -42,16 +42,16 @@ public class DiscoveryRequests {
     private final int port;
 
     public DiscoveryRequests(String host) {
-        this(discoveryServiceConfiguration.getScheme(), host, discoveryServiceConfiguration.getPort(), new Requests());
+        this(discoveryServiceConfiguration.getScheme(), host, new Requests());
     }
 
-    public DiscoveryRequests(String scheme, String host, int port, Requests requests) {
+    public DiscoveryRequests(String scheme, String host, Requests requests) {
         RestAssured.config = RestAssured.config().sslConfig(getConfiguredSslConfig());
 
         this.requests = requests;
         this.scheme = scheme;
         this.host = host;
-        this.port = port;
+        this.port = discoveryServiceConfiguration.getPortForHost(host);
 
         log.info("Created discovery requests for: {}://{}:{}", scheme, host, port);
     }
@@ -76,7 +76,9 @@ public class DiscoveryRequests {
             String health = healthResponse.read("$.status");
 
             return health.equals("UP");
-        } catch (Exception e) {
+        } catch (Exception | AssertionError e) {
+            // A 503 from the health endpoint while graceful shutdown is in progress is an expected
+            // "not up" signal; RestAssured reports it as AssertionError, not Exception.
             log.info("DiscoveryRequests#isUp", e);
 
             return false;

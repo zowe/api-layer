@@ -49,15 +49,15 @@ public class GatewayRequests {
     private final String instance;
 
     public GatewayRequests() {
-        this(gatewayServiceConfiguration.getScheme(), gatewayServiceConfiguration.getHost(), gatewayServiceConfiguration.getExternalPort());
+        this(gatewayServiceConfiguration.getScheme(), gatewayServiceConfiguration.getFirstHost());
     }
 
-    public GatewayRequests(String scheme, String host, int port) {
+    public GatewayRequests(String scheme, String host) {
         RestAssured.config = RestAssured.config().sslConfig(getConfiguredSslConfig());
 
         this.scheme = scheme;
         this.host = host;
-        this.port = port;
+        this.port = gatewayServiceConfiguration.getPortForHost(host);
 
         instance = String.format("%s://%s:%s", scheme, host, port);
         log.info("Created gateway requests for: {}", instance);
@@ -95,7 +95,11 @@ public class GatewayRequests {
             String health = healthResponse.read("$.status");
 
             return health.equals("UP");
-        } catch (Exception e) {
+        } catch (Exception | AssertionError e) {
+            // The probe intentionally treats "not healthy" as a boolean. During graceful shutdown the health
+            // endpoint answers 503, and Requests.getJson's RestAssured status assertion raises an AssertionError
+            // (an Error, not an Exception) - catching only Exception let it escape through Awaitility and fail
+            // shutdown() with "Expected status code is <200> but was <503>" instead of seeing the gateway as down.
             log.info("GatewayRequests#isUP", e);
 
             return false;

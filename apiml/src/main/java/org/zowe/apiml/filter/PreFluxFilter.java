@@ -24,8 +24,8 @@ public abstract class PreFluxFilter implements Filter {
 
     private final Type type;
 
-    @Value("${apiml.service.port:10010}")
-    private int externalPort;
+    @Value("${apiml.internal-discovery.port:10011}")
+    private int discoveryPort;
 
     protected abstract void doFilterInternal(HttpServletRequest request, HttpServletResponse response,  FilterChain chain) throws IOException, ServletException;
 
@@ -34,7 +34,7 @@ public abstract class PreFluxFilter implements Filter {
         HttpServletRequest request = (HttpServletRequest) req;
         HttpServletResponse response = (HttpServletResponse) res;
 
-        if (type.isApplicable(request, externalPort)) {
+        if (type.isApplicable(request, discoveryPort)) {
             doFilterInternal(request, response, chain);
         } else {
             chain.doFilter(request, response);
@@ -46,14 +46,14 @@ public abstract class PreFluxFilter implements Filter {
         EXTERNAL_ONLY,
         BOTH;
 
-        boolean isApplicable(HttpServletRequest request, int externalPort) {
+        boolean isApplicable(HttpServletRequest request, int discoveryPort) {
             switch (this) {
                 case BOTH:
                     return true;
                 case INTERNAL_ONLY:
-                    return request.getServerPort() != externalPort;
+                    return request.getLocalPort() == discoveryPort;
                 case EXTERNAL_ONLY:
-                    return request.getServerPort() == externalPort;
+                    return request.getLocalPort() != discoveryPort;
                 default:
                     return false;
             }

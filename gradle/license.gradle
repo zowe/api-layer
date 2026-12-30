@@ -4,6 +4,9 @@ ext.projectsNeedLicense = [
     'api-catalog-services',
     'api-catalog-ui',
     'apiml-common',
+    'apiml-registry',
+    'apiml-registry-client',
+    'apiml-registry-client-spring',
     'apiml-security-common',
     'caching-service',
     'common-service-core',
@@ -19,14 +22,11 @@ ext.projectsNeedLicense = [
     'onboarding-enabler-python-sample-app',
     'onboarding-enabler-java',
     'onboarding-enabler-spring',
-    //'onboarding-enabler-micronaut',
-    //'onboarding-enabler-micronaut-sample-app',
     'onboarding-enabler-nodejs',
     'onboarding-enabler-python',
     'zaas-client',
     'mock-services',
-    'apiml-tomcat-common',
-    'apiml-sample-extension'
+    'apiml-tomcat-common'
 ]
 
 configure(subprojects.findAll { it.name in projectsNeedLicense }) {
