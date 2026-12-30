@@ -27,7 +27,8 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         cy.get('[data-testid="service-description"]').should('exist').should('contain', API_CATALOG_DESCRIPTION);
 
-        cy.get('[data-testid="base-path"]').should('contain', '/apiml2/gateway/api/v1');
+        // ContainerService registers basePath "/<apimlId>" for an additional gateway.
+        cy.get('[data-testid="base-path"]').should('have.text', '/apiml2');
 
         cy.contains('Version: ');
     });

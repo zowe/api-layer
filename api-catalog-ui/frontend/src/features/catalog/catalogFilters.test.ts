@@ -128,7 +128,7 @@ describe('service metadata helpers', () => {
         expect(apiBasePath(service({ basePath: '/apicatalog/api/v1' }))).toEqual('/apicatalog/api/v1');
     });
 
-    it('builds the base path from the registered gateway prefix and gateway url', () => {
+    it('builds the base path from the registered gateway prefix when the registration carries no base path', () => {
         const apiml2 = service({
             serviceId: 'apiml2',
             apis: {
@@ -146,6 +146,47 @@ describe('service metadata helpers', () => {
         });
         expect(apiBasePath(apiml2)).toEqual('/apiml2/gateway/api/v1');
         expect(apiBasePath(service({ serviceId: 'bare' }))).toEqual('/bare');
+    });
+
+    it('renders the base path the server registers for the primary and an additional gateway', () => {
+        // ContainerService.createAPIServiceFromInstance registers "/" for the primary gateway and
+        // "/<apimlId>" for an additional one (ContainerServiceTest pins "/apimlid").
+        const primary = service({
+            serviceId: 'gateway',
+            title: 'API Gateway',
+            basePath: '/',
+            apis: {
+                default: {
+                    apiId: 'zowe.apiml.gateway',
+                    gatewayUrl: 'gateway/api/v1',
+                    version: '1.0.0',
+                    swaggerUrl: null,
+                    graphqlUrl: null,
+                    documentationUrl: null,
+                    codeSnippet: [],
+                    defaultApi: true,
+                },
+            },
+        });
+        const apiml2 = service({
+            serviceId: 'apiml2',
+            title: 'API Gateway (apiml2)',
+            basePath: '/apiml2',
+            apis: {
+                default: {
+                    apiId: 'zowe.apiml.gateway',
+                    gatewayUrl: 'gateway/api/v1',
+                    version: '1.0.0',
+                    swaggerUrl: null,
+                    graphqlUrl: null,
+                    documentationUrl: null,
+                    codeSnippet: [],
+                    defaultApi: true,
+                },
+            },
+        });
+        expect(apiBasePath(primary)).toEqual('/');
+        expect(apiBasePath(apiml2)).toEqual('/apiml2');
     });
 
     it('prefers api info of the selected version and falls back to default', () => {

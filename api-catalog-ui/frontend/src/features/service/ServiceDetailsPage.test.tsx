@@ -274,14 +274,14 @@ describe('Service details page', () => {
         expect(screen.getByTestId('api-id')).toHaveTextContent('zowe.apiml.apicatalog');
     });
 
-    it('resolves the registered gateway prefix from the service data (apiml2)', async () => {
+    it('renders the registered base path for an additional gateway (apiml2)', async () => {
         installFetch(() =>
             Promise.resolve(
                 jsonResponse(
                     service({
                         serviceId: 'apiml2',
                         title: 'API Gateway (apiml2)',
-                        basePath: '',
+                        basePath: '/apiml2',
                         defaultApiVersion: 'v1',
                         apis: { v1: api({ gatewayUrl: 'gateway/api/v1', apiId: 'zowe.apiml.gateway' }) },
                     })
@@ -290,7 +290,26 @@ describe('Service details page', () => {
         );
         renderDetails('/service/apiml2');
 
-        expect(await screen.findByTestId('base-path')).toHaveTextContent('/apiml2/gateway/api/v1');
+        expect(await screen.findByTestId('base-path')).toHaveTextContent(/^\/apiml2$/);
+    });
+
+    it('renders the registered base path of the primary gateway (/)', async () => {
+        installFetch(() =>
+            Promise.resolve(
+                jsonResponse(
+                    service({
+                        serviceId: 'gateway',
+                        title: 'API Gateway',
+                        basePath: '/',
+                        defaultApiVersion: 'v1',
+                        apis: { v1: api({ gatewayUrl: 'gateway/api/v1', apiId: 'zowe.apiml.gateway' }) },
+                    })
+                )
+            )
+        );
+        renderDetails('/service/gateway');
+
+        expect(await screen.findByTestId('base-path')).toHaveTextContent(/^\/$/);
     });
 
     it('shows a distinct not-found state and keeps the service list', async () => {
