@@ -164,12 +164,16 @@ export function SessionProvider({ children, service = userService, onUserChange 
     const statusRef = useRef<SessionStatus>('loading');
     const expiredHandledRef = useRef(false);
     const channelRef = useRef<BroadcastChannel | null>(null);
+    /** Increases whenever a logout starts, so a query that began earlier cannot restore the session. */
+    const logoutEpochRef = useRef(0);
+    /** Logout requests (local or announced by another tab) that have not settled yet. */
+    const pendingLogoutsRef = useRef(0);
 
     useEffect(() => {
         statusRef.current = state.status;
     }, [state.status]);
 
-    const broadcast = useCallback((message: 'login' | 'logout') => {
+    const broadcast = useCallback((message: 'login' | 'logout' | 'logout-settled') => {
         try {
             channelRef.current?.postMessage(message);
         } catch (error) {
@@ -218,11 +222,18 @@ export function SessionProvider({ children, service = userService, onUserChange 
     }, [onUserChange]);
 
     const querySession = useCallback(async () => {
+        const logoutEpoch = logoutEpochRef.current;
         let response: { status: number; userId?: string } | null | undefined = null;
         try {
             response = await service.query();
         } catch (error) {
             log.debug('Session query failed', error);
+        }
+
+        // Until the logout request invalidates the cookie, `/auth/query` can still answer 200. A query
+        // that started before a logout or answered while one is unsettled must not sign the user back in.
+        if (logoutEpochRef.current !== logoutEpoch || pendingLogoutsRef.current > 0) {
+            return;
         }
 
         if (
@@ -272,6 +283,7 @@ export function SessionProvider({ children, service = userService, onUserChange 
                     log.debug('Could not store the display name', error);
                 }
                 expiredHandledRef.current = false;
+                pendingLogoutsRef.current = 0;
                 const passwordUpdated = typeof credentials.newPassword === 'string' && credentials.newPassword !== '';
                 onUserChange?.(credentials.username, { showUpdatePassSuccess: passwordUpdated });
                 broadcast('login');
@@ -315,7 +327,10 @@ export function SessionProvider({ children, service = userService, onUserChange 
 
     const logout = useCallback(async () => {
         // The local sign-out is immediate and does not depend on the logout request: a slow or
-        // unanswered request must not keep the UI signed in.
+        // unanswered request must not keep the UI signed in. While it is unsettled, session queries
+        // that still see the old cookie are ignored.
+        logoutEpochRef.current += 1;
+        pendingLogoutsRef.current += 1;
         broadcast('logout');
         clearDestination();
         expiredHandledRef.current = false;
@@ -325,6 +340,9 @@ export function SessionProvider({ children, service = userService, onUserChange 
             await service.logout();
         } catch (error) {
             log.debug('Logout request failed', error);
+        } finally {
+            pendingLogoutsRef.current = Math.max(0, pendingLogoutsRef.current - 1);
+            broadcast('logout-settled');
         }
     }, [service, broadcast, onUserChange]);
 
@@ -360,11 +378,16 @@ export function SessionProvider({ children, service = userService, onUserChange 
         const channel = new BroadcastChannel('auth_channel');
         channel.onmessage = (event: MessageEvent) => {
             if (event.data === 'logout') {
+                logoutEpochRef.current += 1;
+                pendingLogoutsRef.current += 1;
                 clearDestination();
                 expiredHandledRef.current = false;
                 onUserChange?.(null);
                 setState((prev) => ({ ...INITIAL, status: 'anonymous', generation: prev.generation + 1 }));
+            } else if (event.data === 'logout-settled') {
+                pendingLogoutsRef.current = Math.max(0, pendingLogoutsRef.current - 1);
             } else if (event.data === 'login') {
+                pendingLogoutsRef.current = 0;
                 querySession();
             }
         };
