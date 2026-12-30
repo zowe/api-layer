@@ -29,6 +29,7 @@ import { rootEpic } from './epics';
 import { sendError } from './actions/error-actions';
 import Spinner from './components/Spinner/Spinner';
 import { AsyncAppContainer } from './components/App/AsyncModules';
+import { AppProviders } from './app/AppProviders';
 
 import('./index.css');
 
@@ -66,13 +67,15 @@ const persistor = persistStore(store);
 const container = document.getElementById('root');
 
 createRoot(container).render(
-    <HashRouter>
-        <Provider store={store}>
-            <PersistGate loading={<Spinner isLoading />} persistor={persistor}>
-                <Suspense fallback={null}>
-                    <AsyncAppContainer />
-                </Suspense>
-            </PersistGate>
-        </Provider>
-    </HashRouter>
+    <AppProviders>
+        <HashRouter>
+            <Provider store={store}>
+                <PersistGate loading={<Spinner isLoading />} persistor={persistor}>
+                    <Suspense fallback={null}>
+                        <AsyncAppContainer />
+                    </Suspense>
+                </PersistGate>
+            </Provider>
+        </HashRouter>
+    </AppProviders>
 );

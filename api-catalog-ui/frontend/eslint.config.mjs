@@ -174,5 +174,9 @@ export default [...compat.extends("airbnb", "prettier"), {
             variables: true,
             typedefs: false,
         }],
+        // TypeScript optional props carry `undefined` explicitly; defaultProps is not used.
+        "react/require-default-props": "off",
+        // Named exports are the convention for these modules.
+        "import/prefer-default-export": "off",
     },
 }];

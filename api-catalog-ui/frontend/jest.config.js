@@ -51,6 +51,7 @@ const config = {
             '<rootDir>/node_modules/@swaggerexpert/json-pointer/cjs/evaluate/realms/apidom/index.cjs',
         'cheerio/lib/utils': '<rootDir>/node_modules/cheerio',
     },
+    moduleFileExtensions: ['js', 'jsx', 'ts', 'tsx', 'json', 'node'],
     transform: {
         '^.+\\.(js|jsx|ts|tsx)$': 'babel-jest',
         '^.+\\.css$': '<rootDir>/jest.transform.css.js',
