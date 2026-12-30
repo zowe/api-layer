@@ -36,6 +36,8 @@ import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.message.log.ApimlLogger;
+import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.zowe.apiml.security.common.token.OIDCProvider;
 
 import java.io.IOException;
@@ -54,6 +56,9 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @ConditionalOnExpression("'${apiml.security.oidc.enabled:false}' == 'true'")
 public class OIDCTokenProvider implements OIDCProvider {
+
+    private static final String AUDIENCE_NOT_CONFIGURED_KEY =
+        "org.zowe.apiml.security.oidc.audienceNotConfigured";
 
     @Value("${apiml.security.oidc.jwks.uri}")
     private List<String> jwksUri;
@@ -79,6 +84,11 @@ public class OIDCTokenProvider implements OIDCProvider {
 
     @PostConstruct
     public void afterPropertiesSet() {
+        if (StringUtils.isEmpty(requiredAudience)) {
+            // Created here, not in a static field, so the logger belongs to the logging context active at startup.
+            ApimlLogger.of(OIDCTokenProvider.class, YamlMessageServiceInstance.getInstance())
+                .log(AUDIENCE_NOT_CONFIGURED_KEY);
+        }
         this.fetchJWKSet();
         Executors.newSingleThreadScheduledExecutor(r -> new Thread(r, "OIDC JWK Refresh"))
             .scheduleAtFixedRate(this::fetchJWKSet, jwkRefreshInterval, jwkRefreshInterval, TimeUnit.HOURS);

@@ -251,6 +251,13 @@ messages:
       reason: "Webfinger provider contains incorrect configuration."
       action: "Contact the administrator to validate webfinger configuration in the ZAAS."
 
+    - key: org.zowe.apiml.security.oidc.audienceNotConfigured
+      number: ZWEAG189
+      type: WARNING
+      text: "OIDC authentication is enabled, but no required audience is configured ('apiml.security.oidc.aud'); tokens with any audience are accepted."
+      reason: "The audience of an OIDC token is not validated, so a token issued to a different client is accepted by API ML."
+      action: "Set 'apiml.security.oidc.aud' to the audience your OIDC provider issues for API ML."
+
     - key: org.zowe.apiml.security.auth.zosmf.serviceId
       number: ZWEAG181
       type: WARNING

@@ -508,7 +508,7 @@
                             "properties": {
                                 "aud": {
                                     "type": "string",
-                                    "description": "Required audience for accepted OIDC."
+                                    "description": "Required audience for accepted OIDC tokens. When empty, the audience of a token is not validated and API ML logs a warning (ZWEAG189W) at startup."
                                 },
                                 "enabled": {
                                     "type": "boolean",
