@@ -193,10 +193,11 @@ else
 fi
 echo "jar file: ${JAR_FILE}"
 
-# APIML loader path (includes IRRRacf.jar on z/OS)
-APIML_LOADER_PATH=""
+# Extra class path entry for z/OS: the RACF keyring provider classes in IRRRacf.jar. apiml.jar is
+# started by Spring Boot's JarLauncher (its Main-Class), which no longer reads -Dloader.path.
+APIML_EXTRA_CLASS_PATH=""
 if [ "$(uname)" = "OS/390" ]; then
-    APIML_LOADER_PATH=/usr/include/java_classes/IRRRacf.jar
+    APIML_EXTRA_CLASS_PATH=/usr/include/java_classes/IRRRacf.jar
     add_profile "zos"
 fi
 
@@ -224,7 +225,7 @@ warn_about_ignored_extensions() {
 }
 warn_about_ignored_extensions "${ZWE_GATEWAY_SHARED_LIBS}"
 warn_about_ignored_extensions "${ZWE_DISCOVERY_SHARED_LIBS}"
-echo "Setting loader path: ${APIML_LOADER_PATH}"
+echo "Extra class path: ${APIML_EXTRA_CLASS_PATH}"
 
 # Defined in apiml-deprecated-configuration-keys.sh, sourced above.
 warn_deprecated_configuration_keys
@@ -234,10 +235,16 @@ warn_deprecated_configuration_keys
 # authorization, SAF and mapper calls go to a port the service does not listen on.
 APIML_SERVICE_PORT="${ZWE_configs_port:-${ZWE_components_gateway_port:-7554}}"
 
-# Pass the loader path only when there is something to load
-LOADER_PATH_OPTS=""
-if [ -n "${APIML_LOADER_PATH}" ]; then
-    LOADER_PATH_OPTS="-Dloader.path=${APIML_LOADER_PATH}"
+# Start apiml.jar with -jar when nothing has to be added to the class path. With an extra class path
+# entry the jar is started through its JarLauncher main class instead: -jar ignores -cp, and the Boot
+# launcher no longer reads -Dloader.path.
+LAUNCH_OPTION="-jar"
+LAUNCH_CLASS_PATH="${JAR_FILE}"
+LAUNCH_MAIN_CLASS=""
+if [ -n "${APIML_EXTRA_CLASS_PATH}" ]; then
+    LAUNCH_OPTION="-cp"
+    LAUNCH_CLASS_PATH="${JAR_FILE}:${APIML_EXTRA_CLASS_PATH}"
+    LAUNCH_MAIN_CLASS="org.springframework.boot.loader.launch.JarLauncher"
 fi
 
 # Setup spring profiles
@@ -515,7 +522,6 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Djgroups.keyExchange.port=${ZWE_configs_apiml_storage_infinispan_jgroups_keyExchange_port:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_port:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_port:-7601}}} \
     -Djgroups.keyExchange.socketTimeout=${ZWE_configs_apiml_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_configs_storage_infinispan_jgroups_keyExchange_socketTimeout:-${ZWE_components_caching_service_storage_infinispan_jgroups_keyExchange_socketTimeout:-5000}}} \
     -Djgroups.tcp.diag.enabled=${ZWE_configs_apiml_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_configs_storage_infinispan_jgroups_tcp_diag_enabled:-${ZWE_components_caching_service_storage_infinispan_jgroups_tcp_diag_enabled:-false}}} \
-    ${LOADER_PATH_OPTS} \
     -Dotel.exporter.otlp.endpoint="${ZWE_configs_telemetry_exporter_endpoint:-http://localhost:4318}" \
     -Dotel.exporter.otlp.protocol="${ZWE_configs_telemetry_exporter_protocol:-http/protobuf}" \
     -Dotel.logs.exporter="${ZWE_configs_telemetry_logs_exporter:-otlp}" \
@@ -542,7 +548,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dserver.webSocket.maxIdleTimeout=${ZWE_configs_server_webSocket_maxIdleTimeout:-${ZWE_components_gateway_server_webSocket_maxIdleTimeout:-3600000}} \
     -Dspring.cloud.gateway.server.webflux.httpclient.websocket.max-frame-payload-length=${ZWE_configs_server_webSocket_requestBufferSize:-${ZWE_components_gateway_server_webSocket_requestBufferSize:-8192}} \
     -Dspring.profiles.active=${ZWE_configs_spring_profiles_active:-} \
-    -jar "${JAR_FILE}" &
+    ${LAUNCH_OPTION} "${LAUNCH_CLASS_PATH}" ${LAUNCH_MAIN_CLASS} &
 
 pid=$!
 echo "pid=${pid}"
