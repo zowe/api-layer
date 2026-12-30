@@ -61,8 +61,23 @@ public record RegistrySettings(
     public static final int DEFAULT_MAX_METADATA_ENTRIES = 256;
 
     /**
-     * A non-positive limit is a missing or mistyped property, not a request to switch the protection off: a limit
-     * of 0 would otherwise mean "refuse everything" and a negative one "no limit".
+     * How many times the configured default a client-chosen lease may last.
+     * <p>
+     * The lease is the client's own declaration of how long the registry should keep it without a heartbeat, so a
+     * client asking for a duration of years keeps a dead endpoint in rotation for years - and a duration of
+     * {@link Integer#MAX_VALUE} is a permanent registration the client was never entitled to create. A duration
+     * ten times the deployed default (15 minutes when the default is Eureka's 90 seconds) leaves room for the
+     * slower heartbeat of a loaded system and nothing more.
+     */
+    public static final int MAX_LEASE_DURATION_MULTIPLIER = 10;
+
+    /** Same reasoning for the renewal interval the client declares alongside the duration. */
+    public static final int MAX_RENEWAL_INTERVAL_MULTIPLIER = 10;
+
+    /**
+     * A non-positive limit or duration is a missing or mistyped property, not a request to switch the protection
+     * off: a limit of 0 would otherwise mean "refuse everything", a negative one "no limit", and a zero lease
+     * duration an entry that is expired the moment it is registered.
      */
     public RegistrySettings {
         if (maxInstancesPerApp <= 0) {
@@ -70,6 +85,12 @@ public record RegistrySettings(
         }
         if (maxMetadataEntries <= 0) {
             maxMetadataEntries = DEFAULT_MAX_METADATA_ENTRIES;
+        }
+        if (defaultLeaseDurationSecs <= 0) {
+            defaultLeaseDurationSecs = DEFAULT_LEASE_DURATION_SECS;
+        }
+        if (defaultRenewalIntervalSecs <= 0) {
+            defaultRenewalIntervalSecs = DEFAULT_RENEWAL_INTERVAL_SECS;
         }
     }
 
@@ -84,6 +105,20 @@ public record RegistrySettings(
             DEFAULT_MAX_INSTANCES_PER_APP,
             DEFAULT_MAX_METADATA_ENTRIES
         );
+    }
+
+    /** The longest renewable lease a client may ask for; longer requests are clamped to it, not refused. */
+    public int maxLeaseDurationSecs() {
+        return multiplied(defaultLeaseDurationSecs, MAX_LEASE_DURATION_MULTIPLIER);
+    }
+
+    /** The longest renewal interval a client may ask for; longer requests are clamped to it, not refused. */
+    public int maxRenewalIntervalSecs() {
+        return multiplied(defaultRenewalIntervalSecs, MAX_RENEWAL_INTERVAL_MULTIPLIER);
+    }
+
+    private static int multiplied(int value, int factor) {
+        return (int) Math.min((long) value * factor, Integer.MAX_VALUE);
     }
 
     public RegistrySettings withSelfPreservation(boolean enabled) {
@@ -102,6 +137,12 @@ public record RegistrySettings(
         return new RegistrySettings(selfPreservationEnabled, renewalPercentThreshold,
             expectedClientRenewalIntervalSeconds, deltaRetentionMs, defaultLeaseDurationSecs,
             defaultRenewalIntervalSecs, instancesPerApp, metadataEntries);
+    }
+
+    public RegistrySettings withLeaseDefaults(int leaseDurationSecs, int renewalIntervalSecs) {
+        return new RegistrySettings(selfPreservationEnabled, renewalPercentThreshold,
+            expectedClientRenewalIntervalSeconds, deltaRetentionMs, leaseDurationSecs, renewalIntervalSecs,
+            maxInstancesPerApp, maxMetadataEntries);
     }
 
 }

@@ -226,6 +226,33 @@ class RegistryWriteProtectionTest {
         }
 
         @Test
+        @DisplayName("two dynamic applications with the same instance id carry independent overrides")
+        void overridesOfTwoDynamicApplicationsWithTheSameInstanceIdAreIndependent() {
+            registry.register(instance("client-a"), RegistrationKind.DYNAMIC);
+            registry.register(instance("client-b").toBuilder().appName("OTHER").build(), RegistrationKind.DYNAMIC);
+
+            assertTrue(registry.overrideStatus("OTHER", ID, InstanceStatus.OUT_OF_SERVICE, false));
+
+            assertEquals(InstanceStatus.OUT_OF_SERVICE,
+                registry.instance("OTHER", ID).orElseThrow().effectiveStatus());
+            assertEquals(InstanceStatus.UP, stored().effectiveStatus(),
+                "the override applies to the application it was set on, not to the same instance id elsewhere");
+            assertEquals(InstanceStatus.UNKNOWN, stored().overriddenStatus());
+
+            // Neither a renewal nor a re-registration of the other application's instance picks it up.
+            assertTrue(registry.renew(APP, ID, false));
+            registry.register(instance("client-a"), RegistrationKind.DYNAMIC);
+            assertEquals(InstanceStatus.UP, stored().effectiveStatus());
+            assertEquals(InstanceStatus.UNKNOWN, stored().overriddenStatus());
+
+            // Clearing the override on one application does not touch the override held by the other.
+            assertTrue(registry.overrideStatus(APP, ID, InstanceStatus.DOWN, false));
+            assertTrue(registry.clearStatusOverride("OTHER", ID, InstanceStatus.UP, false));
+            assertEquals(InstanceStatus.DOWN, stored().effectiveStatus());
+            assertEquals(InstanceStatus.UP, registry.instance("OTHER", ID).orElseThrow().effectiveStatus());
+        }
+
+        @Test
         @DisplayName("a static registration starts healthy and drops an override left by a dynamic squatter")
         void aStaticRegistrationDropsAnOverrideLeftByADynamicRegistration() {
             registry.register(instance("squatter"), RegistrationKind.DYNAMIC);

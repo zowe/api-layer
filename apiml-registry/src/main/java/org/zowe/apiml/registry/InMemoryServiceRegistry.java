@@ -402,23 +402,35 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     /**
      * A peer holds a core service on a renewable lease. Only its owner has a permanent lease.
      * Preserve the original service start time when refreshing an existing registration.
+     * <p>
+     * R-8: the duration and the renewal interval are the client's own request - the registry never verifies a
+     * heartbeat against them - so both are clamped to a multiple of the deployed default (ten, see
+     * {@link RegistrySettings#MAX_LEASE_DURATION_MULTIPLIER}) rather than trusted. A client asking for
+     * {@link Lease#PERMANENT_DURATION_SECS} or any other number of years would otherwise keep a dead endpoint in
+     * rotation for that long; the clamp leaves it a lease of ten times the default instead of refusing the
+     * registration, so a client with a misconfigured lease still comes up.
      */
     private Lease leaseFor(ServiceInstance incoming, long now, Entry existing, RegistrationKind kind) {
         Lease requested = incoming.lease();
         boolean permanentRequest = requested != null
             && (requested.permanent() || requested.durationSecs() >= Lease.PERMANENT_DURATION_SECS);
-        int duration = requested == null || (kind.fromPeer() && permanentRequest)
-            ? config.defaultLeaseDurationSecs()
-            : requested.durationSecs();
-        int interval = requested == null || (kind.fromPeer() && permanentRequest)
-            ? config.defaultRenewalIntervalSecs()
-            : requested.renewalIntervalSecs();
+        boolean defaults = requested == null || (kind.fromPeer() && permanentRequest);
+        int duration = defaults ? config.defaultLeaseDurationSecs() : requested.durationSecs();
+        int interval = defaults ? config.defaultRenewalIntervalSecs() : requested.renewalIntervalSecs();
+        duration = duration <= 0 ? config.defaultLeaseDurationSecs() : duration;
+        interval = interval <= 0 ? config.defaultRenewalIntervalSecs() : interval;
+        int cappedDuration = Math.min(duration, config.maxLeaseDurationSecs());
+        int cappedInterval = Math.min(interval, config.maxRenewalIntervalSecs());
+        if (cappedDuration != duration || cappedInterval != interval) {
+            log.debug("Clamped a client-requested lease from {}s/{}s to {}s/{}s (duration/renewal interval)",
+                duration, interval, cappedDuration, cappedInterval);
+        }
         long serviceUp = existing != null ? existing.lease().serviceUpTimestamp() : now;
 
         return Lease.builder()
             .kind(Lease.Kind.RENEWABLE)
-            .durationSecs(duration <= 0 ? config.defaultLeaseDurationSecs() : duration)
-            .renewalIntervalSecs(interval <= 0 ? config.defaultRenewalIntervalSecs() : interval)
+            .durationSecs(cappedDuration)
+            .renewalIntervalSecs(cappedInterval)
             .registrationTimestamp(now)
             .lastRenewalTimestamp(now)
             .serviceUpTimestamp(serviceUp)
