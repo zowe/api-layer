@@ -19,6 +19,7 @@ import { rootReducer } from '../reducers';
 import { AppProviders } from './AppProviders';
 import { createQueryClient } from './queryClient';
 import { effectiveGateway } from '../features/catalog/catalogQueries';
+import { catalogReturnPath, rememberCatalogSearch, resetCatalogMemory } from '../features/catalog/catalogMemory';
 import { userService } from '../services';
 import { DESTINATION_STORAGE_KEY } from '../features/auth/destination';
 import { AppShell } from './AppShell';
@@ -157,6 +158,7 @@ describe('application shell', () => {
         loginMock().mockReset();
         logoutMock().mockReset();
         (globalThis as { __mockThrowOnCatalog?: boolean }).__mockThrowOnCatalog = false;
+        resetCatalogMemory();
         installFetch();
     });
 
@@ -422,6 +424,22 @@ describe('application shell', () => {
         fireEvent.click(within(header).getByTestId('logout'));
 
         await waitFor(() => expect(client.getQueryCache().findAll()).toHaveLength(0));
+    });
+
+    it("forgets the previous user's catalog filters when the session ends", async () => {
+        installFetch();
+        renderShell({ entries: ['/catalog'], authenticated: true });
+
+        expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
+        rememberCatalogSearch('?q=cache&status=UP');
+        expect(catalogReturnPath()).toEqual('/catalog?q=cache&status=UP');
+
+        const header = document.querySelector('.header') as HTMLElement;
+        fireEvent.click(within(header).getByTestId('logout-menu'));
+        logoutMock().mockResolvedValue({});
+        fireEvent.click(within(header).getByTestId('logout'));
+
+        await waitFor(() => expect(catalogReturnPath()).toEqual('/catalog'));
     });
 
     it('shows the configured custom documentation link from the catalog configuration in the header', async () => {

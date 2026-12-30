@@ -22,6 +22,7 @@ import { LoginRoute } from '../features/auth/LoginRoute';
 import { consumeDestination } from '../features/auth/destination';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { useCatalogDocLink } from '../features/catalog/catalogQueries';
+import { resetCatalogMemory } from '../features/catalog/catalogMemory';
 import { catalogPath, loginPath, overviewPath } from './routes';
 import { legacyEntryRedirect } from './entry';
 import { documentTitle } from './routeMeta';
@@ -261,7 +262,7 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
  * route-level error boundaries. The Catalog and service screens own their server data through TanStack
  * Query; the onboarding wizard and error dialogs are still Redux-owned until the administration milestone.
  */
-/** Drops cached catalog answers when the session ends or another account signs in (brief §4 "State and lifecycle"). */
+/** Drops cached catalog answers and the remembered catalog filters when the session ends or another account signs in (brief §4 "State and lifecycle"). */
 function PrivateCacheBoundary() {
     const session = useSession();
     const queryClient = useQueryClient();
@@ -272,6 +273,7 @@ function PrivateCacheBoundary() {
             return;
         }
         seenGeneration.current = session.generation;
+        resetCatalogMemory();
         queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== session.generation });
     }, [session.generation, queryClient]);
 
