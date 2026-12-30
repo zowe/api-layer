@@ -62,9 +62,11 @@ export function ProductHeader({ docLink = null }: ProductHeaderProps) {
         };
     }, [menuOpen]);
 
-    const handleLogout = async () => {
+    const handleLogout = () => {
         setMenuOpen(false);
-        await session.logout();
+        // The session drops locally and the login page opens right away; the logout request
+        // finishes in the background and never holds the signed-out state back.
+        session.logout();
         navigate(loginPath(), { replace: true });
     };
 

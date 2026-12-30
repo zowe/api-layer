@@ -314,16 +314,18 @@ export function SessionProvider({ children, service = userService, onUserChange 
     );
 
     const logout = useCallback(async () => {
-        try {
-            await service.logout();
-        } catch (error) {
-            log.debug('Logout request failed', error);
-        }
+        // The local sign-out is immediate and does not depend on the logout request: a slow or
+        // unanswered request must not keep the UI signed in.
         broadcast('logout');
         clearDestination();
         expiredHandledRef.current = false;
         onUserChange?.(null);
         setState((prev) => ({ ...INITIAL, status: 'anonymous', generation: prev.generation + 1 }));
+        try {
+            await service.logout();
+        } catch (error) {
+            log.debug('Logout request failed', error);
+        }
     }, [service, broadcast, onUserChange]);
 
     const validateInput = useCallback((credentials: PasswordUpdateInput) => {
