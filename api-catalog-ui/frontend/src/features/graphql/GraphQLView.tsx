@@ -8,10 +8,10 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { GraphiQL } from 'graphiql';
 import { GraphQLError } from 'graphql';
-import type { ExecutionResult, GraphQLSchema, IntrospectionQuery } from 'graphql';
+import type { ExecutionResult, IntrospectionQuery } from 'graphql';
 import { buildClientSchema, getIntrospectionQuery } from 'graphql/utilities';
 import 'graphiql/graphiql.css';
 import './graphql.css';
@@ -29,8 +29,7 @@ interface GraphQLRequestParams {
 
 type GraphQLFetcher = (params: GraphQLRequestParams) => Promise<ExecutionResult>;
 
-type IntrospectionState =
-    { status: 'introspecting' } | { status: 'ready'; schema: GraphQLSchema } | { status: 'failed'; message: string };
+type IntrospectionState = { status: 'introspecting' } | { status: 'ready' } | { status: 'failed'; message: string };
 
 export interface GraphQLViewProps {
     /** Value of the `graphqlUrl` registration metadata of the service. */
@@ -53,6 +52,14 @@ function errorMessages(result: ExecutionResult): string {
         .map((entry) => entry.message)
         .filter((message) => message !== '')
         .join(' ');
+}
+
+/**
+ * GraphiQL sends the introspection as an operation named `IntrospectionQuery` (the default name of
+ * its schema context) carrying the standard introspection query. Any other request is a user query.
+ */
+function isIntrospectionRequest(params: GraphQLRequestParams): boolean {
+    return params.operationName === 'IntrospectionQuery' || params.query === getIntrospectionQuery();
 }
 
 /**
@@ -98,76 +105,73 @@ async function readExecutionResult(response: Response): Promise<ExecutionResult>
 }
 
 /**
- * Introspect the schema once per endpoint, and again when the user asks for it. The editor is
- * usable while this runs and after it fails: only the documentation explorer and completion
- * depend on the schema.
+ * Build the state of the schema load from the introspection answer. The schema is validated here so
+ * a malformed introspection answer is reported as a failed load instead of surfacing inside GraphiQL.
+ */
+function describeIntrospection(result: ExecutionResult): IntrospectionState {
+    if (result.errors !== undefined && result.errors.length > 0) {
+        return { status: 'failed', message: `The GraphQL schema could not be loaded. ${errorMessages(result)}` };
+    }
+    const { data } = result;
+    if (!isObject(data) || data.__schema === undefined || data.__schema === null) {
+        return {
+            status: 'failed',
+            message: 'The GraphQL endpoint did not return a schema for the introspection query.',
+        };
+    }
+    try {
+        buildClientSchema(data as unknown as IntrospectionQuery);
+    } catch (error) {
+        return { status: 'failed', message: `The GraphQL schema could not be read: ${describeError(error)}` };
+    }
+    return { status: 'ready' };
+}
+
+/**
+ * GraphiQL explorer of the service endpoint.
+ *
+ * GraphiQL owns the schema introspection: without a `schema` prop it introspects the endpoint once
+ * when it mounts, and runs the same request again when the user picks "Re-fetch GraphQL schema" or
+ * presses Shift+Ctrl+R (passing a schema, `null` included, disables its introspection and makes that
+ * control inert). This view only observes the answer of introspection requests to show the loading
+ * status and the failure alert; user queries run through the same fetcher.
  */
 function GraphiQLExplorer({ endpoint }: { endpoint: string }) {
     const [introspection, setIntrospection] = useState<IntrospectionState>({ status: 'introspecting' });
-    const [attempt, setAttempt] = useState(0);
+    // A retry remounts the editor so GraphiQL introspects again, once for the new mount.
+    const [editorKey, setEditorKey] = useState(0);
 
     const runQuery = useCallback<GraphQLFetcher>(
         async (graphQLParams) => {
-            try {
-                return await readExecutionResult(await postGraphQL(endpoint, graphQLParams));
-            } catch (error) {
-                return {
-                    errors: [new GraphQLError(`The GraphQL endpoint could not be reached: ${describeError(error)}`)],
-                };
+            const introspectionRequest = isIntrospectionRequest(graphQLParams);
+            if (introspectionRequest) {
+                setIntrospection({ status: 'introspecting' });
             }
+            let result: ExecutionResult;
+            try {
+                result = await readExecutionResult(await postGraphQL(endpoint, graphQLParams));
+            } catch (error) {
+                const message = `The GraphQL endpoint could not be reached: ${describeError(error)}`;
+                if (introspectionRequest) {
+                    setIntrospection({
+                        status: 'failed',
+                        message: `The GraphQL schema could not be loaded. ${message}`,
+                    });
+                }
+                return { errors: [new GraphQLError(message)] };
+            }
+            if (introspectionRequest) {
+                setIntrospection(describeIntrospection(result));
+            }
+            return result;
         },
         [endpoint]
     );
 
-    useEffect(() => {
-        let cancelled = false;
-        const introspect = async () => {
-            setIntrospection({ status: 'introspecting' });
-            const result = await runQuery({ query: getIntrospectionQuery() });
-            if (cancelled) {
-                return;
-            }
-            if (result.errors !== undefined && result.errors.length > 0) {
-                setIntrospection({
-                    status: 'failed',
-                    message: `The GraphQL schema could not be loaded. ${errorMessages(result)}`,
-                });
-                return;
-            }
-            const { data } = result;
-            if (!isObject(data) || data.__schema === undefined || data.__schema === null) {
-                setIntrospection({
-                    status: 'failed',
-                    message: 'The GraphQL endpoint did not return a schema for the introspection query.',
-                });
-                return;
-            }
-            try {
-                setIntrospection({
-                    status: 'ready',
-                    schema: buildClientSchema(data as unknown as IntrospectionQuery),
-                });
-            } catch (error) {
-                setIntrospection({
-                    status: 'failed',
-                    message: `The GraphQL schema could not be read: ${describeError(error)}`,
-                });
-            }
-        };
-        introspect().catch((error: unknown) => {
-            if (!cancelled) {
-                setIntrospection({
-                    status: 'failed',
-                    message: `The GraphQL schema could not be loaded. ${describeError(error)}`,
-                });
-            }
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, [runQuery, attempt]);
-
-    const schema = introspection.status === 'ready' ? introspection.schema : null;
+    const retryIntrospection = () => {
+        setIntrospection({ status: 'introspecting' });
+        setEditorKey((value) => value + 1);
+    };
 
     return (
         <div className="graphql-explorer" data-testid="graphql-explorer">
@@ -187,14 +191,14 @@ function GraphiQLExplorer({ endpoint }: { endpoint: string }) {
                         type="button"
                         className="graphql-retry"
                         data-testid="graphql-introspection-retry"
-                        onClick={() => setAttempt((value) => value + 1)}
+                        onClick={retryIntrospection}
                     >
                         Retry schema introspection
                     </button>
                 </div>
             )}
             <div id="graphiql-container" className="graphql-editor" data-testid="graphql-editor">
-                <GraphiQL fetcher={runQuery} schema={schema} defaultQuery={DEFAULT_QUERY}>
+                <GraphiQL key={editorKey} fetcher={runQuery} defaultQuery={DEFAULT_QUERY}>
                     <GraphiQL.Toolbar />
                 </GraphiQL>
             </div>

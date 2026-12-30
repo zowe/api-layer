@@ -75,12 +75,12 @@ describe('GraphQL playground', () => {
         jest.restoreAllMocks();
     });
 
-    it('introspects the same-origin endpoint built from the advertised URL and hands the schema to GraphiQL', async () => {
+    it('introspects the same-origin endpoint once when GraphiQL mounts, with the advertised URL path', async () => {
         const fetchMock = installFetch().mockResolvedValue(jsonResponse(introspectionBody));
 
         render(<GraphQLView graphqlUrl={ADVERTISED_URL} />);
 
-        await waitFor(() => expect(screen.getByTestId('graphiql-mock')).toHaveAttribute('data-query-type', 'Query'));
+        await waitFor(() => expect(screen.getByTestId('graphiql-mock')).toHaveAttribute('data-has-schema', 'true'));
         expect(fetchMock).toHaveBeenCalledTimes(1);
         const [url, init] = fetchMock.mock.calls[0];
         expect(url).toEqual(ENDPOINT);
@@ -89,11 +89,53 @@ describe('GraphQL playground', () => {
             credentials: 'same-origin',
             headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
         });
-        expect(JSON.parse(init.body)).toEqual({ query: getIntrospectionQuery() });
-        expect(screen.getByTestId('graphiql-mock')).toHaveAttribute('data-has-schema', 'true');
+        expect(JSON.parse(init.body)).toEqual({
+            query: getIntrospectionQuery(),
+            operationName: 'IntrospectionQuery',
+        });
+        expect(screen.getByTestId('graphiql-mock')).toHaveAttribute('data-query-type', 'Query');
         expect(screen.getByTestId('graphiql-default-query')).toHaveTextContent('# Write your query here!');
         expect(screen.queryByTestId('graphql-introspecting')).not.toBeInTheDocument();
         expect(screen.queryByTestId('graphql-introspection-error')).not.toBeInTheDocument();
+    });
+
+    it('sends another introspection request to the same endpoint when the schema is refetched', async () => {
+        const fetchMock = installFetch().mockResolvedValue(jsonResponse(introspectionBody));
+
+        render(<GraphQLView graphqlUrl={ADVERTISED_URL} />);
+        await waitFor(() => expect(screen.getByTestId('graphiql-mock')).toHaveAttribute('data-has-schema', 'true'));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('graphiql-refetch'));
+        });
+
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+        expect(fetchMock.mock.calls[1][0]).toEqual(ENDPOINT);
+        expect(fetchMock.mock.calls[1][1]).toMatchObject({ method: 'POST', credentials: 'same-origin' });
+        expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({
+            query: getIntrospectionQuery(),
+            operationName: 'IntrospectionQuery',
+        });
+        await waitFor(() => expect(screen.getByTestId('graphiql-mock')).toHaveAttribute('data-has-schema', 'true'));
+        expect(screen.queryByTestId('graphql-introspecting')).not.toBeInTheDocument();
+    });
+
+    it('shows the alert again when a refetch of the schema fails', async () => {
+        const fetchMock = installFetch()
+            .mockResolvedValueOnce(jsonResponse(introspectionBody))
+            .mockRejectedValueOnce(new Error('Network down'));
+
+        render(<GraphQLView graphqlUrl={ADVERTISED_URL} />);
+        await waitFor(() => expect(screen.getByTestId('graphiql-mock')).toHaveAttribute('data-has-schema', 'true'));
+
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('graphiql-refetch'));
+        });
+
+        const alert = await screen.findByTestId('graphql-introspection-error');
+        expect(alert).toHaveTextContent('The GraphQL endpoint could not be reached: Network down');
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
     it('keeps the apiml2 gateway prefix when it builds the same-origin endpoint', async () => {
@@ -126,7 +168,7 @@ describe('GraphQL playground', () => {
         expect(screen.queryByTestId('graphql-introspecting')).not.toBeInTheDocument();
     });
 
-    it('shows the introspection failure as an alert and retries it on request', async () => {
+    it('shows the introspection failure as an alert and retries it with a single new request', async () => {
         const fetchMock = installFetch()
             .mockRejectedValueOnce(new Error('Network down'))
             .mockResolvedValueOnce(jsonResponse(introspectionBody));
