@@ -14,6 +14,8 @@ import com.netflix.appinfo.InstanceInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -182,6 +184,39 @@ class ApiDocServiceTest {
 
                 verify(metadataFilterService).verifyAllowedDomains(instance);
                 assertEquals(0L, elapsed.toSeconds());
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = {API_ID, API_ID + " vnull"})
+            void givenApiWithoutVersion_thenReturnApiDoc(String apiVersion) {
+                var responseBody = "api-doc body";
+                var metadata = getStandardMetadata();
+                metadata.remove(API_INFO + ".1." + API_INFO_VERSION);
+                var instance = getStandardInstance(metadata, true);
+
+                when(metadataFilterService.verifyAllowedDomains(instance)).thenReturn(instance);
+                when(discoveryClient.getInstances(SERVICE_ID)).thenReturn(singletonList(instance));
+
+                doReturn(HttpStatusCode.valueOf(SC_OK)).when(clientResponse).statusCode();
+                doReturn(Mono.just(responseBody)).when(clientResponse).bodyToMono(String.class);
+
+                StepVerifier.create(apiDocService.retrieveApiDoc(SERVICE_ID, apiVersion))
+                    .assertNext(actualApiDoc -> {
+                        assertEquals(API_ID, lastApiInfo.get().getApiId());
+                        assertNull(lastApiInfo.get().getVersion());
+                        assertEquals(responseBody, actualApiDoc);
+                    })
+                    .verifyComplete();
+            }
+
+            @Test
+            void givenApiWithVersion_whenRequestedWithoutVersion_thenThrowException() {
+                var instance = getStandardInstance(getStandardMetadata(), true);
+
+                when(metadataFilterService.verifyAllowedDomains(instance)).thenReturn(instance);
+                when(discoveryClient.getInstances(SERVICE_ID)).thenReturn(singletonList(instance));
+
+                assertThrows(ApiDocNotFoundException.class, () -> apiDocService.retrieveApiDoc(SERVICE_ID, API_ID));
             }
 
             @Nested
