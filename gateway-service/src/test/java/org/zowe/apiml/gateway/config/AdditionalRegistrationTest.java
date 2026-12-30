@@ -122,29 +122,43 @@ class AdditionalRegistrationTest {
             var urls = GatewayRegistrationConfig.discoveryUrls(
                 AdditionalRegistration.builder()
                     .discoveryServiceUrls("https://one:10011/eureka, https://two:10011/eureka")
-                    .build(),
-                true, "eureka", "password");
+                    .build());
 
             assertThat(urls).containsExactly("https://one:10011/eureka", "https://two:10011/eureka");
         }
 
         /**
-         * With TLS validation off, this Gateway's client certificate cannot be trusted by the other API ML, so
-         * the credentials go into the URL and it authenticates with basic auth instead.
+         * This Gateway's Discovery Service credentials belong to its own registry; the URLs of another API ML are
+         * used exactly as configured, including any credentials the operator embedded for that registry.
          */
         @Test
-        void thenCredentialsAreEmbeddedWhenCertificatesAreNotVerified() {
-            var urls = GatewayRegistrationConfig.discoveryUrls(registration, false, "eureka", "password");
+        void thenNoCredentialsOfThisGatewayAreAddedToAnotherRegistry() {
+            var urls = GatewayRegistrationConfig.discoveryUrls(registration);
+            var ours = GatewayRegistrationConfig.discoveryUrls(
+                AdditionalRegistration.builder()
+                    .discoveryServiceUrls("https://foreign:foreign-secret@another-apiml-1:10011/eureka")
+                    .build());
 
-            assertThat(urls).containsExactly("https://eureka:password@another-apiml-1:10011/eureka");
+            assertThat(urls).containsExactly("https://another-apiml-1:10011/eureka");
+            assertThat(ours).containsExactly("https://foreign:foreign-secret@another-apiml-1:10011/eureka");
         }
 
         @Test
         void thenNoUrlsMeansNoRegistration() {
             assertThat(GatewayRegistrationConfig.discoveryUrls(
-                AdditionalRegistration.builder().build(), true, "eureka", "password")).isEmpty();
+                AdditionalRegistration.builder().build())).isEmpty();
             assertThat(GatewayRegistrationConfig.discoveryUrls(
-                AdditionalRegistration.builder().discoveryServiceUrls("  ").build(), true, "eureka", "password")).isEmpty();
+                AdditionalRegistration.builder().discoveryServiceUrls("  ").build())).isEmpty();
+        }
+
+        @Test
+        void thenEmbeddedCredentialsAreMaskedForLogging() {
+            assertThat(GatewayRegistrationConfig.maskCredentials(
+                "https://foreign:foreign-secret@another-apiml-1:10011/eureka"))
+                .isEqualTo("https://*****@another-apiml-1:10011/eureka");
+            assertThat(GatewayRegistrationConfig.maskCredentials(
+                "https://another-apiml-1:10011/eureka")).isEqualTo("https://another-apiml-1:10011/eureka");
+            assertThat(GatewayRegistrationConfig.maskCredentials(null)).isNull();
         }
 
     }

@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.cloud.commons.util.InetUtils;
 import org.springframework.cloud.commons.util.InetUtilsProperties;
 import org.springframework.core.env.Environment;
+import org.springframework.util.StringUtils;
 import org.zowe.apiml.registry.SelfRegistration;
 import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration;
 import org.springframework.cloud.client.discovery.simple.reactive.SimpleReactiveDiscoveryClientAutoConfiguration;
@@ -121,13 +122,25 @@ public class RegistryClientAutoConfiguration {
         };
     }
 
-    /** Shared by the primary client and the Gateway's additional registrations, including in the modulith. */
+    /**
+     * Credentials for the configured Discovery Service.
+     * <p>
+     * HTTP basic authentication is the DISABLED certificate mode fallback only, matching the launcher and the
+     * registry's own authentication: with certificate verification on, the client certificate identifies the
+     * service and no credentials are sent. There is no built-in default - when the operator has not configured
+     * {@code apiml.discovery.userid}/{@code apiml.discovery.password} (or the legacy
+     * {@code apiml.service.discoveryService*} names), nothing is sent.
+     */
     @Bean
     @ConditionalOnMissingBean
     HttpRegistryTransport.Credentials discoveryCredentials(
-        @Value("${apiml.discovery.userid:${apiml.service.discoveryServiceUserid:eureka}}") String userid,
-        @Value("${apiml.discovery.password:${apiml.service.discoveryServicePassword:password}}") String password
+        @Value("${apiml.discovery.userid:${apiml.service.discoveryServiceUserid:}}") String userid,
+        @Value("${apiml.discovery.password:${apiml.service.discoveryServicePassword:}}") String password,
+        @Value("${apiml.security.ssl.verifySslCertificatesOfServices:true}") boolean verifyCertificates
     ) {
+        if (verifyCertificates || !StringUtils.hasText(userid) || !StringUtils.hasText(password)) {
+            return HttpRegistryTransport.Credentials.NONE;
+        }
         return new HttpRegistryTransport.Credentials(userid, password);
     }
 

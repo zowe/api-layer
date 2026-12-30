@@ -19,21 +19,26 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.config.AdditionalRegistration;
 import org.zowe.apiml.gateway.filters.proxyheaders.AdditionalRegistrationGatewayRegistry;
 import org.zowe.apiml.registry.client.HttpRegistryTransport;
 import org.zowe.apiml.registry.client.RegistryClient;
 import org.zowe.apiml.registry.client.spring.HealthStatusSource;
 import org.zowe.apiml.registry.client.spring.RegistryClientAutoConfiguration;
+import org.zowe.apiml.registry.client.spring.RegistryClientLifecycle;
 import org.zowe.apiml.registry.client.spring.RegistryFetchProperties;
 import org.zowe.apiml.registry.client.spring.RegistryInstanceProperties;
 import org.zowe.apiml.registry.model.ServiceInstance;
 
 import javax.net.ssl.SSLContext;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -87,7 +92,7 @@ class GatewayRegistrationConfigTest {
             List.of(registration), modulith ? gatewayInstance() : gateway, override,
             new RegistryFetchProperties(), new RegistryInstanceProperties(), registry, event -> { },
             emptyHealthProvider(), sslContextProvider(), true, false,
-            "https://public.example.com", HttpRegistryTransport.Credentials.NONE);
+            "https://public.example.com");
 
         var captured = ArgumentCaptor.forClass(RegistryClient.class);
         verify(registry).watch(captured.capture());
@@ -150,8 +155,7 @@ class GatewayRegistrationConfigTest {
             sslContextProvider(),
             verifyCertificates,
             nonStrictVerify,
-            "",
-            new HttpRegistryTransport.Credentials("eureka", "password"));
+            "");
     }
 
     private static ServiceInstance gatewayInstance() {
@@ -194,8 +198,8 @@ class GatewayRegistrationConfigTest {
     }
 
     @Test
-    @DisplayName("with TLS verification off the registration still gets its own client with credentials embedded")
-    void additionalRegistrationWithEmbeddedCredentials() throws Exception {
+    @DisplayName("with TLS verification off the additional registration sends none of this API ML's credentials")
+    void additionalRegistrationWithoutEmbeddedCredentialsSendsNoAuthorization() throws Exception {
         AdditionalRegistration configured = AdditionalRegistration.builder()
             .discoveryServiceUrls("https://another-apiml-1:10011/eureka, https://another-apiml-2:10011/eureka")
             .build();
@@ -206,6 +210,33 @@ class GatewayRegistrationConfigTest {
 
         assertEquals(1, holder.count());
         verify(gatewayRegistry).watch(any(RegistryClient.class));
+        assertThat(authorizationHeaders(holder)).containsOnlyNulls();
+    }
+
+    @Test
+    @DisplayName("an additional registration authenticates only with credentials embedded in its own URL")
+    void additionalRegistrationUsesCredentialsFromItsOwnUrlOnly() throws Exception {
+        AdditionalRegistration configured = AdditionalRegistration.builder()
+            .discoveryServiceUrls("https://foreign:foreign-secret@another-apiml-1:10011/eureka, "
+                + "https://another-apiml-2:10011/eureka")
+            .build();
+        AdditionalRegistrationGatewayRegistry gatewayRegistry = mock(AdditionalRegistrationGatewayRegistry.class);
+
+        var holder = additionalRegistrations(
+            List.of(configured), gatewayInstance(), gatewayRegistry, false, false);
+
+        assertEquals(1, holder.count());
+        var expected = "Basic " + Base64.getEncoder()
+            .encodeToString("foreign:foreign-secret".getBytes(StandardCharsets.UTF_8));
+        assertThat(authorizationHeaders(holder)).containsExactly(expected, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> authorizationHeaders(GatewayRegistrationConfig.AdditionalRegistrations holder) {
+        var lifecycles = (List<RegistryClientLifecycle>) ReflectionTestUtils.getField(holder, "lifecycles");
+        var client = (RegistryClient) ReflectionTestUtils.getField(lifecycles.get(0), "client");
+        var transport = (HttpRegistryTransport) ReflectionTestUtils.getField(client, "transport");
+        return (List<String>) ReflectionTestUtils.invokeMethod(transport, "authorizationHeaders");
     }
 
     @Test

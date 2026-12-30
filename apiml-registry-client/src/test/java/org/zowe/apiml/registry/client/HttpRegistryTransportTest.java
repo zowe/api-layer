@@ -158,6 +158,22 @@ class HttpRegistryTransportTest {
     }
 
     @Test
+    void givenCredentialsInAnUrl_whenTheCallFailsOver_thenTheOtherRegistryReceivesNoCredentials() throws Exception {
+        var failing = server().respond(500, "boom");
+        var healthy = server().respond(200);
+        String embedded = failing.url().replace("http://", "http://eureka:password@");
+        var transport = track(new HttpRegistryTransport(List.of(embedded, healthy.url()), sslContext(),
+            new RegistryCodec(), true, TIMEOUT_MS, TIMEOUT_MS, HttpRegistryTransport.Credentials.NONE));
+
+        assertTrue(transport.renew("GATEWAY", "gateway-1"));
+
+        assertEquals("Basic " + base64("eureka:password"),
+            failing.only().headers().getFirst("Authorization"));
+        assertNull(healthy.only().headers().getFirst("Authorization"),
+            "credentials embedded in one configured URL must not be sent to another registry");
+    }
+
+    @Test
     void givenCredentials_whenPrinted_thenThePasswordIsMasked() {
         String rendered = new HttpRegistryTransport.Credentials("eureka", "s3cr3t").toString();
 

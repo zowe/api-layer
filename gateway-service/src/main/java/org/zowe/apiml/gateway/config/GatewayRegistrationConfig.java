@@ -21,7 +21,6 @@ import org.springframework.context.SmartLifecycle;
 import org.zowe.apiml.config.AdditionalRegistration;
 import org.zowe.apiml.constants.EurekaMetadataDefinition;
 import org.zowe.apiml.gateway.filters.proxyheaders.AdditionalRegistrationGatewayRegistry;
-import org.zowe.apiml.product.eureka.EurekaServiceUrlUtils;
 import org.zowe.apiml.registry.client.HttpRegistryTransport;
 import org.zowe.apiml.registry.client.RegistryClient;
 import org.zowe.apiml.registry.client.spring.HealthStatusSource;
@@ -61,6 +60,10 @@ public class GatewayRegistrationConfig {
      * renew. They fetch as well as register, because {@link AdditionalRegistrationGatewayRegistry} learns the
      * addresses of the *other* API ML's Gateways from what comes back, and those addresses are what make its
      * forwarded headers trustworthy.
+     * <p>
+     * The credentials configured for this API ML's own Discovery Service never reach these registries: a
+     * transport only authenticates with credentials the operator embedded in the registration's own configured
+     * URLs (or with its client certificate), so one API ML's password cannot leak to another.
      */
     @Bean
     AdditionalRegistrations additionalRegistrations(
@@ -77,21 +80,19 @@ public class GatewayRegistrationConfig {
         @Qualifier("secureSslContext") ObjectProvider<SSLContext> secureSslContext,
         @Value("${apiml.security.ssl.verifySslCertificatesOfServices:true}") boolean verifyCertificates,
         @Value("${apiml.security.ssl.nonStrictVerifySslCertificatesOfServices:false}") boolean nonStrictVerify,
-        @Value("${apiml.service.externalUrl:}") String externalUrl,
-        HttpRegistryTransport.Credentials credentials
+        @Value("${apiml.service.externalUrl:}") String externalUrl
     ) {
         var gateway = selfServiceInstanceOverride.getIfAvailable(() -> selfServiceInstance);
         List<RegistryClientLifecycle> lifecycles = new ArrayList<>(additionalRegistrations.size());
 
         for (AdditionalRegistration registration : additionalRegistrations) {
-            List<String> urls = discoveryUrls(registration, verifyCertificates, credentials.userid(), credentials.password());
+            List<String> urls = discoveryUrls(registration);
             if (urls.isEmpty()) {
                 log.warn("Additional registration has no discovery service URLs configured; skipping it");
                 continue;
             }
-            // Log what the operator configured, not the transport's input: discoveryUrls() embeds the Discovery
-            // Service credentials into the URLs when TLS verification is off, and those must not reach a log.
-            log.debug("Additional registration into {}", registration.getDiscoveryServiceUrls());
+            // Log what the operator configured with any embedded credentials masked so they never reach a log.
+            log.debug("Additional registration into {}", maskCredentials(registration.getDiscoveryServiceUrls()));
 
             var advertised = SelfInstanceFactory.advertise(gateway, instanceConfig, externalUrl);
             var transport = new HttpRegistryTransport(
@@ -101,7 +102,7 @@ public class GatewayRegistrationConfig {
                 verifyCertificates && !nonStrictVerify,
                 primaryConfig.getEurekaServerConnectTimeoutSeconds() * 1000,
                 primaryConfig.getEurekaServerReadTimeoutSeconds() * 1000,
-                credentials);
+                HttpRegistryTransport.Credentials.NONE);
 
             lifecycles.add(newAdditionalRegistration(
                 transport, forAdditionalRegistration(advertised, registration), primaryConfig, instanceConfig,
@@ -143,17 +144,11 @@ public class GatewayRegistrationConfig {
     }
 
     /**
-     * When TLS validation is disabled the client certificate cannot be trusted by the Discovery Service, so the
-     * additional registration falls back to basic authentication by embedding the configured Discovery Service
-     * credentials into the discovery service URLs. The primary registration is handled by
-     * {@link org.zowe.apiml.product.web.EurekaBasicAuthEnvironmentPostProcessor}.
+     * The configured Discovery Service URLs of an additional registration, split and trimmed. They are used as
+     * the operator wrote them: credentials embedded in an URL belong to that URL only, and this Gateway's own
+     * Discovery Service credentials are never added to them.
      */
-    static List<String> discoveryUrls(
-        AdditionalRegistration registration,
-        boolean verifyCertificates,
-        String userid,
-        String password
-    ) {
+    static List<String> discoveryUrls(AdditionalRegistration registration) {
         String configured = registration.getDiscoveryServiceUrls();
         if (configured == null || configured.isBlank()) {
             return List.of();
@@ -161,8 +156,15 @@ public class GatewayRegistrationConfig {
         return Arrays.stream(configured.split(","))
             .map(String::trim)
             .filter(url -> !url.isEmpty())
-            .map(url -> verifyCertificates ? url : EurekaServiceUrlUtils.addCredentials(url, userid, password))
             .toList();
+    }
+
+    /** Hides credentials an operator embedded in configured URLs before they reach a log line. */
+    static String maskCredentials(String urls) {
+        if (urls == null) {
+            return null;
+        }
+        return urls.replaceAll("(//)[^/@\\s]+@", "$1*****@");
     }
 
     /**
