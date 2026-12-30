@@ -7,14 +7,16 @@ Any endpoint can have limited access by checking SAF resource of the logged user
 Verification of SAF resource can be provided via three providers:
 - _the highest priority_: REST endpoint call (ZSS or similar)
 - native
-- _the lowest priority_: dummy implementation (defined in a file)
+- dummy implementation (defined in a file), only when it is selected explicitly
 
-**note**: The first available based on priority will be used.
+**note**: When `apiml.security.authorization.provider` is not set, the first available of the REST endpoint (when enabled)
+and native providers is used. The `dummy` provider is never selected automatically; it has to be configured explicitly.
 
 You can also select one specific provider via the parameter `apiml.security.authorization.provider`. Use this value parameter to 
 strictly define a provider. You use values: `endpoint`, `native` or `dummy`.
 
-When `apiml.security.authorization.provider` is not set or set to empty value, provider will be selected automatically. 
+When `apiml.security.authorization.provider` is not set or set to empty value, the provider will be selected automatically
+from `endpoint` and `native`.
 
 **note**: When the endpoint provider is explicitly set attribute `apiml.security.authorization.endpoint.enabled` is ignored. 
 
@@ -57,10 +59,11 @@ for correct usage, the definition of `method` must be also matching.
 
 ### Dummy implementation
 
-This provider is for testing purposes off the mainframe.
+This provider is for testing purposes off the mainframe. Enable it with `apiml.security.authorization.provider=dummy`.
 
-You can create file `saf.yml` and locate it in the folder, where is application running or create file `mock-saf.yml` in the
-test module (root folder). The highest priority is to read file outside the JAR. A file (inner or outside) has to exist.
+You can create file `saf.yml` and locate it in the folder, where is application running. The application jars contain no SAF
+definition; unit tests provide `mock-saf.yml` from their own test resources. A file (outside the JAR or in test resources) has
+to exist.
 
 Structure of the YML file:
 ```yaml

@@ -19,6 +19,8 @@ apiml:
         ignoredHeadersWhenCorsEnabled: Access-Control-Request-Method,Access-Control-Request-Headers,Access-Control-Allow-Origin,Access-Control-Allow-Methods,Access-Control-Allow-Headers,Access-Control-Allow-Credentials,Origin
         port: 40985
     security:
+        authorization:
+            provider: dummy
         allowedDomains: ${apiml.service.hostname}:*,zowe.github.io,www.zowe.org,zowe.github.io,www.ibm.com
         allowTokenRefresh: true
         auth:

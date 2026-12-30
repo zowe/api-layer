@@ -14,6 +14,9 @@ apiml:
         staticApiDefinitionsDirectories: /api-defs;/docker/api-defs
         allPeersUrls: https://apiml:10011/eureka
     security:
+        authorization:
+            # The image ships config/saf.yml as /saf.yml; the dummy provider is never selected automatically
+            provider: dummy
         allowTokenRefresh: true
         personalAccessToken:
             enabled: true

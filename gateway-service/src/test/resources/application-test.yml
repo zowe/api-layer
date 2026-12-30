@@ -1,4 +1,8 @@
 apiml:
+    security:
+        # The dummy provider reads mock-saf.yml from this module's test resources; it is never selected automatically
+        authorization:
+            provider: dummy
     service:
         id: gateway
         port: 10010

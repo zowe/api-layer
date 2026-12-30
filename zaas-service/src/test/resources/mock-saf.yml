@@ -5,9 +5,9 @@
 #  - `FAILURE` - the check request will fail with an internal error
 #  - `NONE` - there is no access to the resource but the resource is defined
 #
-# This file is stored in `src/main/resources/mock-saf.yml` which means that it will be used by the service and its unit tests.
-# If you can create a different file in `src/test/resources/mock-saf.yml` then unit tests will use different definitions.
-#
+# This file is stored in `src/test/resources/mock-saf.yml` and is only on the classpath of the unit tests; it is
+# not shipped in the application jars. The dummy provider is used only when `apiml.security.authorization.provider=dummy`
+# is set explicitly; when the application runs outside of z/OS a `saf.yml` file in its working directory takes priority.
 # This file could be replaced with `saf.yml` located in root folder of application (outside the JAR file), which replaces this file.
 safAccess:
     ZOWE:

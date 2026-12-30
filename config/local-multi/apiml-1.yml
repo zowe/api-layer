@@ -41,6 +41,8 @@ apiml:
     discovery:
         allPeersUrls: https://localhost:10011/eureka,https://localhost:10021/eureka
     security:
+        authorization:
+            provider: dummy
         # ssl:
         #     verifySslCertificatesOfServices: false
         x509:

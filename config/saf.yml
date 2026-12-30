@@ -1,4 +1,6 @@
-# This file is used by the SafResourceAccessDummy class for testing and when the service is running outside of z/OS
+# This file is used by the SafResourceAccessDummy class when the service is running outside of z/OS with the dummy
+# provider enabled (`apiml.security.authorization.provider=dummy`). The tests read a `mock-saf.yml` from their own
+# test resources instead; no SAF definition ships in the application jars.
 # It defines what are the access levels for SAF resources and users
 #
 # There are to special values of access level:

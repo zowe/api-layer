@@ -29,7 +29,14 @@ public class SafResourceAccessConfig {
     private static final String NATIVE = "native";
     private static final String DUMMY = "dummy";
 
-    private static final String[] PROVIDERS = new String[] { NATIVE, ENDPOINT, DUMMY };
+    /**
+     * Providers selected automatically when {@code apiml.security.authorization.provider} is empty. The dummy
+     * provider only imitates SAF from a file and must not become active by accident, so it is selected only
+     * when it is configured explicitly.
+     */
+    private static final String[] AUTO_DETECTED_PROVIDERS = new String[] { NATIVE, ENDPOINT };
+
+    private static final String[] SUPPORTED_PROVIDERS = new String[] { NATIVE, ENDPOINT, DUMMY };
 
     @Value("${apiml.security.authorization.provider:}")
     private String provider;
@@ -73,7 +80,7 @@ public class SafResourceAccessConfig {
             default:
                 throw new IllegalArgumentException(
                     String.format("Unknown provider to check SAF resource '%s', use one from %s",
-                       type, Arrays.toString(PROVIDERS)
+                       type, Arrays.toString(SUPPORTED_PROVIDERS)
                     ));
         }
     }
@@ -84,7 +91,7 @@ public class SafResourceAccessConfig {
             return create(restTemplate, authConfigurationProperties, provider, true);
         }
 
-        for (String type : PROVIDERS) {
+        for (String type : AUTO_DETECTED_PROVIDERS) {
             SafResourceAccessVerifying srv = create(restTemplate, authConfigurationProperties, type, false);
             if (srv != null) return srv;
         }

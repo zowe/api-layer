@@ -41,6 +41,9 @@ apiml:
         servicesToLimitRequestRate: discoverableclient
         cookieNameForRateLimiter: apimlAuthenticationToken
     security:
+        authorization:
+            # The dummy provider loads saf.yml from the working directory (e.g. zaas-service/saf.yml)
+            provider: dummy
         x509:
             enabled: true
             certificatesUrl: https://localhost:10010/gateway/certificates
