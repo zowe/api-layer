@@ -57,7 +57,7 @@ export function CatalogActions({
 
     return (
         <>
-            <div id="dash-buttons">
+            <div className="catalog-actions" data-testid="catalog-actions">
                 <DialogDropdown
                     selectEnabler={handleSelectEnabler}
                     data={enablerData}

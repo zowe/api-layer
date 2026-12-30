@@ -246,14 +246,6 @@ a {
     }
 }
 
-#dash-buttons {
-    margin: -48px 140px;
-    float: right;
-}
-#dash-buttons > span {
-    margin-right: 10px;
-}
-
 #refresh-api-button, #onboard-wizard-button, #wizard-done-button, #wizard-cancel-button, #onboard-wizard-button.MuiButton-label, .wizardForm .MuiButton-label, .wizardForm button.MuiButtonBase-root.MuiButton-root.MuiButton-text {
     font-size: 16px;
     height: 2em;
@@ -293,10 +285,6 @@ a {
 }
 
 @media only screen and (max-width: 1120px) {
-    #dash-buttons {
-        margin: 0;
-        float: none;
-    }
     #search {
         width: auto;
     }

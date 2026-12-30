@@ -70,6 +70,23 @@ describe('Catalog actions', () => {
         expect(String(fetchMock.mock.calls[0][0])).toContain('/static-api/refresh');
     });
 
+    it('keeps the catalog actions in the page flow instead of the legacy header overlay bar', () => {
+        const client = createTestQueryClient();
+        render(
+            <AppProviders client={client}>
+                <Provider store={createStore()}>
+                    <CatalogActions />
+                </Provider>
+            </AppProviders>
+        );
+
+        const actions = screen.getByTestId('catalog-actions');
+        expect(actions).toHaveClass('catalog-actions');
+        expect(document.querySelector('#dash-buttons')).toBeNull();
+        expect(screen.getByTestId('pick-enabler')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Refresh Static APIs' })).toBeInTheDocument();
+    });
+
     it('passes the cached catalog tiles when an onboarding method is selected', () => {
         const client = createTestQueryClient();
         client.setQueryData([1, effectiveGateway(), 'containers'], [

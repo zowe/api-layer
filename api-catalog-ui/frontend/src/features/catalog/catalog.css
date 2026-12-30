@@ -12,6 +12,13 @@
     padding-top: 1rem;
 }
 
+.catalog-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+}
+
 .catalog-heading {
     font-size: 1.75rem;
     font-weight: 600;
