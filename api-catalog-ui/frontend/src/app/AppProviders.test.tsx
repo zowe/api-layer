@@ -8,14 +8,10 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { act, render, screen, waitFor } from '@testing-library/react';
-import { Provider, useSelector } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
+import { act, screen, waitFor } from '@testing-library/react';
 import { useQuery } from '@tanstack/react-query';
-import { AppProviders } from './AppProviders';
 import { createQueryClient } from './queryClient';
 import { renderWithQueryClient } from './test-utils';
-import { rootReducer } from '../reducers';
 
 interface TilesPayload {
     containers: { id: string }[];
@@ -106,33 +102,5 @@ describe('AppProviders', () => {
         }
 
         expect(queryFn).toHaveBeenCalledTimes(1);
-    });
-
-    it('keeps the Redux store and provider alive alongside the query provider', async () => {
-        const store = configureStore({
-            reducer: rootReducer,
-            preloadedState: { authenticationReducer: { user: 'Legacy Redux user' } } as never,
-            middleware: (getDefaultMiddleware) =>
-                getDefaultMiddleware({ immutableCheck: false, serializableCheck: false }),
-        });
-        function LegacyTitle() {
-            const title = useSelector(
-                (state: { authenticationReducer: { user?: string } }) => state.authenticationReducer.user
-            );
-            return <span data-testid="legacy-title">{title}</span>;
-        }
-        const queryFn = jest.fn(() => Promise.resolve({ containers: [{ id: 'c1' }] }));
-
-        render(
-            <AppProviders>
-                <Provider store={store}>
-                    <LegacyTitle />
-                    <Tiles queryFn={queryFn} />
-                </Provider>
-            </AppProviders>
-        );
-
-        expect(screen.getByTestId('legacy-title').textContent).toEqual('Legacy Redux user');
-        expect(await screen.findByText('c1')).toBeTruthy();
     });
 });

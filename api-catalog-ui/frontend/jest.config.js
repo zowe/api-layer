@@ -20,7 +20,6 @@ const config = {
     collectCoverageFrom: [
         'src/App.{jsx,js}',
         'src/**/*.{jsx,js,ts,tsx}',
-        'src/**/reducers/*.{jsx,js}',
         '!src/index.jsx',
         '!src/responsive-tests/**',
         '!cypress/*',
@@ -30,9 +29,6 @@ const config = {
         '^swagger-ui-react$': '<rootDir>/node_modules/swagger-ui-react/index.cjs',
         '^react-syntax-highlighter/dist/esm/(.*)$': '<rootDir>/node_modules/react-syntax-highlighter/dist/cjs/$1',
         '^swagger-client/es/(.*)$': '<rootDir>/node_modules/swagger-client/lib/$1',
-        '^react-redux$': '<rootDir>/node_modules/react-redux/dist/cjs/index.js',
-        '^redux-observable$': '<rootDir>/node_modules/redux-observable/dist/cjs/redux-observable.cjs',
-        '^@reduxjs/toolkit$': '<rootDir>/node_modules/@reduxjs/toolkit/dist/cjs/index.js',
         '^#apg-lite$': '<rootDir>/node_modules/apg-lite/lib/parser.js',
         '^#swagger-ui$': '<rootDir>/node_modules/swagger-ui-react/swagger-ui.js',
         '^#buffer':

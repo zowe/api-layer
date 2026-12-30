@@ -10,10 +10,7 @@
 
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { HashRouter } from 'react-router';
-import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
 import '@testing-library/jest-dom';
-import { rootReducer } from '../reducers';
 import { AppProviders } from './AppProviders';
 import { userService } from '../services';
 import { AppShell } from './AppShell';
@@ -73,13 +70,6 @@ function installFetch() {
     return fetchMock;
 }
 
-function createTestStore() {
-    return configureStore({
-        reducer: rootReducer,
-        middleware: (getDefaultMiddleware) => getDefaultMiddleware({ immutableCheck: false, serializableCheck: false }),
-    });
-}
-
 function renderHashShell({ authenticated = false }: { authenticated?: boolean } = {}) {
     (userService.query as jest.Mock).mockResolvedValue(
         authenticated ? { status: 200, userId: 'jdoe' } : { status: 401 }
@@ -87,9 +77,7 @@ function renderHashShell({ authenticated = false }: { authenticated?: boolean } 
     return render(
         <AppProviders>
             <HashRouter>
-                <Provider store={createTestStore()}>
-                    <AppShell />
-                </Provider>
+                <AppShell />
             </HashRouter>
         </AppProviders>
     );

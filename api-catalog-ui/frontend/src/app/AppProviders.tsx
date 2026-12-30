@@ -21,9 +21,8 @@ export interface AppProvidersProps {
 }
 
 /**
- * Application-level data providers. During the migration this wraps the existing Redux
- * provider (see `src/index.jsx`); the legacy providers stay alive until their consumers
- * are migrated to TanStack Query.
+ * Application-level data providers: the TanStack Query client for all server data. The session
+ * context lives in the shell (`AppShell`), there is no application-level store.
  */
 export function AppProviders({ client, children }: AppProvidersProps) {
     const [fallbackClient] = useState(createQueryClient);

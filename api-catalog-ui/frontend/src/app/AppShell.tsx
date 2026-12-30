@@ -29,7 +29,6 @@ import { catalogPath, loginPath, overviewPath } from './routes';
 import { legacyEntryRedirect } from './entry';
 import { documentTitle } from './routeMeta';
 import { ProductHeader } from './ProductHeader';
-import { useLegacyAuthSync } from './legacyRedux';
 import './app-shell.css';
 
 const AsyncCatalogPage = lazy(() => import('../features/catalog/CatalogPage'));
@@ -317,11 +316,10 @@ function PrivateCacheBoundary() {
 }
 
 export function AppShell() {
-    const syncLegacyUser = useLegacyAuthSync();
     const docLink = useCatalogDocLink();
 
     return (
-        <SessionProvider onUserChange={syncLegacyUser}>
+        <SessionProvider>
             <div className="App app-shell">
                 <ToastContainer />
                 <PrivateCacheBoundary />

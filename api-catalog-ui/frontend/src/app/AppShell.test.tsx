@@ -10,12 +10,9 @@
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
-import { Provider } from 'react-redux';
-import { configureStore } from '@reduxjs/toolkit';
 import type { QueryClient } from '@tanstack/react-query';
 import * as log from 'loglevel';
 import '@testing-library/jest-dom';
-import { rootReducer } from '../reducers';
 import { AppProviders } from './AppProviders';
 import { createQueryClient } from './queryClient';
 import { effectiveGateway } from '../features/catalog/catalogQueries';
@@ -125,39 +122,24 @@ function LocationProbe({ withBack = false }: { withBack?: boolean }) {
     );
 }
 
-// The legacy authentication reducer mutates its module-level initial state (`initialState.sessionOn = true`),
-// which RTK's dev immutable check reports as an error during dispatch. The application store (plain redux
-// createStore) has no such middleware, so the test store disables the check while the Redux screens coexist.
-function createTestStore(preloadedState: Record<string, unknown> = {}) {
-    return configureStore({
-        reducer: rootReducer,
-        preloadedState,
-        middleware: (getDefaultMiddleware) => getDefaultMiddleware({ immutableCheck: false, serializableCheck: false }),
-    });
-}
-
 function renderShell({
     entries = ['/'],
     authenticated = false,
     withBack = false,
-    store = createTestStore(),
     client = createQueryClient(),
 }: {
     entries?: Parameters<typeof MemoryRouter>[0]['initialEntries'];
     authenticated?: boolean;
     withBack?: boolean;
-    store?: ReturnType<typeof createTestStore>;
     client?: QueryClient;
 } = {}) {
     queryMock().mockResolvedValue(authenticated ? { status: 200, userId: 'jdoe' } : { status: 401 });
     return render(
         <AppProviders client={client}>
-            <Provider store={store}>
-                <MemoryRouter initialEntries={entries}>
-                    <AppShell />
-                    <LocationProbe withBack={withBack} />
-                </MemoryRouter>
-            </Provider>
+            <MemoryRouter initialEntries={entries}>
+                <AppShell />
+                <LocationProbe withBack={withBack} />
+            </MemoryRouter>
         </AppProviders>
     );
 }
@@ -497,22 +479,6 @@ describe('application shell', () => {
 
         expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
         consoleError.mockRestore();
-    });
-
-    it('keeps the legacy Redux authentication state readable for the coexisting screens', async () => {
-        const store = createTestStore();
-        installFetch();
-        renderShell({ entries: ['/catalog'], authenticated: true, store });
-
-        expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
-        await waitFor(() => expect(store.getState().authenticationReducer.user).toEqual('jdoe'));
-
-        const header = document.querySelector('.header') as HTMLElement;
-        fireEvent.click(within(header).getByTestId('logout-menu'));
-        logoutMock().mockResolvedValue({});
-        fireEvent.click(within(header).getByTestId('logout'));
-
-        await waitFor(() => expect(store.getState().authenticationReducer.user).toBeNull());
     });
 
     it('drops the cached catalog answers when the session ends', async () => {
