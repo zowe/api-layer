@@ -12,29 +12,19 @@ import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { applyMiddleware, compose, createStore } from 'redux';
 import logger from 'redux-logger';
-import * as log from 'loglevel';
 import { HashRouter } from 'react-router';
 import { PersistGate } from 'redux-persist/integration/react';
 import { createBlacklistFilter } from 'redux-persist-transform-filter';
 
-import reduxCatch from 'redux-catch';
 import storageSession from 'redux-persist/lib/storage/session';
 import { persistReducer, persistStore } from 'redux-persist';
 import { thunk } from 'redux-thunk';
 import { rootReducer } from './reducers/index';
-import { sendError } from './actions/error-actions';
 import Spinner from './components/Spinner/Spinner';
 import { AppProviders } from './app/AppProviders';
 import { AppShell } from './app/AppShell';
 
 import('./index.css');
-
-function errorHandler(error, getState, lastAction, dispatch) {
-    log.error(error);
-    log.debug('current state', getState());
-    log.debug('last action was', lastAction);
-    dispatch(sendError(`Action: ${lastAction.type} => ${error.message}`));
-}
 
 // do not save authentication errors
 const authenticationReducerBlacklistFilter = createBlacklistFilter('authenticationReducer', ['error']);
@@ -46,7 +36,7 @@ const persistConfig = {
 };
 
 const composeEnhancers = compose;
-const middlewares = [thunk, reduxCatch(errorHandler)];
+const middlewares = [thunk];
 if (typeof process !== 'undefined' && process?.env?.NODE_ENV !== 'production') {
     middlewares.push(logger);
 }

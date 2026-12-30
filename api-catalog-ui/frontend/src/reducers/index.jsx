@@ -9,14 +9,10 @@
  */
 
 import { combineReducers } from 'redux';
-import errorReducer from './error-reducer';
 import authenticationReducer from './authentication-reducer';
-import refreshStaticApisReducer from './refresh-static-apis-reducer';
 
 const reducers = {
-    errorReducer,
     authenticationReducer,
-    refreshStaticApisReducer,
 };
 
 export const rootReducer = combineReducers(reducers);

@@ -224,11 +224,11 @@ describe('ApiClient', () => {
         expect(apiError.messages).toHaveLength(1);
         expect(apiError.messages[0].messageContent).toEqual('The password for the specified identity has expired');
         expect(apiError.messages[0].messageKey).toEqual('org.zowe.apiml.security.platform.errno.EMVSEXPIRE');
-        // Gate read by Login.jsx:84 and ErrorDialog.jsx:28.
+        // Gate read by Login.jsx:84.
         expect(apiError.messageNumber && apiError.messageType && apiError.messageContent).toBeTruthy();
         // The summary names the code and content; the raw JSON body must not be echoed as the message.
         expect(apiError.message).toEqual('401 ZWEAT412E: The password for the specified identity has expired');
-        // Shape read by the existing error renderer (ErrorFormatter.extractAjaxError) and the login form.
+        // Shape read by the login form and the error diagnostics renderer.
         expect(apiError.response.messages[0].messageNumber).toEqual('ZWEAT412E');
         expect(apiError.response.messages[0].messageContent).toEqual(
             'The password for the specified identity has expired'
@@ -241,7 +241,7 @@ describe('ApiClient', () => {
                 {
                     messageKey: 'org.zowe.apiml.gateway.login.tokenExpired',
                     messageNumber: 'ZWEAT412E',
-                    // Client-side constant shape (constants/error-constants.jsx), never sent by the server.
+                    // Client-side constant shape, never sent by the server.
                     messageType: { levelInt: 40, levelStr: 'ERROR', levelChar: 'E' },
                     messageContent: 'The password for the specified identity has expired',
                 },

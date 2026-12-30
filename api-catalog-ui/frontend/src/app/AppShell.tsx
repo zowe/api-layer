@@ -16,7 +16,6 @@ import type { FallbackProps } from 'react-error-boundary';
 import { useQueryClient } from '@tanstack/react-query';
 import { ToastContainer } from 'react-toastify';
 import * as log from 'loglevel';
-import ErrorContainer from '../components/Error/ErrorContainer';
 import DiagnosticAlert from '../features/diagnostics/DiagnosticAlert';
 import { diagnose, diagnoseUnknownRoute } from '../features/diagnostics/diagnose';
 import { SessionProvider, useSession } from '../features/auth/session';
@@ -293,9 +292,9 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
 
 /**
  * Application shell: one product header, the hash routes of the URL contract, the session provider and
- * route-level error boundaries. The Catalog, service, comparison and onboarding screens own their server
- * data through TanStack Query (the onboarding wizard keeps its draft state in a screen-scoped reducer);
- * the refresh-static-APIs action and error dialogs are still Redux-owned until the administration milestone.
+ * route-level error boundaries. The Catalog, service, comparison and Admin screens own their server data
+ * through TanStack Query (the onboarding wizard keeps its draft state in a screen-scoped reducer); the
+ * session context owns the signed-in user.
  */
 /** Drops cached catalog answers and the remembered catalog filters when the session ends or another account signs in (brief §4 "State and lifecycle"). */
 function PrivateCacheBoundary() {
@@ -323,7 +322,6 @@ export function AppShell() {
         <SessionProvider onUserChange={syncLegacyUser}>
             <div className="App app-shell">
                 <ToastContainer />
-                <ErrorContainer />
                 <PrivateCacheBoundary />
                 <ShellRoutes docLink={docLink} />
             </div>
