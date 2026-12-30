@@ -208,7 +208,10 @@ class AuthExceptionHandlerTest {
             function, addHeader,
             new RuntimeException("unexpectedException"));
 
-        verify(function).accept(any(), eq(HttpStatus.INTERNAL_SERVER_ERROR));
+        Message message = messageService.createMessage(
+            "org.zowe.apiml.common.internalRequestError", httpServletRequest.getRequestURI());
+
+        verify(function).accept(message.mapToView(), HttpStatus.INTERNAL_SERVER_ERROR);
     }
 
     @Test

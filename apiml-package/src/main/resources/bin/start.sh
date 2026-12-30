@@ -377,6 +377,7 @@ ZWE_components_gateway_server_webSocket_asyncWriteTimeout|ZWE_configs_server_web
 ZWE_components_gateway_server_webSocket_connectTimeout|ZWE_configs_server_webSocket_connectTimeout|components.apiml.server.webSocket.connectTimeout|
 ZWE_components_gateway_server_webSocket_maxIdleTimeout|ZWE_configs_server_webSocket_maxIdleTimeout|components.apiml.server.webSocket.maxIdleTimeout|
 ZWE_components_gateway_server_webSocket_requestBufferSize|ZWE_configs_server_webSocket_requestBufferSize|components.apiml.server.webSocket.requestBufferSize|
+ZWE_components_gateway_apiml_security_oidc_aud|ZWE_configs_apiml_security_oidc_aud|components.apiml.apiml.security.oidc.aud|
 ZWE_DEPRECATED_CONFIGURATION_KEYS
 }
 
@@ -594,6 +595,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.oidc.identityMapperUser=${ZWE_configs_apiml_security_oidc_identityMapperUser:-${ZWE_components_gateway_apiml_security_oidc_identityMapperUser:-${ZWE_zowe_setup_security_users_zowe:-ZWESVUSR}}} \
     -Dapiml.security.oidc.jwks.refreshInternalHours=${ZWE_configs_apiml_security_oidc_jwks_refreshInternalHours:-${ZWE_components_gateway_apiml_security_oidc_jwks_refreshInternalHours:-1}} \
     -Dapiml.security.oidc.jwks.uri=${ZWE_configs_apiml_security_oidc_jwks_uri:-${ZWE_components_gateway_apiml_security_oidc_jwks_uri:-}} \
+    -Dapiml.security.oidc.aud=${ZWE_configs_apiml_security_oidc_aud:-${ZWE_components_gateway_apiml_security_oidc_aud:-}} \
     -Dapiml.security.oidc.registry=${ZWE_configs_apiml_security_oidc_registry:-${ZWE_components_gateway_apiml_security_oidc_registry:-}} \
     -Dapiml.security.oidc.userIdField=${ZWE_configs_apiml_security_oidc_userIdField:-${ZWE_components_gateway_apiml_security_oidc_userIdField:-"sub"}} \
     -Dapiml.security.oidc.userInfo.uri=${ZWE_configs_apiml_security_oidc_userInfo_uri:-${ZWE_components_gateway_apiml_security_oidc_userInfo_uri:-}} \
