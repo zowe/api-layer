@@ -12,6 +12,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom';
 import { SessionProvider, useSession } from './session';
 import type { SessionService } from './session';
+import { DESTINATION_STORAGE_KEY } from './destination';
 
 interface ChannelStub {
     name: string;
@@ -98,6 +99,16 @@ function Probe({
             </button>
             <button
                 type="button"
+                data-testid="expire-twice"
+                onClick={() => {
+                    session.markSessionExpired();
+                    session.markSessionExpired();
+                }}
+            >
+                expire twice
+            </button>
+            <button
+                type="button"
                 data-testid="validate"
                 onClick={() => session.validateInput({ newPassword: 'a', repeatNewPassword: 'a' })}
             >
@@ -138,6 +149,7 @@ describe('session context', () => {
     beforeEach(() => {
         channels = [];
         window.localStorage.clear();
+        window.sessionStorage.clear();
         (globalThis as { BroadcastChannel?: unknown }).BroadcastChannel = MockBroadcastChannel;
     });
 
@@ -337,6 +349,41 @@ describe('session context', () => {
 
         fireEvent.click(screen.getByTestId('expire'));
         expect(Number(screen.getByTestId('generation').textContent)).toEqual(generationBefore + 1);
+    });
+
+    it('treats two refused requests in the same tick as one expiry', async () => {
+        const service = createService({ query: jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' }) });
+        const onUserChange = renderSession(service);
+        await screen.findByText('authenticated');
+        const generationBefore = Number(screen.getByTestId('generation').textContent);
+        onUserChange.mockClear();
+
+        // Both refusals arrive before the state update lands (no render between them).
+        fireEvent.click(screen.getByTestId('expire-twice'));
+
+        expect(onUserChange).toHaveBeenCalledTimes(1);
+        expect(onUserChange).toHaveBeenCalledWith(null);
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        expect(screen.getByTestId('error').textContent).toEqual('401');
+        expect(screen.getByTestId('session-on').textContent).toEqual('true');
+        expect(Number(screen.getByTestId('generation').textContent)).toEqual(generationBefore + 1);
+    });
+
+    it('clears a remembered sign-in destination on logout and on a logout in another tab', async () => {
+        const service = createService({ query: jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' }) });
+        renderSession(service);
+        await screen.findByText('authenticated');
+
+        window.sessionStorage.setItem(DESTINATION_STORAGE_KEY, '/service/discoverableclient');
+        fireEvent.click(screen.getByTestId('logout'));
+        expect(await screen.findByText('anonymous')).toBeInTheDocument();
+        expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toBeNull();
+
+        window.sessionStorage.setItem(DESTINATION_STORAGE_KEY, '/service/discoverableclient');
+        act(() => {
+            channels[0].onmessage?.({ data: 'logout' } as MessageEvent);
+        });
+        expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toBeNull();
     });
 
     it('expires the session once when a re-query of an active session is refused', async () => {

@@ -12,6 +12,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import * as log from 'loglevel';
 import { userService } from '../../services';
+import { clearDestination } from './destination';
 
 export type SessionStatus = 'loading' | 'authenticated' | 'anonymous';
 
@@ -319,6 +320,7 @@ export function SessionProvider({ children, service = userService, onUserChange 
             log.debug('Logout request failed', error);
         }
         broadcast('logout');
+        clearDestination();
         expiredHandledRef.current = false;
         onUserChange?.(null);
         setState((prev) => ({ ...INITIAL, status: 'anonymous', generation: prev.generation + 1 }));
@@ -356,6 +358,7 @@ export function SessionProvider({ children, service = userService, onUserChange 
         const channel = new BroadcastChannel('auth_channel');
         channel.onmessage = (event: MessageEvent) => {
             if (event.data === 'logout') {
+                clearDestination();
                 expiredHandledRef.current = false;
                 onUserChange?.(null);
                 setState((prev) => ({ ...INITIAL, status: 'anonymous', generation: prev.generation + 1 }));
