@@ -335,6 +335,181 @@ describe('session context', () => {
         expect(screen.getByTestId('user').textContent).toEqual('none');
     });
 
+    it('does not restore the session when a focus query answers while the logout request is pending', async () => {
+        const query = jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' });
+        let settleLogout: (value: unknown) => void = () => {};
+        const service = createService({
+            query,
+            logout: jest.fn(
+                () =>
+                    new Promise((resolve) => {
+                        settleLogout = resolve;
+                    })
+            ),
+        });
+        const onUserChange = renderSession(service);
+        await screen.findByText('authenticated');
+
+        fireEvent.click(screen.getByTestId('logout'));
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        expect(service.logout).toHaveBeenCalledTimes(1);
+
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'));
+        });
+
+        expect(query).toHaveBeenCalledTimes(2);
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        expect(screen.getByTestId('user').textContent).toEqual('none');
+        expect(onUserChange).toHaveBeenLastCalledWith(null);
+
+        await act(async () => {
+            settleLogout({});
+        });
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+    });
+
+    it('discards a session query that started before the logout and answers while it is pending', async () => {
+        let settleQuery: (value: { status: number; userId?: string }) => void = () => {};
+        const query = jest
+            .fn()
+            .mockResolvedValueOnce({ status: 200, userId: 'jdoe' })
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        settleQuery = resolve;
+                    })
+            );
+        const service = createService({
+            query,
+            logout: jest.fn(() => new Promise(() => {})),
+        });
+        const onUserChange = renderSession(service);
+        await screen.findByText('authenticated');
+
+        act(() => {
+            window.dispatchEvent(new Event('focus'));
+        });
+        expect(query).toHaveBeenCalledTimes(2);
+
+        fireEvent.click(screen.getByTestId('logout'));
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+
+        await act(async () => {
+            settleQuery({ status: 200, userId: 'jdoe' });
+        });
+
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        expect(screen.getByTestId('user').textContent).toEqual('none');
+        expect(onUserChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('ignores a session query that began before a logout which has already settled', async () => {
+        let settleQuery: (value: { status: number; userId?: string }) => void = () => {};
+        const query = jest
+            .fn()
+            .mockResolvedValueOnce({ status: 200, userId: 'jdoe' })
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        settleQuery = resolve;
+                    })
+            );
+        const service = createService({ query });
+        const onUserChange = renderSession(service);
+        await screen.findByText('authenticated');
+
+        act(() => {
+            window.dispatchEvent(new Event('focus'));
+        });
+        expect(query).toHaveBeenCalledTimes(2);
+
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('logout'));
+        });
+        expect(service.logout).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+
+        await act(async () => {
+            settleQuery({ status: 200, userId: 'jdoe' });
+        });
+
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        expect(screen.getByTestId('user').textContent).toEqual('none');
+        expect(onUserChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('keeps another tab signed out while the logout request there is unsettled', async () => {
+        const query = jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' });
+        const service = createService({ query });
+        renderSession(service);
+        await screen.findByText('authenticated');
+
+        act(() => {
+            channels[0].onmessage?.({ data: 'logout' } as MessageEvent);
+        });
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'));
+        });
+        expect(query).toHaveBeenCalledTimes(2);
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+
+        await act(async () => {
+            channels[0].onmessage?.({ data: 'logout-settled' } as MessageEvent);
+            window.dispatchEvent(new Event('focus'));
+        });
+        expect(query).toHaveBeenCalledTimes(3);
+        expect(screen.getByTestId('status').textContent).toEqual('authenticated');
+    });
+
+    it('queries the session normally after signing in again over an unsettled logout', async () => {
+        const query = jest
+            .fn()
+            .mockResolvedValueOnce({ status: 200, userId: 'jdoe' })
+            .mockResolvedValue({ status: 401 });
+        const service = createService({
+            query,
+            logout: jest.fn(() => new Promise(() => {})),
+        });
+        renderSession(service);
+        await screen.findByText('authenticated');
+
+        fireEvent.click(screen.getByTestId('logout'));
+        fireEvent.click(screen.getByTestId('login'));
+        expect(await screen.findByText('authenticated')).toBeInTheDocument();
+
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'));
+        });
+
+        expect(await screen.findByText('anonymous')).toBeInTheDocument();
+        expect(screen.getByTestId('error').textContent).toEqual('401');
+    });
+
+    it('follows a sign-in in another tab after an unsettled logout', async () => {
+        const query = jest
+            .fn()
+            .mockResolvedValueOnce({ status: 200, userId: 'jdoe' })
+            .mockResolvedValue({ status: 200, userId: 'jane' });
+        const service = createService({ query });
+        renderSession(service);
+        await screen.findByText('authenticated');
+
+        act(() => {
+            channels[0].onmessage?.({ data: 'logout' } as MessageEvent);
+        });
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+
+        await act(async () => {
+            channels[0].onmessage?.({ data: 'login' } as MessageEvent);
+        });
+
+        expect(await screen.findByText('authenticated')).toBeInTheDocument();
+        expect(screen.getByTestId('user').textContent).toEqual('jane');
+    });
+
     it('drops the local session when another tab logs out, without calling the service', async () => {
         const service = createService({ query: jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' }) });
         renderSession(service);

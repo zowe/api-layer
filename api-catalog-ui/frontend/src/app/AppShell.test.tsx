@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -493,6 +493,28 @@ describe('application shell', () => {
         expect(screen.getByTestId('location').textContent).toEqual('/login');
         expect(document.querySelector('.header')).toBeNull();
         expect(logout).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays on the login page when a session query answers while the logout request is pending', async () => {
+        installFetch();
+        const logout = logoutMock();
+        logout.mockImplementation(() => new Promise(() => {}));
+        renderShell({ entries: ['/catalog'], authenticated: true });
+        expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
+
+        const header = document.querySelector('.header') as HTMLElement;
+        fireEvent.click(within(header).getByTestId('logout-menu'));
+        fireEvent.click(within(header).getByTestId('logout'));
+        expect(await screen.findByTestId('login-form')).toBeInTheDocument();
+
+        await act(async () => {
+            window.dispatchEvent(new Event('focus'));
+        });
+
+        expect(queryMock()).toHaveBeenCalledTimes(2);
+        expect(screen.getByTestId('location').textContent).toEqual('/login');
+        expect(screen.getByTestId('login-form')).toBeInTheDocument();
+        expect(screen.queryByTestId('catalog-screen')).not.toBeInTheDocument();
     });
 
     it('shows the configured custom documentation link from the catalog configuration in the header', async () => {
