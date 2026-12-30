@@ -126,6 +126,11 @@ export class ApiClient {
         return this.send<T | null>(path, 'POST', { decoder: 'json', ...options });
     }
 
+    /** POST without a body (for example the static API refresh) that reads a JSON answer. */
+    postEmpty<T>(path: string, options: HttpRequestOptions = {}): Promise<ApiResult<T | null>> {
+        return this.send<T | null>(path, 'POST', { decoder: 'json', ...options });
+    }
+
     private async send<T>(
         path: string,
         method: string,

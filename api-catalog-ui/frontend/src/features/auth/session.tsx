@@ -71,6 +71,8 @@ export interface SessionContextValue {
     logout(): Promise<void>;
     validateInput(credentials: PasswordUpdateInput): void;
     returnToLogin(): void;
+    /** Dismiss the password-update success notice without touching the other login state. */
+    clearUpdatePassSuccess(): void;
     refresh(): Promise<void>;
     markSessionExpired(): void;
 }
@@ -371,6 +373,10 @@ export function SessionProvider({ children, service = userService, onUserChange 
         });
     }, []);
 
+    const clearUpdatePassSuccess = useCallback(() => {
+        setState((prev) => (prev.showUpdatePassSuccess ? { ...prev, showUpdatePassSuccess: false } : prev));
+    }, []);
+
     useEffect(() => {
         if (typeof globalThis.BroadcastChannel !== 'function') {
             return undefined;
@@ -437,6 +443,7 @@ export function SessionProvider({ children, service = userService, onUserChange 
             logout,
             validateInput,
             returnToLogin,
+            clearUpdatePassSuccess,
             refresh: querySession,
             markSessionExpired,
         }),
@@ -450,6 +457,7 @@ export function SessionProvider({ children, service = userService, onUserChange 
             logout,
             validateInput,
             returnToLogin,
+            clearUpdatePassSuccess,
             querySession,
             markSessionExpired,
         ]

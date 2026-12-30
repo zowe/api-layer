@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { catalogPath } from '../../app/routes';
+import { markPendingStaticChanges } from '../catalog/manageApis';
 import { onboardingApi } from './api';
 import type { OnboardingApi } from './api';
 import {
@@ -456,6 +457,7 @@ function ReviewStep({ state, dispatch, method, api, copied, latestState, onCopy,
             return;
         }
         if (result.status === 'created') {
+            markPendingStaticChanges(requestedServiceId);
             dispatch({ type: 'save-outcome', outcome: { kind: 'saved', serviceId: requestedServiceId } });
         } else if (result.status === 'conflict') {
             dispatch({
@@ -505,6 +507,7 @@ function ReviewStep({ state, dispatch, method, api, copied, latestState, onCopy,
             return;
         }
         if (result.status === 'created') {
+            markPendingStaticChanges(serviceIdToOverride);
             dispatch({ type: 'save-outcome', outcome: { kind: 'saved', serviceId: serviceIdToOverride } });
         } else if (result.statusCode === 401 || result.statusCode === 403) {
             dispatch({ type: 'authorization', state: 'denied' });

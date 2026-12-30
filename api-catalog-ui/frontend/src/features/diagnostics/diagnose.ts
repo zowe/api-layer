@@ -164,6 +164,14 @@ function finish(diagnostic: Omit<Diagnostic, 'details'>, context: DiagnoseContex
     return { ...redacted, details: detailsFor(redacted, context) };
 }
 
+/** Build a diagnosis for an outcome that is not an HTTP error (for example a refused refresh). */
+export function createDiagnostic(
+    fields: Omit<Diagnostic, 'details'>,
+    context: DiagnoseContext = { subject: 'catalog' }
+): Diagnostic {
+    return finish(fields, context);
+}
+
 const DEFAULT_CAUSE: Record<DiagnosticSubject, string> = {
     catalog: 'The service list could not be retrieved.',
     service: 'The service details could not be retrieved.',

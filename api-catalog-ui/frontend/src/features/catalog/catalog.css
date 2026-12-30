@@ -179,3 +179,125 @@
     border: 1px solid var(--color-border, #dbe2ec);
     border-radius: 999px;
 }
+
+/* Manage APIs menu (brief §5 "Manage APIs") */
+.manage-apis {
+    position: relative;
+}
+
+.manage-apis-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.875rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--color-navy, #102f60);
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.manage-apis-button:hover:not(:disabled) {
+    background: #f4f7fb;
+}
+
+.manage-apis-button:focus-visible,
+.manage-apis-item:focus-visible {
+    outline: 2px solid var(--color-primary, #155bc7);
+    outline-offset: 2px;
+}
+
+.manage-apis-caret {
+    font-size: 0.75rem;
+    line-height: 1;
+}
+
+.manage-apis-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 10;
+    min-width: 16rem;
+    padding: 0.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(16, 47, 96, 0.12);
+}
+
+.manage-apis-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.125rem;
+    width: 100%;
+    padding: 0.5rem 0.625rem;
+    font: inherit;
+    text-align: left;
+    color: var(--color-navy, #102f60);
+    background: #ffffff;
+    border: 0;
+    border-radius: 4px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.manage-apis-item:hover:not(:disabled) {
+    background: #f4f7fb;
+}
+
+.manage-apis-item:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.manage-apis-item-title {
+    font-weight: 600;
+}
+
+.manage-apis-item-hint {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted, #4b5563);
+}
+
+.manage-apis-busy,
+.manage-apis-pending,
+.manage-apis-result {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 4px;
+    background: #f4f7fb;
+    color: var(--color-navy, #102f60);
+}
+
+.manage-apis-pending {
+    background: #fff8e1;
+    border-color: #f0d58c;
+    color: #6b4f00;
+}
+
+.manage-apis-result {
+    padding: 0.75rem;
+    background: #f1f9f2;
+    border-color: #b7dfc0;
+    color: #14532d;
+}
+
+.manage-apis-result p {
+    margin: 0 0 0.375rem;
+}
+
+.manage-apis-result p:last-child {
+    margin-bottom: 0;
+}
+
+.manage-apis-notes {
+    margin: 0.25rem 0 0;
+    padding-left: 1.25rem;
+}

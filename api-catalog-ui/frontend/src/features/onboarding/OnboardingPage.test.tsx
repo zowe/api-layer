@@ -15,6 +15,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import '@testing-library/jest-dom';
 import OnboardingPage from './OnboardingPage';
 import type { OnboardingApi, StaticSaveResult } from './api';
+import { clearPendingStaticChanges, getPendingStaticChanges } from '../catalog/manageApis';
 
 const FIXTURES = join(__dirname, '..', '..', '..', 'cypress', 'fixtures', 'enabler-test-files');
 
@@ -91,6 +92,7 @@ async function goToStaticReview(api: OnboardingApi) {
 
 describe('Onboarding page', () => {
     beforeEach(() => {
+        clearPendingStaticChanges();
         Object.defineProperty(navigator, 'clipboard', {
             configurable: true,
             value: { writeText: jest.fn().mockResolvedValue(undefined) },
@@ -285,6 +287,8 @@ describe('Onboarding page', () => {
         expect(api.generateStaticDefinition).toHaveBeenCalledWith(output, 'sampleservice');
         expect(api.overrideStaticDefinition).not.toHaveBeenCalled();
         expect(screen.getByTestId('save-success').textContent).toContain('Saving and reloading are separate');
+        // A confirmed save leaves the definition pending until the Catalog refreshes static APIs.
+        expect(getPendingStaticChanges()).toEqual({ serviceId: 'sampleservice' });
         // Inputs are still there after the save.
         expect(screen.getByTestId('yaml-output').textContent).toContain('serviceId: sampleservice');
     });
@@ -428,6 +432,7 @@ describe('Onboarding page', () => {
         const error = await screen.findByTestId('save-error');
         expect(error.textContent).toContain('ZWEAC999E: Disk is full');
         expect(error.textContent).toContain('Your inputs are unchanged.');
+        expect(getPendingStaticChanges()).toBeNull();
         expect(screen.getByTestId('yaml-output').textContent).toContain('serviceId: sampleservice');
         fireEvent.click(screen.getByRole('button', { name: 'Save definition' }));
         await waitFor(() => expect(api.generateStaticDefinition).toHaveBeenCalledTimes(2));

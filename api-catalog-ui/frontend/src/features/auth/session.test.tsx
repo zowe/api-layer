@@ -124,6 +124,10 @@ function Probe({
             <button type="button" data-testid="return-to-login" onClick={() => session.returnToLogin()}>
                 return to login
             </button>
+            <button type="button" data-testid="clear-update-pass" onClick={() => session.clearUpdatePassSuccess()}>
+                clear password notice
+            </button>
+            <span data-testid="update-pass">{String(session.authentication.showUpdatePassSuccess)}</span>
             <button
                 type="button"
                 data-testid="complete-handling"
@@ -203,6 +207,23 @@ describe('session context', () => {
 
         expect(await screen.findByText('authenticated')).toBeInTheDocument();
         expect(onUserChange).toHaveBeenLastCalledWith('jdoe', { showUpdatePassSuccess: true });
+    });
+
+    it('clears the password-update notice without touching the rest of the signed-in session', async () => {
+        const service = createService();
+        renderSession(service);
+        await screen.findByText('anonymous');
+
+        fireEvent.click(screen.getByTestId('login-new-password'));
+        expect(await screen.findByText('authenticated')).toBeInTheDocument();
+        expect(screen.getByTestId('update-pass').textContent).toEqual('true');
+
+        fireEvent.click(screen.getByTestId('clear-update-pass'));
+
+        expect(screen.getByTestId('update-pass').textContent).toEqual('false');
+        expect(screen.getByTestId('status').textContent).toEqual('authenticated');
+        expect(screen.getByTestId('user').textContent).toEqual('jdoe');
+        expect(screen.getByTestId('session-on').textContent).toEqual('true');
     });
 
     it('keeps the expired-password message and flags so the login page shows the new-password form', async () => {

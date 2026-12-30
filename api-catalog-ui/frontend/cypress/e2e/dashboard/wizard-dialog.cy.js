@@ -15,6 +15,7 @@ const SERVICE_ID_LABEL = 'A unique identifier for the API (service ID):';
 function openOnboarding() {
     cy.login(Cypress.env('username'), Cypress.env('password'));
     cy.url().should('contain', '/catalog');
+    cy.get('#manage-apis-button').should('exist').click();
     cy.get('#onboard-wizard-button').should('exist').click();
     cy.url().should('contain', '/onboarding');
     cy.get('input[type="radio"][name="onboarding-method"]').should('have.length', 6);

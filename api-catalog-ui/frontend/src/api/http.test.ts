@@ -337,6 +337,21 @@ describe('ApiClient', () => {
         expect(error.message).toEqual('503 Request failed with status 503');
     });
 
+    it('sends a body-less POST with credentials and parses the JSON answer', async () => {
+        const fetchMock = createFetchMock(fakeResponse(JSON.stringify({ registeredServices: [] })));
+        const client = createClient(fetchMock);
+
+        const result = await client.postEmpty<{ registeredServices: string[] }>('/static-api/refresh');
+
+        expect(result).toEqual({ kind: 'data', status: 200, data: { registeredServices: [] } });
+        const [url, init] = fetchMock.mock.calls[0];
+        expect(url).toEqual('https://gateway.example/apicatalog/api/v1/static-api/refresh');
+        expect(init.method).toEqual('POST');
+        expect(init.body).toBeUndefined();
+        expect(init.credentials).toEqual('include');
+        expect((init.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+    });
+
     it('ignores JSON error bodies whose messages do not follow the APIML contract', async () => {
         const body = JSON.stringify({ messages: [{ messageNumber: 123 }] });
         const fetchMock = createFetchMock(fakeResponse(body, { status: 409 }));

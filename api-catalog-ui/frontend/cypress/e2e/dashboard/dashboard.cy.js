@@ -29,11 +29,11 @@ describe('>>> Dashboard test', () => {
         cy.get('.header').should('exist');
 
         cy.get('#catalog-search').should('exist');
+        cy.get('#manage-apis-button').should('exist').click();
         cy.get('#refresh-api-button').should('exist').click();
-        cy.get('.Toastify').should('have.length.gte', 1);
-        cy.get('.Toastify > div> div')
-            .should('have.length', 1)
-            .should('contain', 'The refresh of static APIs was successful!');
+        cy.get('[data-testid="manage-apis-result"]')
+            .should('exist')
+            .and('contain', 'Refreshed static API definitions.');
 
         cy.get('#catalog-search').as('search').type('Oh freddled gruntbuggly, Thy micturations are to me, (with big yawning)');
 

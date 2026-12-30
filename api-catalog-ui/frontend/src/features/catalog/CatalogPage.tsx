@@ -15,7 +15,7 @@ import { servicePath } from '../../app/routes';
 import { isApiError } from '../../api/errors';
 import { customUIStyle } from '../../utils/utilFunctions';
 import { useSession } from '../auth/session';
-import ConnectedCatalogActions from './CatalogActions';
+import CatalogActions from './CatalogActions';
 import { useContainers } from './catalogQueries';
 import { rememberCatalogSearch } from './catalogMemory';
 import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
@@ -88,7 +88,7 @@ export default function CatalogPage() {
     return (
         <div className="main-content dashboard-content catalog-page">
             <h1 className="catalog-heading">API Catalog</h1>
-            <ConnectedCatalogActions />
+            <CatalogActions />
             <section className="catalog-filters" aria-label="Service filters">
                 <div className="catalog-field">
                     <label htmlFor="catalog-search">Search services</label>
