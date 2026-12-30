@@ -172,35 +172,41 @@ public class McpOpenApiToolGenerator {
             Map.Entry<String, JsonNode> pathEntry = pathEntries.next();
             JsonNode pathItem = resolve(parsed.root(), pathEntry.getValue(), 0);
             if ((pathItem != null) && pathItem.isObject()) {
-                addPathTools(tools, usedNames, parsed, pathEntry.getKey(), pathItem, basePath, allowedMethods,
-                    namePrefix, normalizedServiceId);
+                addPathTools(tools, usedNames, pathEntry.getKey(), pathItem,
+                    new PathContext(parsed, basePath, allowedMethods, namePrefix, normalizedServiceId));
             }
         }
         return tools;
     }
 
-    private void addPathTools(
-        List<GeneratedTool> tools,
-        Set<String> usedNames,
+    private record PathContext(
         ParsedDocument parsed,
-        String path,
-        JsonNode pathItem,
         String basePath,
         Set<String> allowedMethods,
         String namePrefix,
         String normalizedServiceId
     ) {
+    }
+
+    private void addPathTools(
+        List<GeneratedTool> tools,
+        Set<String> usedNames,
+        String path,
+        JsonNode pathItem,
+        PathContext context
+    ) {
         for (String method : HTTP_METHODS) {
             String httpMethod = method.toUpperCase(Locale.ROOT);
             JsonNode operation = pathItem.get(method);
-            if (allowedMethods.contains(httpMethod) && (operation != null) && operation.isObject()) {
+            if (context.allowedMethods().contains(httpMethod) && (operation != null) && operation.isObject()) {
                 String name = uniqueName(toolName(operation, method, path), usedNames);
                 List<Parameter> parameters = new ArrayList<>();
-                ObjectNode schema = inputSchema(operation, pathItem.get(FIELD_PARAMETERS), parsed, parameters);
-                ObjectNode tool = tool(namePrefix, name, httpMethod, operation, schema);
-                Operation op = new Operation(httpMethod, joinPath(basePath, path), List.copyOf(parameters),
+                ObjectNode schema = inputSchema(operation, pathItem.get(FIELD_PARAMETERS), context.parsed(),
+                    parameters);
+                ObjectNode tool = tool(context.namePrefix(), name, httpMethod, operation, schema);
+                Operation op = new Operation(httpMethod, joinPath(context.basePath(), path), List.copyOf(parameters),
                     hasBody(parameters));
-                tools.add(new GeneratedTool(normalizedServiceId, name, tool, op));
+                tools.add(new GeneratedTool(context.normalizedServiceId(), name, tool, op));
             }
         }
     }
