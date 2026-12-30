@@ -248,13 +248,6 @@ class McpPinsControllerTest {
             .toList();
     }
 
-    private List<String> errorLogs() {
-        return logs.list.stream()
-            .filter(event -> event.getLevel() == Level.ERROR)
-            .map(ILoggingEvent::getFormattedMessage)
-            .toList();
-    }
-
     @Test
     void givenPinningOff_whenGetPins_thenModeOffAndEmptyList() {
         recordTools();

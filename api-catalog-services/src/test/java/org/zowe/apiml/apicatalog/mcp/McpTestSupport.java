@@ -136,7 +136,7 @@ final class McpTestSupport {
             + "\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"mcp\",\"version\":\"1.0.0\"}}}";
     }
 
-    static RecordedRequest record(ClientRequest request) {
+    static RecordedRequest recorded(ClientRequest request) {
         String body;
         try {
             MockClientHttpRequest mockRequest = new MockClientHttpRequest(request.method(), request.url());
@@ -146,7 +146,7 @@ final class McpTestSupport {
             throw e;
         }
         HttpHeaders headers = new HttpHeaders();
-        request.headers().forEach((name, values) -> headers.addAll(name, values));
+        request.headers().forEach(headers::addAll);
         return new RecordedRequest(request.method(), request.url().toString(), headers, (body == null) ? "" : body);
     }
 
@@ -173,7 +173,7 @@ final class McpTestSupport {
 
         WebClient webClient() {
             return McpTestSupport.webClient(request -> {
-                RecordedRequest recorded = record(request);
+                RecordedRequest recorded = recorded(request);
                 requests.add(recorded);
                 return handler.apply(recorded);
             });

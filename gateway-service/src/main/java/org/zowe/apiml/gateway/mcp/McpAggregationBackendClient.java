@@ -188,17 +188,15 @@ public class McpAggregationBackendClient {
             return;
         }
         for (JsonNode tool : tools) {
-            if (!(tool instanceof ObjectNode objectTool)) {
-                continue;
+            if (tool instanceof ObjectNode objectTool) {
+                JsonNode name = objectTool.get(FIELD_NAME);
+                if ((name != null) && name.isTextual() && StringUtils.isNotBlank(name.asText())) {
+                    ObjectNode copy = objectTool.deepCopy();
+                    copy.put(FIELD_NAME,
+                        backend.serviceId() + aggregationProperties.getSeparator() + name.asText());
+                    collected.add(copy);
+                }
             }
-            JsonNode name = objectTool.get(FIELD_NAME);
-            if ((name == null) || !name.isTextual() || StringUtils.isBlank(name.asText())) {
-                continue;
-            }
-            ObjectNode copy = objectTool.deepCopy();
-            copy.put(FIELD_NAME,
-                backend.serviceId() + aggregationProperties.getSeparator() + name.asText());
-            collected.add(copy);
         }
     }
 

@@ -87,6 +87,30 @@ public class McpAuditLog {
 
     private static final Logger AUDIT = LoggerFactory.getLogger(LOGGER_NAME);
 
+    /**
+     * One {@code tools/call} that reached a Gateway decision.
+     *
+     * @param serviceId ID of the service the tool belongs to
+     * @param tool      name of the tool
+     * @param userId    mapped z/OS user ID of the request, may be {@code null}
+     * @param agentId   agent ID of the request, may be {@code null}
+     * @param decision  {@value #DECISION_ALLOWED} or {@value #DECISION_DENIED}
+     * @param reason    reason of the decision ({@value #REASON_NONE}, {@value #REASON_SAF}, a
+     *                  {@value #REASON_LIMIT_PREFIX}, {@value #REASON_PINNING_PREFIX} or
+     *                  {@value #REASON_POLICY_PREFIX} reason)
+     * @param arguments {@code params.arguments} of the request, {@code null} when absent
+     */
+    public record Entry(
+        String serviceId,
+        String tool,
+        String userId,
+        String agentId,
+        String decision,
+        String reason,
+        JsonNode arguments
+    ) {
+    }
+
     private final McpAuditProperties properties;
     private final McpArgumentRedactor redactor;
 
@@ -136,38 +160,21 @@ public class McpAuditLog {
      * the escaping of the message is undone before it is logged.
      *
      * @param messageService message service of the Gateway
-     * @param serviceId      ID of the service the tool belongs to
-     * @param tool           name of the tool
-     * @param userId         mapped z/OS user ID of the request, may be {@code null}
-     * @param agentId        agent ID of the request, may be {@code null}
-     * @param decision       {@value #DECISION_ALLOWED} or {@value #DECISION_DENIED}
-     * @param reason         reason of the decision ({@value #REASON_NONE}, {@value #REASON_SAF}, a
-     *                       {@value #REASON_LIMIT_PREFIX}, {@value #REASON_PINNING_PREFIX} or
-     *                       {@value #REASON_POLICY_PREFIX} reason)
-     * @param arguments      {@code params.arguments} of the request, {@code null} when absent
+     * @param entry          the audited call and its decision
      */
-    public void record(
-        MessageService messageService,
-        String serviceId,
-        String tool,
-        String userId,
-        String agentId,
-        String decision,
-        String reason,
-        JsonNode arguments
-    ) {
-        if (!properties.isEnabled()) {
+    public void write(MessageService messageService, Entry entry) {
+        if (!properties.isEnabled() || !AUDIT.isInfoEnabled()) {
             return;
         }
         Message message = messageService.createMessage(
             AUDIT_KEY,
-            auditText(tool),
-            auditText(serviceId),
-            auditText(userId),
-            auditText(agentId),
-            auditText(decision),
-            auditText(reason),
-            redactor.redact(arguments)
+            auditText(entry.tool()),
+            auditText(entry.serviceId()),
+            auditText(entry.userId()),
+            auditText(entry.agentId()),
+            auditText(entry.decision()),
+            auditText(entry.reason()),
+            redactor.redact(entry.arguments())
         );
         AUDIT.info(HtmlUtils.htmlUnescape(message.mapToLogMessage()));
     }

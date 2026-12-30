@@ -25,7 +25,6 @@ import org.zowe.apiml.gateway.mcp.McpAggregationController;
 import org.zowe.apiml.gateway.mcp.McpMessage;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
 
-import java.io.IOException;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
@@ -65,7 +64,7 @@ class McpAggregationEndpointAcceptanceTest extends AcceptanceTestWithMockService
     }
 
     @BeforeAll
-    void setup() throws IOException {
+    void setup() {
         mockService("zaas").scope(MockService.Scope.CLASS)
             .addEndpoint("/zaas/api/v1/auth/query")
                 .responseCode(200)

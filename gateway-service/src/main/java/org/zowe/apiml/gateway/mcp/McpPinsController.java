@@ -36,7 +36,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.util.HtmlUtils;
 import org.zowe.apiml.mcp.McpServiceMetadata;
@@ -130,7 +129,6 @@ public class McpPinsController {
     }
 
     @GetMapping
-    @ResponseBody
     @Operation(summary = "Lists the MCP tool definition pins of this Gateway instance",
         operationId = "getMcpToolPins",
         description = "Use this endpoint to obtain the MCP tools and tool definition pins known to this Gateway instance. " +
@@ -161,7 +159,6 @@ public class McpPinsController {
     }
 
     @PostMapping("/{serviceId}/{tool}/approve")
-    @ResponseBody
     @PreAuthorize("@mcpPinsAuthorizer.hasAccess('UPDATE', #root)")
     @Operation(summary = "Approves the definition hash of an MCP tool and pins it",
         operationId = "approveMcpToolPin",
@@ -206,7 +203,6 @@ public class McpPinsController {
     }
 
     @DeleteMapping("/{serviceId}/{tool}")
-    @ResponseBody
     @PreAuthorize("@mcpPinsAuthorizer.hasAccess('UPDATE', #root)")
     @Operation(summary = "Removes the definition pin of an MCP tool",
         operationId = "removeMcpToolPin",
@@ -265,7 +261,7 @@ public class McpPinsController {
                 if (!pinning.isActive()) {
                     return Mono.just(pinningOff());
                 }
-                return mcpService(serviceId).flatMap(found -> found
+                return mcpService(serviceId).flatMap(found -> Boolean.TRUE.equals(found)
                     ? Mono.fromCallable(() -> change.apply(userId)).subscribeOn(Schedulers.boundedElastic())
                     : Mono.just(serviceNotFound(serviceId)));
             });

@@ -106,7 +106,7 @@ class McpToolsDiscoveryClientTest {
     }
 
     @Test
-    void givenJsonResponses_whenDiscover_thenRunsFullFlowWithTechnicalUserBearer() {
+    void givenJsonResponses_whenDiscover_thenReturnsToolsAndActor() {
         respondStandard(body -> McpTestSupport.json(200, McpTestSupport.toolsResult(2, "weather", "admin")));
 
         McpToolsDiscoveryClient.DiscoveryResult result = client.discover(SERVICE_ID, MCP_PATH);
@@ -120,6 +120,13 @@ class McpToolsDiscoveryClientTest {
         assertEquals("object", inputSchema.path("type").asText());
         assertEquals("string", inputSchema.at("/properties/arg/type").asText());
         assertEquals("admin", result.tools().get(1).name());
+    }
+
+    @Test
+    void givenJsonResponses_whenDiscover_thenLogsInInitializesAndListsTools() {
+        respondStandard(body -> McpTestSupport.json(200, McpTestSupport.toolsResult(2, "weather", "admin")));
+
+        client.discover(SERVICE_ID, MCP_PATH);
 
         List<McpTestSupport.RecordedRequest> requests = gateway.requests();
         assertEquals(5, requests.size());
@@ -153,8 +160,15 @@ class McpToolsDiscoveryClientTest {
         assertEquals(2, toolsListBody.path("id").asInt());
         assertTrue(toolsListBody.at("/params").isObject());
         assertNull(toolsListBody.at("/params/cursor").textValue());
+    }
 
-        McpTestSupport.RecordedRequest delete = requests.get(4);
+    @Test
+    void givenJsonResponses_whenDiscover_thenDeletesTheSession() {
+        respondStandard(body -> McpTestSupport.json(200, McpTestSupport.toolsResult(2, "weather", "admin")));
+
+        client.discover(SERVICE_ID, MCP_PATH);
+
+        McpTestSupport.RecordedRequest delete = gateway.requests().get(4);
         assertEquals(HttpMethod.DELETE, delete.method());
         assertEquals(MCP_URL, delete.url());
         assertEquals("Bearer " + jwt, delete.header(HttpHeaders.AUTHORIZATION));

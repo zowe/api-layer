@@ -111,16 +111,18 @@ public final class McpPolicyCondition {
             return token;
         }
         StringBuilder unescaped = new StringBuilder(token.length());
-        for (int i = 0; i < token.length(); i++) {
-            char character = token.charAt(i);
+        int index = 0;
+        while (index < token.length()) {
+            char character = token.charAt(index);
             if (character != '~') {
                 unescaped.append(character);
+                index += 1;
                 continue;
             }
-            if (i + 1 >= token.length()) {
+            if (index + 1 >= token.length()) {
                 throw new IllegalArgumentException("JSON Pointer '" + pointer + "' ends with '~'");
             }
-            char escaped = token.charAt(++i);
+            char escaped = token.charAt(index + 1);
             if (escaped == '0') {
                 unescaped.append('~');
             } else if (escaped == '1') {
@@ -129,6 +131,7 @@ public final class McpPolicyCondition {
                 throw new IllegalArgumentException("JSON Pointer '" + pointer
                     + "' contains an invalid escape '~" + escaped + "'");
             }
+            index += 2;
         }
         return unescaped.toString();
     }

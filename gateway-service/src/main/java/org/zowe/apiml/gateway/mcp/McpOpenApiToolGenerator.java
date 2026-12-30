@@ -170,20 +170,30 @@ public class McpOpenApiToolGenerator {
         Iterator<Map.Entry<String, JsonNode>> pathEntries = paths.fields();
         while (pathEntries.hasNext()) {
             Map.Entry<String, JsonNode> pathEntry = pathEntries.next();
-            String path = pathEntry.getKey();
             JsonNode pathItem = resolve(parsed.root(), pathEntry.getValue(), 0);
-            if ((pathItem == null) || !pathItem.isObject()) {
-                continue;
+            if ((pathItem != null) && pathItem.isObject()) {
+                addPathTools(tools, usedNames, parsed, pathEntry.getKey(), pathItem, basePath, allowedMethods,
+                    namePrefix, normalizedServiceId);
             }
-            for (String method : HTTP_METHODS) {
-                String httpMethod = method.toUpperCase(Locale.ROOT);
-                if (!allowedMethods.contains(httpMethod)) {
-                    continue;
-                }
-                JsonNode operation = pathItem.get(method);
-                if ((operation == null) || !operation.isObject()) {
-                    continue;
-                }
+        }
+        return tools;
+    }
+
+    private void addPathTools(
+        List<GeneratedTool> tools,
+        Set<String> usedNames,
+        ParsedDocument parsed,
+        String path,
+        JsonNode pathItem,
+        String basePath,
+        Set<String> allowedMethods,
+        String namePrefix,
+        String normalizedServiceId
+    ) {
+        for (String method : HTTP_METHODS) {
+            String httpMethod = method.toUpperCase(Locale.ROOT);
+            JsonNode operation = pathItem.get(method);
+            if (allowedMethods.contains(httpMethod) && (operation != null) && operation.isObject()) {
                 String name = uniqueName(toolName(operation, method, path), usedNames);
                 List<Parameter> parameters = new ArrayList<>();
                 ObjectNode schema = inputSchema(operation, pathItem.get(FIELD_PARAMETERS), parsed, parameters);
@@ -193,7 +203,6 @@ public class McpOpenApiToolGenerator {
                 tools.add(new GeneratedTool(normalizedServiceId, name, tool, op));
             }
         }
-        return tools;
     }
 
     /**
@@ -395,7 +404,7 @@ public class McpOpenApiToolGenerator {
         }
         String details = text(operation, FIELD_DESCRIPTION);
         if (StringUtils.isNotBlank(details)) {
-            if (description.length() > 0) {
+            if (!description.isEmpty()) {
                 description.append("\n\n");
             }
             description.append(details.trim());
@@ -418,31 +427,7 @@ public class McpOpenApiToolGenerator {
         Set<String> requiredNames = new LinkedHashSet<>();
 
         for (JsonNode parameter : parameters(pathParameters, operation.get(FIELD_PARAMETERS), parsed.root())) {
-            String in = text(parameter, FIELD_PARAM_IN);
-            String name = text(parameter, FIELD_NAME);
-            if (PARAM_IN_BODY.equalsIgnoreCase(in)) {
-                if (!parsed.swagger2() || !jsonConsumed(operation, parsed.root())) {
-                    continue;
-                }
-                ObjectNode bodySchema = schemaObject(resolve(parsed.root(), parameter.get(FIELD_SCHEMA), 0));
-                properties.set(FIELD_BODY, bodySchema);
-                boolean required = isTrue(parameter.get(FIELD_REQUIRED));
-                if (required) {
-                    requiredNames.add(FIELD_BODY);
-                }
-                collected.add(new Parameter(FIELD_BODY, Operation.LOCATION_BODY, typeOf(bodySchema), required));
-                continue;
-            }
-            if (!isExposedParameter(in, name)) {
-                continue;
-            }
-            ObjectNode propertySchema = parameterSchema(parameter, parsed);
-            properties.set(name, propertySchema);
-            boolean required = PARAM_IN_PATH.equalsIgnoreCase(in) || isTrue(parameter.get(FIELD_REQUIRED));
-            if (required) {
-                requiredNames.add(name);
-            }
-            collected.add(new Parameter(name, in.toLowerCase(Locale.ROOT), typeOf(propertySchema), required));
+            addParameter(parameter, operation, parsed, properties, requiredNames, collected);
         }
 
         if (!parsed.swagger2()) {
@@ -455,6 +440,49 @@ public class McpOpenApiToolGenerator {
             requiredNames.forEach(required::add);
         }
         return schema;
+    }
+
+    private void addParameter(
+        JsonNode parameter,
+        JsonNode operation,
+        ParsedDocument parsed,
+        ObjectNode properties,
+        Set<String> requiredNames,
+        List<Parameter> collected
+    ) {
+        String in = text(parameter, FIELD_PARAM_IN);
+        String name = text(parameter, FIELD_NAME);
+        if (PARAM_IN_BODY.equalsIgnoreCase(in)) {
+            addBodyParameter(parameter, operation, parsed, properties, requiredNames, collected);
+        } else if (isExposedParameter(in, name)) {
+            ObjectNode propertySchema = parameterSchema(parameter, parsed);
+            properties.set(name, propertySchema);
+            boolean required = PARAM_IN_PATH.equalsIgnoreCase(in) || isTrue(parameter.get(FIELD_REQUIRED));
+            if (required) {
+                requiredNames.add(name);
+            }
+            collected.add(new Parameter(name, in.toLowerCase(Locale.ROOT), typeOf(propertySchema), required));
+        }
+    }
+
+    private void addBodyParameter(
+        JsonNode parameter,
+        JsonNode operation,
+        ParsedDocument parsed,
+        ObjectNode properties,
+        Set<String> requiredNames,
+        List<Parameter> collected
+    ) {
+        if (!parsed.swagger2() || !jsonConsumed(operation, parsed.root())) {
+            return;
+        }
+        ObjectNode bodySchema = schemaObject(resolve(parsed.root(), parameter.get(FIELD_SCHEMA), 0));
+        properties.set(FIELD_BODY, bodySchema);
+        boolean required = isTrue(parameter.get(FIELD_REQUIRED));
+        if (required) {
+            requiredNames.add(FIELD_BODY);
+        }
+        collected.add(new Parameter(FIELD_BODY, Operation.LOCATION_BODY, typeOf(bodySchema), required));
     }
 
     private void addJsonRequestBody(
@@ -593,40 +621,48 @@ public class McpOpenApiToolGenerator {
             return null;
         }
         if (node.isObject()) {
-            JsonNode ref = node.get(FIELD_REF);
-            if ((ref != null) && ref.isTextual()) {
-                if (depth >= MAX_REF_DEPTH) {
-                    return objectMapper.createObjectNode();
-                }
-                JsonNode target = reference(root, ref.asText());
-                return (target == null) ? objectMapper.createObjectNode() : resolve(root, target, depth + 1);
-            }
-            ObjectNode copy = objectMapper.createObjectNode();
-            Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
-            while (fields.hasNext()) {
-                Map.Entry<String, JsonNode> field = fields.next();
-                JsonNode resolved = resolve(root, field.getValue(), depth);
-                if (resolved == null) {
-                    copy.putNull(field.getKey());
-                } else {
-                    copy.set(field.getKey(), resolved);
-                }
-            }
-            return copy;
+            return resolveObject(root, node, depth);
         }
         if (node.isArray()) {
-            ArrayNode copy = objectMapper.createArrayNode();
-            for (JsonNode element : node) {
-                JsonNode resolved = resolve(root, element, depth);
-                if (resolved == null) {
-                    copy.addNull();
-                } else {
-                    copy.add(resolved);
-                }
-            }
-            return copy;
+            return resolveArray(root, node, depth);
         }
         return node.deepCopy();
+    }
+
+    private JsonNode resolveObject(JsonNode root, JsonNode node, int depth) {
+        JsonNode ref = node.get(FIELD_REF);
+        if ((ref != null) && ref.isTextual()) {
+            if (depth >= MAX_REF_DEPTH) {
+                return objectMapper.createObjectNode();
+            }
+            JsonNode target = reference(root, ref.asText());
+            return (target == null) ? objectMapper.createObjectNode() : resolve(root, target, depth + 1);
+        }
+        ObjectNode copy = objectMapper.createObjectNode();
+        Iterator<Map.Entry<String, JsonNode>> fields = node.fields();
+        while (fields.hasNext()) {
+            Map.Entry<String, JsonNode> field = fields.next();
+            JsonNode resolved = resolve(root, field.getValue(), depth);
+            if (resolved == null) {
+                copy.putNull(field.getKey());
+            } else {
+                copy.set(field.getKey(), resolved);
+            }
+        }
+        return copy;
+    }
+
+    private JsonNode resolveArray(JsonNode root, JsonNode node, int depth) {
+        ArrayNode copy = objectMapper.createArrayNode();
+        for (JsonNode element : node) {
+            JsonNode resolved = resolve(root, element, depth);
+            if (resolved == null) {
+                copy.addNull();
+            } else {
+                copy.add(resolved);
+            }
+        }
+        return copy;
     }
 
     private static JsonNode reference(JsonNode root, String ref) {

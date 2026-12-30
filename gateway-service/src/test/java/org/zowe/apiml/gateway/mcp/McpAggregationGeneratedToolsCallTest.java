@@ -372,7 +372,7 @@ class McpAggregationGeneratedToolsCallTest {
     }
 
     @Test
-    void givenGeneratedTool_whenPinningWouldDenyAnUnpinnedTool_thenGeneratedToolsAreNotPinned() throws Exception {
+    void givenGeneratedTool_whenPinningWouldDenyAnUnpinnedTool_thenGeneratedToolsAreNotPinned() {
         // decision G2 of #5108: generated (OpenAPI) tools are not pinned (known gap: they follow
         // the service's OpenAPI document), so the pinning never hides or denies them
         publishService();

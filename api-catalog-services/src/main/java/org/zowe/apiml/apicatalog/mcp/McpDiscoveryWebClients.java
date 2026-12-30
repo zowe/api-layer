@@ -123,19 +123,23 @@ public class McpDiscoveryWebClients {
         }
     }
 
-    private TrustManagerFactory trustManagerFactory() throws Exception {
-        TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-        if (StringUtils.isBlank(properties.getTrustStore())) {
-            trustManagerFactory.init((KeyStore) null);
+    private TrustManagerFactory trustManagerFactory() {
+        try {
+            TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            if (StringUtils.isBlank(properties.getTrustStore())) {
+                trustManagerFactory.init((KeyStore) null);
+                return trustManagerFactory;
+            }
+            KeyStore trustStore = SecurityUtils.loadKeyStore(
+                properties.getTrustStoreType(),
+                normalizeKeyring(properties.getTrustStore()),
+                storePassword(properties.getTrustStore(), properties.getTrustStorePassword())
+            );
+            trustManagerFactory.init(trustStore);
             return trustManagerFactory;
+        } catch (Exception e) {
+            throw new IllegalStateException("Cannot initialize the trust manager of the MCP discovery client: " + e.getMessage(), e);
         }
-        KeyStore trustStore = SecurityUtils.loadKeyStore(
-            properties.getTrustStoreType(),
-            normalizeKeyring(properties.getTrustStore()),
-            storePassword(properties.getTrustStore(), properties.getTrustStorePassword())
-        );
-        trustManagerFactory.init(trustStore);
-        return trustManagerFactory;
     }
 
     private HttpClient createHttpClient(SslContext sslContext) {

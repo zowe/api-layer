@@ -72,8 +72,14 @@ public final class McpPolicyLoader {
     private static final Set<String> ROOT_FIELDS = Set.of("version", "defaultEffect", "rules");
     private static final Set<String> RULE_FIELDS = Set.of("id", "effect", "match", "when");
     private static final Set<String> MATCH_FIELDS = Set.of("service", "tool", "method", "user", "agent");
-    private static final Set<String> CONDITION_FIELDS = Set.of("pointer", "equals", "glob", "prefix", "absent");
-    private static final List<String> OPERATORS = List.of("equals", "glob", "prefix", "absent");
+    private static final String OPERATOR_EQUALS = "equals";
+    private static final String OPERATOR_GLOB = "glob";
+    private static final String OPERATOR_PREFIX = "prefix";
+    private static final String OPERATOR_ABSENT = "absent";
+    private static final String FILE_CONTEXT_PREFIX = "the policy file (line ";
+    private static final Set<String> CONDITION_FIELDS = Set.of("pointer", OPERATOR_EQUALS, OPERATOR_GLOB, OPERATOR_PREFIX,
+        OPERATOR_ABSENT);
+    private static final List<String> OPERATORS = List.of(OPERATOR_EQUALS, OPERATOR_GLOB, OPERATOR_PREFIX, OPERATOR_ABSENT);
     private static final int MAX_CODE_POINTS = 1_048_576;
     private static final int MAX_ALIASES = 50;
 
@@ -124,11 +130,15 @@ public final class McpPolicyLoader {
         return message.trim();
     }
 
+    private static String context(Node node) {
+        return FILE_CONTEXT_PREFIX + line(node) + ")";
+    }
+
     private static McpPolicy parse(Node rootNode) {
         if (!(rootNode instanceof MappingNode root)) {
             throw new McpPolicyException("the policy file is not a YAML mapping (line " + line(rootNode) + ")");
         }
-        String context = "the policy file (line " + line(rootNode) + ")";
+        String context = context(rootNode);
         Map<String, Node> fields = fields(root, "the policy file");
         requireKnownFields(fields, ROOT_FIELDS, context);
         Node versionNode = fields.get("version");
@@ -142,7 +152,7 @@ public final class McpPolicyLoader {
     }
 
     private static int parseVersion(Node node) {
-        String context = "the policy file (line " + line(node) + ")";
+        String context = context(node);
         if (!(node instanceof ScalarNode scalar) || !Tag.INT.equals(scalar.getTag())) {
             throw new McpPolicyException(context + ": 'version' must be the integer " + SUPPORTED_VERSION);
         }
@@ -163,7 +173,7 @@ public final class McpPolicyLoader {
         if (node == null) {
             return McpPolicyEffect.ALLOW;
         }
-        String context = "the policy file (line " + line(node) + ")";
+        String context = context(node);
         String value = stringValue(node, context, "'defaultEffect'");
         McpPolicyEffect effect = McpPolicyEffect.parse(value);
         if (effect == null) {
@@ -178,7 +188,7 @@ public final class McpPolicyLoader {
             return List.of();
         }
         if (!(node instanceof SequenceNode sequence)) {
-            throw new McpPolicyException("the policy file (line " + line(node) + "): 'rules' must be a list of rules");
+            throw new McpPolicyException(context(node) + ": 'rules' must be a list of rules");
         }
         List<McpPolicyRule> rules = new ArrayList<>();
         Set<String> ids = new LinkedHashSet<>();
@@ -309,7 +319,7 @@ public final class McpPolicyLoader {
             throw new McpPolicyException(context + ": exactly one of equals, glob, prefix, absent is required");
         }
         String operatorName = operators.get(0);
-        if ("absent".equals(operatorName)) {
+        if (OPERATOR_ABSENT.equals(operatorName)) {
             if (!booleanValue(fields.get(operatorName), context, "'absent'")) {
                 throw new McpPolicyException(context + ": 'absent' must be true");
             }
@@ -325,11 +335,11 @@ public final class McpPolicyLoader {
 
     private static McpPolicyCondition.Operator operator(String name) {
         switch (name) {
-            case "equals":
+            case OPERATOR_EQUALS:
                 return McpPolicyCondition.Operator.EQUALS;
-            case "glob":
+            case OPERATOR_GLOB:
                 return McpPolicyCondition.Operator.GLOB;
-            case "prefix":
+            case OPERATOR_PREFIX:
                 return McpPolicyCondition.Operator.PREFIX;
             default:
                 throw new IllegalStateException("Unknown policy operator '" + name + "'");

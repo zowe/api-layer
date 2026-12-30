@@ -42,6 +42,7 @@ import java.util.function.Supplier;
 @Component
 public class McpRegistryProxy {
 
+    @SuppressWarnings("squid:S1075") // fixed path of the internal Gateway API
     static final String GATEWAY_TOOLS_PATH = "/gateway/api/v1/mcp/services/";
     static final String GATEWAY_TOOLS_SUFFIX = "/tools";
     private static final String TOO_LARGE = "response body exceeds 10 MiB";

@@ -128,7 +128,12 @@ function ServiceTab({service}) {
     const mcpEnabled = service?.mcp?.enabled === true && graphqlUrl === null;
     const mcpWithSwagger = mcpEnabled && swaggerUrl !== null;
     const showMcpPanel = mcpEnabled && (mcpView === 'mcp' || !mcpWithSwagger);
-    const title = graphqlUrl ? 'GraphQL' : showMcpPanel ? 'MCP' : 'Swagger';
+    let title = 'Swagger';
+    if (graphqlUrl) {
+        title = 'GraphQL';
+    } else if (showMcpPanel) {
+        title = 'MCP';
+    }
     const showVersionDiv = !graphqlUrl && !showMcpPanel;
     const message = 'The API documentation was retrieved but could not be displayed.';
     const sso = service.ssoAllInstances ? 'supported' : 'not supported';

@@ -52,8 +52,16 @@ export function buildSourceText(source, discoveredAs, lastRefresh) {
     return GATEWAY_SOURCE_TEXT;
 }
 
+function stripTrailingSlashes(value) {
+    let end = value.length;
+    while (end > 0 && value.charAt(end - 1) === '/') {
+        end -= 1;
+    }
+    return value.slice(0, end);
+}
+
 function gatewayBaseUrl() {
-    return (import.meta.env.VITE_GATEWAY_URL || '').replace(/\/+$/, '');
+    return stripTrailingSlashes(import.meta.env.VITE_GATEWAY_URL || '');
 }
 
 function withLeadingSlash(path) {
@@ -61,6 +69,14 @@ function withLeadingSlash(path) {
         return '';
     }
     return path.startsWith('/') ? path : `/${path}`;
+}
+
+function buildErrorText(errorStatus, errorReason) {
+    if (!errorStatus) {
+        return 'Failed to load MCP tools';
+    }
+    const detail = errorReason ? ' ' + errorReason : '';
+    return `Failed to load MCP tools (HTTP ${errorStatus}${detail})`;
 }
 
 export function buildMcpEndpointUrl(path) {
@@ -154,6 +170,7 @@ export default function McpPanel({ service }) {
     const prmUrl = buildPrmUrl(mcpPath);
     const sourceText = buildSourceText(source, discoveredAs, lastRefresh);
     const emptyText = EMPTY_TEXTS[source] ?? EMPTY_TEXT_GATEWAY;
+    const errorText = buildErrorText(errorStatus, errorReason);
 
     return (
         <div className="mcpPanel" data-testid="mcp-panel">
@@ -193,9 +210,7 @@ export default function McpPanel({ service }) {
             )}
             {status === 'error' && (
                 <Typography variant="subtitle2" className="mcp-error" data-testid="mcp-error">
-                    {errorStatus
-                        ? `Failed to load MCP tools (HTTP ${errorStatus}${errorReason ? ` ${errorReason}` : ''})`
-                        : 'Failed to load MCP tools'}
+                    {errorText}
                 </Typography>
             )}
             {status === 'ready' && (

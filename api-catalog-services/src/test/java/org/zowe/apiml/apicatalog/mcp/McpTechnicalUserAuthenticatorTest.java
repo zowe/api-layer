@@ -118,8 +118,8 @@ class McpTechnicalUserAuthenticatorTest {
             .header(HttpHeaders.SET_COOKIE, "other=value; Path=/")
             .build());
 
-        McpDiscoveryException exception = assertThrows(McpDiscoveryException.class,
-            () -> authenticator(gateway, new MutableClock(NOW)).token());
+        McpTechnicalUserAuthenticator authenticator = authenticator(gateway, new MutableClock(NOW));
+        McpDiscoveryException exception = assertThrows(McpDiscoveryException.class, authenticator::token);
 
         assertEquals("technical user login failed: no authentication cookie returned", exception.getMessage());
     }
@@ -129,8 +129,8 @@ class McpTechnicalUserAuthenticatorTest {
         McpTestSupport.Recorder gateway = new McpTestSupport.Recorder();
         gateway.respond(request -> McpTestSupport.loginResponse("not-a-jwt"));
 
-        McpDiscoveryException exception = assertThrows(McpDiscoveryException.class,
-            () -> authenticator(gateway, new MutableClock(NOW)).token());
+        McpTechnicalUserAuthenticator authenticator = authenticator(gateway, new MutableClock(NOW));
+        McpDiscoveryException exception = assertThrows(McpDiscoveryException.class, authenticator::token);
 
         assertEquals("technical user login failed: invalid JWT", exception.getMessage());
     }
@@ -140,8 +140,8 @@ class McpTechnicalUserAuthenticatorTest {
         McpTestSupport.Recorder gateway = new McpTestSupport.Recorder();
         gateway.respond(request -> McpTestSupport.loginResponse(McpTestSupport.jwt("", NOW.plus(Duration.ofHours(1)))));
 
-        McpDiscoveryException exception = assertThrows(McpDiscoveryException.class,
-            () -> authenticator(gateway, new MutableClock(NOW)).token());
+        McpTechnicalUserAuthenticator authenticator = authenticator(gateway, new MutableClock(NOW));
+        McpDiscoveryException exception = assertThrows(McpDiscoveryException.class, authenticator::token);
 
         assertEquals("technical user login failed: JWT has no subject", exception.getMessage());
     }

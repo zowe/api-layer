@@ -21,7 +21,6 @@ import org.zowe.apiml.gateway.acceptance.common.MicroservicesAcceptanceTest;
 import org.zowe.apiml.gateway.mcp.McpAggregationController;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
 
-import java.io.IOException;
 
 import static io.restassured.RestAssured.given;
 
@@ -37,7 +36,7 @@ class McpAggregationDisabledAcceptanceTest extends AcceptanceTestWithMockService
     private static final String INITIALIZE = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\"}";
 
     @BeforeAll
-    void setup() throws IOException {
+    void setup() {
         mockService("zaas").scope(MockService.Scope.CLASS)
             .addEndpoint("/zaas/api/v1/auth/query")
                 .responseCode(200)

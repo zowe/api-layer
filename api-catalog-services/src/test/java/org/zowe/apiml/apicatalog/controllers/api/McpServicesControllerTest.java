@@ -78,7 +78,7 @@ class McpServicesControllerTest {
     }
 
     @Test
-    void givenCatalogDiscoverySource_whenGetTools_thenReturnsCatalogDiscoveryPayload() throws Exception {
+    void givenCatalogDiscoverySource_whenGetTools_thenReturnsCatalogDiscoveryPayload() {
         JsonNode json = givenResponse(new McpServiceToolsResponse(
             "mcpservice", McpServiceToolsResponse.SOURCE_CATALOG_DISCOVERY, "ZWEUSER",
             "2026-12-18T10:00:00Z", null, List.of(tool("weather"))));
@@ -97,7 +97,7 @@ class McpServicesControllerTest {
     }
 
     @Test
-    void givenGatewayRegistrySource_whenGetTools_thenReturnsGatewayRegistryPayload() throws Exception {
+    void givenGatewayRegistrySource_whenGetTools_thenReturnsGatewayRegistryPayload() {
         JsonNode json = givenResponse(new McpServiceToolsResponse(
             "mcpservice", McpServiceToolsResponse.SOURCE_GATEWAY_REGISTRY, null, null, null, List.of(tool("weather"))));
 

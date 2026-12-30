@@ -151,8 +151,9 @@ public class McpAuthorizationFilterFactory extends AbstractGatewayFilterFactory<
         McpAuthorizationDenials.recordDenial(exchange, messageService, target.kind(),
             StringUtils.defaultString(target.name()), serviceId, userId);
         if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
-            auditLog.record(messageService, serviceId, target.name(), userId, McpAgentIdentity.recorded(exchange),
-                McpAuditLog.DECISION_DENIED, McpAuditLog.REASON_SAF, McpToolCallArguments.recorded(exchange));
+            auditLog.write(messageService, new McpAuditLog.Entry(serviceId, target.name(), userId,
+                McpAgentIdentity.recorded(exchange), McpAuditLog.DECISION_DENIED, McpAuditLog.REASON_SAF,
+                McpToolCallArguments.recorded(exchange)));
         }
         if (message.isNotification()) {
             return McpJsonRpc.writeEmpty(exchange, HttpStatus.FORBIDDEN);

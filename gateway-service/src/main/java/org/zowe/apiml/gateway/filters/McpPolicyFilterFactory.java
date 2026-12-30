@@ -17,7 +17,6 @@ import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
 import org.zowe.apiml.gateway.mcp.McpJsonRpc;
@@ -28,7 +27,6 @@ import org.zowe.apiml.gateway.mcp.McpPolicyEnforcement;
 import org.zowe.apiml.gateway.mcp.McpRequestParams;
 import org.zowe.apiml.gateway.mcp.McpRequestUserId;
 import org.zowe.apiml.gateway.mcp.McpToolCallArguments;
-import reactor.core.publisher.Mono;
 
 /**
  * Route filter of MCP-enabled services: when {@code apiml.mcp.policy.enabled} is on, evaluates
@@ -88,22 +86,9 @@ public class McpPolicyFilterFactory extends AbstractGatewayFilterFactory<McpPoli
             if (!decision.isDeny()) {
                 return chain.filter(exchange);
             }
-            return deny(exchange, message, serviceId, targetName, userId, agentId, arguments, decision);
+            return policy.deny(exchange, message, McpPolicyEnforcement.targetKind(message),
+                new McpPolicyEnforcement.DeniedCall(serviceId, targetName, userId, agentId, arguments, decision));
         };
-    }
-
-    private Mono<Void> deny(
-        ServerWebExchange exchange,
-        McpMessage message,
-        String serviceId,
-        String targetName,
-        String userId,
-        String agentId,
-        JsonNode arguments,
-        McpPolicyDecision decision
-    ) {
-        return policy.deny(exchange, message, McpPolicyEnforcement.targetKind(message), targetName, serviceId,
-            userId, agentId, arguments, decision);
     }
 
     @Data

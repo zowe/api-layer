@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
@@ -207,9 +208,9 @@ public class McpOpenApiTools {
 
     private Mono<List<GeneratedTool>> generatedTools(ServiceInstance instance) {
         String serviceId = lowerCaseServiceId(instance);
-        List<GeneratedTool> cached = cachedTools(serviceId);
-        if (cached != null) {
-            return Mono.just(cached);
+        Optional<List<GeneratedTool>> cached = cachedTools(serviceId);
+        if (cached.isPresent()) {
+            return Mono.just(cached.get());
         }
         String documentUrl = documentUrl(instance);
         if (documentUrl == null) {
@@ -234,16 +235,16 @@ public class McpOpenApiTools {
             .timeout(aggregationProperties.getBackendTimeout());
     }
 
-    private List<GeneratedTool> cachedTools(String serviceId) {
+    private Optional<List<GeneratedTool>> cachedTools(String serviceId) {
         CachedTools cached = cache.get(serviceId);
         if (cached == null) {
-            return null;
+            return Optional.empty();
         }
         if (!clock.instant().isBefore(cached.expiresAt())) {
             cache.remove(serviceId, cached);
-            return null;
+            return Optional.empty();
         }
-        return cached.tools();
+        return Optional.of(cached.tools());
     }
 
     /**
@@ -326,14 +327,12 @@ public class McpOpenApiTools {
         for (Integer index : apiInfoIndices(metadata)) {
             String prefix = EurekaMetadataDefinition.API_INFO + "." + index + ".";
             String swaggerUrl = metadata.get(prefix + EurekaMetadataDefinition.API_INFO_SWAGGER_URL);
-            if (StringUtils.isBlank(swaggerUrl)) {
-                continue;
+            if (StringUtils.isNotBlank(swaggerUrl)) {
+                String apiId = metadata.get(prefix + EurekaMetadataDefinition.API_INFO_API_ID);
+                if ((wantedApiId == null) || wantedApiId.equalsIgnoreCase(apiId)) {
+                    return resolveUrl(instance, swaggerUrl.trim());
+                }
             }
-            String apiId = metadata.get(prefix + EurekaMetadataDefinition.API_INFO_API_ID);
-            if ((wantedApiId != null) && !wantedApiId.equalsIgnoreCase(apiId)) {
-                continue;
-            }
-            return resolveUrl(instance, swaggerUrl.trim());
         }
         return null;
     }

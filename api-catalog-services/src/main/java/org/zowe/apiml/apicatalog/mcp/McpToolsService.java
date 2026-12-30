@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.apicatalog.mcp;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -190,8 +191,13 @@ public class McpToolsService {
         return ResponseEntity.status(response.status()).build();
     }
 
-    private McpServiceToolsResponse mapGatewayResponse(String serviceId, String body) throws Exception {
-        JsonNode root = objectMapper.readTree(body);
+    private McpServiceToolsResponse mapGatewayResponse(String serviceId, String body) {
+        JsonNode root;
+        try {
+            root = objectMapper.readTree(body);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Gateway response is not valid JSON", e);
+        }
         if ((root == null) || !root.isObject()) {
             throw new IllegalArgumentException("Gateway response is not a JSON object");
         }

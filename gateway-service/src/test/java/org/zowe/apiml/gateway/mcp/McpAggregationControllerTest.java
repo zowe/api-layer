@@ -35,6 +35,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -238,7 +239,7 @@ class McpAggregationControllerTest {
     class GivenInitialize {
 
         @Test
-        void whenInitializing_thenReturnSessionIdCapabilitiesAndServerInfo() throws Exception {
+        void whenInitializing_thenReturnSessionIdCapabilitiesAndServerInfo() {
             EntityExchangeResult<byte[]> result = post(controller(), USER, null, INITIALIZE, 200);
 
             String sessionId = result.getResponseHeaders().getFirst(McpMessage.SESSION_ID_HEADER);
@@ -262,7 +263,7 @@ class McpAggregationControllerTest {
             String first = initializeSession(USER);
             String second = initializeSession(USER);
 
-            assertFalse(first.equals(second));
+            assertNotEquals(first, second);
             assertEquals(2, registry.size());
         }
 

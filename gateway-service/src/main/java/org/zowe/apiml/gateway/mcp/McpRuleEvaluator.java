@@ -20,15 +20,13 @@ import java.util.Objects;
  * {@code when} condition holds) decides the effect. When no rule matches, the default effect of
  * the policy decides with no rule ID. Pure: no I/O and no mutable state.
  */
-public final class McpRuleEvaluator implements McpPolicyEvaluator {
-
-    private final McpPolicy policy;
+public record McpRuleEvaluator(McpPolicy policy) implements McpPolicyEvaluator {
 
     /**
      * @param policy loaded policy whose rules are evaluated
      */
-    public McpRuleEvaluator(McpPolicy policy) {
-        this.policy = Objects.requireNonNull(policy, "policy");
+    public McpRuleEvaluator {
+        Objects.requireNonNull(policy, "policy");
     }
 
     @Override

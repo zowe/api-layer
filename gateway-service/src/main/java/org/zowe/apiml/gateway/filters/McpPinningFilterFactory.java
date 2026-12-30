@@ -102,8 +102,9 @@ public class McpPinningFilterFactory extends AbstractGatewayFilterFactory<McpPin
     ) {
         McpAuthorizationDenials.recordDefinitionDenial(exchange, messageService, message.toolName(),
             serviceId, userId, status);
-        auditLog.record(messageService, serviceId, message.toolName(), userId, McpAgentIdentity.recorded(exchange),
-            McpAuditLog.DECISION_DENIED, McpAuditLog.pinningReason(status), McpToolCallArguments.recorded(exchange));
+        auditLog.write(messageService, new McpAuditLog.Entry(serviceId, message.toolName(), userId,
+            McpAgentIdentity.recorded(exchange), McpAuditLog.DECISION_DENIED, McpAuditLog.pinningReason(status),
+            McpToolCallArguments.recorded(exchange)));
         if (message.isNotification()) {
             // a notification must not receive a JSON-RPC response
             return McpJsonRpc.writeEmpty(exchange, HttpStatus.FORBIDDEN);

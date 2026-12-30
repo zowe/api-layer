@@ -97,8 +97,21 @@ class McpPolicyLoaderTest {
         assertNull(conditions.get(3).value());
         assertTrue(conditions.get(3).isAbsent());
         assertTrue(rule.hasConditions());
+    }
 
-        McpPolicyRule second = policy.rules().get(1);
+    @Test
+    void givenFullPolicy_whenLoaded_thenSecondRuleIsKept() {
+        McpPolicy policy = McpPolicyLoader.load("""
+            version: 1
+            defaultEffect: deny
+            rules:
+              - id: allow-reads
+                effect: allow
+                match:
+                  tool: read
+            """);
+
+        McpPolicyRule second = policy.rules().get(0);
         assertEquals("allow-reads", second.id());
         assertEquals(McpPolicyEffect.ALLOW, second.effect());
         assertEquals("read", second.match().tool());
@@ -192,65 +205,65 @@ class McpPolicyLoaderTest {
                 "rule #1 (line 3): missing field 'id'"),
             Arguments.of("non-string id", "version: 1\nrules:\n  - id: 7\n    effect: deny\n",
                 "rule #1 (line 3): 'id' must be a string"),
-            Arguments.of("duplicate id", "version: 1\nrules:\n  - id: r1\n    effect: allow\n"
-                + "  - id: r1\n    effect: deny\n", "rule 'r1' (line 5): duplicate id 'r1'"),
-            Arguments.of("unknown rule field", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    priority: 1\n", "rule 'r1' (line 3): unknown field 'priority'"),
-            Arguments.of("duplicate rule field", "version: 1\nrules:\n  - id: r1\n    effect: allow\n"
-                + "    effect: deny\n", "rule #1 (line 5): duplicate field 'effect'"),
+            Arguments.of("duplicate id", concat("version: 1\nrules:\n  - id: r1\n    effect: allow\n",
+                "  - id: r1\n    effect: deny\n"), "rule 'r1' (line 5): duplicate id 'r1'"),
+            Arguments.of("unknown rule field", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    priority: 1\n"), "rule 'r1' (line 3): unknown field 'priority'"),
+            Arguments.of("duplicate rule field", concat("version: 1\nrules:\n  - id: r1\n    effect: allow\n",
+                "    effect: deny\n"), "rule #1 (line 5): duplicate field 'effect'"),
             Arguments.of("missing effect", "version: 1\nrules:\n  - id: r1\n    match:\n      tool: weather\n",
                 "rule 'r1' (line 3): missing field 'effect'"),
             Arguments.of("unknown effect", "version: 1\nrules:\n  - id: r1\n    effect: block\n",
                 "rule 'r1' (line 3): unknown effect 'block'"),
             Arguments.of("non-string effect", "version: 1\nrules:\n  - id: r1\n    effect: 1\n",
                 "rule 'r1' (line 3): 'effect' must be a string"),
-            Arguments.of("match not a mapping", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    match: weather\n", "rule 'r1' (line 3): 'match' must be a mapping"),
-            Arguments.of("unknown match field", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    match:\n      target: weather\n", "rule 'r1' (line 3): unknown match field 'target'"),
-            Arguments.of("non-string match field", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    match:\n      tool: 5\n", "rule 'r1' (line 3): match field 'tool' must be a string"),
+            Arguments.of("match not a mapping", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    match: weather\n"), "rule 'r1' (line 3): 'match' must be a mapping"),
+            Arguments.of("unknown match field", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    match:\n      target: weather\n"), "rule 'r1' (line 3): unknown match field 'target'"),
+            Arguments.of("non-string match field", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    match:\n      tool: 5\n"), "rule 'r1' (line 3): match field 'tool' must be a string"),
             Arguments.of("long match glob", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
                 + "    match:\n      tool: \"" + "a".repeat(1025) + "\"\n",
                 "rule 'r1' (line 3): match field 'tool' is longer than 1024 characters"),
-            Arguments.of("when not a list", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when: {pointer: /a}\n", "rule 'r1' (line 3): 'when' must be a list of conditions"),
-            Arguments.of("condition not a mapping", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - /a\n", "rule 'r1' (line 3), condition #1: the condition is not a mapping"),
-            Arguments.of("unknown condition field", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a\n        regex: \".*\"\n",
+            Arguments.of("when not a list", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when: {pointer: /a}\n"), "rule 'r1' (line 3): 'when' must be a list of conditions"),
+            Arguments.of("condition not a mapping", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - /a\n"), "rule 'r1' (line 3), condition #1: the condition is not a mapping"),
+            Arguments.of("unknown condition field", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a\n        regex: \".*\"\n"),
                 "rule 'r1' (line 3), condition #1: unknown field 'regex'"),
-            Arguments.of("missing pointer", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - equals: x\n", "rule 'r1' (line 3), condition #1: missing field 'pointer'"),
-            Arguments.of("non-string pointer", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: 5\n        equals: x\n",
+            Arguments.of("missing pointer", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - equals: x\n"), "rule 'r1' (line 3), condition #1: missing field 'pointer'"),
+            Arguments.of("non-string pointer", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: 5\n        equals: x\n"),
                 "rule 'r1' (line 3), condition #1: 'pointer' must be a string"),
-            Arguments.of("pointer without a slash", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: arguments/x\n        equals: x\n",
+            Arguments.of("pointer without a slash", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: arguments/x\n        equals: x\n"),
                 "condition #1: JSON Pointer 'arguments/x' must be empty or start with '/'"),
-            Arguments.of("pointer with an invalid escape", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a~2b\n        equals: x\n",
+            Arguments.of("pointer with an invalid escape", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a~2b\n        equals: x\n"),
                 "condition #1: JSON Pointer '/a~2b' contains an invalid escape '~2'"),
-            Arguments.of("pointer ending with a tilde", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a~\n        equals: x\n",
+            Arguments.of("pointer ending with a tilde", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a~\n        equals: x\n"),
                 "condition #1: JSON Pointer '/a~' ends with '~'"),
-            Arguments.of("condition without an operator", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a\n",
+            Arguments.of("condition without an operator", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a\n"),
                 "rule 'r1' (line 3), condition #1: exactly one of equals, glob, prefix, absent is required"),
-            Arguments.of("condition with two operators", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a\n        equals: x\n        prefix: y\n",
+            Arguments.of("condition with two operators", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a\n        equals: x\n        prefix: y\n"),
                 "rule 'r1' (line 3), condition #1: exactly one of equals, glob, prefix, absent is required"),
-            Arguments.of("non-string condition value", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a\n        equals: 5\n",
+            Arguments.of("non-string condition value", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a\n        equals: 5\n"),
                 "rule 'r1' (line 3), condition #1: the value of 'equals' must be a string"),
             Arguments.of("long condition value", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
                 + "    when:\n      - pointer: /a\n        equals: \"" + "a".repeat(1025) + "\"\n",
                 "rule 'r1' (line 3), condition #1: 'equals' is longer than 1024 characters"),
-            Arguments.of("absent false", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a\n        absent: false\n",
+            Arguments.of("absent false", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a\n        absent: false\n"),
                 "rule 'r1' (line 3), condition #1: 'absent' must be true"),
-            Arguments.of("absent not a boolean", "version: 1\nrules:\n  - id: r1\n    effect: deny\n"
-                + "    when:\n      - pointer: /a\n        absent: \"yes\"\n",
+            Arguments.of("absent not a boolean", concat("version: 1\nrules:\n  - id: r1\n    effect: deny\n",
+                "    when:\n      - pointer: /a\n        absent: \"yes\"\n"),
                 "rule 'r1' (line 3), condition #1: 'absent' must be true or false")
         );
     }
@@ -265,4 +278,8 @@ class McpPolicyLoaderTest {
             "expected '" + expected + "' in '" + error.getMessage() + "'");
     }
 
+
+    private static String concat(String... parts) {
+        return String.join("", parts);
+    }
 }

@@ -104,9 +104,9 @@ public class McpLimitsFilterFactory extends AbstractGatewayFilterFactory<McpLimi
     ) {
         McpLimitRejections.recordRejection(exchange, messageService, admission.limit(), serviceId,
             message.toolName(), userId, agentId);
-        auditLog.record(messageService, serviceId, message.toolName(), userId, agentId,
+        auditLog.write(messageService, new McpAuditLog.Entry(serviceId, message.toolName(), userId, agentId,
             McpAuditLog.DECISION_DENIED, McpAuditLog.limitReason(admission.limit()),
-            McpToolCallArguments.recorded(exchange));
+            McpToolCallArguments.recorded(exchange)));
         if (message.isNotification()) {
             // a notification must not receive a JSON-RPC response
             exchange.getResponse().getHeaders().set(HttpHeaders.RETRY_AFTER,

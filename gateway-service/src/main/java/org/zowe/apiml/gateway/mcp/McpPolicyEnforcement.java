@@ -74,6 +74,26 @@ public class McpPolicyEnforcement {
      */
     public static final String REQUEST_LABEL = "request";
 
+    /**
+     * A call the policy denied.
+     *
+     * @param serviceId  ID of the service the request targets
+     * @param targetName name of the denied target, the method when it has none
+     * @param userId     user ID of the request, may be {@code null}
+     * @param agentId    agent ID of the request, may be {@code null}
+     * @param arguments  {@code params.arguments} of a {@code tools/call}, may be {@code null}
+     * @param decision   decision of the policy
+     */
+    public record DeniedCall(
+        String serviceId,
+        String targetName,
+        String userId,
+        String agentId,
+        JsonNode arguments,
+        McpPolicyDecision decision
+    ) {
+    }
+
     private final McpPolicyEngine engine;
     private final MessageService messageService;
     private final McpAuditLog auditLog;
@@ -170,34 +190,20 @@ public class McpPolicyEnforcement {
      * audit line of a denied {@code tools/call} for the shared {@link McpAuditLog}, then answers
      * with HTTP 403 and the JSON-RPC error {@value McpJsonRpc#ACCESS_DENIED_CODE}.
      *
-     * @param exchange   exchange of the request
-     * @param message    parsed request, its id is restored in the response
-     * @param kindLabel  kind of the denied target, {@value #REQUEST_LABEL} when it has none
-     * @param targetName name of the denied target, the method when it has none
-     * @param serviceId  ID of the service the request targets
-     * @param userId     user ID of the request, may be {@code null}
-     * @param agentId    agent ID of the request, may be {@code null}
-     * @param arguments  {@code params.arguments} of a {@code tools/call}, may be {@code null}
-     * @param decision   decision of the policy
+     * @param exchange  exchange of the request
+     * @param message   parsed request, its id is restored in the response
+     * @param kindLabel kind of the denied target, {@value #REQUEST_LABEL} when it has none
+     * @param call      the denied call and the decision of the policy
      * @return completion of the denial response
      */
-    public Mono<Void> deny(
-        ServerWebExchange exchange,
-        McpMessage message,
-        String kindLabel,
-        String targetName,
-        String serviceId,
-        String userId,
-        String agentId,
-        JsonNode arguments,
-        McpPolicyDecision decision
-    ) {
-        String denial = denialMessage(decision);
-        McpAuthorizationDenials.recordPolicyDenial(exchange, messageService, kindLabel, targetName, serviceId,
-            userId, denial);
+    public Mono<Void> deny(ServerWebExchange exchange, McpMessage message, String kindLabel, DeniedCall call) {
+        String denial = denialMessage(call.decision());
+        McpAuthorizationDenials.recordPolicyDenial(exchange, messageService, kindLabel, call.targetName(),
+            call.serviceId(), call.userId(), denial);
         if (McpMessageParser.METHOD_TOOLS_CALL.equals(message.method())) {
-            auditLog.record(messageService, serviceId, targetName, userId, agentId, McpAuditLog.DECISION_DENIED,
-                McpAuditLog.policyReason(decision), arguments);
+            auditLog.write(messageService, new McpAuditLog.Entry(call.serviceId(), call.targetName(),
+                call.userId(), call.agentId(), McpAuditLog.DECISION_DENIED,
+                McpAuditLog.policyReason(call.decision()), call.arguments()));
         }
         if (message.isNotification()) {
             // a notification must not receive a JSON-RPC response

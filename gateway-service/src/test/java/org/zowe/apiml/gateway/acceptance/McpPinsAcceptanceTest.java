@@ -104,7 +104,7 @@ class McpPinsAcceptanceTest extends AcceptanceTestWithMockServices {
         return "Bearer " + JWTTestUtils.createDummyJwtToken(userId, "APIML");
     }
 
-    private MockService zaasFor(String userId) throws IOException {
+    private MockService zaasFor(String userId) {
         return mockService("zaas").scope(MockService.Scope.TEST)
             .addEndpoint("/zaas/api/v1/auth/query").responseCode(200)
                 .contentType(MediaType.APPLICATION_JSON_VALUE).body("{\"userId\":\"" + userId + "\"}")
@@ -136,7 +136,7 @@ class McpPinsAcceptanceTest extends AcceptanceTestWithMockServices {
             .build();
     }
 
-    private MockService mcpService() throws IOException {
+    private MockService mcpService() {
         return mockService(MCP_SERVICE_ID).scope(MockService.Scope.TEST)
             .authenticationScheme(AuthenticationScheme.ZOWE_JWT)
             .additionalMetadata(Map.of(McpServiceMetadata.MCP_ENABLED, "true"))

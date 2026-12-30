@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -65,7 +66,7 @@ class McpAggregationSessionRegistryTest {
         String first = registry.create(USER).orElseThrow().id();
         String second = registry.create(USER).orElseThrow().id();
 
-        assertFalse(first.equals(second));
+        assertNotEquals(first, second);
         assertEquals(2, registry.size());
     }
 

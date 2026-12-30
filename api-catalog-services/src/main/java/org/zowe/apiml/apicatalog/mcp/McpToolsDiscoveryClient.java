@@ -61,6 +61,8 @@ public class McpToolsDiscoveryClient {
     static final String CLIENT_VERSION = "1.0.0";
 
     private static final String JSONRPC_VERSION = "2.0";
+    private static final String FIELD_JSONRPC = "jsonrpc";
+    private static final String FIELD_METHOD = "method";
     private static final String METHOD_INITIALIZE = "initialize";
     private static final String METHOD_INITIALIZED = "notifications/initialized";
     private static final String METHOD_TOOLS_LIST = "tools/list";
@@ -301,9 +303,9 @@ public class McpToolsDiscoveryClient {
 
     private String initializeBody(int requestId) {
         ObjectNode request = objectMapper.createObjectNode();
-        request.put("jsonrpc", JSONRPC_VERSION);
+        request.put(FIELD_JSONRPC, JSONRPC_VERSION);
         request.put("id", requestId);
-        request.put("method", METHOD_INITIALIZE);
+        request.put(FIELD_METHOD, METHOD_INITIALIZE);
         ObjectNode params = request.putObject("params");
         params.put("protocolVersion", PROTOCOL_VERSION);
         params.putObject("capabilities");
@@ -315,16 +317,16 @@ public class McpToolsDiscoveryClient {
 
     private String initializedBody() {
         ObjectNode notification = objectMapper.createObjectNode();
-        notification.put("jsonrpc", JSONRPC_VERSION);
-        notification.put("method", METHOD_INITIALIZED);
+        notification.put(FIELD_JSONRPC, JSONRPC_VERSION);
+        notification.put(FIELD_METHOD, METHOD_INITIALIZED);
         return notification.toString();
     }
 
     private String toolsListBody(int requestId, String cursor) {
         ObjectNode request = objectMapper.createObjectNode();
-        request.put("jsonrpc", JSONRPC_VERSION);
+        request.put(FIELD_JSONRPC, JSONRPC_VERSION);
         request.put("id", requestId);
-        request.put("method", METHOD_TOOLS_LIST);
+        request.put(FIELD_METHOD, METHOD_TOOLS_LIST);
         ObjectNode params = request.putObject("params");
         if (cursor != null) {
             params.put("cursor", cursor);

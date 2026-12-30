@@ -53,6 +53,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
@@ -204,8 +205,11 @@ class McpPolicyListFilteringTest {
 
     @Test
     void givenUnconditionalDenyRule_whenToolsListSse_thenTheDeniedToolIsRemovedAndEventsKept() {
-        String progressEvent = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\","
-            + "\"params\":{\"progress\":1}}\n\n";
+        String progressEvent = """
+            event: message
+            data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}
+
+            """;
         String body = progressEvent + "event: message\ndata: " + TOOLS_BODY + "\n\n";
         MockServerWebExchange exchange = exchange(list(McpMessageParser.METHOD_TOOLS_LIST));
 
@@ -313,7 +317,7 @@ class McpPolicyListFilteringTest {
 
     @Test
     void givenPolicyAndAuthorizationOn_whenToolsList_thenBothTheSafAndPolicyDecisionsApply() {
-        org.mockito.Mockito.when(saf.hasSafResourceAccess(org.mockito.ArgumentMatchers.any(),
+        when(saf.hasSafResourceAccess(org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.eq("ZOWE"),
             org.mockito.ArgumentMatchers.eq("APIML.MCP.MCPSERVICE.WEATHER"),
             org.mockito.ArgumentMatchers.eq("READ"))).thenReturn(false);

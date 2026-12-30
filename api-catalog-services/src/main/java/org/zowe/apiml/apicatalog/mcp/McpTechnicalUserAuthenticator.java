@@ -49,6 +49,7 @@ public class McpTechnicalUserAuthenticator {
     /**
      * Gateway path of the login endpoint.
      */
+    @SuppressWarnings("squid:S1075") // fixed path of the internal Gateway API
     public static final String LOGIN_PATH = "/gateway/api/v1/auth/login";
 
     private static final Duration EXPIRY_SKEW = Duration.ofSeconds(30);

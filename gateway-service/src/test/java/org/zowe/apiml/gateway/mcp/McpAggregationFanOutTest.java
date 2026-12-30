@@ -138,7 +138,7 @@ class McpAggregationFanOutTest {
             mock(McpOpenApiToolExecutor.class));
     }
 
-    private FakeMcpBackend.Endpoint backend(McpAggregationController controller, String serviceId, String path) {
+    private FakeMcpBackend.Endpoint backend(String serviceId, String path) {
         services.computeIfAbsent(serviceId, key -> new ArrayList<>()).add(instance(serviceId, path));
         return loopback.endpoint(path);
     }
@@ -221,8 +221,8 @@ class McpAggregationFanOutTest {
     @Test
     void givenTwoBackends_whenToolsList_thenMergeAllToolsNamespacedAndSeparatedByService() {
         McpAggregationController controller = controller();
-        backend(controller, "svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("search")));
-        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search", "list-datasets")));
+        backend("svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("search")));
+        backend("svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search", "list-datasets")));
         String sessionId = initialize(controller);
 
         JsonNode response = json(post(controller, sessionId, AUTHORIZATION, TOOLS_LIST));
@@ -249,7 +249,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenPaginatedBackend_whenToolsList_thenMergeAllPagesIntoOnePage() {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp")
+        backend("svca", "/svca/api/v1/mcp")
             .toolPages(List.of(List.of("one", "two"), List.of("three"), List.of("four")));
         String sessionId = initialize(controller);
 
@@ -268,8 +268,8 @@ class McpAggregationFanOutTest {
     @Test
     void givenBackendDown_whenToolsList_thenOmitItKeepTheOthersAndLogOneWarn() {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp").failureStatus(500);
-        backend(controller, "svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
+        backend("svca", "/svca/api/v1/mcp").failureStatus(500);
+        backend("svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
         String sessionId = initialize(controller);
         ListAppender<ILoggingEvent> logs = captureControllerLogs();
 
@@ -284,8 +284,8 @@ class McpAggregationFanOutTest {
     @Test
     void givenBackendTimeout_whenToolsList_thenOmitItKeepTheOthers() {
         McpAggregationController controller = controller(Duration.ofMillis(300));
-        backend(controller, "svca", "/svca/api/v1/mcp").delayMillis(2000).toolPages(List.of(List.of("slow")));
-        backend(controller, "svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("fast")));
+        backend("svca", "/svca/api/v1/mcp").delayMillis(2000).toolPages(List.of(List.of("slow")));
+        backend("svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("fast")));
         String sessionId = initialize(controller);
 
         long start = System.nanoTime();
@@ -299,8 +299,8 @@ class McpAggregationFanOutTest {
     @Test
     void givenEndlessCursor_whenToolsList_thenOmitTheBackendAfterMaxPagesAndKeepTheOthers() {
         McpAggregationController controller = controller(Duration.ofSeconds(3));
-        backend(controller, "svca", "/svca/api/v1/mcp").endlessPages().toolPages(List.of(List.of("loop")));
-        backend(controller, "svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
+        backend("svca", "/svca/api/v1/mcp").endlessPages().toolPages(List.of(List.of("loop")));
+        backend("svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
         String sessionId = initialize(controller);
         ListAppender<ILoggingEvent> logs = captureControllerLogs();
 
@@ -319,9 +319,9 @@ class McpAggregationFanOutTest {
     @Test
     void givenBackendToolListOverTheResponseBodyLimit_whenToolsList_thenOmitItKeepTheOthers() {
         McpAggregationController controller = controller(Duration.ofSeconds(5), new McpResponseProperties(600));
-        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(
+        backend("svca", "/svca/api/v1/mcp").toolPages(List.of(
             List.of("a"), List.of("b"), List.of("c"), List.of("d"), List.of("e"), List.of("f")));
-        backend(controller, "svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
+        backend("svcb", "/svcb/api/v1/mcp").toolPages(List.of(List.of("ok")));
         String sessionId = initialize(controller);
         ListAppender<ILoggingEvent> logs = captureControllerLogs();
 
@@ -352,7 +352,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenInitializeAndPing_whenNoToolsAreListed_thenNoBackendIsContacted() {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("one")));
+        backend("svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("one")));
         String sessionId = initialize(controller);
 
         post(controller, sessionId, AUTHORIZATION, PING);
@@ -381,7 +381,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenUnknownServiceOrMalformedToolName_whenToolsCall_thenReturnInvalidParams() {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search")));
+        backend("svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search")));
         String sessionId = initialize(controller);
 
         for (String name : List.of("unknown__search", "noseparator", "svca__")) {
@@ -397,7 +397,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenKnownService_whenToolsCall_thenStripPrefixReuseTheSessionAndKeepTheRequestId() {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search")));
+        backend("svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search")));
         String sessionId = initialize(controller);
 
         JsonNode numberId = json(post(controller, sessionId, AUTHORIZATION, call("3", "svca__search")));
@@ -428,7 +428,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenToolNameContainingTheSeparator_whenToolsCall_thenSplitOnTheFirstSeparatorOnly() {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("deep__tool")));
+        backend("svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("deep__tool")));
         String sessionId = initialize(controller);
 
         JsonNode listed = json(post(controller, sessionId, AUTHORIZATION, TOOLS_LIST));
@@ -447,7 +447,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenFailingBackend_whenToolsCall_thenReturnInternalError() {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp").failureStatus(500);
+        backend("svca", "/svca/api/v1/mcp").failureStatus(500);
         String sessionId = initialize(controller);
 
         JsonNode response = json(post(controller, sessionId, AUTHORIZATION, call("6", "svca__search")));
@@ -460,7 +460,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenBackendForbidden_whenToolsCall_thenRelayTheStatusAndTheBody() {
         McpAggregationController controller = controller();
-        FakeMcpBackend.Endpoint endpoint = backend(controller, "svca", "/svca/api/v1/mcp");
+        FakeMcpBackend.Endpoint endpoint = backend("svca", "/svca/api/v1/mcp");
         endpoint.toolPages(List.of(List.of("search")));
         endpoint.onCall((exchange, request) -> FakeMcpBackend.send(exchange, 403, "application/json",
             "{\"jsonrpc\":\"2.0\",\"id\":7,\"error\":{\"code\":-32003,\"message\":\"Access denied\"}}"));
@@ -483,7 +483,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenUnknownToolOfKnownService_whenToolsCall_thenRelayTheBackendInvalidParams() {
         McpAggregationController controller = controller();
-        FakeMcpBackend.Endpoint endpoint = backend(controller, "svca", "/svca/api/v1/mcp");
+        FakeMcpBackend.Endpoint endpoint = backend("svca", "/svca/api/v1/mcp");
         endpoint.toolPages(List.of(List.of("search")));
         endpoint.onCall((exchange, request) -> FakeMcpBackend.send(exchange, 200, "application/json",
             "{\"jsonrpc\":\"2.0\",\"id\":" + request.json().get("id")
@@ -502,13 +502,13 @@ class McpAggregationFanOutTest {
     @Test
     void givenInitializedBackends_whenDeleteSession_thenDeleteEachBackendSessionBestEffort() {
         McpAggregationController controller = controller();
-        FakeMcpBackend.Endpoint first = backend(controller, "svca", "/svca/api/v1/mcp")
+        FakeMcpBackend.Endpoint first = backend("svca", "/svca/api/v1/mcp")
             .toolPages(List.of(List.of("one")));
-        FakeMcpBackend.Endpoint second = backend(controller, "svcb", "/svcb/api/v1/mcp")
+        FakeMcpBackend.Endpoint second = backend("svcb", "/svcb/api/v1/mcp")
             .toolPages(List.of(List.of("two")));
         String sessionId = initialize(controller);
         post(controller, sessionId, AUTHORIZATION, TOOLS_LIST);
-        backend(controller, "svcc", "/svcc/api/v1/mcp").toolPages(List.of(List.of("three")));
+        backend("svcc", "/svcc/api/v1/mcp").toolPages(List.of(List.of("three")));
 
         first.failureStatus(500);
         client(controller).delete().uri(MCP_URL)
@@ -531,18 +531,24 @@ class McpAggregationFanOutTest {
     @Test
     void givenToolsCall_whenStreamedAsServerSentEvents_thenRelayEventsWhileTheBackendIsStillStreaming() throws Exception {
         McpAggregationController controller = controller();
-        FakeMcpBackend.Endpoint endpoint = backend(controller, "svca", "/svca/api/v1/mcp");
+        FakeMcpBackend.Endpoint endpoint = backend("svca", "/svca/api/v1/mcp");
         CountDownLatch release = new CountDownLatch(1);
         endpoint.onCall((exchange, request) -> {
             exchange.getResponseHeaders().set(HttpHeaders.CONTENT_TYPE, MediaType.TEXT_EVENT_STREAM_VALUE);
             exchange.sendResponseHeaders(200, 0);
             OutputStream output = exchange.getResponseBody();
-            output.write(("event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":\"sse-1\",\"result\":"
-                + "{\"content\":[{\"type\":\"text\",\"text\":\"part1\"}]}}\n\n").getBytes(StandardCharsets.UTF_8));
+            output.write("""
+                event: message
+                data: {"jsonrpc":"2.0","id":"sse-1","result":{"content":[{"type":"text","text":"part1"}]}}
+
+                """.getBytes(StandardCharsets.UTF_8));
             output.flush();
             FakeMcpBackend.await(release);
-            output.write(("event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":\"sse-1\",\"result\":"
-                + "{\"content\":[{\"type\":\"text\",\"text\":\"part2\"}]}}\n\n").getBytes(StandardCharsets.UTF_8));
+            output.write("""
+                event: message
+                data: {"jsonrpc":"2.0","id":"sse-1","result":{"content":[{"type":"text","text":"part2"}]}}
+
+                """.getBytes(StandardCharsets.UTF_8));
             output.flush();
         });
         String sessionId = initialize(controller);
@@ -604,11 +610,11 @@ class McpAggregationFanOutTest {
         @Override
         public Mono<Void> writeWith(org.reactivestreams.Publisher<? extends DataBuffer> body) {
             return Flux.from(body)
-                .doOnNext(this::record)
+                .doOnNext(this::recordChunk)
                 .then();
         }
 
-        private void record(DataBuffer buffer) {
+        private void recordChunk(DataBuffer buffer) {
             byte[] bytes = new byte[buffer.readableByteCount()];
             buffer.read(bytes);
             DataBufferUtils.release(buffer);
@@ -631,7 +637,7 @@ class McpAggregationFanOutTest {
     @Test
     void givenToolsCall_whenRelayed_thenRecordTheOtelAttributesOfTheAggregatedRequest() throws Exception {
         McpAggregationController controller = controller();
-        backend(controller, "svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search")));
+        backend("svca", "/svca/api/v1/mcp").toolPages(List.of(List.of("search")));
         String sessionId = initialize(controller);
 
         MockServerWebExchange base = MockServerWebExchange.from(MockServerHttpRequest.post(MCP_URL)

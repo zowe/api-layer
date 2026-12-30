@@ -197,7 +197,7 @@ class McpWorkloadLimiterTest {
         assertTrue(first.isAllowed());
 
         assertEquals(McpWorkloadLimiter.LIMIT_CONCURRENCY, call(limiter, OTHER_USER, OTHER_AGENT).limit());
-        assertTrue(call(limiter, OTHER_USER, OTHER_AGENT).isAllowed() == false);
+        assertFalse(call(limiter, OTHER_USER, OTHER_AGENT).isAllowed());
     }
 
     @Test

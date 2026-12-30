@@ -56,6 +56,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -286,7 +287,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(false, POLICY, true).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the request must be forwarded");
+        assertNotNull(forwarded.get(), "the request must be forwarded");
         assertEquals(HttpStatus.OK, exchange.getResponse().getStatusCode());
         assertEquals(RESPONSE, exchange.getResponse().getBodyAsString().block());
         assertNull(attribute(exchange, POLICY_RULE_ATTRIBUTE));
@@ -341,7 +342,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(true, POLICY, true).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the allowed request must be forwarded");
+        assertNotNull(forwarded.get(), "the allowed request must be forwarded");
         assertEquals(RESPONSE, exchange.getResponse().getBodyAsString().block());
         assertEquals("default", attribute(exchange, POLICY_RULE_ATTRIBUTE));
         assertEquals(McpAuthorizationDenials.DECISION_ALLOWED, attribute(exchange, POLICY_DECISION_ATTRIBUTE));
@@ -372,7 +373,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(true, POLICY, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the call must be forwarded");
+        assertNotNull(forwarded.get(), "the call must be forwarded");
         assertEquals(RESPONSE, exchange.getResponse().getBodyAsString().block());
         assertEquals(McpAuthorizationDenials.DECISION_ALLOWED, attribute(exchange, POLICY_DECISION_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
@@ -404,7 +405,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(true, POLICY_WHEN_ABSENT, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the call carrying the pointer must be forwarded");
+        assertNotNull(forwarded.get(), "the call carrying the pointer must be forwarded");
         assertEquals(RESPONSE, exchange.getResponse().getBodyAsString().block());
         assertEquals(McpAuthorizationDenials.DECISION_ALLOWED, attribute(exchange, POLICY_DECISION_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
@@ -475,7 +476,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(true, POLICY, true).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the request must be forwarded");
+        assertNotNull(forwarded.get(), "the request must be forwarded");
         assertEquals(RESPONSE, exchange.getResponse().getBodyAsString().block());
         assertEquals(McpAuthorizationDenials.DECISION_ALLOWED, attribute(exchange, POLICY_DECISION_ATTRIBUTE));
     }
@@ -521,7 +522,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(true, POLICY, true).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the failed authentication is answered by McpAuthFailureFilterFactory");
+        assertNotNull(forwarded.get(), "the failed authentication is answered by McpAuthFailureFilterFactory");
         assertNull(attribute(exchange, POLICY_RULE_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }
@@ -539,7 +540,7 @@ class McpPolicyFilterFactoryTest {
         new McpPolicyFilterFactory(policy).apply(new McpPolicyFilterFactory.Config())
             .filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null);
+        assertNotNull(forwarded.get());
         assertNull(attribute(exchange, POLICY_RULE_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }
@@ -551,7 +552,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(true, POLICY, true).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null);
+        assertNotNull(forwarded.get());
         assertNull(attribute(exchange, POLICY_RULE_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }
@@ -564,7 +565,7 @@ class McpPolicyFilterFactoryTest {
 
         filter(false, null, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null);
+        assertNotNull(forwarded.get());
         assertFalse(OtelRequestContext.of(exchange).toString().contains("policy"),
             "with the switch off the filter must not record any policy attribute: "
                 + OtelRequestContext.of(exchange).toString());

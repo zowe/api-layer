@@ -147,39 +147,9 @@ public class McpWorkloadLimiter {
         Map<String, ToolLimits> tools = new HashMap<>();
         IgnoredLimit ignored = null;
         for (Map.Entry<String, String> entry : metadata.entrySet()) {
-            String key = entry.getKey();
-            if ((key == null) || !key.startsWith(McpServiceMetadata.MCP_LIMITS_TOOLS_PREFIX)) {
-                continue;
-            }
-            String rest = key.substring(McpServiceMetadata.MCP_LIMITS_TOOLS_PREFIX.length());
-            int separator = rest.lastIndexOf('.');
-            if (separator <= 0) {
-                continue;
-            }
-            String tool = rest.substring(0, separator);
-            String property = rest.substring(separator + 1);
-            int gatewayLimit = gatewayLimit(property);
-            if (gatewayLimit <= 0) {
-                continue;
-            }
-            Integer value = parsePositive(entry.getValue());
-            String reason = null;
-            if (value == null) {
-                reason = "the value '" + StringUtils.defaultString(entry.getValue()) + "' is not a positive integer";
-            } else if (value > gatewayLimit) {
-                reason = "the value " + value + " is above the Gateway limit " + gatewayLimit;
-            }
-            if (reason != null) {
-                if (ignored == null) {
-                    ignored = new IgnoredLimit(property, tool, reason);
-                }
-                continue;
-            }
-            ToolLimits limits = tools.computeIfAbsent(tool, name -> new ToolLimits());
-            if (McpServiceMetadata.MCP_LIMITS_CALLS_PER_MINUTE.equals(property)) {
-                limits.callsPerMinute = value;
-            } else {
-                limits.maxConcurrentCalls = value;
+            IgnoredLimit rejected = applyEntry(entry, tools);
+            if ((ignored == null) && (rejected != null)) {
+                ignored = rejected;
             }
         }
         if ((ignored != null) && warnedServices.add(serviceId)) {
@@ -191,6 +161,46 @@ public class McpWorkloadLimiter {
         } else {
             serviceLimits.put(serviceId, new ServiceLimits(tools));
         }
+    }
+
+    /**
+     * Applies one metadata entry of a service when it is a valid per-tool limit the service may
+     * lower.
+     *
+     * @return the ignored limit of the entry, {@code null} when the entry is not a per-tool limit
+     *     or was applied
+     */
+    private IgnoredLimit applyEntry(Map.Entry<String, String> entry, Map<String, ToolLimits> tools) {
+        String key = entry.getKey();
+        if ((key == null) || !key.startsWith(McpServiceMetadata.MCP_LIMITS_TOOLS_PREFIX)) {
+            return null;
+        }
+        String rest = key.substring(McpServiceMetadata.MCP_LIMITS_TOOLS_PREFIX.length());
+        int separator = rest.lastIndexOf('.');
+        if (separator <= 0) {
+            return null;
+        }
+        String tool = rest.substring(0, separator);
+        String property = rest.substring(separator + 1);
+        int gatewayLimit = gatewayLimit(property);
+        if (gatewayLimit <= 0) {
+            return null;
+        }
+        Integer value = parsePositive(entry.getValue());
+        if (value == null) {
+            return new IgnoredLimit(property, tool,
+                "the value '" + StringUtils.defaultString(entry.getValue()) + "' is not a positive integer");
+        }
+        if (value > gatewayLimit) {
+            return new IgnoredLimit(property, tool, "the value " + value + " is above the Gateway limit " + gatewayLimit);
+        }
+        ToolLimits limits = tools.computeIfAbsent(tool, name -> new ToolLimits());
+        if (McpServiceMetadata.MCP_LIMITS_CALLS_PER_MINUTE.equals(property)) {
+            limits.callsPerMinute = value;
+        } else {
+            limits.maxConcurrentCalls = value;
+        }
+        return null;
     }
 
     /**

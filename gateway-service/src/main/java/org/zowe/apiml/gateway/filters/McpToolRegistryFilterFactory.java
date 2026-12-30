@@ -283,7 +283,7 @@ public class McpToolRegistryFilterFactory extends AbstractGatewayFilterFactory<M
          */
         private boolean filters(ListedKind kind) {
             return authorizeTargets
-                || (((policyEnabled || pinEnforce) && (kind == ListedKind.TOOLS)));
+                || ((policyEnabled || pinEnforce) && (kind == ListedKind.TOOLS));
         }
 
         /**

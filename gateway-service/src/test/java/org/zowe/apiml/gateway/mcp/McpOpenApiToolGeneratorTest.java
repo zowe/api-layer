@@ -310,10 +310,11 @@ class McpOpenApiToolGeneratorTest {
 
     @Test
     void givenInvalidDocument_whenGenerating_thenOpenApiDocumentExceptionIsThrown() {
-        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "", Set.of(GET)));
-        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "   ", Set.of(GET)));
-        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "not a document", Set.of(GET)));
-        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "{\"foo\": 1}", Set.of(GET)));
+        Set<String> get = Set.of(GET);
+        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "", get));
+        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "   ", get));
+        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "not a document", get));
+        assertThrows(OpenApiDocumentException.class, () -> generator.generate("svc", SEPARATOR, "{\"foo\": 1}", get));
     }
 
     @Test

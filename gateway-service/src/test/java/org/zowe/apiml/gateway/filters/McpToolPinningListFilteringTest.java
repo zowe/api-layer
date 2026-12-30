@@ -219,8 +219,11 @@ class McpToolPinningListFilteringTest {
 
     @Test
     void givenChangedToolInEnforceMode_whenToolsListSse_thenChangedToolIsRemovedAndEventsKept() {
-        String progressEvent = "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\","
-            + "\"params\":{\"progress\":1}}\n\n";
+        String progressEvent = """
+            event: message
+            data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}
+
+            """;
         String body = progressEvent + "event: message\ndata: " + TOOLS_BODY + "\n\n";
         MockServerWebExchange exchange = exchange(list(McpMessageParser.METHOD_TOOLS_LIST));
 

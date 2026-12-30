@@ -52,6 +52,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -217,7 +218,7 @@ class McpPinningFilterFactoryTest {
 
         filter("off", pins, true).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the request must be forwarded");
+        assertNotNull(forwarded.get(), "the request must be forwarded");
         assertEquals(HttpStatus.OK, exchange.getResponse().getStatusCode());
         assertEquals("{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"content\":[]}}",
             exchange.getResponse().getBodyAsString().block());
@@ -235,7 +236,7 @@ class McpPinningFilterFactoryTest {
 
         filter("enforce", pins, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the request must be forwarded");
+        assertNotNull(forwarded.get(), "the request must be forwarded");
         assertEquals("pinned", attribute(exchange, PIN_ATTRIBUTE));
         assertNull(attribute(exchange, DECISION_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
@@ -253,7 +254,7 @@ class McpPinningFilterFactoryTest {
 
             filter.filter(exchange, chain(forwarded)).block();
 
-            assertTrue(forwarded.get() != null, "the request must be forwarded in warn mode");
+            assertNotNull(forwarded.get(), "the request must be forwarded in warn mode");
             assertEquals(HttpStatus.OK, exchange.getResponse().getStatusCode());
             assertEquals("changed", attribute(exchange, PIN_ATTRIBUTE));
         }
@@ -372,7 +373,7 @@ class McpPinningFilterFactoryTest {
 
         filter("enforce", null, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null);
+        assertNotNull(forwarded.get());
         assertNull(attribute(exchange, PIN_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }
@@ -386,7 +387,7 @@ class McpPinningFilterFactoryTest {
 
         filter("enforce", null, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null, "the failed authentication is answered by McpAuthFailureFilterFactory");
+        assertNotNull(forwarded.get(), "the failed authentication is answered by McpAuthFailureFilterFactory");
         assertNull(attribute(exchange, PIN_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }
@@ -398,7 +399,7 @@ class McpPinningFilterFactoryTest {
 
         filter("enforce", null, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null);
+        assertNotNull(forwarded.get());
         assertNull(attribute(exchange, PIN_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }
@@ -411,7 +412,7 @@ class McpPinningFilterFactoryTest {
 
         filter("enforce", null, false).filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null);
+        assertNotNull(forwarded.get());
         assertNull(attribute(exchange, PIN_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }
@@ -424,8 +425,9 @@ class McpPinningFilterFactoryTest {
         GatewayFilterChain failing = mock(GatewayFilterChain.class);
         when(failing.filter(any())).thenReturn(Mono.error(new IllegalStateException("upstream failed")));
 
-        IllegalStateException error = assertThrows(IllegalStateException.class,
-            () -> filter("enforce", pins, false).filter(exchange, failing).block());
+        GatewayFilter enforceFilter = filter("enforce", pins, false);
+        Mono<Void> filtered = enforceFilter.filter(exchange, failing);
+        IllegalStateException error = assertThrows(IllegalStateException.class, filtered::block);
 
         assertEquals("upstream failed", error.getMessage());
         verify(failing).filter(any());
@@ -442,7 +444,7 @@ class McpPinningFilterFactoryTest {
             new McpAuditLog(McpAuditProperties.defaults())).apply(config)
             .filter(exchange, chain(forwarded)).block();
 
-        assertTrue(forwarded.get() != null);
+        assertNotNull(forwarded.get());
         assertNull(attribute(exchange, PIN_ATTRIBUTE));
         assertTrue(logs.list.isEmpty(), logs.list.toString());
     }

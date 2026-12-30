@@ -53,7 +53,7 @@ public final class McpAggregationCredentials {
         if (!cookies.isEmpty()) {
             StringBuilder cookieHeader = new StringBuilder();
             for (HttpCookie cookie : cookies) {
-                if (cookieHeader.length() > 0) {
+                if (!cookieHeader.isEmpty()) {
                     cookieHeader.append("; ");
                 }
                 cookieHeader.append(cookie.getName()).append('=').append(cookie.getValue());

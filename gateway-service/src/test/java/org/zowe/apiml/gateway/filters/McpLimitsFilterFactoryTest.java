@@ -61,6 +61,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -206,7 +208,7 @@ class McpLimitsFilterFactoryTest {
     }
 
     private static void verifyForwarded(GatewayFilterChain chain, MockServerWebExchange exchange) {
-        org.mockito.Mockito.verify(chain).filter(any());
+        verify(chain).filter(any());
         assertNull(exchange.getResponse().getStatusCode());
         assertNull(exchange.getResponse().getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
     }
@@ -223,7 +225,7 @@ class McpLimitsFilterFactoryTest {
 
         assertRejected(rejected, "rate", "60", "7");
         assertEquals("rate", limitAttribute(rejected));
-        org.mockito.Mockito.verify(chain, org.mockito.Mockito.never()).filter(any());
+        verify(chain, never()).filter(any());
         List<String> audit = auditLines();
         assertEquals(1, audit.size(), audit.toString());
         assertTrue(audit.get(0).contains(TOOL), audit.toString());
@@ -262,7 +264,7 @@ class McpLimitsFilterFactoryTest {
 
         assertRejected(rejected, "concurrency", "1", "7");
         assertEquals("concurrency", limitAttribute(rejected));
-        org.mockito.Mockito.verify(chain, org.mockito.Mockito.never()).filter(any());
+        verify(chain, never()).filter(any());
         assertTrue(auditLines().get(0).contains("concurrency"), auditLines().toString());
         first.dispose();
     }
@@ -274,7 +276,7 @@ class McpLimitsFilterFactoryTest {
         Sinks.Empty<Void> pending = Sinks.empty();
         Disposable first = filter.filter(exchange(toolsCall("1", TOOL), USER_ID, AGENT_ID),
             request -> pending.asMono()).subscribe();
-        assertRejected(filterAndExchange(filter, limiter), "concurrency", "1", "2");
+        assertRejected(filterAndExchange(filter), "concurrency", "1", "2");
 
         pending.tryEmitEmpty();
         first.dispose();
@@ -285,7 +287,7 @@ class McpLimitsFilterFactoryTest {
         verifyForwarded(chain, next);
     }
 
-    private MockServerWebExchange filterAndExchange(GatewayFilter filter, McpWorkloadLimiter limiter) {
+    private MockServerWebExchange filterAndExchange(GatewayFilter filter) {
         MockServerWebExchange rejected = exchange(toolsCall("2", TOOL), USER_ID, AGENT_ID);
         filter.filter(rejected, chain()).block();
         return rejected;
@@ -314,7 +316,7 @@ class McpLimitsFilterFactoryTest {
         Sinks.Empty<Void> pending = Sinks.empty();
         Disposable first = filter.filter(exchange(toolsCall("1", TOOL), USER_ID, AGENT_ID),
             request -> pending.asMono()).subscribe();
-        assertRejected(filterAndExchange(filter, limiter), "concurrency", "1", "2");
+        assertRejected(filterAndExchange(filter), "concurrency", "1", "2");
 
         first.dispose();
 
@@ -339,7 +341,7 @@ class McpLimitsFilterFactoryTest {
         };
         Disposable first = filter.filter(exchange(toolsCall("1", TOOL), USER_ID, AGENT_ID), sseChain).subscribe();
 
-        assertRejected(filterAndExchange(filter, limiter), "concurrency", "1", "2");
+        assertRejected(filterAndExchange(filter), "concurrency", "1", "2");
 
         stream.tryEmitComplete();
         first.dispose();
@@ -378,7 +380,7 @@ class McpLimitsFilterFactoryTest {
         McpWorkloadLimiter limiter = limiter(true, 1, 1);
         GatewayFilter filter = filter(limiter);
         filter.filter(exchange(toolsCall("1", TOOL), USER_ID, AGENT_ID), writing(RESPONSE_BODY)).block();
-        assertRejected(filterAndExchange(filter, limiter), "rate", "60", "2");
+        assertRejected(filterAndExchange(filter), "rate", "60", "2");
 
         for (String method : List.of(McpMessageParser.METHOD_TOOLS_LIST,
             McpMessageParser.METHOD_RESOURCES_READ, McpMessageParser.METHOD_PROMPTS_GET,
@@ -446,7 +448,7 @@ class McpLimitsFilterFactoryTest {
         GatewayFilterChain chain = chain();
         filter.filter(exchange, chain).block();
 
-        org.mockito.Mockito.verify(chain).filter(any());
+        verify(chain).filter(any());
         assertNull(limitAttribute(exchange));
 
         MockServerWebExchange next = exchange(toolsCall("8", TOOL), USER_ID, AGENT_ID);
@@ -478,7 +480,7 @@ class McpLimitsFilterFactoryTest {
         McpWorkloadLimiter limiter = limiter(true, 1, 10);
         GatewayFilter filter = filter(limiter);
         filter.filter(exchange(toolsCall("1", TOOL), USER_ID, AGENT_ID), writing(RESPONSE_BODY)).block();
-        assertRejected(filterAndExchange(filter, limiter), "rate", "60", "2");
+        assertRejected(filterAndExchange(filter), "rate", "60", "2");
 
         timeMeter.advance(Duration.ofSeconds(60));
 

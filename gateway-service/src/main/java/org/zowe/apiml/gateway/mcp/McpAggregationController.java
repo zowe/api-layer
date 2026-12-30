@@ -22,6 +22,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.core.io.buffer.DataBuffers;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -188,6 +189,7 @@ public class McpAggregationController {
     private final McpOpenApiTools openApiTools;
     private final McpOpenApiToolExecutor openApiToolExecutor;
 
+    @SuppressWarnings("squid:S107") // constructor injection of the collaborators of the endpoint
     public McpAggregationController(
         McpAggregationProperties properties,
         McpAggregationSessionRegistry sessions,
@@ -468,7 +470,7 @@ public class McpAggregationController {
                     return generatedToolCall(exchange, message, serviceId, toolName, root, principal);
                 }
                 byte[] rewritten = renameTool(root, toolName);
-                if (rewritten == null) {
+                if (rewritten.length == 0) {
                     return invalidParams(exchange, message.rawId());
                 }
                 OtelRequestContext.of(exchange).mcpTargetService(serviceId);
@@ -553,24 +555,24 @@ public class McpAggregationController {
     private byte[] renameTool(ObjectNode request, String toolName) {
         JsonNode params = request.get(FIELD_PARAMS);
         if (!(params instanceof ObjectNode paramsObject)) {
-            return null;
+            return new byte[0];
         }
         paramsObject.put(FIELD_NAME, toolName);
         try {
             return objectMapper.writeValueAsBytes(request);
         } catch (JsonProcessingException e) {
             log.debug("Cannot serialize an aggregated tools/call request: {}", e.getClass().getName());
-            return null;
+            return new byte[0];
         }
     }
 
     private Mono<Void> endBackendSessions(ServerWebExchange exchange, McpAggregationSession session) {
-        List<McpAggregationSession.BackendSession> backends = session.backendSessions();
-        if (backends.isEmpty()) {
+        List<McpAggregationSession.BackendSession> backendSessions = session.backendSessions();
+        if (backendSessions.isEmpty()) {
             return Mono.empty();
         }
         HttpHeaders credentials = McpAggregationCredentials.forwardable(exchange.getRequest());
-        return Flux.fromIterable(backends)
+        return Flux.fromIterable(backendSessions)
             .flatMap(backendSession -> backendClient
                 .endSession(backendSession.backend(), backendSession.sessionId(), credentials)
                 .timeout(properties.getBackendTimeout())
@@ -653,7 +655,7 @@ public class McpAggregationController {
             buffer.read(bytes);
             return bytes;
         } finally {
-            DataBufferUtils.release(buffer);
+            DataBuffers.release(buffer);
         }
     }
 

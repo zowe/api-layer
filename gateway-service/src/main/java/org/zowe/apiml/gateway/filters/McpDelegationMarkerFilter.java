@@ -102,7 +102,7 @@ public class McpDelegationMarkerFilter implements GlobalFilter, Ordered {
             return false;
         }
         return Arrays.stream(peerCertificates)
-            .map(certificate -> SecurityUtils.base64EncodePublicKey(certificate))
+            .map(SecurityUtils::base64EncodePublicKey)
             .allMatch(gatewayCertificatesBase64::contains);
     }
 

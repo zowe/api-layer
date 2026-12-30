@@ -72,8 +72,9 @@ class McpRegistryProxyTest {
         gateway.respondMono(request -> reactor.core.publisher.Mono.error(
             new IllegalStateException("socket says: secret-detail")));
 
+        HttpHeaders headers = new HttpHeaders();
         McpDiscoveryException exception = assertThrows(McpDiscoveryException.class,
-            () -> proxy.fetch("mcpservice", new HttpHeaders()));
+            () -> proxy.fetch("mcpservice", headers));
 
         assertEquals("Gateway request failed (IllegalStateException)", exception.getMessage());
     }

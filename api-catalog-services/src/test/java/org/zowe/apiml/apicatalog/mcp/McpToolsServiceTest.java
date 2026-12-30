@@ -39,6 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -256,7 +258,7 @@ class McpToolsServiceTest {
         service.getServiceTools(McpTestSupport.SERVICE_ID, new HttpHeaders()).block();
 
         clock.set(NOW.plus(Duration.ofMinutes(10)));
-        org.mockito.Mockito.doThrow(new McpDiscoveryException("tools/list failed: HTTP 500 Internal Server Error"))
+        doThrow(new McpDiscoveryException("tools/list failed: HTTP 500 Internal Server Error"))
             .when(discovery).discover(McpTestSupport.SERVICE_ID, McpTestSupport.MCP_PATH);
         ResponseEntity<Object> failed = service.getServiceTools(McpTestSupport.SERVICE_ID, new HttpHeaders()).block();
 
@@ -268,7 +270,7 @@ class McpToolsServiceTest {
         assertEquals(NOW.toString(), failedBody.lastRefresh());
 
         clock.set(NOW.plus(Duration.ofMinutes(20)));
-        org.mockito.Mockito.doReturn(new McpToolsDiscoveryClient.DiscoveryResult(List.of(tool("admin")), USER_ID))
+        doReturn(new McpToolsDiscoveryClient.DiscoveryResult(List.of(tool("admin")), USER_ID))
             .when(discovery).discover(McpTestSupport.SERVICE_ID, McpTestSupport.MCP_PATH);
         ResponseEntity<Object> recovered = service.getServiceTools(McpTestSupport.SERVICE_ID, new HttpHeaders()).block();
         McpServiceToolsResponse recoveredBody = assertInstanceOf(McpServiceToolsResponse.class, recovered.getBody());

@@ -140,12 +140,6 @@ class McpPolicyEnforcementTest {
         }
     }
 
-    private McpPolicyEnforcement enforcement(boolean enabled, String policyContent, boolean auditEnabled) {
-        return enforcement(enabled, policyContent,
-            new McpAuditLog(new McpAuditProperties(auditEnabled, McpAuditProperties.DEFAULT_REDACT_KEYS,
-                McpAuditProperties.DEFAULT_MAX_VALUE_LENGTH, McpAuditProperties.DEFAULT_MAX_LENGTH)));
-    }
-
     private McpPolicyEnforcement enforcement(boolean enabled, String policyContent, McpAuditLog auditLog) {
         McpPolicyEngine engine = new McpPolicyEngine(
             new McpPolicyProperties(enabled, (policyContent == null) ? null : policyFile(policyContent)),
@@ -334,8 +328,8 @@ class McpPolicyEnforcementTest {
             "weather", USER_ID, AGENT_ID, json("{\"city\":\"Prague\",\"password\":\"marker-password\"}"));
 
         policy.deny(exchange, message, McpPolicyEnforcement.targetKind(message),
-            McpPolicyEnforcement.targetName(message), SERVICE_ID, USER_ID, AGENT_ID,
-            json("{\"city\":\"Prague\",\"password\":\"marker-password\"}"), decision).block();
+            new McpPolicyEnforcement.DeniedCall(SERVICE_ID, McpPolicyEnforcement.targetName(message), USER_ID,
+                AGENT_ID, json("{\"city\":\"Prague\",\"password\":\"marker-password\"}"), decision)).block();
 
         assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
         assertEquals(MediaType.APPLICATION_JSON, exchange.getResponse().getHeaders().getContentType());
@@ -377,8 +371,8 @@ class McpPolicyEnforcementTest {
             "weather", USER_ID, AGENT_ID, json("{}"));
 
         policy.deny(exchange, notification, McpPolicyEnforcement.targetKind(notification),
-            McpPolicyEnforcement.targetName(notification), SERVICE_ID, USER_ID, AGENT_ID,
-            json("{}"), decision).block();
+            new McpPolicyEnforcement.DeniedCall(SERVICE_ID, McpPolicyEnforcement.targetName(notification),
+                USER_ID, AGENT_ID, json("{}"), decision)).block();
 
         assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
         assertEquals("", exchange.getResponse().getBodyAsString().block());
@@ -399,7 +393,8 @@ class McpPolicyEnforcementTest {
 
         assertTrue(decision.isDeny());
         policy.deny(exchange, message, McpPolicyEnforcement.targetKind(message),
-            McpPolicyEnforcement.targetName(message), SERVICE_ID, USER_ID, null, null, decision).block();
+            new McpPolicyEnforcement.DeniedCall(SERVICE_ID, McpPolicyEnforcement.targetName(message), USER_ID,
+                null, null, decision)).block();
 
         assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
         JsonNode body = json(exchange.getResponse().getBodyAsString().block());
@@ -432,7 +427,8 @@ class McpPolicyEnforcementTest {
             "weather", USER_ID, AGENT_ID, json("{}"));
 
         policy.deny(exchange, message, McpPolicyEnforcement.targetKind(message),
-            McpPolicyEnforcement.targetName(message), SERVICE_ID, USER_ID, AGENT_ID, json("{}"), decision).block();
+            new McpPolicyEnforcement.DeniedCall(SERVICE_ID, McpPolicyEnforcement.targetName(message), USER_ID,
+                AGENT_ID, json("{}"), decision)).block();
 
         assertEquals(1, lines(Level.INFO).size(), logs.list.toString());
         assertTrue(auditLines().isEmpty(), auditLines().toString());

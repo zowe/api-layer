@@ -161,7 +161,6 @@ final class FakeMcpBackend implements AutoCloseable {
      */
     final class Endpoint {
 
-        private final String path;
         private String sessionId = "backend-session-1";
         private List<List<String>> toolPages = List.of(List.of());
         private boolean endlessCursor;
@@ -171,7 +170,6 @@ final class FakeMcpBackend implements AutoCloseable {
         private final List<String> initializeMethods = Collections.synchronizedList(new ArrayList<>());
 
         private Endpoint(String path) {
-            this.path = path;
         }
 
         Endpoint sessionId(String sessionId) {
@@ -214,7 +212,7 @@ final class FakeMcpBackend implements AutoCloseable {
         private void respond(HttpExchange exchange, Recorded request) throws IOException {
             if (delayMillis > 0) {
                 try {
-                    Thread.sleep(delayMillis);
+                    TimeUnit.MILLISECONDS.sleep(delayMillis);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                 }

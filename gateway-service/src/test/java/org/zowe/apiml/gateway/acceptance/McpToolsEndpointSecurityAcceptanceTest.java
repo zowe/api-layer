@@ -22,7 +22,6 @@ import org.zowe.apiml.gateway.mcp.McpToolsController;
 import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
 
-import java.io.IOException;
 import java.util.Map;
 
 import static io.restassured.RestAssured.given;
@@ -42,7 +41,7 @@ class McpToolsEndpointSecurityAcceptanceTest extends AcceptanceTestWithMockServi
     private static final String TOOLS_URL = "/gateway/api/v1/mcp/services/" + SERVICE_ID + "/tools";
 
     @BeforeAll
-    void setup() throws IOException {
+    void setup() {
         mockService("zaas").scope(MockService.Scope.CLASS)
             .addEndpoint("/zaas/api/v1/auth/query")
                 .responseCode(200)

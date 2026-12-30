@@ -35,7 +35,6 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.mcp.McpServiceMetadata;
@@ -96,7 +95,6 @@ public class McpToolsController {
     private static final String TRUSTED_CERTIFICATE_AUTHORITY = "TRUSTED_CERTIFICATE";
 
     @GetMapping("/{serviceId}/tools")
-    @ResponseBody
     @Operation(summary = "Returns the MCP tools known to the Gateway for the requested service",
         operationId = "getMcpServiceTools",
         description = "Use this endpoint to obtain the tools the Gateway recorded from the successful tools/list responses of an MCP-enabled service. " +
@@ -182,23 +180,6 @@ public class McpToolsController {
             .body(messageService.createMessage(SERVICE_NOT_FOUND_KEY, serviceId).mapToView());
     }
 
-    private static String userIdOf(Authentication authentication) {
-        if ((authentication == null) || !authentication.isAuthenticated()) {
-            return null;
-        }
-        Object principal = authentication.getPrincipal();
-        if (principal == null) {
-            return null;
-        }
-        String userId = principal.toString();
-        return StringUtils.isBlank(userId) ? null : userId;
-    }
-
-    private static boolean isCertificateCaller(Authentication authentication) {
-        return (authentication != null) && authentication.getAuthorities().stream()
-            .anyMatch(authority -> TRUSTED_CERTIFICATE_AUTHORITY.equals(authority.getAuthority()));
-    }
-
     /**
      * Authenticated caller of a request: its user id and whether it was authenticated by a trusted
      * client certificate without a user id.
@@ -211,6 +192,23 @@ public class McpToolsController {
             String userId = userIdOf(authentication);
             boolean certificateCaller = (userId == null) && isCertificateCaller(authentication);
             return new Caller(userId, certificateCaller);
+        }
+
+        private static String userIdOf(Authentication authentication) {
+            if ((authentication == null) || !authentication.isAuthenticated()) {
+                return null;
+            }
+            Object principal = authentication.getPrincipal();
+            if (principal == null) {
+                return null;
+            }
+            String userId = principal.toString();
+            return StringUtils.isBlank(userId) ? null : userId;
+        }
+
+        private static boolean isCertificateCaller(Authentication authentication) {
+            return (authentication != null) && authentication.getAuthorities().stream()
+                .anyMatch(authority -> TRUSTED_CERTIFICATE_AUTHORITY.equals(authority.getAuthority()));
         }
 
     }

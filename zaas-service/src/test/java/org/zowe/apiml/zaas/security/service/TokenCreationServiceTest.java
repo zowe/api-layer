@@ -172,11 +172,11 @@ class TokenCreationServiceTest {
             .thenReturn(tokenAgentA);
         when(authenticationService.createJwtToken(eq(VALID_USER_ID), any(), any(), eq("agent-b")))
             .thenReturn(tokenAgentB);
-        when(authenticationService.createTokenAuthentication(eq(VALID_USER_ID), eq(VALID_APIML_TOKEN)))
+        when(authenticationService.createTokenAuthentication(VALID_USER_ID, VALID_APIML_TOKEN))
             .thenReturn(new TokenAuthentication(VALID_APIML_TOKEN));
-        when(authenticationService.createTokenAuthentication(eq(VALID_USER_ID), eq(tokenAgentA)))
+        when(authenticationService.createTokenAuthentication(VALID_USER_ID, tokenAgentA))
             .thenReturn(new TokenAuthentication(tokenAgentA));
-        when(authenticationService.createTokenAuthentication(eq(VALID_USER_ID), eq(tokenAgentB)))
+        when(authenticationService.createTokenAuthentication(VALID_USER_ID, tokenAgentB))
             .thenReturn(new TokenAuthentication(tokenAgentB));
 
         assertThat(underTest.createJwtTokenWithoutCredentials(VALID_USER_ID), is(VALID_APIML_TOKEN));

@@ -21,7 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.core.io.buffer.DataBuffer;
-import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.core.io.buffer.DataBuffers;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -219,7 +219,7 @@ public class McpOpenApiToolExecutor {
                     resolved.tool().name(), resolved.tool().serviceId(), error.getClass().getSimpleName());
                 return Mono.just(false);
             })
-            .flatMap(allowed -> allowed
+            .flatMap(allowed -> Boolean.TRUE.equals(allowed)
                 ? allow(exchange, message, resolved, arguments, principal)
                 : deny(exchange, message, resolved, arguments, principal));
     }
@@ -258,8 +258,8 @@ public class McpOpenApiToolExecutor {
         McpPolicyDecision decision = policy.decideCall(exchange, serviceId, McpMessageParser.METHOD_TOOLS_CALL,
             toolName, principal, agentId, arguments);
         if (decision.isDeny()) {
-            return policy.deny(exchange, message, McpSafProfile.Kind.TOOL.label(), toolName, serviceId, principal,
-                agentId, arguments, decision);
+            return policy.deny(exchange, message, McpSafProfile.Kind.TOOL.label(),
+                new McpPolicyEnforcement.DeniedCall(serviceId, toolName, principal, agentId, arguments, decision));
         }
         return limited(exchange, message, resolved, arguments, principal);
     }
@@ -323,8 +323,8 @@ public class McpOpenApiToolExecutor {
         String decision,
         String reason
     ) {
-        auditLog.record(messageService, resolved.tool().serviceId(), resolved.tool().name(), principal,
-            McpAgentIdentity.recorded(exchange), decision, reason, arguments);
+        auditLog.write(messageService, new McpAuditLog.Entry(resolved.tool().serviceId(), resolved.tool().name(),
+            principal, McpAgentIdentity.recorded(exchange), decision, reason, arguments));
     }
 
     private Mono<Void> execute(
@@ -372,7 +372,7 @@ public class McpOpenApiToolExecutor {
                     headers.set(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE);
                 }
             });
-        WebClient.RequestHeadersSpec<?> ready = (request.body() == null)
+        WebClient.RequestHeadersSpec<?> ready = (request.body().length == 0)
             ? spec
             : spec.contentType(MediaType.APPLICATION_JSON).bodyValue(request.body());
         return ready.exchangeToMono(response ->
@@ -399,14 +399,14 @@ public class McpOpenApiToolExecutor {
                         buffer.read(copy);
                         collected.writeBytes(copy);
                     }
-                    DataBufferUtils.release(buffer);
+                    DataBuffers.release(buffer);
                     boolean within = readable <= remaining;
                     if (!within) {
                         truncated.set(true);
                     }
                     return within;
                 })
-                .doOnDiscard(DataBuffer.class, DataBufferUtils::release)
+                .doOnDiscard(DataBuffer.class, DataBuffers::release)
                 .then(Mono.fromSupplier(() -> new LimitedBody(collected.toByteArray(), truncated.get())));
         });
     }
@@ -528,26 +528,22 @@ public class McpOpenApiToolExecutor {
     private String query(Operation operation, ObjectNode args) {
         StringBuilder query = new StringBuilder();
         for (Parameter parameter : operation.parameters()) {
-            if (!Operation.LOCATION_QUERY.equals(parameter.location())) {
-                continue;
-            }
             JsonNode value = args.get(parameter.name());
-            if (absent(value)) {
-                continue;
-            }
-            if (value.isArray()) {
-                for (JsonNode element : value) {
-                    appendQuery(query, parameter.name(), scalarValue(element, parameter.type()));
+            if (Operation.LOCATION_QUERY.equals(parameter.location()) && !absent(value)) {
+                if (value.isArray()) {
+                    for (JsonNode element : value) {
+                        appendQuery(query, parameter.name(), scalarValue(element, parameter.type()));
+                    }
+                } else {
+                    appendQuery(query, parameter.name(), scalarValue(value, parameter.type()));
                 }
-            } else {
-                appendQuery(query, parameter.name(), scalarValue(value, parameter.type()));
             }
         }
         return query.toString();
     }
 
     private static void appendQuery(StringBuilder query, String name, String value) {
-        if (query.length() > 0) {
+        if (!query.isEmpty()) {
             query.append('&');
         }
         query.append(UriUtils.encodeQueryParam(name, StandardCharsets.UTF_8))
@@ -558,30 +554,26 @@ public class McpOpenApiToolExecutor {
     private Map<String, String> headers(Operation operation, ObjectNode args) {
         Map<String, String> headers = new LinkedHashMap<>();
         for (Parameter parameter : operation.parameters()) {
-            if (!Operation.LOCATION_HEADER.equals(parameter.location())) {
-                continue;
-            }
             JsonNode value = args.get(parameter.name());
-            if (absent(value)) {
-                continue;
+            if (Operation.LOCATION_HEADER.equals(parameter.location()) && !absent(value)) {
+                if (RESERVED_HEADERS.contains(parameter.name().toLowerCase(Locale.ROOT))) {
+                    log.debug("Ignored generated MCP tool argument '{}': the header is owned by the Gateway",
+                        parameter.name());
+                } else {
+                    headers.put(parameter.name(), scalarValue(value, parameter.type()));
+                }
             }
-            if (RESERVED_HEADERS.contains(parameter.name().toLowerCase(Locale.ROOT))) {
-                log.debug("Ignored generated MCP tool argument '{}': the header is owned by the Gateway",
-                    parameter.name());
-                continue;
-            }
-            headers.put(parameter.name(), scalarValue(value, parameter.type()));
         }
         return headers;
     }
 
     private byte[] body(Operation operation, ObjectNode args) {
         if (!operation.hasBody()) {
-            return null;
+            return new byte[0];
         }
         JsonNode value = args.get(FIELD_BODY);
         if (absent(value)) {
-            return null;
+            return new byte[0];
         }
         try {
             return objectMapper.writeValueAsBytes(value);
@@ -629,11 +621,6 @@ public class McpOpenApiToolExecutor {
 
     private static boolean absent(JsonNode node) {
         return (node == null) || node.isNull() || node.isMissingNode();
-    }
-
-    private Mono<Void> notFound(ServerWebExchange exchange, McpMessage message, String serviceId, String toolName) {
-        log.debug("Aggregated tools/call for an unknown generated tool '{}' of service '{}'", toolName, serviceId);
-        return invalidParams(exchange, message.rawId());
     }
 
     private Mono<Void> invalidParams(ServerWebExchange exchange, String rawId) {

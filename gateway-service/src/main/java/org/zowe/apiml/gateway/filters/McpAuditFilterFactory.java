@@ -64,8 +64,7 @@ public class McpAuditFilterFactory extends AbstractGatewayFilterFactory<McpAudit
                 return chain.filter(exchange);
             }
 
-            auditLog.record(
-                messageService,
+            auditLog.write(messageService, new McpAuditLog.Entry(
                 serviceId,
                 message.toolName(),
                 McpRequestUserId.recorded(exchange),
@@ -73,7 +72,7 @@ public class McpAuditFilterFactory extends AbstractGatewayFilterFactory<McpAudit
                 McpAuditLog.DECISION_ALLOWED,
                 McpAuditLog.REASON_NONE,
                 McpToolCallArguments.recorded(exchange)
-            );
+            ));
             return chain.filter(exchange);
         };
     }
