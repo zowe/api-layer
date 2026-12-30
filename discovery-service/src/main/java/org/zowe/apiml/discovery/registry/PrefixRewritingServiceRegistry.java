@@ -95,8 +95,8 @@ public class PrefixRewritingServiceRegistry implements ServiceRegistry {
     }
 
     @Override
-    public void adoptVersion(long version) {
-        delegate.adoptVersion(version);
+    public boolean adoptVersion(long version) {
+        return delegate.adoptVersion(version);
     }
 
     @Override

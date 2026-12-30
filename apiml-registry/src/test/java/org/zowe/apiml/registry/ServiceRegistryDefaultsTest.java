@@ -106,7 +106,7 @@ class ServiceRegistryDefaultsTest {
         }
 
         @Override
-        public void adoptVersion(long version) {
+        public boolean adoptVersion(long version) {
             throw new UnsupportedOperationException();
         }
 

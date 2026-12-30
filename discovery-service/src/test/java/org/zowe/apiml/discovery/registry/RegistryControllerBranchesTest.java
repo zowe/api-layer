@@ -10,11 +10,16 @@
 
 package org.zowe.apiml.discovery.registry;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.zowe.apiml.message.core.MessageService;
@@ -302,6 +307,60 @@ class RegistryControllerBranchesTest {
 
         assertEquals(4242L, registry.version());
         assertTrue(before < 4242L);
+    }
+
+
+    @Test
+    @DisplayName("a replicated version beyond the adoption window is ignored while the item itself is applied")
+    void implausibleReplicatedVersionIsNotAdopted() throws Exception {
+        long local = registry.version();
+
+        assertEquals(200, replicateStatus("""
+            {"replicationList":[{"appName":"DISCOVERABLECLIENT","id":"localhost:discoverableclient:10012",\
+            "action":"Heartbeat","version":%d}]}""".formatted(local + 10_001L)));
+
+        assertEquals(local, registry.version(), "a version 10 001 ahead of the local one is not a real one");
+
+        assertEquals(200, replicateStatus("""
+            {"replicationList":[{"appName":"DISCOVERABLECLIENT","id":"localhost:discoverableclient:10012",\
+            "action":"Heartbeat","version":%d}]}""".formatted(local + 10_000L)));
+
+        assertEquals(local + 10_000L, registry.version(), "a version inside the window still converges");
+    }
+
+    @Test
+    @DisplayName("the out-of-window warning is logged once and strips line breaks from the identifiers")
+    void implausibleVersionWarningIsLoggedOnceWithSanitizedIds() {
+        Logger logger = (Logger) LoggerFactory.getLogger(RegistryEndpoints.class);
+        Level previousLevel = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.setLevel(Level.WARN);
+        logger.addAppender(appender);
+        try {
+            var endpoints = new RegistryEndpoints(registry, codec);
+            String payload = """
+                {"replicationList":[{"appName":"DISCOVERABLECLIENT\\nforged",\
+                "id":"localhost:discoverableclient:10012\\nforged","action":"Register","version":900000,\
+                "instanceInfo":{"instanceId":"localhost:discoverableclient:10012","app":"DISCOVERABLECLIENT",\
+                "hostName":"localhost","ipAddr":"127.0.0.1","status":"UP","dataCenterInfo":{"name":"MyOwn"},\
+                "port":{"$":10012,"@enabled":"true"}}}]}""";
+
+            endpoints.replicate(payload);
+            endpoints.replicate(payload);
+
+            List<ILoggingEvent> warnings = appender.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .toList();
+            assertEquals(1, warnings.size(), "one line per process, not one per replicated item");
+            String message = warnings.get(0).getFormattedMessage();
+            assertTrue(message.contains("DISCOVERABLECLIENT_forged"), "the identifier is still there to correlate");
+            assertFalse(message.contains("\n"), "a line break from the request must not reach the log");
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+            appender.stop();
+        }
     }
 
 }

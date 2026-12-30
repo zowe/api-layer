@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The {@code /eureka} surface, expressed without any web framework.
@@ -91,6 +92,9 @@ public class RegistryEndpoints {
 
     private final ServiceRegistry registry;
     private final RegistryCodec codec;
+
+    /** One WARN, not one per replicated item, when a peer reports an implausible version. */
+    private final AtomicBoolean implausibleVersionLogged = new AtomicBoolean();
 
     // ---------------------------------------------------------------------------------------------------------
     // Reads
@@ -308,8 +312,12 @@ public class RegistryEndpoints {
     private ReplicationResponse.Item applySafely(ReplicationItem item) {
         try {
             ReplicationResponse.Item result = apply(item);
-            if (result.success() && item.version() != null) {
-                registry.adoptVersion(item.version());
+            if (result.success() && item.version() != null && !registry.adoptVersion(item.version())) {
+                if (implausibleVersionLogged.compareAndSet(false, true)) {
+                    log.warn("Ignoring a replicated version {} for {}/{}: further ahead of the local version {} "
+                            + "than the accepted window",
+                        item.version(), sanitize(item.appName()), sanitize(item.id()), registry.version());
+                }
             }
             return result;
         } catch (RuntimeException e) {
@@ -317,6 +325,11 @@ public class RegistryEndpoints {
                 e.getMessage());
             return new ReplicationResponse.Item(400, null);
         }
+    }
+
+    /** Strips line breaks from a caller-supplied identifier before it reaches a log line (CWE-117). */
+    private static String sanitize(String value) {
+        return value == null ? "" : value.replace('\r', '_').replace('\n', '_');
     }
 
     /**

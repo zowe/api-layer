@@ -101,8 +101,14 @@ public interface ServiceRegistry extends RegistryView {
 
     /**
      * Adopt a version stamped by a peer on a replicated change. Never moves the local version backwards.
+     * <p>
+     * A version implausibly far ahead of the local one (beyond the registry's adoption window) is refused: the
+     * counter is shared by every node through this method, so one peer must not be able to pin it or drive it
+     * into overflow.
+     *
+     * @return false when the incoming version was refused as out of the window
      */
-    void adoptVersion(long version);
+    boolean adoptVersion(long version);
 
     /** Instances changed within the delta retention window. */
     Applications delta();

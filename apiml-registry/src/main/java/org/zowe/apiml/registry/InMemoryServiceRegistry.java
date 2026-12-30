@@ -34,6 +34,7 @@ import java.util.Random;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
 
@@ -70,6 +71,15 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
      */
     static final long MAX_CLOCK_SKEW_MS = 60_000L;
 
+    /**
+     * How far a version stamped by a peer may lead the local one before it is refused.
+     * <p>
+     * The registry version is a Lamport clock that every node converges on through {@link #adoptVersion}. A
+     * value far ahead of the local counter cannot be a legitimate origin's version, and adopting it would pin
+     * the shared version (and, at {@code Long.MAX_VALUE}, wrap it negative on the next local change).
+     */
+    static final long VERSION_ADOPTION_WINDOW = 10_000L;
+
     private final RegistrySettings config;
     private final StatusOverridePolicy statusPolicy;
     private final SelfPreservation selfPreservation;
@@ -85,6 +95,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     private final Deque<Change> recentChanges = new ArrayDeque<>();
     private final AtomicLong version = new AtomicLong(1);
+    private final AtomicBoolean versionRefusalLogged = new AtomicBoolean();
     private final MeasuredRate renewals;
 
     private final Object lock = new Object();
@@ -593,10 +604,25 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     }
 
     @Override
-    public void adoptVersion(long incoming) {
+    public boolean adoptVersion(long incoming) {
         // A peer's version is a Lamport timestamp: take the max, never move backwards, so re-delivered or
         // out-of-order replication items cannot duplicate or roll back the counter.
+        long local = version.get();
+        if (incoming <= local) {
+            return true;
+        }
+        if (incoming - local > VERSION_ADOPTION_WINDOW) {
+            // `incoming > local >= 1` here, so the subtraction cannot overflow. A batch can only move the counter a
+            // bounded step, which keeps Long.MAX_VALUE (and the wrap to Long.MIN_VALUE on the next local write)
+            // out of reach; walking it there one window at a time would take ~10^15 accepted batches.
+            if (versionRefusalLogged.compareAndSet(false, true)) {
+                log.warn("Ignoring a replicated registry version {}: more than {} ahead of the local version {}",
+                    incoming, VERSION_ADOPTION_WINDOW, local);
+            }
+            return false;
+        }
         version.accumulateAndGet(incoming, Math::max);
+        return true;
     }
 
     @Override
