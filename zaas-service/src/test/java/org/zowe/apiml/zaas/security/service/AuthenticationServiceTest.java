@@ -10,14 +10,11 @@
 
 package org.zowe.apiml.zaas.security.service;
 
+
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.netflix.appinfo.ApplicationInfoManager;
-import com.netflix.appinfo.InstanceInfo;
-import com.netflix.discovery.EurekaClient;
-import com.netflix.discovery.shared.Application;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.crypto.RSASSAVerifier;
@@ -43,6 +40,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
+import org.springframework.cloud.client.DefaultServiceInstance;
+import org.springframework.cloud.client.ServiceInstance;
+import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.cache.support.SimpleValueWrapper;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpEntity;
@@ -67,8 +67,8 @@ import org.zowe.apiml.security.common.token.TokenExpireException;
 import org.zowe.apiml.security.common.token.TokenNotValidException;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
 import org.zowe.apiml.security.common.util.JwtUtils;
+import org.zowe.apiml.registry.SelfRegistration;
 import org.zowe.apiml.util.CacheUtils;
-import org.zowe.apiml.util.EurekaUtils;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.annotation.Bean;
@@ -83,7 +83,6 @@ import java.security.PublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.text.ParseException;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -128,7 +127,9 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
     @Mock
     private ZosmfService zosmfService;
     @Mock
-    private EurekaClient eurekaClient;
+    private DiscoveryClient discoveryClient;
+    @Mock
+    private SelfRegistration selfRegistration;
     @Mock
     private CacheUtils cacheUtils;
     @Mock
@@ -156,7 +157,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         authService = new AuthenticationService(
             applicationContext, authConfigurationProperties, jwtSecurityInitializer,
-            zosmfService, eurekaClient, restTemplate, cacheManager, cacheUtils
+            zosmfService, discoveryClient, selfRegistration, restTemplate, cacheManager, cacheUtils
         );
 
         scopes = new HashSet<>();
@@ -562,13 +563,8 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             .compact();
     }
 
-    private InstanceInfo createInstanceInfo(String instanceId, String hostName, int securePort, boolean isSecureEnabled) {
-        InstanceInfo out = mock(InstanceInfo.class);
-        when(out.getInstanceId()).thenReturn(instanceId);
-        when(out.getHostName()).thenReturn(hostName);
-        when(out.getSecurePort()).thenReturn(securePort);
-        when(out.isPortEnabled(InstanceInfo.PortType.SECURE)).thenReturn(isSecureEnabled);
-        return out;
+    private ServiceInstance createInstanceInfo(String instanceId, String hostName, int port, boolean isSecureEnabled) {
+        return new DefaultServiceInstance(instanceId, CoreService.GATEWAY.getServiceId(), hostName, port, isSecureEnabled);
     }
 
     @Nested
@@ -579,7 +575,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void givenNoInstancesAvailable_thenReturnFalse() {
-            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId())).thenReturn(null);
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId())).thenReturn(List.of());
             assertFalse(authService.invalidateJwtToken(JWT_TOKEN, true));
         }
 
@@ -603,18 +599,9 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void givenTokenWasAlreadyInvalidateOnAnotherInstance_thenReturnInvalidatedTrue() {
-            Application application = mock(Application.class);
-            ApplicationInfoManager applicationInfoManager = mock(ApplicationInfoManager.class);
-            InstanceInfo instanceInfo = mock(InstanceInfo.class);
-            InstanceInfo instanceInfo2 = mock(InstanceInfo.class);
-            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId())).thenReturn(application);
-            when(eurekaClient.getApplicationInfoManager()).thenReturn(applicationInfoManager);
-            when(applicationInfoManager.getInfo()).thenReturn(instanceInfo);
-            when(instanceInfo.getInstanceId()).thenReturn("instanceId");
-            when(application.getInstances()).thenReturn(Collections.singletonList(instanceInfo2));
-            when(instanceInfo2.getInstanceId()).thenReturn("insncId2");
-            when(instanceInfo2.getSecurePort()).thenReturn(100);
-            when(instanceInfo2.getHostName()).thenReturn("localhost");
+            var peer = createInstanceInfo("insncId2", "localhost", 10023, false);
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId())).thenReturn(List.of(peer));
+            when(selfRegistration.instanceId()).thenReturn("instanceId");
 
             stubJWTSecurityForSign();
             authConfigurationProperties.getTokenProperties().setIssuer(ZOSMF);
@@ -623,7 +610,7 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             headers.set(AUTHORIZATION, "Bearer " + token);
             HttpEntity<Void> requestEntity = new HttpEntity<>(headers);
             ResponseEntity<Void> responseEntity = ResponseEntity.ok().build();
-            when(restTemplate.exchange("http://localhost:0/gateway/api/v1/auth/invalidate",
+            when(restTemplate.exchange("http://localhost:10023/gateway/api/v1/auth/invalidate",
                 DELETE,
                 requestEntity,
                 Void.class)).thenReturn(responseEntity);
@@ -786,7 +773,10 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         private ZosmfService zosmfService;
 
         @MockitoBean
-        private EurekaClient eurekaClient;
+        private DiscoveryClient mockDiscoveryClient;
+
+        @MockitoBean
+        private SelfRegistration mockSelfRegistration;
 
         @MockitoBean(name = "restTemplateWithKeystore")
         private RestTemplate restTemplateWithKeystore;
@@ -853,27 +843,24 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
 
         @Test
         void whenNoServiceAvailable_thenReturnFailure() {
-            when(eurekaClient.getApplication("gateway")).thenReturn(null);
+            when(discoveryClient.getInstances("gateway")).thenReturn(List.of());
             assertFalse(authService.distributeInvalidate("instanceId"));
         }
 
         @Test
         void whenNoInstanceAvailable_thenReturnFailure() {
-            Application application = mock(Application.class);
-            when(application.getByInstanceId("instanceId")).thenReturn(null);
+            when(discoveryClient.getInstances("gateway"))
+                .thenReturn(List.of(createInstanceInfo("anotherInstance", "host", 1433, true)));
 
-            when(eurekaClient.getApplication("gateway")).thenReturn(application);
             assertFalse(authService.distributeInvalidate("instanceId"));
         }
 
         @Test
         void whenInstancesAvailable_thenReturnSuccess() {
 
-            InstanceInfo instanceInfo = createInstanceInfo("instanceId", "host", 1433, true);
+            ServiceInstance instanceInfo = createInstanceInfo("instanceId", "host", 1433, true);
 
-            Application application = mock(Application.class);
-            when(application.getByInstanceId("instanceId")).thenReturn(instanceInfo);
-            when(eurekaClient.getApplication("gateway")).thenReturn(application);
+            when(discoveryClient.getInstances("gateway")).thenReturn(List.of(instanceInfo));
 
             List<Object> elementsInCache = new ArrayList<>();
             elementsInCache.add("a");
@@ -883,12 +870,12 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
             authService.distributeInvalidate(instanceInfo.getInstanceId());
 
             verify(restTemplate, times(1))
-                .exchange(EurekaUtils.getUrl(instanceInfo) + "/gateway/api/v1/auth/invalidate",
+                .exchange(instanceInfo.getUri() + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("a"),
                     Void.class);
             verify(restTemplate, times(1))
-                .exchange(EurekaUtils.getUrl(instanceInfo) + "/gateway/api/v1/auth/invalidate",
+                .exchange(instanceInfo.getUri() + "/gateway/api/v1/auth/invalidate",
                     DELETE,
                     getHeaders("b"),
                     Void.class);
@@ -898,26 +885,14 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         void givenHttpClientErrorOnInvalidateAnotherInstance_thenReturnFalse() {
             String token = "jwtToken";
 
-            Application application = mock(Application.class);
-            ApplicationInfoManager applicationInfoManager = mock(ApplicationInfoManager.class);
+            var myInstance = createInstanceInfo("myInstance", "localhost", 1433, true);
+            var otherInstance = createInstanceInfo("otherInstance", "localhost", 1434, true);
 
-            InstanceInfo myInstance = mock(InstanceInfo.class);
-            InstanceInfo otherInstance = mock(InstanceInfo.class);
-
-            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId()))
-                .thenReturn(application);
-
-            when(eurekaClient.getApplicationInfoManager())
-                .thenReturn(applicationInfoManager);
-
-            when(applicationInfoManager.getInfo())
-                .thenReturn(myInstance);
-
-            when(myInstance.getInstanceId())
-                .thenReturn("myInstance");
-
-            when(application.getInstances())
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(List.of(myInstance, otherInstance));
+
+            when(selfRegistration.instanceId())
+                .thenReturn("myInstance");
 
             doThrow(HttpClientErrorException.BadRequest.class)
                 .when(restTemplate)
@@ -931,26 +906,14 @@ public class AuthenticationServiceTest { //NOSONAR, needs to be public
         void givenPeerUnreachableOnInvalidateAnotherInstance_thenReturnFalseInsteadOfFailing() {
             String token = "jwtToken";
 
-            Application application = mock(Application.class);
-            ApplicationInfoManager applicationInfoManager = mock(ApplicationInfoManager.class);
+            var myInstance = createInstanceInfo("myInstance", "localhost", 1433, true);
+            var otherInstance = createInstanceInfo("otherInstance", "localhost", 1434, true);
 
-            InstanceInfo myInstance = mock(InstanceInfo.class);
-            InstanceInfo otherInstance = mock(InstanceInfo.class);
-
-            when(eurekaClient.getApplication(CoreService.GATEWAY.getServiceId()))
-                .thenReturn(application);
-
-            when(eurekaClient.getApplicationInfoManager())
-                .thenReturn(applicationInfoManager);
-
-            when(applicationInfoManager.getInfo())
-                .thenReturn(myInstance);
-
-            when(myInstance.getInstanceId())
-                .thenReturn("myInstance");
-
-            when(application.getInstances())
+            when(discoveryClient.getInstances(CoreService.GATEWAY.getServiceId()))
                 .thenReturn(List.of(myInstance, otherInstance));
+
+            when(selfRegistration.instanceId())
+                .thenReturn("myInstance");
 
             doThrow(new ResourceAccessException(
                 "I/O error on DELETE request for \"https://localhost:10010/gateway/api/v1/auth/invalidate\"",

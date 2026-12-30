@@ -96,8 +96,10 @@ public class GatewayRequests {
 
             return health.equals("UP");
         } catch (Exception | AssertionError e) {
-            // A 503 from the health endpoint while graceful shutdown is in progress is an expected
-            // "not up" signal; RestAssured reports it as AssertionError, not Exception.
+            // The probe intentionally treats "not healthy" as a boolean. During graceful shutdown the health
+            // endpoint answers 503, and Requests.getJson's RestAssured status assertion raises an AssertionError
+            // (an Error, not an Exception) - catching only Exception let it escape through Awaitility and fail
+            // shutdown() with "Expected status code is <200> but was <503>" instead of seeing the gateway as down.
             log.info("GatewayRequests#isUP", e);
 
             return false;
