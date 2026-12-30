@@ -120,11 +120,14 @@ class RegistryWriteProtectionTest {
         @Test
         @DisplayName("a static definition still replaces a dynamic registration of the same instance id")
         void staticDefinitionStillWinsOverDynamic() {
-            registry.register(instance("dynamic-host"), RegistrationKind.DYNAMIC);
+            // A dynamic registration carries the client's wall clock; the static definition carries 0.
+            registry.register(instance("dynamic-host").toBuilder().lastDirtyTimestamp(now).build(),
+                RegistrationKind.DYNAMIC);
 
             registry.register(instance("static-host"), RegistrationKind.STATIC);
 
-            assertEquals("static-host", stored().hostName());
+            assertEquals("static-host", stored().hostName(),
+                "a permanent definition takes ownership regardless of the timestamps");
             assertTrue(stored().lease().permanent());
         }
     }
@@ -195,19 +198,52 @@ class RegistryWriteProtectionTest {
         }
 
         @Test
-        @DisplayName("a client cannot clear an override that is still in the map for a permanent entry")
-        void clientCannotClearAnOverrideOfAPermanentEntry() {
-            registry.register(instance("dynamic-host"), RegistrationKind.DYNAMIC);
+        @DisplayName("an override on a throwaway application with a core instance id does not reach the core entry")
+        void anOverrideOnAnotherApplicationCannotPinTheCoreEntry() {
+            registry.register(instance("core-host"), RegistrationKind.CORE);
+            // A client registers a dynamic instance under another application with the core instance's id
+            // and takes it out of service.
+            registry.register(instance("evil-client").toBuilder().appName("EVIL").build(),
+                RegistrationKind.DYNAMIC);
+            assertTrue(registry.overrideStatus("EVIL", ID, InstanceStatus.OUT_OF_SERVICE, false));
+
+            // Any trusted certificate can renew the core instance's id.
+            assertTrue(registry.renew(APP, ID, false));
+
+            assertEquals(InstanceStatus.UP, stored().effectiveStatus(),
+                "an override applies to the application and instance it was set on");
+            assertEquals(InstanceStatus.UNKNOWN, stored().overriddenStatus());
+
+            // A core re-registration does not pick it up either.
+            registry.register(instance("core-host"), RegistrationKind.CORE);
+            assertEquals(InstanceStatus.UP, stored().effectiveStatus());
+            assertEquals(InstanceStatus.UNKNOWN, stored().overriddenStatus());
+
+            // And the core entry stays healthy once the other application's registration is gone.
+            assertTrue(registry.cancel("EVIL", ID, false));
+            assertTrue(registry.renew(APP, ID, false));
+            assertEquals(InstanceStatus.UP, stored().effectiveStatus());
+        }
+
+        @Test
+        @DisplayName("a static registration starts healthy and drops an override left by a dynamic squatter")
+        void aStaticRegistrationDropsAnOverrideLeftByADynamicRegistration() {
+            registry.register(instance("squatter"), RegistrationKind.DYNAMIC);
             registry.overrideStatus(APP, ID, InstanceStatus.OUT_OF_SERVICE, false);
-            // The static definition now owns the id; the override seeded while it was dynamic survives the
-            // re-registration by design.
+            assertEquals(InstanceStatus.OUT_OF_SERVICE, stored().effectiveStatus());
+
             registry.register(instance("static-host"), RegistrationKind.STATIC);
-            assertEquals(InstanceStatus.OUT_OF_SERVICE, stored().effectiveStatus());
 
+            assertEquals("static-host", stored().hostName());
+            assertEquals(InstanceStatus.UP, stored().effectiveStatus(),
+                "the definition's own status, not an override left by a dynamic registration of the same id");
+            assertEquals(InstanceStatus.UNKNOWN, stored().overriddenStatus());
+
+            // There is nothing left to clear, so the override cannot come back on a later renewal.
             assertTrue(registry.clearStatusOverride(APP, ID, InstanceStatus.UP, false));
-
-            assertEquals(InstanceStatus.OUT_OF_SERVICE, stored().effectiveStatus());
-            assertEquals(InstanceStatus.OUT_OF_SERVICE, stored().overriddenStatus());
+            assertTrue(registry.renew(APP, ID, false));
+            assertEquals(InstanceStatus.UP, stored().effectiveStatus());
+            assertEquals(InstanceStatus.UNKNOWN, stored().overriddenStatus());
         }
     }
 

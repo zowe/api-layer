@@ -90,8 +90,14 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     /** appName (upper case) -> instanceId -> entry. */
     private final Map<String, Map<String, Entry>> registry = new ConcurrentHashMap<>();
 
-    /** Operator-set status overrides, keyed by instance id, surviving re-registration by design. */
-    private final Map<String, InstanceStatus> statusOverrides = new ConcurrentHashMap<>();
+    /**
+     * Operator-set status overrides, keyed by application and instance id, surviving re-registration by design.
+     * <p>
+     * The instance id alone is not an identity: anything can register under any application, and two
+     * applications can carry the same instance id. Keying on the id alone let a client register a throwaway
+     * application with a core instance's id, override it, and have the override apply to the core entry.
+     */
+    private final Map<OverrideKey, InstanceStatus> statusOverrides = new ConcurrentHashMap<>();
 
     private final Deque<Change> recentChanges = new ArrayDeque<>();
     private final AtomicLong version = new AtomicLong(1);
@@ -106,6 +112,10 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     }
 
     private record Change(long at, String appName, String instanceId) {
+    }
+
+    /** Identity of an operator status override: one application's instance id says nothing about another's. */
+    private record OverrideKey(String appName, String instanceId) {
     }
 
     public InMemoryServiceRegistry(RegistrySettings config) {
@@ -200,8 +210,15 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             // already hold is a delayed or retried message, not a newer state; letting it overwrite the newer
             // copy puts a dead endpoint set or a stale status back into rotation after a partition heals. The
             // fresh copy is kept and the arrival still counts as a sign of life, so its lease is renewed.
-            // An older peer can have replicated a definition before this node loaded its own YAML.
-            boolean takingOwnership = existing != null && existing.kind().fromPeer() && kind.permanentLease();
+            //
+            // A permanent definition takes ownership over any non-permanent entry of the same id regardless of
+            // the timestamps. Static definitions - and core registrations - carry lastDirtyTimestamp 0, so a
+            // dynamic registration of the same id (a squatter, or an older peer that replicated the definition
+            // before this node loaded its own YAML) would otherwise beat the definition through this guard and
+            // keep the id for as long as it renews. Its status is not inherited either: the definition's owner
+            // decides what the instance is, not the entry it replaces.
+            boolean takingOwnership = kind.permanentLease()
+                && existing != null && !existing.kind().permanentLease();
             if (existing != null && !takingOwnership
                 && existing.instance().lastDirtyTimestamp() > incoming.lastDirtyTimestamp()) {
                 keepFresherCopy(instances, existing, appName, kind, now);
@@ -209,13 +226,13 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             }
 
             expectedClientsSendingRenews += expectedRenewalsDelta(existing, kind);
-            InstanceStatus effectiveOverride = seedStatusOverride(incoming);
+            InstanceStatus effectiveOverride = effectiveStatusOverride(appName, incoming, kind);
 
             InstanceStatus resolved = statusPolicy.resolve(
                 incoming,
                 existing == null || takingOwnership ? null : existing.instance(),
                 kind.fromPeer(),
-                statusOverrides
+                effectiveOverride == null ? Map.of() : Map.of(incoming.instanceId(), effectiveOverride)
             );
 
             Lease lease = kind.permanentLease()
@@ -301,15 +318,24 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     /**
      * An override carried in on the registration seeds the map, but never displaces one already set - an
      * operator's decision outlives a service restart.
+     * <p>
+     * A permanent entry's status belongs to its owner, so an override never applies to one: a carried one is
+     * not seeded, and any override left under this application and instance id by a dynamic registration of
+     * the same id is dropped, so a squatter cannot pin a static or core definition out of service.
      *
      * @return the override in effect for the instance after seeding, or null when there is none
      */
-    private InstanceStatus seedStatusOverride(ServiceInstance incoming) {
+    private InstanceStatus effectiveStatusOverride(String app, ServiceInstance incoming, RegistrationKind kind) {
+        OverrideKey key = new OverrideKey(app, incoming.instanceId());
+        if (kind.permanentLease()) {
+            statusOverrides.remove(key);
+            return null;
+        }
         InstanceStatus carried = incoming.overriddenStatus();
         if (carried != null && carried != InstanceStatus.UNKNOWN) {
-            statusOverrides.putIfAbsent(incoming.instanceId(), carried);
+            statusOverrides.putIfAbsent(key, carried);
         }
-        return statusOverrides.get(incoming.instanceId());
+        return statusOverrides.get(key);
     }
 
     /**
@@ -357,8 +383,12 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 return false;
             }
             Lease renewed = entry.lease().renewedAt(now);
-            // A renewal is also the moment an override applied while the instance was away takes effect.
-            InstanceStatus override = statusOverrides.get(instanceId);
+            // A renewal is also the moment an override applied while the instance was away takes effect. A
+            // permanent entry's status is its owner's: an override never applies to it, so a stray one can
+            // neither be attached by a renewal nor stay on the entry.
+            InstanceStatus override = entry.kind().permanentLease()
+                ? null
+                : statusOverrides.get(new OverrideKey(app, instanceId));
             ServiceInstance updated = entry.instance().toBuilder()
                 .lease(renewed)
                 .overriddenStatus(override == null ? InstanceStatus.UNKNOWN : override)
@@ -434,7 +464,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 log.debug("Ignoring a status override of an instance whose existing entry has a permanent lease");
                 return true;
             }
-            statusOverrides.put(instanceId, status);
+            statusOverrides.put(new OverrideKey(app, instanceId), status);
 
             // Eureka's statusUpdate renews the lease: an operator's decision is also a sign of life, and the
             // instance must not be evicted out from under an override just because its own heartbeats lagged.
@@ -476,7 +506,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 log.debug("Ignoring a status override clear of an instance whose existing entry has a permanent lease");
                 return true;
             }
-            if (statusOverrides.remove(instanceId) == null) {
+            if (statusOverrides.remove(new OverrideKey(app, instanceId)) == null) {
                 return true;
             }
 
