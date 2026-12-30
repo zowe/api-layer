@@ -50,4 +50,18 @@ class ApiCatalogUiSecurityHeaderTest {
             .header(X_CONTENT_TYPE_OPTIONS, Matchers.equalTo("nosniff"));
     }
 
+    @Test
+    void shouldReturnContentSecurityPolicyHeaderForRoot() {
+        given().
+        when()
+            .get("https://localhost:" + port + "/")
+        .then()
+            .statusCode(HttpStatus.SC_OK)
+            .contentType(Matchers.containsString("text/html"))
+            .header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+            .header(CONTENT_SECURITY_POLICY, Matchers.containsString(DEFAULT_SRC_SELF))
+            .header(X_FRAME_OPTIONS, Matchers.equalTo(SAMEORIGIN))
+            .header(X_CONTENT_TYPE_OPTIONS, Matchers.equalTo("nosniff"));
+    }
+
 }

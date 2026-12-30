@@ -10,96 +10,109 @@
 
 package org.zowe.apiml.controller;
 
-import org.hamcrest.collection.IsMapContaining;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.context.ApplicationContext;
-import org.springframework.ui.ConcurrentModel;
-import org.springframework.ui.Model;
-import org.zowe.apiml.config.ApplicationInfo;
-import org.zowe.apiml.product.constants.CoreService;
-import org.zowe.apiml.product.version.VersionInfo;
-import org.zowe.apiml.product.version.VersionInfoDetails;
-import org.zowe.apiml.product.version.VersionService;
-import org.zowe.apiml.zaas.security.login.Providers;
-import org.zowe.apiml.zaas.security.service.JwtSecurity;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
+import reactor.test.StepVerifier;
 
-import java.util.Map;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
-import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class ApimlHomepageControllerTest {
 
-    @Mock
-    private DiscoveryClient discoveryClient;
-    @Mock
-    private VersionService versionService;
-    @Mock
-    private ApplicationContext applicationContext;
-
-    private Model model;
-    private ApimlHomepageController apimlHomepageController;
-
-    @BeforeEach
-    void setup() {
-        Providers providers = mock(Providers.class);
-        when(providers.isZosfmUsed()).thenReturn(false);
-        when(applicationContext.getBean(Providers.class)).thenReturn(providers);
-        when(applicationContext.getBean(JwtSecurity.class)).thenReturn(mock(JwtSecurity.class));
-
-        ApplicationInfo applicationInfo = ApplicationInfo.builder()
-            .authServiceId(CoreService.ZAAS.getServiceId()).build();
-
-        apimlHomepageController = new ApimlHomepageController(discoveryClient, versionService, applicationInfo, applicationContext);
-        
-        model = new ConcurrentModel();
+    private static ApplicationContext applicationContext() {
+        GenericApplicationContext applicationContext = new GenericApplicationContext();
+        applicationContext.setClassLoader(ApimlHomepageControllerTest.class.getClassLoader());
+        return applicationContext;
     }
 
-    @Nested
-    class WhenHomepageCalled {
+    @Test
+    void whenTheIndexIsPackaged_thenItIsServedAsHtml() throws IOException {
+        ApimlHomepageController controller = new ApimlHomepageController(applicationContext());
 
-        @Test
-        void givenBuildVersionUnknown_thenBuildInfoShouldBeStaticText() {
-            when(versionService.getVersion()).thenReturn(new VersionInfo(null, new VersionInfoDetails("unknown", "000", "abc")));
+        ResponseEntity<byte[]> response = controller.home().block();
 
-            apimlHomepageController.init();
-            apimlHomepageController.home(model);
+        assertNotNull(response);
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertEquals("text/html;charset=UTF-8", response.getHeaders().getContentType().toString());
+        assertEquals("no-store, must-revalidate, private", response.getHeaders().getCacheControl());
 
-            Map<String, Object> actualModelMap = model.asMap();
-            assertThat(actualModelMap, IsMapContaining.hasEntry("buildInfoText", "Build information is not available"));
-        }
+        Resource packaged = applicationContext().getResource(ApimlHomepageController.CATALOG_INDEX);
+        assertTrue(packaged.exists(), "The API Catalog index has to be on the application class path");
+        String body = new String(response.getBody(), StandardCharsets.UTF_8);
+        assertEquals(packaged.getContentAsString(StandardCharsets.UTF_8), body);
+        assertTrue(body.contains("<div id=\"root\">"), "The body has to be the API Catalog single-page application");
+    }
 
-        @Test
-        void givenSpecificBuildVersion_thenBuildInfoShouldBeGivenVersionAndNumber() {
-            when(versionService.getVersion()).thenReturn(new VersionInfo(null, new VersionInfoDetails("test-version", "test-number", "abc")));
+    @Test
+    void whenTheIndexIsNotPackaged_thenTheRequestFailsAsAServerError() {
+        ApplicationContext applicationContext = mock(ApplicationContext.class);
+        when(applicationContext.getResource(ApimlHomepageController.CATALOG_INDEX))
+            .thenReturn(new ClassPathResource("static/no-such-index.html", getClass().getClassLoader()));
+        ApimlHomepageController controller = new ApimlHomepageController(applicationContext);
 
-            apimlHomepageController.init();
-            apimlHomepageController.home(model);
+        StepVerifier.create(controller.home())
+            .expectErrorSatisfies(error -> {
+                assertTrue(error instanceof ResponseStatusException, "was " + error.getClass());
+                assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, ((ResponseStatusException) error).getStatusCode());
+            })
+            .verify();
+    }
 
-            Map<String, Object> actualModelMap = model.asMap();
-            assertThat(actualModelMap, IsMapContaining.hasEntry("buildInfoText", "API ML Version test-version build # test-number"));
-        }
+    @Test
+    void whenTheCallingThreadCarriesAStoppedClassLoader_thenTheIndexIsStillServed() {
+        ClassLoader original = Thread.currentThread().getContextClassLoader();
+        Thread.currentThread().setContextClassLoader(new StoppedClassLoader(original));
+        try {
+            ApimlHomepageController controller = new ApimlHomepageController(applicationContext());
 
-        @Test
-        void givenZoweVersion_thenZoweVersionTextShouldBeIncluded() {
-            when(versionService.getVersion()).thenReturn(new VersionInfo(
-                new VersionInfoDetails("2.0.0", "500", "def"),
-                new VersionInfoDetails("test-version", "test-number", "abc")
-            ));
+            ResponseEntity<byte[]> response = controller.home().block();
 
-            apimlHomepageController.init();
-            apimlHomepageController.home(model);
-
-            Map<String, Object> actualModelMap = model.asMap();
-            assertThat(actualModelMap, IsMapContaining.hasEntry("zoweVersionText", "Zowe Version 2.0.0 build # 500"));
+            assertNotNull(response);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertTrue(response.getBody().length > 0);
+        } finally {
+            Thread.currentThread().setContextClassLoader(original);
         }
     }
+
+    /**
+     * Stands in for the class loader of a stopped web application, which rejects every resource lookup from
+     * another thread.
+     */
+    private static class StoppedClassLoader extends ClassLoader {
+
+        StoppedClassLoader(ClassLoader parent) {
+            super(parent);
+        }
+
+        @Override
+        public URL getResource(String name) {
+            throw new IllegalStateException(
+                "Illegal access: this web application instance has been stopped already. Could not load [" + name + "]."
+            );
+        }
+
+        @Override
+        public InputStream getResourceAsStream(String name) {
+            throw new IllegalStateException(
+                "Illegal access: this web application instance has been stopped already. Could not load [" + name + "]."
+            );
+        }
+
+    }
+
 }
