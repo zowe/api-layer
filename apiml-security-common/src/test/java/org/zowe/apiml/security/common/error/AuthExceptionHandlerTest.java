@@ -15,6 +15,7 @@ import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -27,6 +28,8 @@ import org.springframework.security.authentication.AuthenticationServiceExceptio
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
+import org.zowe.apiml.message.api.ApiMessage;
+import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
@@ -39,6 +42,9 @@ import org.zowe.apiml.security.common.token.TokenNotValidException;
 
 import java.util.function.BiConsumer;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -243,6 +249,40 @@ class AuthExceptionHandlerTest {
         Message message = messageService.createMessage("org.zowe.apiml.security.token.accessTokenTooManyScopes", 64);
 
         verify(function).accept(message.mapToView(), HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void testAuthenticationFailure_whenExceptionIsAccessTokenInvalidBodyException() throws ServletException {
+        authExceptionHandler.handleException(
+            httpServletRequest.getRequestURI(), function, addHeader,
+            new AccessTokenInvalidBodyException("Format of the request body is invalid."));
+
+        Message message = messageService.createMessage(ErrorType.BAD_ACCESS_TOKEN_BODY.getErrorMessageKey(), httpServletRequest.getRequestURI());
+
+        verify(function).accept(message.mapToView(), HttpStatus.BAD_REQUEST);
+
+        ArgumentCaptor<ApiMessageView> captor = ArgumentCaptor.forClass(ApiMessageView.class);
+        verify(function).accept(captor.capture(), eq(HttpStatus.BAD_REQUEST));
+        ApiMessage apiMessage = captor.getValue().getMessages().get(0);
+        assertEquals("ZWEAT605E", apiMessage.getMessageNumber());
+    }
+
+    @Test
+    void testAuthenticationFailure_whenExceptionIsAccessTokenInvalidExpirationException() throws ServletException {
+        authExceptionHandler.handleException(
+            httpServletRequest.getRequestURI(), function, addHeader,
+            new AccessTokenInvalidExpirationException("The expiration time must be greater than zero. Supplied value was -1", -1));
+
+        Message message = messageService.createMessage("org.zowe.apiml.security.token.accessTokenInvalidExpiration", -1);
+
+        verify(function).accept(message.mapToView(), HttpStatus.BAD_REQUEST);
+
+        ArgumentCaptor<ApiMessageView> captor = ArgumentCaptor.forClass(ApiMessageView.class);
+        verify(function).accept(captor.capture(), eq(HttpStatus.BAD_REQUEST));
+        ApiMessage apiMessage = captor.getValue().getMessages().get(0);
+        assertEquals("ZWEAT613E", apiMessage.getMessageNumber());
+        assertTrue(apiMessage.getMessageContent().contains("-1"), apiMessage.getMessageContent());
+        assertFalse(apiMessage.getMessageContent().contains(httpServletRequest.getRequestURI()), apiMessage.getMessageContent());
     }
 
     @TestConfiguration

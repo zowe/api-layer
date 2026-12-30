@@ -977,6 +977,18 @@ assert_deprecation_warning() {
     assert_deprecation_warning_count 0
 }
 
+# zwe (internal/start/component) reads start.sh into one string and converts it to EBCDIC with
+# String.fromCharCode.apply(). QuickJS limits apply() to 65535 arguments, so a larger start.sh fails
+# with "InternalError: too many arguments" before it runs. zwe also adds a cd/source prefix that
+# contains the component and runtime paths, so keep a margin below the limit.
+@test "apiml-start: start.sh stays below the size zwe can launch" {
+    size=$(wc -c < "${APIML_DIR}/start.sh")
+    if [ "${size}" -ge 60000 ]; then
+        echo "start.sh is ${size} bytes; keep it below 60000. Move tables or functions into a sourced script under scripts/."
+        return 1
+    fi
+}
+
 @test "apiml-start: no -D line in start.sh reads a legacy component namespace before ZWE_configs_*" {
     run awk '
         /^[[:space:]]*-D/ {
@@ -1076,6 +1088,7 @@ assert_deprecation_warning() {
     cp "${APIML_DIR}/start.sh" "${component_root}/bin/start.sh"
     cp "${PROJECT_ROOT}/scripts/apiml-common-scripts.sh" \
         "${PROJECT_ROOT}/scripts/parse_jvm_args.sh" \
+        "${PROJECT_ROOT}/scripts/apiml-deprecated-configuration-keys.sh" \
         "${component_root}/bin/"
     : > "${component_root}/bin/apiml.jar"
 
