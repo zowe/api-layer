@@ -23,6 +23,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.mcp.McpAgentIdentity;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
 import org.zowe.apiml.mcp.McpFeatureProperties;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
@@ -87,7 +88,7 @@ class McpAgentIdentityFiltersTest {
         ));
         ZoweFilterFactory.Config config = new ZoweFilterFactory.Config();
         config.setServiceId(SERVICE_ID);
-        var factory = new ZoweFilterFactory(zaasSchemeTransform, null, messageService);
+        var factory = new ZoweFilterFactory(zaasSchemeTransform, null, messageService, McpDelegationProperties.defaults());
         factory.configureMcp(features);
         return factory.apply(config);
     }

@@ -185,3 +185,10 @@ messages:
       text: "Static definition generation failed, caused by exception: %s"
       reason: "The Static definition generation could not be performed because of exception."
       action: "Check the specific exception for troubleshooting."
+
+    - key: org.zowe.apiml.apicatalog.mcpToolsRetrievalFailed
+      number: ZWEAC710
+      type: ERROR
+      text: "Could not retrieve MCP tools for service '%s': %s"
+      reason: "The MCP tools of the service could not be retrieved."
+      action: "Check the Gateway availability, the service's apiml.mcp.path metadata and, when discovery is enabled, the API Catalog MCP discovery configuration."

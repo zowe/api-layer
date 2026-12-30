@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.server.ServerWebExchange;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.mcp.McpDelegation;
 import org.zowe.apiml.product.constants.CoreService;
 import org.zowe.apiml.security.common.error.ServiceNotAccessibleException;
 import org.zowe.apiml.ticket.TicketRequest;
@@ -117,7 +118,7 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
             });
     }
 
-    private WebClient.RequestHeadersSpec<?> createRequest(RequestCredentials requestCredentials, String uri, String jsonBody) {
+    private WebClient.RequestHeadersSpec<?> createRequest(RequestCredentials requestCredentials, String uri, String jsonBody, boolean markMcpRoute) {
         var requestBuild = webClient.post().uri(uri);
 
         Optional.ofNullable(requestCredentials.getHeaders()).orElse(Collections.emptyMap())
@@ -130,6 +131,10 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
         }
         if (StringUtils.isNotEmpty(requestCredentials.getServiceId())) {
             requestBuild.header(HEADER_SERVICE_ID, requestCredentials.getServiceId());
+        }
+        if (markMcpRoute) {
+            // internal marker of the MCP route: ZAAS honours it only over the Gateway client-certificate channel
+            requestBuild.header(McpDelegation.ROUTE_HEADER, McpDelegation.ROUTE_HEADER_VALUE);
         }
 
         if (StringUtils.isNotEmpty(requestCredentials.getApplId())) {
@@ -153,7 +158,8 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
                 instance -> createRequest(
                     requestCredentials,
                     getUrl("%s://%s:%d/%s/scheme/ticket", instance),
-                    jsonBody
+                    jsonBody,
+                    false
                 )
             );
         } catch (JsonProcessingException jpe) {
@@ -172,7 +178,8 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
                 instance -> createRequest(
                     requestCredentials,
                     getUrl("%s://%s:%d/%s/scheme/safIdt", instance),
-                    jsonBody
+                    jsonBody,
+                    false
                 )
             );
 
@@ -190,7 +197,8 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
             instance -> createRequest(
                 requestCredentials,
                 getUrl("%s://%s:%d/%s/scheme/zosmf", instance),
-                null
+                null,
+                false
             )
         );
     }
@@ -202,7 +210,8 @@ public class ZaasSchemeTransformRest implements ZaasSchemeTransform {
             instance -> createRequest(
                 requestCredentials,
                 getUrl("%s://%s:%d/%s/scheme/zoweJwt", instance),
-                null
+                null,
+                requestCredentials.isMcpRoute()
             )
         );
     }

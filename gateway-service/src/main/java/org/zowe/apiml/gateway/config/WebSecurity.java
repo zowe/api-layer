@@ -17,6 +17,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Strings;
 import org.jose4j.lang.HashUtil;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -75,7 +76,10 @@ import org.zowe.apiml.gateway.filters.proxyheaders.X509AndGwAwareXForwardedHeade
 import org.zowe.apiml.gateway.filters.security.AuthExceptionHandlerReactive;
 import org.zowe.apiml.gateway.filters.security.BasicAuthFilter;
 import org.zowe.apiml.gateway.filters.security.TokenAuthFilter;
+import org.zowe.apiml.gateway.mcp.McpAggregationController;
+import org.zowe.apiml.gateway.mcp.McpAggregationProperties;
 import org.zowe.apiml.gateway.mcp.McpProperties;
+import org.zowe.apiml.gateway.mcp.McpUnauthorizedResponder;
 import org.zowe.apiml.gateway.service.BasicAuthProvider;
 import org.zowe.apiml.gateway.service.TokenProvider;
 import org.zowe.apiml.mcp.ConditionalOnMcpEnabled;
@@ -106,6 +110,9 @@ import static org.springframework.security.web.server.util.matcher.ServerWebExch
 import static org.zowe.apiml.constants.ApimlConstants.DEFAULT_ALLOWED_DOMAINS;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
+import static org.zowe.apiml.gateway.mcp.McpAggregationController.MCP_URL;
+import static org.zowe.apiml.gateway.mcp.McpPinsController.MCP_PINS_URL;
+import static org.zowe.apiml.gateway.mcp.McpToolsController.MCP_SERVICES_URL;
 import static org.zowe.apiml.security.SecurityUtils.COOKIE_AUTH_NAME;
 
 
@@ -460,19 +467,39 @@ public class WebSecurity {
         ServerHttpSecurity http,
         AuthConfigurationProperties authConfigurationProperties,
         AuthExceptionHandlerReactive authExceptionHandlerReactive,
-        SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager
+        SafAuthorizationManager<AuthorizationContext> actuatorAuthorizationManager,
+        McpAggregationProperties mcpAggregationProperties,
+        ObjectProvider<McpProperties> mcpPropertiesProvider
     ) {
+        // McpProperties exists only with the MCP feature on (apiml.features.mcp); the MCP
+        // endpoints are protected only then.
+        McpProperties mcpProperties = mcpPropertiesProvider.getIfAvailable();
+        List<String> protectedPaths = new ArrayList<>(List.of(
+            REGISTRY_PATH,
+            REGISTRY_PATH + "/**",
+            SERVICES_SHORT_URL,
+            SERVICES_SHORT_URL + "/**",
+            SERVICES_FULL_URL,
+            SERVICES_FULL_URL + "/**",
+            APPLICATION,
+            APPLICATION_VERSION_GW,
+            APPLICATION_VERSION_GW_ROUTE
+        ));
+        if (mcpProperties != null) {
+            protectedPaths.add(MCP_SERVICES_URL);
+            protectedPaths.add(MCP_SERVICES_URL + "/**");
+            protectedPaths.add(MCP_PINS_URL);
+            protectedPaths.add(MCP_PINS_URL + "/**");
+            if (mcpAggregationProperties.isEnabled()) {
+                protectedPaths.add(MCP_URL);
+            }
+        }
         return defaultSecurityConfig(http)
-            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(
-                REGISTRY_PATH,
-                REGISTRY_PATH + "/**",
-                SERVICES_SHORT_URL,
-                SERVICES_SHORT_URL + "/**",
-                SERVICES_FULL_URL,
-                SERVICES_FULL_URL + "/**",
-                APPLICATION,
-                APPLICATION_VERSION_GW,
-                APPLICATION_VERSION_GW_ROUTE
+            .securityMatcher(ServerWebExchangeMatchers.pathMatchers(protectedPaths.toArray(String[]::new)))
+            .exceptionHandling(exceptionHandlingSpec -> exceptionHandlingSpec.authenticationEntryPoint(
+                (exchange, exception) -> (mcpProperties != null) && isMcpAggregationRequest(exchange)
+                    ? McpUnauthorizedResponder.writeUnauthorized(exchange, mcpProperties)
+                    : gatewayExceptionHandler().handleAuthenticationException(exchange, exception)
             ))
             .authorizeExchange(authorizeExchangeSpec -> {
                     if (!isHealthEndpointProtected) {
@@ -499,6 +526,15 @@ public class WebSecurity {
             .addFilterAfter(new TokenAuthFilter(tokenProvider, authConfigurationProperties, authExceptionHandlerReactive), SecurityWebFiltersOrder.AUTHENTICATION)
             .addFilterAfter(new BasicAuthFilter(basicAuthProvider), SecurityWebFiltersOrder.AUTHENTICATION)
             .build();
+    }
+
+    /**
+     * @param exchange current exchange
+     * @return {@code true} when the unauthenticated request targets the aggregated MCP endpoint,
+     *     whose 401 challenge points to its own Protected Resource Metadata
+     */
+    private static boolean isMcpAggregationRequest(ServerWebExchange exchange) {
+        return McpAggregationController.isAggregationPath(exchange);
     }
 
     @Bean

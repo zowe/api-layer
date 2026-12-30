@@ -5,6 +5,7 @@ dependencies {
     implementation libs.http.client5
     implementation libs.guava
     implementation libs.spring.cloud.commons
+    implementation libs.spring.boot.jackson2
 
     compileOnly libs.eh.cache
     compileOnly libs.spring.boot.starter.webmvc

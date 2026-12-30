@@ -25,12 +25,22 @@ import org.springframework.util.PatternMatchUtils;
 import org.zowe.apiml.auth.Authentication;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.eurekaservice.client.util.EurekaMetadataParser;
+import org.zowe.apiml.gateway.filters.McpAuthorizationFilterFactory;
+import org.zowe.apiml.gateway.filters.McpAuditFilterFactory;
+import org.zowe.apiml.gateway.filters.McpLimitsFilterFactory;
+import org.zowe.apiml.gateway.filters.McpMessageFilterFactory;
+import org.zowe.apiml.gateway.filters.McpMethodAllowListFilterFactory;
+import org.zowe.apiml.gateway.filters.McpPinningFilterFactory;
+import org.zowe.apiml.gateway.filters.McpPolicyFilterFactory;
+import org.zowe.apiml.gateway.filters.McpToolRegistryFilterFactory;
 import org.zowe.apiml.gateway.filters.McpUnsupportedSchemeFilterFactory;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy;
 import org.zowe.apiml.gateway.mcp.McpAuthenticationPolicy.Mode;
+import org.zowe.apiml.gateway.mcp.McpWorkloadLimiter;
 import org.zowe.apiml.gateway.service.routing.ByHeader;
 import org.zowe.apiml.gateway.service.routing.RouteDefinitionProducer;
 import org.zowe.apiml.gateway.service.scheme.SchemeHandler;
+import org.zowe.apiml.mcp.McpServiceMetadata;
 import org.zowe.apiml.product.routing.RoutedService;
 import org.zowe.apiml.util.StringUtils;
 import reactor.core.publisher.Flux;
@@ -85,6 +95,7 @@ public class RouteLocator implements RouteDefinitionLocator {
     private final List<RouteDefinitionProducer> routeDefinitionProducers;
     private final List<SchemeHandler> schemeHandlersList;
     private final McpAuthenticationPolicy mcpAuthenticationPolicy;
+    private final McpWorkloadLimiter mcpWorkloadLimiter;
     private final Map<AuthenticationScheme, SchemeHandler> schemeHandlers = new EnumMap<>(AuthenticationScheme.class);
 
     @PostConstruct
@@ -270,8 +281,15 @@ public class RouteLocator implements RouteDefinitionLocator {
         Optional<RateLimiterSettings> rateLimiterSettings
     ) {
         Authentication auth = metadataParser.parseAuthentication(serviceInstance.getMetadata());
+        if (McpServiceMetadata.isMcpEnabled(serviceInstance) || McpServiceMetadata.isOpenApiEnabled(serviceInstance)) {
+            // the per-tool limits the service may lower, and the warning of an ignored value
+            mcpWorkloadLimiter.configure(serviceInstance.getServiceId(), serviceInstance.getMetadata());
+        }
         if (mode == Mode.REJECT) {
             mcpAuthenticationPolicy.warnRejected(serviceInstance.getServiceId(), schemeOf(auth));
+        }
+        if (mode != Mode.DISABLED) {
+            mcpAuthenticationPolicy.warnOnInvalidMcpPath(serviceInstance.getServiceId(), serviceInstance.getMetadata());
         }
         // iterate over routing definition (ordered from the longest one to match with the most specific)
         return getRoutedService(serviceInstance)
@@ -291,7 +309,29 @@ public class RouteLocator implements RouteDefinitionLocator {
                             case GATEWAY -> {
                                 // Capture the original path before route filters rewrite it.
                                 filters.add(0, mcpEntryFilter("McpCredentialFilterFactory", rdp, serviceInstance));
+                                // the message must be parsed and allowed before the scheme acts on the request
+                                filters.add(1, mcpFilter(McpMessageFilterFactory.NAME));
+                                filters.add(2, mcpFilter(McpMethodAllowListFilterFactory.NAME));
+                                filters.add(3, mcpFilter(
+                                    McpToolRegistryFilterFactory.NAME, serviceInstance.getServiceId()));
                                 setAuth(serviceInstance, routeDefinition, auth);
+                                filters.add(mcpFilter(
+                                    McpAuthorizationFilterFactory.NAME, serviceInstance.getServiceId()));
+                                // after the SAF decision and before the limits: a denied call never
+                                // reveals the pin status and never consumes a token or a slot
+                                filters.add(mcpFilter(
+                                    McpPinningFilterFactory.NAME, serviceInstance.getServiceId()));
+                                // the policy is evaluated after SAF and pinning and before the
+                                // limits: a call either of them denied never consumes a token
+                                filters.add(mcpFilter(
+                                    McpPolicyFilterFactory.NAME, serviceInstance.getServiceId()));
+                                // after the SAF decision: a denied call never consumes a token or a slot
+                                filters.add(mcpFilter(
+                                    McpLimitsFilterFactory.NAME, serviceInstance.getServiceId()));
+                                // after every control that decides about the call: an allowed
+                                // tools/call is audited once, a denied one by the denying control
+                                filters.add(mcpFilter(
+                                    McpAuditFilterFactory.NAME, serviceInstance.getServiceId()));
                                 filters.add(mcpFilter("McpAgentIdentityFilterFactory"));
                                 filters.add(mcpFilter("McpAuthFailureFilterFactory"));
                             }
@@ -346,6 +386,12 @@ public class RouteLocator implements RouteDefinitionLocator {
     private static FilterDefinition mcpFilter(String name) {
         FilterDefinition filterDefinition = new FilterDefinition();
         filterDefinition.setName(name);
+        return filterDefinition;
+    }
+
+    private static FilterDefinition mcpFilter(String name, String serviceId) {
+        FilterDefinition filterDefinition = mcpFilter(name);
+        filterDefinition.addArg(SERVICE_ID_ARG, serviceId);
         return filterDefinition;
     }
 

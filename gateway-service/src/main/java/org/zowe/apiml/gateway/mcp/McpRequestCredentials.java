@@ -19,6 +19,8 @@ import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.x509.ForwardClientCertFilterFactory;
 import org.zowe.apiml.security.SecurityUtils;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -60,14 +62,26 @@ public final class McpRequestCredentials {
             return true;
         }
 
+        return !credentialCookies(request).isEmpty();
+    }
+
+    /**
+     * Collects the cookies that carry a credential of a supported authentication scheme.
+     *
+     * @param request incoming request
+     * @return credential cookies of the request in a deterministic order, never {@code null}
+     */
+    public static List<HttpCookie> credentialCookies(ServerHttpRequest request) {
+        List<HttpCookie> credentials = new ArrayList<>();
         for (Map.Entry<String, List<HttpCookie>> cookies : request.getCookies().entrySet()) {
             for (HttpCookie cookie : cookies.getValue()) {
                 if (isCredentialCookie(cookie.getName())) {
-                    return true;
+                    credentials.add(cookie);
                 }
             }
         }
-        return false;
+        credentials.sort(Comparator.comparing(HttpCookie::getName));
+        return credentials;
     }
 
     private static boolean isCredentialCookie(String name) {

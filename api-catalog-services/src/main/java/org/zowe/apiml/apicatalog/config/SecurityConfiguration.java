@@ -201,7 +201,7 @@ public class SecurityConfiguration {
         ServerAuthenticationEntryPoint serverAuthenticationEntryPoint
     ) {
         return baseConfiguration(http.securityMatcher(ServerWebExchangeMatchers.pathMatchers(
-                getFullUrls("/static-api/**", "/containers", "/containers/**", SEARCH_ROUTE, "/application/**", "/services/**", APIDOC_ROUTES))),
+                getFullUrls("/static-api/**", "/containers", "/containers/**", SEARCH_ROUTE, "/application/**", "/services/**", "/mcp/**", APIDOC_ROUTES))),
             serverAuthenticationEntryPoint,
             basicAuthenticationFilter, tokenAuthenticationFilter, oidcAuthenticationFilter
         )

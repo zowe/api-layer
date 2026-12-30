@@ -24,6 +24,7 @@ import org.zowe.apiml.gateway.filters.InMemoryRateLimiter;
 import org.zowe.apiml.gateway.filters.InMemoryRateLimiterFilterFactory;
 import org.zowe.apiml.gateway.filters.KeyResolver;
 import org.zowe.apiml.mcp.McpFeatureProperties;
+import org.zowe.apiml.gateway.mcp.McpDelegationProperties;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.passticket.PassTicketService;
 import org.zowe.apiml.security.common.audit.RauditxService;
@@ -34,6 +35,7 @@ import org.zowe.apiml.security.common.util.JWTTestUtils;
 import org.zowe.apiml.zaas.security.mapping.AuthenticationMapper;
 import org.zowe.apiml.zaas.security.service.AuthenticationService;
 import org.zowe.apiml.zaas.security.service.TokenCreationService;
+import org.zowe.apiml.zaas.security.service.schema.source.AgentIdentity;
 import org.zowe.apiml.zaas.security.service.schema.source.AuthSource;
 import org.zowe.apiml.zaas.security.service.schema.source.DefaultAuthSourceService;
 import org.zowe.apiml.zaas.security.service.schema.source.JwtAuthSourceService;
@@ -90,7 +92,7 @@ class OidcRateLimiterAuditTest {
         var messages = new YamlMessageService("/gateway-log-messages.yml");
         when(tickets.generate(USER, "APP")).thenReturn("ticket");
         transform = new ZaasSchemeTransformApi(sources, tickets, mock(ZosmfService.class), tokens, messages,
-            new OidcAgentIdentity(new McpFeatureProperties(false)));
+            new AgentIdentity(new OidcAgentIdentity(new McpFeatureProperties(false))), McpDelegationProperties.defaults());
         var keys = new KeyResolver(new CallerIdentityResolverApi(sources));
         var config = new InMemoryRateLimiterFilterFactory.Config();
         config.setServiceId(SERVICE);

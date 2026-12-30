@@ -12,6 +12,7 @@ package org.zowe.apiml.zaas.security.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -68,6 +69,33 @@ public class TokenCreationService {
             log.debug("Successfully generated API ML JWT");
             return authenticationService.createTokenAuthentication(user, jwtTokenString).getCredentials();
         }
+    }
+
+    /**
+     * Creates a JWT token without using any credentials, carrying the actor claim when an actor is
+     * requested (decision G4 of #5108).
+     * <p>
+     * When z/OSMF is the token provider the token is signed by z/OSMF and cannot carry the API ML
+     * actor claim; the token is then returned unchanged.
+     *
+     * @param user    Username to create the JWT token for.
+     * @param actorId agent identity put into the {@code act} claim, {@code null} or blank for a
+     *                token without the claim
+     * @return Valid JWT token or null
+     */
+    public String createJwtTokenWithoutCredentials(String user, String actorId) {
+        if (StringUtils.isBlank(actorId)) {
+            return createJwtTokenWithoutCredentials(user);
+        }
+        if (isZosmfAvailable()) {
+            log.debug("ZOSMF issues the JWT for '{}'; the actor claim of the API ML delegation token cannot be added to a token signed by z/OSMF", user);
+            return createJwtTokenWithoutCredentials(user);
+        }
+        final String domain = "security-domain";
+        log.debug("ZOSMF is not available or used. Generating APIML's JWT with an actor claim.");
+        final String jwtTokenString = authenticationService.createJwtToken(user, domain, null, actorId);
+        log.debug("Successfully generated API ML JWT");
+        return authenticationService.createTokenAuthentication(user, jwtTokenString).getCredentials();
     }
 
     public Map<ZosmfService.TokenType, String> createZosmfTokensWithoutCredentials(String user) {
