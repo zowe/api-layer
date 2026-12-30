@@ -9,36 +9,33 @@
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { MemoryRouter } from 'react-router';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { AppProviders } from '../../app/AppProviders';
 import { createTestQueryClient } from '../../app/test-utils';
 import { rootReducer } from '../../reducers';
 import { effectiveGateway } from './catalogQueries';
-import { SELECT_ENABLER } from '../../constants/wizard-constants';
 import CatalogActions from './CatalogActions';
 
-jest.mock('../../components/Wizard/WizardContainer', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../components/Wizard/ConfirmDialogContainer', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../components/Wizard/DialogDropdown', () => ({
-    __esModule: true,
-    default: ({ selectEnabler }) => (
-        <button type="button" data-testid="pick-enabler" onClick={() => selectEnabler('Plain Java')}>
-            Onboard new API
-        </button>
-    ),
-}));
-
-function createStore(recordedActions = []) {
-    const recorder = () => (next) => (action) => {
-        recordedActions.push(action);
-        return next(action);
-    };
+function createStore() {
     return configureStore({
         reducer: rootReducer,
         middleware: (getDefaultMiddleware) =>
-            getDefaultMiddleware({ immutableCheck: false, serializableCheck: false }).concat(recorder),
+            getDefaultMiddleware({ immutableCheck: false, serializableCheck: false }),
     });
+}
+
+function renderActions(store = createStore(), client = createTestQueryClient()) {
+    return render(
+        <MemoryRouter initialEntries={['/catalog']}>
+            <AppProviders client={client}>
+                <Provider store={store}>
+                    <CatalogActions />
+                </Provider>
+            </AppProviders>
+        </MemoryRouter>
+    );
 }
 
 describe('Catalog actions', () => {
@@ -56,13 +53,7 @@ describe('Catalog actions', () => {
         const fetchMock = jest.fn(() => Promise.resolve(response));
         global.fetch = fetchMock;
 
-        render(
-            <AppProviders client={client}>
-                <Provider store={createStore()}>
-                    <CatalogActions />
-                </Provider>
-            </AppProviders>
-        );
+        renderActions(createStore(), client);
 
         fireEvent.click(screen.getByRole('button', { name: 'Refresh Static APIs' }));
 
@@ -71,43 +62,21 @@ describe('Catalog actions', () => {
     });
 
     it('keeps the catalog actions in the page flow instead of the legacy header overlay bar', () => {
-        const client = createTestQueryClient();
-        render(
-            <AppProviders client={client}>
-                <Provider store={createStore()}>
-                    <CatalogActions />
-                </Provider>
-            </AppProviders>
-        );
+        renderActions();
 
         const actions = screen.getByTestId('catalog-actions');
         expect(actions).toHaveClass('catalog-actions');
         expect(document.querySelector('#dash-buttons')).toBeNull();
-        expect(screen.getByTestId('pick-enabler')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Onboard New API' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Refresh Static APIs' })).toBeInTheDocument();
     });
 
-    it('passes the cached catalog tiles when an onboarding method is selected', () => {
-        const client = createTestQueryClient();
-        client.setQueryData([1, effectiveGateway(), 'containers'], [
-            { id: 'static', title: 'Static API Services', description: '', version: '1.0.0', services: [] },
-        ]);
-        const recorded = [];
-        const store = createStore(recorded);
+    it('links onboarding to the protected onboarding route without a wizard dialog', () => {
+        renderActions();
 
-        render(
-            <AppProviders client={client}>
-                <Provider store={store}>
-                    <CatalogActions />
-                </Provider>
-            </AppProviders>
-        );
-
-        fireEvent.click(screen.getByTestId('pick-enabler'));
-
-        const selectAction = recorded.find((action) => action.type === SELECT_ENABLER);
-        expect(selectAction).toBeDefined();
-        expect(selectAction.payload).toEqual({ enablerName: 'Plain Java', tiles: ['Static API Services'] });
-        expect(store.getState().wizardReducer.enablerName).toEqual('Plain Java');
+        const link = screen.getByRole('link', { name: 'Onboard New API' });
+        expect(link).toHaveAttribute('href', '/onboarding');
+        expect(link).toHaveAttribute('id', 'onboard-wizard-button');
+        expect(screen.queryByRole('dialog')).toBeNull();
     });
 });

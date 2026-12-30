@@ -10,106 +10,82 @@
 /* eslint-disable no-undef */
 /// <reference types="Cypress" />
 
-describe('>>> Wizard Dialog test', () => {
-    it('should test enabler 1', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
+const SERVICE_ID_LABEL = 'A unique identifier for the API (service ID):';
 
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
+function openOnboarding() {
+    cy.login(Cypress.env('username'), Cypress.env('password'));
+    cy.url().should('contain', '/catalog');
+    cy.get('#onboard-wizard-button').should('exist').click();
+    cy.url().should('contain', '/onboarding');
+    cy.get('input[type="radio"][name="onboarding-method"]').should('have.length', 6);
+}
 
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(0).should('contain', 'Plain Java Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(1).should('contain', 'Spring Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(2).should('contain', 'Node JS Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(3).should('contain', 'Python Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(4).should('contain', 'Static Onboarding');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(5).should('contain', 'Direct Call to Eureka');
+function importFixture(methodName, file) {
+    cy.contains('label', methodName).click();
+    cy.get('#yaml-upload').attachFile(`enabler-test-files/${file}`);
+    cy.get('[data-testid="import-status"]').should('contain', `Loaded ${file}`);
+}
 
-        cy.get('[role="menu"] > .MuiListItem-button').eq(0).click();
-        cy.get('[role="dialog"]').should('exist');
+function cancelToCatalog() {
+    cy.contains('button', 'Cancel').click();
+    cy.url().should('contain', '/catalog');
+}
 
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler1.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
+describe('>>> Onboarding wizard', () => {
+    it('onboards with the Plain Java fixture', () => {
+        openOnboarding();
+        importFixture('Plain Java Enabler', 'testEnabler1.yaml');
+        cy.contains('button', 'Continue').click();
+        cy.contains('label', SERVICE_ID_LABEL).next('input').should('have.value', 'enablerjavasampleapp');
+        cancelToCatalog();
     });
 
-    it('should test enabler 2', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
-
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(1).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler2.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
+    it('onboards with the Spring fixture', () => {
+        openOnboarding();
+        importFixture('Spring Enabler', 'testEnabler2.yaml');
+        cy.contains('button', 'Continue').click();
+        cy.contains('label', SERVICE_ID_LABEL).next('input').should('have.value', 'test');
+        cancelToCatalog();
     });
 
-    it('should test enabler 3', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
-
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(2).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler3.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
+    it('onboards with the Node JS fixture', () => {
+        openOnboarding();
+        importFixture('Node JS Enabler', 'testEnabler3.yaml');
+        cy.contains('button', 'Continue').click();
+        cy.contains('label', 'The host to be used:').next('input').should('have.value', 'localhost');
+        cancelToCatalog();
     });
 
-    it('should test enabler 4', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
-
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(3).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler4.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
+    it('onboards with the Python fixture', () => {
+        openOnboarding();
+        importFixture('Python Enabler', 'testEnabler4.yaml');
+        cy.contains('button', 'Continue').click();
+        cy.contains('label', 'The host to be used:').next('input').should('have.value', 'localhost');
+        cancelToCatalog();
     });
 
-    it('should test enabler 5', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
+    it('reviews the generated Static Onboarding configuration from the fixture', () => {
+        openOnboarding();
+        importFixture('Static Onboarding', 'testEnabler5.yaml');
+        cy.contains('button', 'Continue').click();
+        cy.contains('label', SERVICE_ID_LABEL).next('input').should('have.value', 'sampleservice');
+        cy.contains('button', 'Continue').click();
+        cy.contains('button', 'Continue').click();
+        cy.contains('button', 'Continue').click();
+        cy.contains('button', 'Continue').click();
+        cy.contains('button', 'Continue to review').click();
+        cy.get('[data-testid="yaml-output"]').should('contain', 'serviceId: sampleservice');
+        cy.contains('button', 'Copy YAML').should('exist');
+        cancelToCatalog();
+    });
 
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(4).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler5.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
+    it('keeps the Direct Call to Eureka handoff as a copyable request example', () => {
+        openOnboarding();
+        cy.contains('label', 'Direct Call to Eureka').click();
+        cy.contains('button', 'Continue').click();
+        cy.get('[data-testid="direct-eureka-example"]').should('contain', '<serviceId>');
+        cy.contains('button', 'Copy request example').should('exist');
+        cy.contains('button', 'Save definition').should('not.exist');
+        cancelToCatalog();
     });
 });

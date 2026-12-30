@@ -10,28 +10,22 @@
 
 import { useEffect } from 'react';
 import { connect } from 'react-redux';
+import { Link } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { IconButton, Snackbar } from '@material-ui/core';
 import { Alert } from '@mui/material';
-import WizardContainer from '../../components/Wizard/WizardContainer';
-import DialogDropdown from '../../components/Wizard/DialogDropdown';
-import ConfirmDialogContainer from '../../components/Wizard/ConfirmDialogContainer';
 import ErrorDialog from '../../components/Error/ErrorDialog';
-import { enablerData } from '../../components/Wizard/configs/wizard_onboarding_methods';
 import { clearError, refreshedStaticApi } from '../../actions/refresh-static-apis-actions';
-import { selectEnabler, wizardToggleDisplay } from '../../actions/wizard-actions';
 import { userActions } from '../../actions/user-actions';
-import { findCachedContainers } from './catalogQueries';
+import { onboardingPath } from '../../app/routes';
 
 /**
- * Catalog actions that still belong to the legacy Redux screens (onboarding wizard, static API
- * refresh). They are mounted by the Query-owned catalog page unchanged; their migration is the
- * administration milestone. A successful static API refresh invalidates the catalog tiles so the
- * refreshed definitions show without waiting for the next poll.
+ * Catalog actions. Onboarding opens the protected `/#/onboarding` wizard route; the static API
+ * refresh (and its error dialog) is still Redux-owned until the administration milestone. A
+ * successful static API refresh invalidates the catalog tiles so the refreshed definitions show
+ * without waiting for the next poll.
  */
 export function CatalogActions({
-    selectEnabler,
-    wizardToggleDisplay,
     refreshedStaticApi,
     clearError,
     showUpdatePassSuccess,
@@ -51,19 +45,12 @@ export function CatalogActions({
         }
     }, [refreshTimestamp, queryClient]);
 
-    const handleSelectEnabler = (enablerName) => {
-        selectEnabler(enablerName, findCachedContainers(queryClient) ?? []);
-    };
-
     return (
         <>
             <div className="catalog-actions" data-testid="catalog-actions">
-                <DialogDropdown
-                    selectEnabler={handleSelectEnabler}
-                    data={enablerData}
-                    toggleWizard={wizardToggleDisplay}
-                    visible
-                />
+                <Link id="onboard-wizard-button" className="catalog-onboard-link" to={onboardingPath()}>
+                    Onboard New API
+                </Link>
                 <IconButton
                     id="refresh-api-button"
                     size="medium"
@@ -74,7 +61,6 @@ export function CatalogActions({
                     Refresh Static APIs
                 </IconButton>
             </div>
-            <WizardContainer />
             <Snackbar
                 anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
                 open={showUpdatePassSuccess}
@@ -84,7 +70,6 @@ export function CatalogActions({
                     Your mainframe password was successfully changed.
                 </Alert>
             </Snackbar>
-            <ConfirmDialogContainer />
             <ErrorDialog refreshedStaticApisError={refreshedStaticApisError} clearError={clearError} />
         </>
     );
@@ -97,8 +82,6 @@ const mapStateToProps = (state) => ({
 });
 
 const mapDispatchToProps = {
-    selectEnabler,
-    wizardToggleDisplay,
     refreshedStaticApi,
     clearError,
     closeAlert: () => userActions.closeAlert(),
