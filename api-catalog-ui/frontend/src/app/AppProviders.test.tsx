@@ -80,17 +80,29 @@ describe('AppProviders', () => {
         expect(queryFn).toHaveBeenCalledTimes(1);
     });
 
-    it('does not refetch on window focus', async () => {
+    it('does not refetch when the page becomes visible again', async () => {
         const queryFn = jest.fn(() => Promise.resolve({ containers: [{ id: 'c1' }] }));
         renderWithQueryClient(<Tiles queryFn={queryFn} />);
         await screen.findByText('c1');
 
-        await act(async () => {
-            window.dispatchEvent(new Event('focus'));
-            await new Promise((resolve) => {
-                setTimeout(resolve, 50);
+        try {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+            await act(async () => {
+                window.dispatchEvent(new Event('visibilitychange'));
+                await new Promise((resolve) => {
+                    setTimeout(resolve, 20);
+                });
             });
-        });
+            Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+            await act(async () => {
+                window.dispatchEvent(new Event('visibilitychange'));
+                await new Promise((resolve) => {
+                    setTimeout(resolve, 50);
+                });
+            });
+        } finally {
+            Reflect.deleteProperty(document, 'visibilityState');
+        }
 
         expect(queryFn).toHaveBeenCalledTimes(1);
     });
