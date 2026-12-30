@@ -86,6 +86,10 @@ public class ReactivePATController {
                         * Basic access authentication
                         * HTTP header containing the client certificate
 
+                    The JSON request body contains:
+                        * `scopes` - required, the list of service IDs the token is valid for
+                        * `validity` - required, the number of days from 1 to 90; values above 90 are capped at 90, a missing, null, zero or negative value is rejected with HTTP 400
+
                 **Response:**
 
                     The response contains a personal access token in the plain text.
@@ -99,6 +103,7 @@ public class ReactivePATController {
     )
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Authenticated - Personal Access Token created"),
+        @ApiResponse(responseCode = "400", description = "Invalid request body: scopes missing or too many, or validity missing or outside 1-90 days"),
         @ApiResponse(responseCode = "401", description = "Invalid credentials")
     })
     @PostMapping("/access-token/generate")

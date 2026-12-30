@@ -81,7 +81,9 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
         entry(TokenFormatNotValidException.class,
             (ex, ctx) -> handleTokenFormatException(ctx.requestUri, ctx.function, ex)),
         entry(AccessTokenInvalidBodyException.class,
-            (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, "org.zowe.apiml.accessToken.invalidFormat")),
+            (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, ErrorType.BAD_ACCESS_TOKEN_BODY.getErrorMessageKey())),
+        entry(AccessTokenInvalidExpirationException.class,
+            (ex, ctx) -> handleInvalidExpiration(ctx.function, ex)),
         entry(AccessTokenMissingBodyException.class,
             (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, "org.zowe.apiml.security.token.accessTokenBodyMissingScopes")),
         entry(AccessTokenTooManyScopesException.class,
@@ -222,6 +224,11 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
     private void handleTooManyScopes(BiConsumer<ApiMessageView, HttpStatus> function, AccessTokenTooManyScopesException ex) {
         log.debug(MESSAGE_FORMAT, HttpStatus.BAD_REQUEST.value(), ex.getMessage());
         writeErrorResponse("org.zowe.apiml.security.token.accessTokenTooManyScopes", HttpStatus.BAD_REQUEST, function, ex.getLimit());
+    }
+
+    private void handleInvalidExpiration(BiConsumer<ApiMessageView, HttpStatus> function, AccessTokenInvalidExpirationException ex) {
+        log.debug(MESSAGE_FORMAT, HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+        writeErrorResponse("org.zowe.apiml.security.token.accessTokenInvalidExpiration", HttpStatus.BAD_REQUEST, function, ex.getExpirationTime());
     }
 
     private void handleBadRequest(String requestUri, BiConsumer<ApiMessageView, HttpStatus> function, RuntimeException ex, String messageKey) {
