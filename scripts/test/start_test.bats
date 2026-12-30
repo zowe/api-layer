@@ -85,6 +85,10 @@ teardown() {
     unset ZWE_zowe_certificate_keystore_type
     unset ZWE_configs_certificate_keystore_file
     unset ZWE_configs_certificate_truststore_file
+    unset ZWE_configs_apiml_discovery_userid
+    unset ZWE_configs_apiml_discovery_password
+    unset ZWE_components_discovery_apiml_discovery_userid
+    unset ZWE_components_discovery_apiml_discovery_password
 }
 
 ################################################################################
@@ -217,6 +221,8 @@ teardown() {
 
 @test "apiml-common-scripts: certificate verification DISABLED sets both to false" {
     export ZWE_zowe_verifyCertificates="DISABLED"
+    export ZWE_configs_apiml_discovery_userid="apimluser"
+    export ZWE_configs_apiml_discovery_password="apiml-secret"
 
     . "${SCRIPTS_DIR}/apiml-common-scripts.sh"
 
@@ -244,11 +250,80 @@ teardown() {
 
 @test "apiml-common-scripts: certificate verification is case insensitive" {
     export ZWE_zowe_verifyCertificates="disabled"
+    export ZWE_configs_apiml_discovery_userid="apimluser"
+    export ZWE_configs_apiml_discovery_password="apiml-secret"
 
     . "${SCRIPTS_DIR}/apiml-common-scripts.sh"
 
     [ "$verifySslCertificatesOfServices" = "false" ]
     [ "$nonStrictVerifySslCertificatesOfServices" = "false" ]
+}
+
+@test "apiml-common-scripts: DISABLED without discovery credentials fails naming both keys" {
+    export ZWE_zowe_verifyCertificates="DISABLED"
+    unset ZWE_configs_apiml_discovery_userid
+    unset ZWE_configs_apiml_discovery_password
+
+    run sh -c '. "$1"' _ "${SCRIPTS_DIR}/apiml-common-scripts.sh"
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"components.apiml.apiml.discovery.userid"* ]]
+    [[ "$output" == *"components.apiml.apiml.discovery.password"* ]]
+}
+
+@test "apiml-common-scripts: DISABLED with only a userid fails" {
+    export ZWE_zowe_verifyCertificates="DISABLED"
+    export ZWE_configs_apiml_discovery_userid="apimluser"
+    unset ZWE_configs_apiml_discovery_password
+
+    run sh -c '. "$1"' _ "${SCRIPTS_DIR}/apiml-common-scripts.sh"
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"components.apiml.apiml.discovery.password"* ]]
+}
+
+@test "apiml-common-scripts: DISABLED with a userid and an explicitly empty password fails" {
+    export ZWE_zowe_verifyCertificates="DISABLED"
+    export ZWE_configs_apiml_discovery_userid="apimluser"
+    export ZWE_configs_apiml_discovery_password=""
+
+    run sh -c '. "$1"' _ "${SCRIPTS_DIR}/apiml-common-scripts.sh"
+
+    [ "$status" -ne 0 ]
+    [[ "$output" == *"components.apiml.apiml.discovery.userid"* ]]
+}
+
+@test "apiml-common-scripts: DISABLED with credentials passes them through" {
+    export ZWE_zowe_verifyCertificates="DISABLED"
+    export ZWE_configs_apiml_discovery_userid="apimluser"
+    export ZWE_configs_apiml_discovery_password="apiml-secret"
+
+    run sh -c '. "$1"; printf "%s|%s\n" "$discoveryUserid" "$discoveryPassword"' _ "${SCRIPTS_DIR}/apiml-common-scripts.sh"
+
+    [ "$status" -eq 0 ]
+    [ "$output" = "apimluser|apiml-secret" ]
+}
+
+@test "apiml-common-scripts: STRICT without credentials leaves them empty and never defaults to eureka/password" {
+    export ZWE_zowe_verifyCertificates="STRICT"
+    unset ZWE_configs_apiml_discovery_userid
+    unset ZWE_configs_apiml_discovery_password
+
+    run sh -c '. "$1"; printf "[%s][%s]\n" "$discoveryUserid" "$discoveryPassword"' _ "${SCRIPTS_DIR}/apiml-common-scripts.sh"
+
+    [ "$status" -eq 0 ]
+    [ "$output" = "[][]" ]
+}
+
+@test "apiml-common-scripts: NONSTRICT without credentials leaves them empty and never defaults to eureka/password" {
+    export ZWE_zowe_verifyCertificates="NONSTRICT"
+    unset ZWE_configs_apiml_discovery_userid
+    unset ZWE_configs_apiml_discovery_password
+
+    run sh -c '. "$1"; printf "[%s][%s]\n" "$discoveryUserid" "$discoveryPassword"' _ "${SCRIPTS_DIR}/apiml-common-scripts.sh"
+
+    [ "$status" -eq 0 ]
+    [ "$output" = "[][]" ]
 }
 
 @test "apiml-common-scripts: AT-TLS server disabled by default" {

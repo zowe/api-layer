@@ -249,10 +249,16 @@ public class WebSecurityConfig {
         };
     }
 
+    /**
+     * Basic authentication on the registry path is a DISABLED-mode fallback only (see
+     * {@link #discoveryServiceClientCertificateFilterChain}); it has no built-in credentials and fails closed
+     * while either configured value is unset or empty.
+     */
     private boolean isValidAuthentication(String principal, String password) {
-        return StringUtils.isNotEmpty(discoveryUserid)
+        return StringUtils.isNotBlank(discoveryUserid)
             && discoveryUserid.equals(principal)
             && discoveryPassword != null
+            && discoveryPassword.length > 0
             && password != null
             && Arrays.equals(discoveryPassword, password.toCharArray());
     }

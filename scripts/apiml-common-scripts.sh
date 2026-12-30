@@ -95,16 +95,18 @@ fi
 
 ################################################################################
 # Eureka discovery credentials
-# Map from ZWE_configs_apiml_discovery_userid/password; when certificate
-# verification is disabled and no explicit value is set, default to
-# "eureka"/"password" so services can authenticate to the discovery endpoint.
+# Map from ZWE_configs_apiml_discovery_userid/password. With certificate
+# verification DISABLED the Discovery Service requires HTTP basic auth, so
+# both values are mandatory there; no default password is built in.
 ################################################################################
 discoveryUserid=${ZWE_configs_apiml_discovery_userid:-${ZWE_components_discovery_apiml_discovery_userid:-}}
 discoveryPassword=${ZWE_configs_apiml_discovery_password:-${ZWE_components_discovery_apiml_discovery_password:-}}
 
 if [ "${verifySslCertificatesOfServices}" = "false" ]; then
-    discoveryUserid=${discoveryUserid:-eureka}
-    discoveryPassword=${discoveryPassword:-password}
+    if [ -z "${discoveryUserid}" ] || [ -z "${discoveryPassword}" ]; then
+        echo "ERROR: zowe.verifyCertificates is DISABLED, so the Discovery Service only accepts HTTP basic authentication. Set both components.apiml.apiml.discovery.userid and components.apiml.apiml.discovery.password; there is no default." >&2
+        exit 1
+    fi
 fi
 
 ################################################################################

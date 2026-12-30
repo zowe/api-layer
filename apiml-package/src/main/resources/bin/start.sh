@@ -84,8 +84,8 @@
 # - ZWE_configs_apiml_connection_timeout
 # - ZWE_configs_apiml_connection_timeToLive
 # - ZWE_configs_apiml_discovery_serviceIdPrefixReplacer - The service ID prefix replacer to be V2 conformant
-# - ZWE_configs_apiml_discovery_userid - Userid for Eureka basic auth (defaults to "eureka" when verifyCertificates is DISABLED)
-# - ZWE_configs_apiml_discovery_password - Password for Eureka basic auth (defaults to "password" when verifyCertificates is DISABLED)
+# - ZWE_configs_apiml_discovery_userid - Userid for Eureka basic auth (required when verifyCertificates is DISABLED, no default)
+# - ZWE_configs_apiml_discovery_password - Password for Eureka basic auth (required when verifyCertificates is DISABLED, no default)
 # - ZWE_configs_apiml_gateway_registry_cachePeriodSec
 # - ZWE_configs_apiml_gateway_registry_enabled
 # - ZWE_configs_apiml_gateway_registry_maxSimultaneousRequests
