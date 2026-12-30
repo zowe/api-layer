@@ -266,6 +266,10 @@ class JGroupStabilityTest {
             env.put("ZWE_zowe_certificate_truststore_password", "password");
 
             env.put("ZWE_configs_apiml_health_protected", "false");
+            // M-10: the shipped jar defaults management.endpoint.health.showDetails to when-authorized, and this
+            // test reads components.infinispan.status from an anonymous health call. Give this start.sh harness
+            // the same test-only override the Docker IT image gets from config/docker/apiml.yml.
+            env.put("MANAGEMENT_ENDPOINT_HEALTH_SHOWDETAILS", "always");
             env.put("attlsEnabledOnInfinispanTest", isAttls ? "true" : "false");
 
             env.put("ZWE_ALLOWED_DOMAINS", "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
