@@ -10,7 +10,12 @@
 
 package org.zowe.apiml.gateway.config;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.mock.env.MockEnvironment;
 import org.zowe.apiml.config.AdditionalRegistration;
 
@@ -38,6 +43,29 @@ class ConnectionsConfigAdditionalRegistrationTest {
         assertThat(registrations).containsExactly(
             new AdditionalRegistration("https://eureka-1:8761/eureka/", List.of(new AdditionalRegistration.Route("/api/v1", "/service/api/v1"))),
             new AdditionalRegistration("https://eureka-2:8761/eureka/", Collections.emptyList()));
+    }
+
+    @Test
+    void givenCredentialsEmbeddedInTheUrl_whenTheRegistrationIsParsed_thenNoCredentialReachesTheLog() {
+        MockEnvironment environment = new MockEnvironment()
+            .withProperty("apiml.service.additionalRegistration[0].discoveryServiceUrls", "https://user:dummy-pw@eureka-1:8761/eureka/");
+        Logger logger = (Logger) LoggerFactory.getLogger(ConnectionsConfig.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        Level previousLevel = logger.getLevel();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.DEBUG);
+        try {
+            connectionsConfig.additionalRegistration(environment);
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(previousLevel);
+        }
+
+        assertThat(appender.list)
+            .extracting(ILoggingEvent::getFormattedMessage)
+            .anyMatch(message -> message.contains("eureka-1:8761"))
+            .noneMatch(message -> message.contains("dummy-pw"));
     }
 
     @Test
