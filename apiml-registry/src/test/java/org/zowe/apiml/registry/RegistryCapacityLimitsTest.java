@@ -81,6 +81,13 @@ class RegistryCapacityLimitsTest {
         return metadata;
     }
 
+    @SuppressWarnings("unchecked")
+    private static Map<String, ?> applicationMaps(InMemoryServiceRegistry target) throws Exception {
+        var field = InMemoryServiceRegistry.class.getDeclaredField("registry");
+        field.setAccessible(true);
+        return (Map<String, ?>) field.get(target);
+    }
+
     @Nested
     class InstancesPerApplication {
 
@@ -174,6 +181,23 @@ class RegistryCapacityLimitsTest {
             assertTrue(registry.instance(APP, "localhost:gateway:2").isEmpty());
             assertEquals(1, registry.size());
             assertEquals(versionBefore, registry.version());
+        }
+
+        @Test
+        @DisplayName("a refused registration of a new application leaves no application entry behind")
+        void refusedRegistrationOfANewApplicationLeavesNoApplicationEntry() throws Exception {
+            registry = newRegistry(RegistrySettings.defaults().withLimits(
+                RegistrySettings.DEFAULT_MAX_INSTANCES_PER_APP, 2));
+
+            for (int i = 0; i < 50; i++) {
+                String app = "PROBE" + i;
+                assertThrows(RegistryCapacityExceededException.class,
+                    () -> registry.register(instance(app, "localhost:probe:1", metadata(3)),
+                        RegistrationKind.DYNAMIC));
+            }
+
+            assertEquals(0, applicationMaps(registry).size(),
+                "a refused registration must not leave an empty application entry in the registry");
         }
 
         @Test

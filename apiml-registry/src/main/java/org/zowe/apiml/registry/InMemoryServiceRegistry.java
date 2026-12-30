@@ -228,11 +228,6 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 || existing.instance().lastDirtyTimestamp() >= incoming.lastDirtyTimestamp())) {
                 return;
             }
-            if (instances == null) {
-                instances = new ConcurrentHashMap<>();
-                registry.put(appName, instances);
-            }
-
             // Eureka's stale-registration guard. A registrant whose lastDirtyTimestamp is older than the copy we
             // already hold is a delayed or retried message, not a newer state; letting it overwrite the newer
             // copy puts a dead endpoint set or a stale status back into rotation after a partition heals. The
@@ -256,6 +251,13 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             // metadata entries per instance. Checked under the lock and before any state moves, so a refused
             // registration leaves the registry, the renewal counters and the delta exactly as they were.
             requireWithinLimits(appName, instances, existing, incoming, "registration");
+
+            // The per-application map is created only after the limit check accepts the registration, so a
+            // refused registration of a new application leaves no empty application entry behind in the registry.
+            if (instances == null) {
+                instances = new ConcurrentHashMap<>();
+                registry.put(appName, instances);
+            }
 
             expectedClientsSendingRenews += expectedRenewalsDelta(existing, kind);
             InstanceStatus effectiveOverride = effectiveStatusOverride(appName, incoming, kind);
