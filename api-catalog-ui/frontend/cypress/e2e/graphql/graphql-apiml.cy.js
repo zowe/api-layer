@@ -51,7 +51,7 @@ describe('>>> GraphiQL Playground page test', () => {
         cy.get('.serviceTab').should('exist');
         cy.get('[data-testid="service-title"]').should('contain', 'Discoverable client with GraphQL');
 
-        cy.contains('Service Homepage').should('exist');
+        cy.get('[data-testid="service-homepage"]').should('exist').should('contain', 'Service homepage');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('not.exist');
 
