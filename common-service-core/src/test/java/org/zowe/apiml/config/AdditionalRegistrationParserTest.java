@@ -11,11 +11,21 @@
 package org.zowe.apiml.config;
 
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.google.common.collect.ImmutableMap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
+import org.springframework.core.env.PropertiesPropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ByteArrayResource;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
@@ -26,6 +36,7 @@ import java.util.TreeMap;
 import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class AdditionalRegistrationParserTest {
 
@@ -150,6 +161,294 @@ class AdditionalRegistrationParserTest {
             assertThat(registrations).hasSize(1);
             assertThat(registrations.get(0).getRoutes()).hasSize(1);
             assertThat(registrations.get(0)).isEqualTo(expectedSecondRegistration);
+        }
+    }
+
+    @Nested
+    class GivenSpringPropertiesAreProvided {
+
+        private StandardEnvironment environmentFromYaml(String yaml) {
+            YamlPropertiesFactoryBean yamlFactory = new YamlPropertiesFactoryBean();
+            yamlFactory.setResources(new ByteArrayResource(yaml.getBytes(StandardCharsets.UTF_8)));
+            StandardEnvironment environment = new StandardEnvironment();
+            environment.getPropertySources().addFirst(new PropertiesPropertySource("yaml", yamlFactory.getObject()));
+            return environment;
+        }
+
+        @Test
+        void shouldParseYamlListOfRegistrations() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka-1:8761/eureka/,https://eureka-2:8761/eureka/
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                          - gatewayUrl: /api/v2
+                            serviceUrl: /service/api/v2
+                      - discoveryServiceUrls: https://eureka-3:8761/eureka/
+                        routes:
+                          - gatewayUrl: /catalog
+                            serviceUrl: /service/catalog
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).containsExactly(
+                new AdditionalRegistration("https://eureka-1:8761/eureka/,https://eureka-2:8761/eureka/",
+                    Arrays.asList(new AdditionalRegistration.Route("/api/v1", "/service/api/v1"), new AdditionalRegistration.Route("/api/v2", "/service/api/v2"))),
+                new AdditionalRegistration("https://eureka-3:8761/eureka/",
+                    singletonList(new AdditionalRegistration.Route("/catalog", "/service/catalog"))));
+        }
+
+        @Test
+        void shouldParseYamlListEntryWithoutRoutes() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka-1:8761/eureka/
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://eureka-1:8761/eureka/", emptyList()));
+        }
+
+        @Test
+        void shouldIgnoreYamlRoutesWithoutUrls() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka-1:8761/eureka/
+                        routes:
+                          - gatewayUrl: ""
+                            serviceUrl: ""
+                          - gatewayUrl: /api/v1
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://eureka-1:8761/eureka/",
+                singletonList(new AdditionalRegistration.Route("/api/v1", null))));
+        }
+
+        @Test
+        void shouldParseNoRegistrationsWhenSpringPropertyIsMissing() {
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(new StandardEnvironment(), Collections.emptyMap());
+
+            assertThat(registrations).isEmpty();
+        }
+
+        @Test
+        void shouldParseNoRegistrationsWhenYamlListIsEmpty() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration: []
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).isEmpty();
+        }
+
+        @Test
+        void shouldParseNoRegistrationsWhenYamlEntryHasNoDiscoveryServiceUrl() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: ""
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).isEmpty();
+        }
+
+        @Test
+        void shouldPreferSpringListOverEnvironmentVariables() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://yaml-eureka:8761/eureka/
+                """);
+            Map<String, String> envProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://env-eureka:8761/eureka/",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL", "/env",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_SERVICEURL", "/env/service");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, envProperties);
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://yaml-eureka:8761/eureka/", emptyList()));
+        }
+
+        @Test
+        void shouldWarnAboutEnvironmentRegistrationsIgnoredWhenSpringListWins() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://yaml-eureka:8761/eureka/
+                """);
+            Map<String, String> envProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://env-eureka:8761/eureka/");
+            Logger logger = (Logger) LoggerFactory.getLogger(AdditionalRegistrationParser.class);
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            try {
+                parser.extractAdditionalRegistrations(environment, envProperties);
+            } finally {
+                logger.detachAppender(appender);
+            }
+
+            assertThat(appender.list)
+                .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+                .containsExactly(tuple(Level.WARN,
+                    "apiml.service.additionalRegistration is defined as a Spring list; 1 registration(s) from the "
+                        + "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_* environment variables are ignored"));
+        }
+
+        @Test
+        void shouldNotWarnAboutEnvironmentRegistrationsAlreadyInSpringList() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka:8761/eureka/
+                """);
+            Map<String, String> envProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka:8761/eureka/");
+            Logger logger = (Logger) LoggerFactory.getLogger(AdditionalRegistrationParser.class);
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            try {
+                parser.extractAdditionalRegistrations(environment, envProperties);
+            } finally {
+                logger.detachAppender(appender);
+            }
+
+            assertThat(appender.list).isEmpty();
+        }
+
+        @Test
+        void shouldKeepValidEntriesAfterABlankBoundEntry() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: ""
+                      - discoveryServiceUrls: https://eureka-2:8761/eureka/
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://eureka-2:8761/eureka/",
+                List.of(new AdditionalRegistration.Route("/api/v1", "/service/api/v1"))));
+        }
+
+        @Test
+        void shouldFallBackToEnvironmentVariablesWhenSpringListEntriesAreBlank() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: ""
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                """);
+            Map<String, String> envProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://env-eureka:8761/eureka/");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, envProperties);
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://env-eureka:8761/eureka/", emptyList()));
+        }
+
+        @Test
+        void shouldNotDuplicateRegistrationDefinedInBothForms() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka:8761/eureka/
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                """);
+            Map<String, String> envProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka:8761/eureka/",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL", "/api/v1",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_SERVICEURL", "/service/api/v1");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, envProperties);
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://eureka:8761/eureka/",
+                singletonList(new AdditionalRegistration.Route("/api/v1", "/service/api/v1"))));
+        }
+
+        @Test
+        void shouldDeduplicateIdenticalYamlListEntries() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: https://eureka:8761/eureka/
+                      - discoveryServiceUrls: https://eureka:8761/eureka/
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://eureka:8761/eureka/", emptyList()));
+        }
+
+        @Test
+        void shouldFallBackToEnvironmentVariablesWhenSpringListIsMissing() {
+            Map<String, String> envProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://env-eureka:8761/eureka/",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL", "/env",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_SERVICEURL", "/env/service");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(new StandardEnvironment(), envProperties);
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://env-eureka:8761/eureka/",
+                singletonList(new AdditionalRegistration.Route("/env", "/env/service"))));
+        }
+
+        @Test
+        void shouldNotDuplicateIdenticalEnvironmentVariablesEntries() {
+            Map<String, String> envProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://env-eureka:8761/eureka/",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_1_DISCOVERYSERVICEURLS", "https://env-eureka:8761/eureka/");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(new StandardEnvironment(), envProperties);
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://env-eureka:8761/eureka/", emptyList()));
         }
     }
 }

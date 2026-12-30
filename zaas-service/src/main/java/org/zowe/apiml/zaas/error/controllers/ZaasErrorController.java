@@ -13,7 +13,6 @@ package org.zowe.apiml.zaas.error.controllers;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.Ordered;
@@ -54,11 +53,8 @@ public class ZaasErrorController implements ErrorController {
             case SC_NOT_FOUND:
                 return messageService.createMessage("org.zowe.apiml.common.endPointNotFound", ErrorUtils.getForwardUri(request));
             case SC_INTERNAL_SERVER_ERROR:
-                final Throwable exc = (Throwable) request.getAttribute(ErrorUtils.ATTR_ERROR_EXCEPTION);
                 return messageService.createMessage("org.zowe.apiml.common.internalRequestError",
-                    ErrorUtils.getForwardUri(request),
-                    ExceptionUtils.getMessage(exc),
-                    ExceptionUtils.getRootCauseMessage(exc));
+                    ErrorUtils.getForwardUri(request));
             default:
                 return getMessageByStatus(request, SC_INTERNAL_SERVER_ERROR);
         }
