@@ -10,7 +10,6 @@
 
 import { lazy, Suspense, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import GraphQLUIApiml from '../../components/GraphQL/GraphQLUIApiml';
 import Shield from '../../components/ErrorBoundary/Shield/Shield';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
 import { comparePath, servicePath } from '../../app/routes';
@@ -22,6 +21,9 @@ import './service.css';
 /** Swagger UI is a large bundle; it loads only when a service page shows an OpenAPI document. */
 const AsyncSwaggerView = lazy(() => import('./SwaggerView'));
 
+/** GraphiQL is another large bundle; it loads only when a service page advertises a GraphQL URL. */
+const AsyncGraphQLView = lazy(() => import('../graphql/GraphQLView'));
+
 export interface ServiceDocsPanelProps {
     service: CatalogService;
     tiles: CatalogContainer[];
@@ -31,6 +33,14 @@ function SwaggerPending() {
     return (
         <p role="status" className="swagger-pending" data-testid="swagger-pending">
             Loading API documentation…
+        </p>
+    );
+}
+
+function GraphQLPending() {
+    return (
+        <p role="status" className="graphql-pending" data-testid="graphql-pending">
+            Loading the GraphQL playground…
         </p>
     );
 }
@@ -140,7 +150,11 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
                         </Suspense>
                     </>
                 )}
-                {graphql !== null && <GraphQLUIApiml graphqlUrl={graphql} />}
+                {graphql !== null && (
+                    <Suspense fallback={<GraphQLPending />}>
+                        <AsyncGraphQLView graphqlUrl={graphql} />
+                    </Suspense>
+                )}
             </div>
         </Shield>
     );

@@ -1,0 +1,95 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+.graphql-explorer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+/* GraphiQL fills its parent, so the editor needs an explicit height. */
+.graphql-editor {
+    width: 100%;
+    height: 36rem;
+    min-height: 24rem;
+    max-height: 80vh;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 6px;
+}
+
+.graphql-status {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-muted, #4b5563);
+}
+
+.graphql-error {
+    padding: 1rem;
+    background: #fff5f5;
+    border: 1px solid #f5c2c7;
+    border-radius: 6px;
+    color: #7a1e1e;
+}
+
+.graphql-error p {
+    margin: 0 0 0.5rem;
+}
+
+.graphql-error-hint {
+    font-size: 0.875rem;
+}
+
+.graphql-retry {
+    padding: 0.5rem 0.875rem;
+    font: inherit;
+    color: inherit;
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+/*
+ * Narrow screens: GraphiQL splits the session into side-by-side editors and response and sizes
+ * both with inline flex values. Stacking them vertically and giving the container the viewport
+ * height keeps the query editor usable instead of squeezing it into a column a few characters
+ * wide. The inline flex values come from the package, so the override has to win with !important.
+ */
+@media (max-width: 60rem) {
+    .graphql-editor {
+        height: 78vh;
+        min-height: 32rem;
+        max-height: none;
+        border-right: 0;
+        border-left: 0;
+        border-radius: 0;
+    }
+
+    .graphiql-container #graphiql-session {
+        flex-direction: column;
+    }
+
+    .graphiql-container .graphiql-editors {
+        flex: 0 0 55% !important;
+        min-height: 14rem;
+    }
+
+    .graphiql-container .graphiql-response {
+        flex: 1 1 30% !important;
+        min-height: 9rem;
+    }
+
+    .graphiql-container #graphiql-session > .graphiql-horizontal-drag-bar {
+        display: none;
+    }
+}

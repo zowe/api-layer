@@ -10,8 +10,33 @@
 
 const React = require('react');
 
-function GraphiQL() {
-    return React.createElement('div', { 'data-testid': 'graphiql-mock' });
+/**
+ * Stand-in for the real GraphiQL package: it renders what the editor receives (schema presence,
+ * default query) and lets a test run one query through the fetcher it was handed.
+ */
+function GraphiQL(props) {
+    const [result, setResult] = React.useState(null);
+    const queryType =
+        props.schema && typeof props.schema.getQueryType === 'function' ? props.schema.getQueryType() : null;
+
+    const run = () => {
+        Promise.resolve()
+            .then(() => props.fetcher({ query: '{ hello }' }))
+            .then((value) => setResult(JSON.stringify(value)))
+            .catch((error) => setResult(JSON.stringify({ rejected: error.message })));
+    };
+
+    return React.createElement(
+        'div',
+        {
+            'data-testid': 'graphiql-mock',
+            'data-has-schema': props.schema ? 'true' : 'false',
+            'data-query-type': queryType ? queryType.name : '',
+        },
+        React.createElement('p', { 'data-testid': 'graphiql-default-query' }, props.defaultQuery),
+        React.createElement('button', { type: 'button', 'data-testid': 'graphiql-run', onClick: run }, 'Run query'),
+        result === null ? null : React.createElement('pre', { 'data-testid': 'graphiql-result' }, result)
+    );
 }
 GraphiQL.displayName = 'GraphiQL';
 

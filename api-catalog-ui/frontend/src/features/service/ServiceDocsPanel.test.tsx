@@ -43,7 +43,7 @@ jest.mock('./SwaggerView', () => ({
     ),
 }));
 
-jest.mock('../../components/GraphQL/GraphQLUIApiml', () => ({
+jest.mock('../graphql/GraphQLView', () => ({
     __esModule: true,
     default: ({ graphqlUrl }: { graphqlUrl: string }) => <div data-testid="graphql-area" data-url={graphqlUrl} />,
 }));
@@ -228,7 +228,7 @@ describe('Service API documentation panel', () => {
         expect(note).toHaveTextContent('a 401 from Try it out does not sign you out of the Catalog');
     });
 
-    it('shows the GraphQL editor instead of Swagger and offers no version controls for it', () => {
+    it('shows the GraphQL editor instead of Swagger and offers no version controls for it', async () => {
         const graphql = service({
             serviceId: 'graphql',
             apis: { default: api({ graphqlUrl: 'graphql' }), [V1]: api({ graphqlUrl: 'graphql' }) },
@@ -236,7 +236,9 @@ describe('Service API documentation panel', () => {
         renderPanel(graphql, '/service/graphql');
 
         expect(screen.getByRole('heading', { name: 'GraphQL' })).toBeInTheDocument();
-        expect(screen.getByTestId('graphql-area')).toHaveAttribute('data-url', 'graphql');
+        expect(screen.getByTestId('graphql-pending')).toBeInTheDocument();
+        expect(await screen.findByTestId('graphql-area')).toHaveAttribute('data-url', 'graphql');
+        expect(screen.queryByTestId('graphql-pending')).not.toBeInTheDocument();
         expect(screen.queryByTestId('swagger-view')).not.toBeInTheDocument();
         expect(screen.queryByTestId('version-menu')).not.toBeInTheDocument();
         expect(screen.queryByTestId('diff-button')).not.toBeInTheDocument();
