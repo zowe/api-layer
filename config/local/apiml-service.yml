@@ -11,15 +11,15 @@ server:
         # org.springframework.boot.autoconfigure.web: TRACE
         # reactor.netty: TRACE
         # redisratelimiter: TRACE
-    # ssl:
-    #     keyAlias: localhost
-    #     keyPassword: password
-    #     keyStore: keystore/service/service.keystore.p12
-    #     keyStorePassword: password
-    #     keyStoreType: PKCS12
-    #     trustStore: keystore/service/service.truststore.p12
-    #     trustStorePassword: password
-    #     trustStoreType: PKCS12
+    ssl:
+        keyAlias: localhost
+        keyPassword: password
+        keyStore: keystore/service/service.keystore.p12
+        keyStorePassword: password
+        keyStoreType: PKCS12
+        trustStore: keystore/service/service.truststore.p12
+        trustStorePassword: password
+        trustStoreType: PKCS12
 
 apiml.registry:
     instance:

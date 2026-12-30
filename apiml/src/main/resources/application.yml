@@ -283,12 +283,9 @@ server:
     ssl:
         clientAuth: want
         keyAlias: localhost
-        keyPassword: password
         keyStore: keystore/service/service.keystore.p12
-        keyStorePassword: password
         keyStoreType: PKCS12
         trustStore: keystore/service/service.truststore.p12
-        trustStorePassword: password
         trustStoreType: PKCS12
     max-http-request-header-size: 48000
 
@@ -315,7 +312,7 @@ logging:
 management:
     endpoint:
         health:
-            showDetails: always
+            showDetails: when-authorized
     health:
         diskspace:
             enabled: false

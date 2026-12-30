@@ -11,6 +11,15 @@ server:
     max-http-request-header-size: 16348
     webSocket:
         requestBufferSize: 16348
+    ssl:
+        keyAlias: localhost
+        keyPassword: password
+        keyStore: keystore/service/service.keystore.p12
+        keyStorePassword: password
+        keyStoreType: PKCS12
+        trustStore: keystore/service/service.truststore.p12
+        trustStorePassword: password
+        trustStoreType: PKCS12
 
 apiml.registry:
     server:
