@@ -28,7 +28,7 @@ runs:
     steps:
         -   name: yq - portable yaml processor
             id: extract_hostnames
-            uses: mikefarah/yq@c14f446382944492701b16c1ddb48bb9dbe683e3 # v4.53.6
+            uses: mikefarah/yq@c445872bc57a912fb752f753abb620fd249f8f09 # v4.55.1
             with:
                 cmd: yq '.services | to_entries[] | .value.hostname // .key' "${{ inputs.compose-file }}" | paste -sd " " -
 

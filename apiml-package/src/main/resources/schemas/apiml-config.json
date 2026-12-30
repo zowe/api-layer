@@ -246,6 +246,16 @@
                             "description": "When enabled, the Gateway strictly validates request URLs and rejects encoded characters such as encoded slashes, backslashes, and semicolons. When disabled, validation is relaxed for routed traffic, while Gateway-internal endpoints remain strictly validated.",
                             "default": true
                         },
+                        "forwardHeader": {
+                            "type": "object",
+                            "description": "Forward header configuration.",
+                            "properties": {
+                                "trustedProxies": {
+                                    "type": "string",
+                                    "description": "IP address regular expression pattern used to identify trusted proxies from which X-Forwarded-* headers are accepted and forwarded. The rate limiter uses it to find the client address of a request without a validated identity."
+                                }
+                            }
+                        },
                         "auth": {
                             "type": "object",
                             "description": "Detail configuration of authentication schemes.",
@@ -294,6 +304,17 @@
                                             "type": "string",
                                             "description": "Service ID of zOSMF from discovery service. Under this ID is zOSMF registered",
                                             "default": "ibmzosmf"
+                                        }
+                                    }
+                                },
+                                "tokenProperties": {
+                                    "type": "object",
+                                    "description": "Properties of the authentication token issued by API ML.",
+                                    "properties": {
+                                        "expirationInSeconds": {
+                                            "type": "integer",
+                                            "description": "JWT expiration in seconds when API ML generates the token.",
+                                            "default": 28800
                                         }
                                     }
                                 },
@@ -629,6 +650,14 @@
                             "type": "string",
                             "description": "List of allowed HTTP methods when CORS is enabled.",
                             "default": "GET,HEAD,POST,PATCH,DELETE,PUT,OPTIONS"
+                        },
+                        "corsDefaultAllowedOrigins": {
+                            "type": "string",
+                            "description": "Comma-separated list of default allowed origins for CORS when a service does not declare its own. Defaults to the service URL."
+                        },
+                        "corsDefaultAllowedHeaders": {
+                            "type": "string",
+                            "description": "Comma-separated list of default allowed headers for CORS when a service does not declare its own. Defaults to '*'."
                         },
                         "http": {
                             "type": "object",
@@ -1061,6 +1090,134 @@
                         "type": "string"
                     },
                     "description": "Array of pairs logger=level for package/class log level fine tuning."
+                }
+            }
+        },
+        "telemetry": {
+            "type": "object",
+            "description": "OpenTelemetry configuration for the API ML service.",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "description": "Enable OpenTelemetry telemetry export.",
+                    "default": false
+                },
+                "service": {
+                    "type": "object",
+                    "description": "Identity of the API ML service reported in telemetry.",
+                    "properties": {
+                        "name": {
+                            "type": "string",
+                            "description": "Logical name of the API ML service reported as service.name."
+                        },
+                        "namespace": {
+                            "type": "string",
+                            "description": "Namespace of the API ML service reported as service.namespace."
+                        }
+                    }
+                },
+                "attributes": {
+                    "type": "object",
+                    "description": "Resource attributes added to every telemetry signal.",
+                    "properties": {
+                        "deployment": {
+                            "type": "object",
+                            "properties": {
+                                "environment": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string",
+                                            "description": "Deployment environment name reported as deployment.environment.name."
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "mainframe": {
+                            "type": "object",
+                            "properties": {
+                                "lpar": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string",
+                                            "description": "z/OS LPAR name reported as mainframe.lpar.name."
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "zos": {
+                            "type": "object",
+                            "properties": {
+                                "smf": {
+                                    "type": "object",
+                                    "properties": {
+                                        "id": {
+                                            "type": "string",
+                                            "description": "z/OS SMF ID reported as zos.smf.id."
+                                        }
+                                    }
+                                },
+                                "sysplex": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {
+                                            "type": "string",
+                                            "description": "z/OS sysplex name reported as zos.sysplex.name."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "exporter": {
+                    "type": "object",
+                    "description": "OTLP exporter settings.",
+                    "properties": {
+                        "endpoint": {
+                            "type": "string",
+                            "description": "OTLP collector endpoint.",
+                            "default": "http://localhost:4318"
+                        },
+                        "protocol": {
+                            "type": "string",
+                            "description": "OTLP protocol (for example http/protobuf).",
+                            "default": "http/protobuf"
+                        }
+                    }
+                },
+                "logs": {
+                    "type": "object",
+                    "properties": {
+                        "exporter": {
+                            "type": "string",
+                            "description": "Logs exporter, see otel.logs.exporter.",
+                            "default": "otlp"
+                        }
+                    }
+                },
+                "metrics": {
+                    "type": "object",
+                    "properties": {
+                        "exporter": {
+                            "type": "string",
+                            "description": "Metrics exporter, see otel.metrics.exporter.",
+                            "default": "otlp"
+                        }
+                    }
+                },
+                "traces": {
+                    "type": "object",
+                    "properties": {
+                        "exporter": {
+                            "type": "string",
+                            "description": "Traces exporter, see otel.traces.exporter.",
+                            "default": "otlp"
+                        }
+                    }
                 }
             }
         }
