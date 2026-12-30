@@ -19,7 +19,7 @@ describe('>>> Dashboard test', () => {
 
         cy.get('.header').should('exist');
 
-        cy.url().should('contain', '/dashboard');
+        cy.url().should('contain', '/catalog');
         cy.get('.grid-tile').should('have.length.gte', 1);
 
         cy.get('.grid-tile-status').should('have.length.gte', 1);
@@ -58,7 +58,7 @@ describe('>>> Dashboard test', () => {
 
         cy.contains('API Catalog').click();
 
-        cy.get('#root > div > div.content > div.header > div.right-icons > div').should('exist').click();
+        cy.get('button[data-testid="logout-menu"]').should('exist').click();
         cy.get('#user-info-text').should('have.length', 1);
         cy.get('#logout-button').should('have.length', 1).should('contain', 'Log out');
     });
@@ -88,10 +88,11 @@ describe('>>> Dashboard test', () => {
             // Set the cookie in the Cypress browser
             cy.setCookie('apimlAuthenticationToken', cookieValue);
 
+            // The old #/dashboard link is kept as an alias of the catalog route.
             cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/dashboard`);
 
             cy.get('.header').should('exist');
-            cy.url().should('contain', '/dashboard');
+            cy.url().should('contain', '/catalog');
             cy.contains('The service is running').should('exist');
         });
     });
