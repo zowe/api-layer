@@ -758,6 +758,54 @@ assert_deprecation_warning() {
     assert_deprecation_warning_count 0
 }
 
+@test "apiml-start: apiml.security.auth.tokenProperties.expirationInSeconds prefers components.apiml when both namespaces are set" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds=3600 \
+        ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds=7200
+    assert_mapping_argument apiml.security.auth.tokenProperties.expirationInSeconds 3600
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.auth.tokenProperties.expirationInSeconds falls back to the deprecated gateway setting with one warning" {
+    capture_mapping_arguments ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds=7200
+    assert_mapping_argument apiml.security.auth.tokenProperties.expirationInSeconds 7200
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds \
+        ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds \
+        components.apiml.apiml.security.auth.tokenProperties.expirationInSeconds
+}
+
+@test "apiml-start: apiml.security.auth.tokenProperties.expirationInSeconds keeps its default when neither namespace is set" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.security.auth.tokenProperties.expirationInSeconds 28800
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.forwardHeader.trustedProxies prefers components.apiml when both namespaces are set" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_security_forwardHeader_trustedProxies=10.0.0.1 \
+        ZWE_components_gateway_apiml_security_forwardHeader_trustedProxies=192.168.0.1
+    assert_mapping_argument apiml.security.forwardHeader.trustedProxies 10.0.0.1
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.forwardHeader.trustedProxies falls back to the deprecated gateway setting with one warning" {
+    capture_mapping_arguments ZWE_components_gateway_apiml_security_forwardHeader_trustedProxies=192.168.0.1
+    assert_mapping_argument apiml.security.forwardHeader.trustedProxies 192.168.0.1
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_security_forwardHeader_trustedProxies \
+        ZWE_configs_apiml_security_forwardHeader_trustedProxies \
+        components.apiml.apiml.security.forwardHeader.trustedProxies
+}
+
+@test "apiml-start: apiml.security.forwardHeader.trustedProxies keeps its default when neither namespace is set" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.security.forwardHeader.trustedProxies ""
+    assert_deprecation_warning_count 0
+}
+
 @test "apiml-start: apiml.storage.maxQueryKeys prefers the schema path over both deprecated fallbacks" {
     capture_mapping_arguments \
         ZWE_configs_apiml_storage_maxQueryKeys=88 \

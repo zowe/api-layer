@@ -75,6 +75,8 @@
 # ZWE_configs_<key> for every key whose value it resolves, defaults included, so a default placed under
 # components.apiml.* (defaults.yaml or the environment) would always win over the user's legacy key and
 # the fallback above would never apply. Keep those defaults here.
+# Requirements this depends on, for zowe-install-packaging to honour in v4:
+# https://github.com/zowe/zowe-install-packaging/issues/4411#issuecomment-8216079047
 #
 # - ZWE_configs_apiml_internal_discovery_port - the port the discovery service will use (default: 7553)
 # - ZWE_configs_internal_discovery_port / ZWE_components_discovery_port - deprecated fallbacks for components.apiml.apiml.internal.discovery.port
@@ -92,6 +94,7 @@
 # - ZWE_configs_apiml_health_protected
 # - ZWE_configs_apiml_security_auth_jwt_customAuthHeader
 # - ZWE_configs_apiml_security_auth_passticket_customUserHeader
+# - ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds - JWT expiration in seconds when API ML generates the token (default: 28800)
 # - ZWE_configs_apiml_security_authorization_endpoint_enabled
 # - ZWE_configs_apiml_security_authorization_endpoint_url
 # - ZWE_configs_apiml_security_authorization_provider
@@ -99,6 +102,7 @@
 # - ZWE_configs_apiml_security_domains_onlyWarn
 # - ZWE_configs_apiml_security_domains_portValidationDisabled
 # - ZWE_configs_apiml_security_enableStrictUrlValidation
+# - ZWE_configs_apiml_security_forwardHeader_trustedProxies - IP address regular expression pattern of trusted proxies whose X-Forwarded-* headers are accepted
 # - ZWE_configs_apiml_security_jwtVerificationKeyAliases
 # - ZWE_configs_apiml_security_x509_acceptForwardedCert
 # - ZWE_configs_apiml_security_x509_certificatesUrl
@@ -289,6 +293,7 @@ ZWE_components_gateway_apiml_security_auth_jwt_customAuthHeader|ZWE_configs_apim
 ZWE_components_gateway_apiml_security_auth_passticket_customAuthHeader|ZWE_configs_apiml_security_auth_passticket_customAuthHeader|components.apiml.apiml.security.auth.passticket.customAuthHeader|
 ZWE_components_gateway_apiml_security_auth_passticket_customUserHeader|ZWE_configs_apiml_security_auth_passticket_customUserHeader|components.apiml.apiml.security.auth.passticket.customUserHeader|
 ZWE_components_gateway_apiml_security_auth_provider|ZWE_configs_apiml_security_auth_provider|components.apiml.apiml.security.auth.provider|
+ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds|ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds|components.apiml.apiml.security.auth.tokenProperties.expirationInSeconds|
 ZWE_components_gateway_apiml_security_auth_zosmf_jwtAutoconfiguration|ZWE_configs_apiml_security_auth_zosmf_jwtAutoconfiguration|components.apiml.apiml.security.auth.zosmf.jwtAutoconfiguration|
 ZWE_components_gateway_apiml_security_auth_zosmf_serviceId|ZWE_configs_apiml_security_auth_zosmf_serviceId|components.apiml.apiml.security.auth.zosmf.serviceId|
 ZWE_components_gateway_apiml_security_authorization_endpoint_enabled|ZWE_configs_apiml_security_authorization_endpoint_enabled|components.apiml.apiml.security.authorization.endpoint.enabled|
@@ -300,6 +305,7 @@ ZWE_components_api_catalog_apiml_security_domains_allowAnyApiDocUrl|ZWE_configs_
 ZWE_components_discovery_apiml_security_domains_onlyWarn|ZWE_configs_apiml_security_domains_onlyWarn|components.apiml.apiml.security.domains.onlyWarn|
 ZWE_components_discovery_apiml_security_domains_portValidationDisabled|ZWE_configs_apiml_security_domains_portValidationDisabled|components.apiml.apiml.security.domains.portValidationDisabled|
 ZWE_components_gateway_apiml_security_enableStrictUrlValidation|ZWE_configs_apiml_security_enableStrictUrlValidation|components.apiml.apiml.security.enableStrictUrlValidation|
+ZWE_components_gateway_apiml_security_forwardHeader_trustedProxies|ZWE_configs_apiml_security_forwardHeader_trustedProxies|components.apiml.apiml.security.forwardHeader.trustedProxies|
 ZWE_components_gateway_apiml_security_jwtInitializerTimeout|ZWE_configs_apiml_security_jwtInitializerTimeout|components.apiml.apiml.security.jwtInitializerTimeout|
 ZWE_components_gateway_apiml_security_jwtVerificationKeyAliases|ZWE_configs_apiml_security_jwtVerificationKeyAliases|components.apiml.apiml.security.jwtVerificationKeyAliases|
 ZWE_components_gateway_apiml_security_oidc_enabled|ZWE_configs_apiml_security_oidc_enabled|components.apiml.apiml.security.oidc.enabled|
@@ -568,6 +574,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.auth.passticket.customAuthHeader=${ZWE_configs_apiml_security_auth_passticket_customAuthHeader:-${ZWE_components_gateway_apiml_security_auth_passticket_customAuthHeader:-}} \
     -Dapiml.security.auth.passticket.customUserHeader=${ZWE_configs_apiml_security_auth_passticket_customUserHeader:-${ZWE_components_gateway_apiml_security_auth_passticket_customUserHeader:-}} \
     -Dapiml.security.auth.provider=${ZWE_configs_apiml_security_auth_provider:-${ZWE_components_gateway_apiml_security_auth_provider:-zosmf}} \
+    -Dapiml.security.auth.tokenProperties.expirationInSeconds=${ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds:-${ZWE_components_gateway_apiml_security_auth_tokenProperties_expirationInSeconds:-28800}} \
     -Dapiml.security.auth.zosmf.jwtAutoconfiguration=${ZWE_configs_apiml_security_auth_zosmf_jwtAutoconfiguration:-${ZWE_components_gateway_apiml_security_auth_zosmf_jwtAutoconfiguration:-jwt}} \
     -Dapiml.security.auth.zosmf.serviceId=${ZWE_configs_apiml_security_auth_zosmf_serviceId:-${ZWE_components_gateway_apiml_security_auth_zosmf_serviceId:-ibmzosmf}} \
     -Dapiml.security.authorization.endpoint.enabled=${ZWE_configs_apiml_security_authorization_endpoint_enabled:-${ZWE_components_gateway_apiml_security_authorization_endpoint_enabled:-false}} \
@@ -579,6 +586,7 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dapiml.security.domains.onlyWarn=${ZWE_configs_apiml_security_domains_onlyWarn:-${ZWE_components_discovery_apiml_security_domains_onlyWarn:-false}} \
     -Dapiml.security.domains.portValidationDisabled=${ZWE_configs_apiml_security_domains_portValidationDisabled:-${ZWE_components_discovery_apiml_security_domains_portValidationDisabled:-false}} \
     -Dapiml.security.enableStrictUrlValidation=${ZWE_configs_apiml_security_enableStrictUrlValidation:-${ZWE_components_gateway_apiml_security_enableStrictUrlValidation:-true}} \
+    -Dapiml.security.forwardHeader.trustedProxies="${ZWE_configs_apiml_security_forwardHeader_trustedProxies:-${ZWE_components_gateway_apiml_security_forwardHeader_trustedProxies:-}}" \
     -Dapiml.security.jwtInitializerTimeout=${ZWE_configs_apiml_security_jwtInitializerTimeout:-${ZWE_components_gateway_apiml_security_jwtInitializerTimeout:-5}} \
     -Dapiml.security.jwtVerificationKeyAliases="${ZWE_configs_apiml_security_jwtVerificationKeyAliases:-${ZWE_components_gateway_apiml_security_jwtVerificationKeyAliases:-}}" \
     -Dapiml.security.oidc.enabled=${ZWE_configs_apiml_security_oidc_enabled:-${ZWE_components_gateway_apiml_security_oidc_enabled:-false}} \
