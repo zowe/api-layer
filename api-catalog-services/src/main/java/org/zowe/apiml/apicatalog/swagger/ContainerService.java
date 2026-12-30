@@ -293,8 +293,34 @@ public class ContainerService {
         return container;
     }
 
+    /**
+     * Resolve the registered instances behind an API service.
+     * <p>
+     * An additional gateway registration is registered in discovery under the gateway service id with its
+     * {@code apimlId} in the metadata, while the catalog exposes it under the apimlId
+     * (see {@link #createAPIServiceFromInstance}). Looking that rewritten id up in discovery finds nothing, so
+     * fall back to the additional gateway registrations carrying the apimlId.
+     */
+    private List<ServiceInstance> getServiceInstances(APIService apiService) {
+        String serviceId = apiService.getServiceId();
+        List<ServiceInstance> instances = discoveryClient.getInstances(serviceId);
+        if (instances != null && !instances.isEmpty()) {
+            return instances;
+        }
+
+        List<ServiceInstance> gatewayInstances = discoveryClient.getInstances(GATEWAY.getServiceId());
+        if (gatewayInstances == null) {
+            return Collections.emptyList();
+        }
+        return gatewayInstances.stream()
+            .filter(instance -> instance.getMetadata() != null)
+            .filter(instance -> RegistrationType.of(instance.getMetadata()).isAdditional())
+            .filter(instance -> serviceId != null && serviceId.equalsIgnoreCase(instance.getMetadata().get(APIML_ID)))
+            .toList();
+    }
+
     boolean update(APIService apiService) {
-        List<ServiceInstance> instances = discoveryClient.getInstances(apiService.getServiceId());
+        List<ServiceInstance> instances = getServiceInstances(apiService);
 
         boolean isUp = instances.stream().anyMatch(this::isUp);
         boolean isSso = instances.stream().allMatch(this::isSso);
