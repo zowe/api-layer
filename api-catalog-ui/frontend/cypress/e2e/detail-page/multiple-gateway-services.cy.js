@@ -12,8 +12,10 @@
 
 /// <reference types="Cypress" />
 
-const API_CATALOG_DESCRIPTION =
-    'The API Mediation Layer for z/OS internal API services. The API Mediation Layer provides a single point of access to mainframe REST APIs and offers enterprise cloud-like features such as high-availability, scalability, dynamic API discovery, and documentation.';
+// An additional gateway registers the same service metadata as the primary gateway, so its details
+// page shows the gateway service description (`/services/{id}` `description`), not the shared tile text.
+const API_GATEWAY_DESCRIPTION =
+    'API Gateway service to route requests to services registered in the API Mediation Layer and provides an API for mainframe security.';
 
 describe('>>> Multi-tenancy deployment test', () => {
     it('Detail page test', () => {
@@ -25,7 +27,7 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         cy.get('#go-back-button').should('exist');
 
-        cy.get('[data-testid="service-description"]').should('exist').should('contain', API_CATALOG_DESCRIPTION);
+        cy.get('[data-testid="service-description"]').should('exist').should('contain', API_GATEWAY_DESCRIPTION);
 
         // ContainerService registers basePath "/<apimlId>" for an additional gateway.
         cy.get('[data-testid="base-path"]').should('have.text', '/apiml2');
@@ -88,10 +90,7 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         cy.get('.opblock-tag-section').should('have.length.gte', 1);
 
-        cy.get('[data-testid="service-description"]').should(
-            'contain',
-            'API Gateway service to route requests to services registered in the API Mediation Layer and provides an API for mainframe security.'
-        );
+        cy.get('[data-testid="service-description"]').should('contain', API_GATEWAY_DESCRIPTION);
     });
 
     it('Should go to the detail page, go back to the dashboard page and check if the search bar works', () => {

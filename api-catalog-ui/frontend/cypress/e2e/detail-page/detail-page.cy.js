@@ -11,8 +11,10 @@
 
 /// <reference types="Cypress" />
 
+// The details page shows the service's own description (`/services/{id}` `description`); the
+// container tile description is only the fallback when a service registers none.
 const API_CATALOG_DESCRIPTION =
-    'The API Mediation Layer for z/OS internal API services. The API Mediation Layer provides a single point of access to mainframe REST APIs and offers enterprise cloud-like features such as high-availability, scalability, dynamic API discovery, and documentation.';
+    'API Catalog service to display service details and API documentation for discovered API services.';
 
 describe('>>> Detail page test', () => {
     it('Detail page test', () => {
