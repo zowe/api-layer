@@ -30,9 +30,13 @@ describe('>>> Swagger Try Out and Code Snippets Test', () => {
             cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/service/${test.id}`);
             cy.get('.opblock-summary').eq(0).click();
             cy.get('.try-out').should('exist');
+            cy.get('[data-testid="swagger-credentials-note"]').should(
+                'contain.text',
+                'separate from your API Catalog session'
+            );
         });
 
-        it('Should protect endpoint', () => {
+        it('Should protect endpoint and keep the documentation usable after a 401', () => {
             if (test.auth) {
                 cy.log(`Visiting ${test.tile}, ${test.id}`);
                 cy.contains(test.tile).click();
@@ -55,6 +59,13 @@ describe('>>> Swagger Try Out and Code Snippets Test', () => {
                 cy.get('button.execute').click();
 
                 cy.get('table.live-responses-table').find('.response-col_status').should('contain', '401');
+
+                // A Try it out 401 is the service endpoint refusing the request, not the Catalog session
+                // expiring: the service page and its documentation stay in place.
+                cy.location('hash').should('contain', `/service/${test.id}`);
+                cy.get('#swaggerContainer').should('exist');
+                cy.get('.opblock-summary').should('have.length.gte', 1);
+                cy.get('#login-form').should('not.exist');
             }
         });
 
@@ -66,6 +77,7 @@ describe('>>> Swagger Try Out and Code Snippets Test', () => {
             cy.get('.try-out').click();
 
             cy.get('button.execute').click();
+
             cy.get(
                 `${test.selectOp} > div.no-margin > div > div.responses-wrapper > div.responses-inner > div > div > div:nth-child(1) > div:nth-child(1)`
             ).should('exist');

@@ -101,6 +101,11 @@ describe('Swagger rendering', () => {
                 .should('exist');
             cy.get('@operationBlock').get('button:first-child').should('have.class', 'opblock-summary-control');
 
+            cy.get('[data-testid="swagger-credentials-note"]').should(
+                'contain.text',
+                'separate from your API Catalog session'
+            );
+
             // The homepage opens in a new tab so the catalog stays in place; a click would leave the
             // window on the catalog page, so assert the destination and the new-tab contract instead.
             cy.get('@serviceHomepage').should('have.prop', 'tagName', 'A');
