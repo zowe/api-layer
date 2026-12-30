@@ -93,6 +93,8 @@ class DiscoveryPortGuardFilterTest {
             "/apicatalog/api/v1/containers",
             "/apicatalog/ui/v1/index.html",
             "/application/loggers",
+            "/application/env",
+            "/application/beans",
             "/zaas/api/v1/auth/keys/public/all",
             "/cachingservice/api/v1/cache"
         })
@@ -130,7 +132,8 @@ class DiscoveryPortGuardFilterTest {
             "/discovery/api/v1/staticApi",
             "/application/health",
             "/application/info",
-            "/application/version"
+            "/application/version",
+            "/application/eurekaversion"
         })
         void servesThePathsOfTheConnector(String path) throws Exception {
             var response = mock(MockHttpServletResponse.class);
@@ -140,6 +143,30 @@ class DiscoveryPortGuardFilterTest {
 
             verifyNoInteractions(response);
             verify(chain, times(1)).doFilter(request, response);
+        }
+
+        @Test
+        void servesTheEurekaVersionToAHead() throws Exception {
+            var response = mock(MockHttpServletResponse.class);
+            var request = request("HEAD", "/application/eurekaversion", DISCOVERY_PORT);
+
+            filter.doFilter(request, response, chain);
+
+            verifyNoInteractions(response);
+            verify(chain, times(1)).doFilter(request, response);
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"POST", "PUT", "DELETE"})
+        void rejectsAWriteToTheEurekaVersion(String method) throws Exception {
+            var response = new MockHttpServletResponse();
+
+            filter.doFilter(request(method, "/application/eurekaversion", DISCOVERY_PORT), response, chain);
+
+            assertEquals(403, response.getStatus());
+            assertTrue(response.getContentAsString().contains("ZWEAT403E"),
+                "Expected the message of the refusal, got: " + response.getContentAsString());
+            verifyNoInteractions(chain);
         }
 
         @Test

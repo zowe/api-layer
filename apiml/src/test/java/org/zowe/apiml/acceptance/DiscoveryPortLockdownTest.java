@@ -195,6 +195,7 @@ class DiscoveryPortLockdownTest extends AcceptanceTestWithBasePath {
             "/application/health",
             "/application/info",
             "/application/version",
+            "/application/eurekaversion",
             "/eureka/css/dashboard.css"
         })
         void theAllowListedDiscoveryPathsReachTheHandler(String path) {
@@ -207,6 +208,40 @@ class DiscoveryPortLockdownTest extends AcceptanceTestWithBasePath {
             }).block();
 
             assertTrue(reachedTheHandler.get(), path + " must still reach the handler on the discovery port");
+        }
+
+        /**
+         * The integration startup check reads {@code /application/eurekaversion} on every discovery instance,
+         * so the connector serves that endpoint to an authenticated reader. Actuator read operations are GET,
+         * and HEAD of one is a read as well; anything else is not admitted.
+         */
+        @Test
+        void theEurekaVersionIsReadableWithAHeadOnTheDiscoveryPort() {
+            var exchange = exchange(HttpMethod.HEAD, "/application/eurekaversion", DISCOVERY_PORT, userToken);
+            var reachedTheHandler = new AtomicBoolean(false);
+
+            securityFilterChain.filter(exchange, ignored -> {
+                reachedTheHandler.set(true);
+                return Mono.empty();
+            }).block();
+
+            assertTrue(reachedTheHandler.get(),
+                "HEAD /application/eurekaversion must reach the handler on the discovery port");
+        }
+
+        @Test
+        void aWriteToTheEurekaVersionIsDeniedByThePolicyOnTheDiscoveryPort() {
+            var exchange = exchange(HttpMethod.POST, "/application/eurekaversion", DISCOVERY_PORT, userToken);
+            var reachedTheHandler = new AtomicBoolean(false);
+
+            securityFilterChain.filter(exchange, ignored -> {
+                reachedTheHandler.set(true);
+                return Mono.empty();
+            }).block();
+
+            assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode(),
+                "A write to /application/eurekaversion on the discovery port must be denied");
+            assertFalse(reachedTheHandler.get(), "POST /application/eurekaversion reached the handler");
         }
 
         @Test

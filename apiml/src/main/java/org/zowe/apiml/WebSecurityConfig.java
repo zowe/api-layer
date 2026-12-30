@@ -93,7 +93,8 @@ import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SH
  *     where its allow-list is decided.</li>
  *     <li>{@code 9} {@code discoveryAllowedEndpoints} - the public Eureka dashboard assets.</li>
  *     <li>{@code 10} {@code discoveryBasicAuthOrToken} - the policy of the discovery connector: the paths in
- *     {@link DiscoveryPortGuardFilter#AUTHENTICATED_PATHS} for a caller authenticated with mainframe
+ *     {@link DiscoveryPortGuardFilter#AUTHENTICATED_PATHS} and reads ({@code GET} and {@code HEAD}) of
+ *     {@link DiscoveryPortGuardFilter#EUREKAVERSION_PATH} for a caller authenticated with mainframe
  *     credentials (basic or token; the client-certificate chains 0 and 1 serve {@code /eureka/**} and
  *     {@code /discovery/**} ahead of it), everything else denied. It runs before every chain that serves the
  *     Gateway, the API Catalog or the actuator endpoints on the external connector, so none of those can
@@ -422,9 +423,11 @@ public class WebSecurityConfig {
     /**
      * The policy of the internal discovery connector: it serves the paths of
      * {@link DiscoveryPortGuardFilter#AUTHENTICATED_PATHS} to a caller authenticated with mainframe
-     * credentials (basic or token) and denies every other path on that connector. This chain has no client
-     * certificate authentication: {@code /eureka/**} and {@code /discovery/**} accept a trusted certificate
-     * in {@code discoveryServiceClientCertificateFilterChain} and
+     * credentials (basic or token), serves reads ({@code GET} and {@code HEAD}) of
+     * {@link DiscoveryPortGuardFilter#EUREKAVERSION_PATH} to the same callers so the integration startup
+     * check can read the registry version, and denies every other path and method on that connector. This
+     * chain has no client certificate authentication: {@code /eureka/**} and {@code /discovery/**} accept a
+     * trusted certificate in {@code discoveryServiceClientCertificateFilterChain} and
      * {@code discoveryServiceBasicAuthOrTokenOrCertFilterChain}, which run ahead of it. The Gateway and ZAAS
      * endpoints that exist in the same process are reached on the external connector only.
      * <p>
@@ -451,7 +454,9 @@ public class WebSecurityConfig {
                         DiscoveryPortGuardFilter.VERSION_PATH
                     ).permitAll();
                 }
-                exchange.pathMatchers(DiscoveryPortGuardFilter.AUTHENTICATED_PATHS.toArray(new String[0])).authenticated()
+                exchange.pathMatchers(HttpMethod.GET, DiscoveryPortGuardFilter.EUREKAVERSION_PATH).authenticated()
+                    .pathMatchers(HttpMethod.HEAD, DiscoveryPortGuardFilter.EUREKAVERSION_PATH).authenticated()
+                    .pathMatchers(DiscoveryPortGuardFilter.AUTHENTICATED_PATHS.toArray(new String[0])).authenticated()
                     .anyExchange().denyAll();
             })
             .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)

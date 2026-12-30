@@ -17,6 +17,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.server.RequestPath;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.pattern.PathPattern;
@@ -33,8 +34,11 @@ import static org.springframework.http.MediaType.APPLICATION_JSON_VALUE;
 /**
  * Serves only the discovery paths on the internal discovery connector.
  * <p>
- * The connector exists for the registry, the HA peers and the health checks ({@link #AUTHENTICATED_PATHS}
- * for an authenticated caller or a trusted certificate, plus the public dashboard paths). The security
+ * The connector exists for the registry, the HA peers and the health checks. The security chains serve
+ * {@link #AUTHENTICATED_PATHS} and reads of {@link #EUREKAVERSION_PATH} to an authenticated caller; a trusted
+ * client certificate is accepted only on {@code /eureka/**} and {@code /discovery/**}, which the two
+ * client-certificate chains of the process decide ahead of the policy chain (the policy chain has no client
+ * certificate authentication); the public dashboard paths are the only anonymous ones. The security
  * chains declare the same allow-list and deny everything else, and this filter repeats the decision in
  * front of them: the connector is reached by the HA peers and by the health checks whatever the chains
  * look like, so a chain added or reordered later cannot silently re-open the connector for the Gateway
@@ -57,10 +61,18 @@ public class DiscoveryPortGuardFilter extends PreFluxFilter {
     public static final String VERSION_PATH = "/application/version";
 
     /**
+     * The registry version the integration startup check reads on every discovery instance to decide whether
+     * the nodes have converged. Served to an authenticated caller for reads ({@code GET} and {@code HEAD})
+     * only; any other method is refused like a path the connector does not serve.
+     */
+    public static final String EUREKAVERSION_PATH = "/application/eurekaversion";
+
+    /**
      * The paths the internal connector serves to an authenticated caller. The registry ({@link #EUREKA_PATH})
      * and the static definitions refresh ({@link #DISCOVERY_PATH}) also accept a trusted client certificate
      * where the endpoint chain allows it; the health, info and version endpoints and the exact
-     * {@code /eureka} path take basic or token credentials only.
+     * {@code /eureka} path take basic or token credentials only, and {@link #EUREKAVERSION_PATH} takes them
+     * for reads only.
      */
     public static final List<String> AUTHENTICATED_PATHS = List.of(
         EUREKA_PATH,
@@ -77,6 +89,8 @@ public class DiscoveryPortGuardFilter extends PreFluxFilter {
     private static final List<String> PUBLIC_PATHS = List.of("/", "/favicon.ico");
 
     private static final String FORBIDDEN_MESSAGE_KEY = "org.zowe.apiml.security.forbidden";
+
+    private static final PathPattern EUREKAVERSION = PathPatternParser.defaultInstance.parse(EUREKAVERSION_PATH);
 
     private static final List<PathPattern> SERVED_PATHS = Stream.concat(AUTHENTICATED_PATHS.stream(), PUBLIC_PATHS.stream())
         .map(pattern -> PathPatternParser.defaultInstance.parse(pattern))
@@ -103,15 +117,21 @@ public class DiscoveryPortGuardFilter extends PreFluxFilter {
         }
 
         var requestedPath = path.pathWithinApplication();
-        if (SERVED_PATHS.stream().anyMatch(pattern -> pattern.matches(requestedPath))) {
+        boolean served = SERVED_PATHS.stream().anyMatch(pattern -> pattern.matches(requestedPath))
+            || (isRead(request.getMethod()) && EUREKAVERSION.matches(requestedPath));
+        if (served) {
             chain.doFilter(request, response);
             return;
         }
 
-        log.debug("The internal discovery connector does not serve {}", requestedPath.value());
+        log.debug("The internal discovery connector does not serve {} {}", request.getMethod(), requestedPath.value());
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setHeader(CONTENT_TYPE, APPLICATION_JSON_VALUE);
         response.getOutputStream().print(forbiddenMessage(requestedPath.value()));
+    }
+
+    private static boolean isRead(String method) {
+        return HttpMethod.GET.matches(method) || HttpMethod.HEAD.matches(method);
     }
 
     private String forbiddenMessage(String path) {
