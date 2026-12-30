@@ -733,7 +733,7 @@
                                 },
                                 "ciphers": {
                                     "type": "string",
-                                    "description": "Comma-separated list of enabled cipher suites."
+                                    "description": "Comma-separated list of enabled cipher suites. When unset, the launcher default applies: the TLS 1.3 suites, the forward-secret TLS 1.2 suites (ECDHE and DHE with AES-GCM) and TLS_EMPTY_RENEGOTIATION_INFO_SCSV. Set an explicit list to opt in to legacy static-RSA, static-ECDH or CBC suites for peers that do not support the default list."
                                 },
                                 "key-alias": {
                                     "type": "string",
