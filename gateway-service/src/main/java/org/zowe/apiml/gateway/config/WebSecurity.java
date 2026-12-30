@@ -183,8 +183,12 @@ public class WebSecurity {
 
     /**
      * Security chain for oauth2 client. To enable this chain, please refer to Zowe OIDC configuration.
+     * <p>
+     * The order places it after the API ML chains and before the default chain for routed requests; it used to
+     * tie with that chain at {@code LOWEST_PRECEDENCE}, so the two were ordered by bean creation.
      */
     @Bean
+    @Order(41)
     SecurityWebFilterChain oauth2WebFilterChain(
         ServerHttpSecurity http,
         Optional<ReactiveOAuth2AuthorizedClientService> reactiveOAuth2AuthorizedClientService,

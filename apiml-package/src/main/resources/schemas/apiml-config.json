@@ -192,9 +192,11 @@
                     "properties": {
                         "discovery": {
                             "type": "object",
+                            "description": "Internal discovery connector of API ML. It is the port the HA peers replicate the registry over and the port the component health checks use; it serves the discovery endpoints only and is not a user-facing API. Restrict it to the hosts of the API ML instances (firewall or bind address) and do not expose it to users.",
                             "properties": {
                                 "port": {
                                     "$ref": "#/$defs/port",
+                                    "description": "Port of the internal discovery connector. It carries the registry replication between HA peers and the health checks, so it has to stay reachable from the other API ML instances; every other API is served on the gateway port only. Do not expose this port to users.",
                                     "default": 7553
                                 }
                             }
