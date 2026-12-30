@@ -26,10 +26,11 @@ import java.util.Map;
 /**
  * This class represents a dummy implementation of SAF resource checking. Combination of SAF resources and users who
  * has allowed a resource is defined in a file.
- * As a default is loaded file `saf.yml` from root folder. It is helpful for tests on local machine. If this file does
- * not exist it will load file `mock-saf.yml` from classpath. It can be use for unit test. Classpath of test override
- * the file from applications classpath. It is highly recommended to locate empty file `mock-saf` in each application
- * using this feature to allow start application without any other action.
+ * By default a {@code saf.yml} file from the working directory (or the service directory) is loaded. It is helpful
+ * for tests on a local machine. If no such file exists the class falls back to a {@code mock-saf.yml} resource on the
+ * classpath, which unit tests provide from their test resources. The dummy provider is selected only when
+ * {@code apiml.security.authorization.provider=dummy} is set explicitly; applications do not need to ship a mock SAF
+ * file to start.
  */
 @Slf4j
 public class SafResourceAccessDummy implements SafResourceAccessVerifying {

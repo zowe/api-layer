@@ -7,8 +7,7 @@
 #
 # This file is stored in `src/test/resources/mock-saf.yml` and is only on the classpath of the unit tests; it is
 # not shipped in the application jars. The dummy provider is used only when `apiml.security.authorization.provider=dummy`
-# is set explicitly; when the application runs outside of z/OS a `saf.yml` file in its working directory takes priority.
-# This file could be replaced with `saf.yml` located in root folder of application (outside the JAR file), which replaces this file.
+# is set explicitly. A `saf.yml` file in the working directory takes priority over this test-classpath resource.
 safAccess:
     ZOWE:
         APIML.DEBUG:
