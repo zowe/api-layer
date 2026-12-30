@@ -43,6 +43,26 @@ jobs:
                     bats apiml-package/src/test/start_test.bats
                     bats apiml-package/src/test/config_mapping_test.bats
 
+            # Production dependencies of the API Catalog UI are shipped to the browser: a high or
+            # critical advisory in them fails the build. The full report below it also covers dev
+            # dependencies and is informational only.
+            -   name: Audit the production dependencies of the API Catalog UI
+                working-directory: api-catalog-ui/frontend
+                run: npm audit --omit=dev --audit-level=high
+
+            -   name: Report every API Catalog UI npm vulnerability
+                working-directory: api-catalog-ui/frontend
+                continue-on-error: true
+                run: |
+                    npm audit > "$RUNNER_TEMP/npm-audit.txt" 2>&1 || true
+                    cat "$RUNNER_TEMP/npm-audit.txt"
+                    {
+                        echo '### API Catalog UI: full npm audit (dev dependencies included, informational)'
+                        echo '```'
+                        cat "$RUNNER_TEMP/npm-audit.txt"
+                        echo '```'
+                    } >> "$GITHUB_STEP_SUMMARY"
+
             -   name: Build with Gradle
                 run: >
                     ./gradlew clean build --info --scan
