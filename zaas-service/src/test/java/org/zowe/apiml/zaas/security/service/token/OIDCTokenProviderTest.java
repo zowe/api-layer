@@ -12,7 +12,9 @@ package org.zowe.apiml.zaas.security.service.token;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.turbo.DuplicateMessageFilter;
 import ch.qos.logback.core.read.ListAppender;
 import com.nimbusds.jwt.JWTParser;
 import io.jsonwebtoken.JwtBuilder;
@@ -388,6 +390,29 @@ class OIDCTokenProviderTest {
 
     @Nested
     class GivenAudienceConfiguration {
+
+        private List<DuplicateMessageFilter> removedDuplicateFilters = List.of();
+
+        @BeforeEach
+        void detachDuplicateMessageFilters() {
+            // A Spring Boot test in the same JVM initialises logging from logback-spring.xml, whose
+            // ApimlDuplicateMessagesFilter (AllowedRepetitions=0) drops a ZWEAG189W line identical to one logged by an
+            // earlier test. Detach it for the duration of the test so the captured log does not depend on test
+            // order; restoreDuplicateMessageFilters puts it back.
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            removedDuplicateFilters = context.getTurboFilterList().stream()
+                .filter(DuplicateMessageFilter.class::isInstance)
+                .map(DuplicateMessageFilter.class::cast)
+                .toList();
+            removedDuplicateFilters.forEach(context.getTurboFilterList()::remove);
+        }
+
+        @AfterEach
+        void restoreDuplicateMessageFilters() {
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            removedDuplicateFilters.forEach(context.getTurboFilterList()::add);
+            removedDuplicateFilters = List.of();
+        }
 
         private ListAppender<ILoggingEvent> captureStartupEvents() throws Exception {
             var logger = (Logger) LoggerFactory.getLogger(OIDCTokenProvider.class);
