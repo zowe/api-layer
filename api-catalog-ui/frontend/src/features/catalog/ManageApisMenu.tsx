@@ -20,10 +20,11 @@ import { useSession } from '../auth/session';
 import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
 import { redactDiagnostic } from '../diagnostics/diagnose';
 import {
-    clearPendingStaticChanges,
+    clearPendingStaticChangesIfRegistered,
     getPendingStaticChanges,
     invalidateAfterRefresh,
     refreshFailureDiagnostic,
+    staticServiceId,
     subscribePendingStaticChanges,
 } from './manageApis';
 import type { PendingStaticChanges } from './manageApis';
@@ -41,7 +42,8 @@ type RefreshState =
     | { kind: 'idle' }
     | { kind: 'running' }
     | { kind: 'refreshed'; result: Extract<RefreshResult, { kind: 'success' }> }
-    | { kind: 'failed'; result: Exclude<RefreshResult, { kind: 'success' }> };
+    | { kind: 'partial'; result: Extract<RefreshResult, { kind: 'reported-errors' }> }
+    | { kind: 'failed'; result: Exclude<RefreshResult, { kind: 'success' | 'reported-errors' }> };
 
 function menuItems(menu: HTMLDivElement | null): HTMLElement[] {
     if (menu === null) {
@@ -65,6 +67,10 @@ function messageText(message: { messageNumber?: string; messageContent: string }
  * idempotent and is never replayed automatically), keeps permission refusals apart from operation
  * failures and leaves a pending-changes notice when a saved definition was not displayed yet
  * because the refresh failed.
+ *
+ * A 200 answer with per-definition errors is a partial reload: the server registered the instances
+ * it accepted and cancelled the removed ones, so the catalog queries are invalidated and the
+ * registered instances are listed beside the errors instead of claiming nothing changed.
  */
 export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisMenuProps) {
     const queryClient = useQueryClient();
@@ -176,9 +182,13 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
                 return;
             }
             if (result.kind === 'success') {
-                clearPendingStaticChanges();
+                clearPendingStaticChangesIfRegistered(result.registeredServices);
                 invalidateAfterRefresh(queryClient).catch(() => {});
                 setState({ kind: 'refreshed', result });
+            } else if (result.kind === 'reported-errors') {
+                clearPendingStaticChangesIfRegistered(result.registeredServices);
+                invalidateAfterRefresh(queryClient).catch(() => {});
+                setState({ kind: 'partial', result });
             } else {
                 if (result.kind === 'unauthenticated') {
                     session.markSessionExpired();
@@ -221,20 +231,22 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
                 />
             );
         }
-        const { registeredServices, messages, warnings } = state.result;
+        const { registeredServices, warnings } = state.result;
+        const messages = state.result.kind === 'success' ? state.result.messages : [];
         const notes = [...messages, ...warnings].map(messageText).filter((text) => text !== '');
-        return (
+        const serviceCount = new Set(registeredServices.map(staticServiceId)).size;
+        const resultPanel = (
             <div role="status" className="manage-apis-result" data-testid="manage-apis-result">
                 <p>
                     {registeredServices.length > 0
-                        ? `Refreshed static API definitions. ${registeredServices.length} ${
-                              registeredServices.length === 1 ? 'service is' : 'services are'
-                          } registered.`
+                        ? `Refreshed static API definitions. ${registeredServices.length} static ${
+                              registeredServices.length === 1 ? 'instance' : 'instances'
+                          } registered for ${serviceCount} ${serviceCount === 1 ? 'service' : 'services'}.`
                         : 'Refreshed static API definitions. No static services are registered.'}
                 </p>
                 {registeredServices.length > 0 && (
-                    <p className="manage-apis-services" data-testid="manage-apis-services">
-                        {registeredServices.join(', ')}
+                    <p className="manage-apis-instances" data-testid="manage-apis-instances">
+                        {registeredServices.map(redactDiagnostic).join(', ')}
                     </p>
                 )}
                 {registeredServices.length === 0 && (
@@ -252,6 +264,23 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
                 )}
             </div>
         );
+        if (state.kind === 'partial') {
+            return (
+                <>
+                    {resultPanel}
+                    <DiagnosticAlert
+                        diagnostic={refreshFailureDiagnostic(state.result)}
+                        testId="manage-apis-error"
+                        messageTestId="manage-apis-error-message"
+                        onRetry={() => {
+                            startRefresh();
+                        }}
+                        retryTestId="manage-apis-retry"
+                    />
+                </>
+            );
+        }
+        return resultPanel;
     };
 
     const pendingText = ((): string | null => {
@@ -260,6 +289,9 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
         }
         if (state.kind === 'failed') {
             return `Saved static definition for "${pending.serviceId}" is not displayed yet: the last refresh did not complete. Retry the refresh to display it.`;
+        }
+        if (state.kind === 'partial') {
+            return `Saved static definition for "${pending.serviceId}" is not displayed yet: the last refresh reported errors and did not register it. Fix the reported problems, then refresh again.`;
         }
         return `Saved static definition for "${pending.serviceId}" is not displayed yet. Refresh static APIs to display it.`;
     })();

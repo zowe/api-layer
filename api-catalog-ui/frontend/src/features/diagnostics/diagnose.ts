@@ -248,7 +248,7 @@ export function diagnose(error: unknown, context: DiagnoseContext): Diagnostic {
                 kind: 'permission',
                 title: 'Permission required',
                 cause: withLead(context.lead ?? 'You do not have permission for this request.', reason),
-                action: 'Ask an administrator for access to this resource. Retrying will not help until your permissions change.',
+                action: 'Ask an administrator for access to this resource, then try again.',
                 messageNumber,
                 instance,
                 status,

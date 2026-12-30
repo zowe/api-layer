@@ -64,6 +64,30 @@ export function getPendingStaticChanges(): PendingStaticChanges | null {
     return pending;
 }
 
+/**
+ * Service ID of an entry the discovery service returns in `registeredServices`. Those entries are
+ * static instance IDs in the `STATIC-<host>:<serviceId>:<port>` shape; an entry that cannot be
+ * parsed is treated as the service ID itself so an unexpected shape is still counted once.
+ */
+export function staticServiceId(instanceId: string): string {
+    const parts = instanceId.split(':');
+    return parts.length === 3 && parts[1].trim() !== '' ? parts[1].trim() : instanceId;
+}
+
+/**
+ * Clear the pending saved definition only when this reload registered an instance of its service.
+ * A reload that did not accept the saved definition leaves the notice in place.
+ */
+export function clearPendingStaticChangesIfRegistered(registeredServices: readonly string[]): void {
+    const current = pending;
+    if (current === null) {
+        return;
+    }
+    if (registeredServices.some((instanceId) => staticServiceId(instanceId) === current.serviceId)) {
+        clearPendingStaticChanges();
+    }
+}
+
 export function subscribePendingStaticChanges(listener: () => void): () => void {
     pendingListeners.add(listener);
     return () => {
@@ -115,7 +139,7 @@ export function refreshFailureDiagnostic(result: Exclude<RefreshResult, { kind: 
                     result.errors.length > 0
                         ? `The server refused the refresh with status ${result.status}: ${describeMessages(result.errors)}.`
                         : `The server refused the refresh with status ${result.status}. You do not have permission to refresh static APIs.`,
-                action: 'Ask an administrator for permission to refresh static API definitions. Retrying will not help until your permissions change.',
+                action: 'Ask an administrator for permission to refresh static API definitions, then try again.',
                 messageNumber: result.errors[0]?.messageNumber ?? null,
                 instance: instanceOf(result.errors),
                 status: result.status,
@@ -124,10 +148,16 @@ export function refreshFailureDiagnostic(result: Exclude<RefreshResult, { kind: 
         case 'reported-errors': {
             const reported = describeMessages(result.errors);
             const warnings = describeMessages(result.warnings);
+            const applied =
+                result.registeredServices.length > 0
+                    ? `${result.registeredServices.length} static ${
+                          result.registeredServices.length === 1 ? 'instance was' : 'instances were'
+                      } registered by this reload.`
+                    : 'The reload was applied, but no static instances are registered.';
             return createDiagnostic({
                 kind: 'request-failed',
-                title: 'Refresh failed',
-                cause: `The server reported errors while reloading static API definitions: ${reported}. No catalog data was changed by this attempt.${
+                title: 'Refresh completed with errors',
+                cause: `The server reported errors while reloading static API definitions: ${reported}. ${applied}${
                     warnings === '' ? '' : ` Additional notes: ${warnings}.`
                 }`,
                 action: 'Fix the reported definition problems, then refresh again.',

@@ -56,7 +56,8 @@ describe('diagnose', () => {
         expect(diagnostic.messageNumber).toEqual('ZWEAS102E');
         expect(diagnostic.instance).toEqual('apiml-gateway · gateway-1');
         expect(diagnostic.cause).toContain('The server answered 403 ZWEAS102E: The request was refused');
-        expect(diagnostic.action).toContain('Ask an administrator');
+        expect(diagnostic.action).toContain('Ask an administrator for access to this resource, then try again.');
+        expect(diagnostic.action).not.toContain('Retrying will not help');
         expect(diagnostic.retryable).toBe(true);
     });
 

@@ -11,14 +11,20 @@
 import { createTestQueryClient } from '../../app/test-utils';
 import {
     clearPendingStaticChanges,
+    clearPendingStaticChangesIfRegistered,
     getPendingStaticChanges,
     invalidateAfterRefresh,
     markPendingStaticChanges,
     refreshFailureDiagnostic,
+    staticServiceId,
     subscribePendingStaticChanges,
 } from './manageApis';
 
 describe('manage APIs state', () => {
+    afterEach(() => {
+        clearPendingStaticChanges();
+    });
+
     it('marks a saved static definition as pending until a refresh succeeds', () => {
         const listener = jest.fn();
         const unsubscribe = subscribePendingStaticChanges(listener);
@@ -69,6 +75,25 @@ describe('manage APIs state', () => {
         expect(client.getQueryState(keys[4])?.isInvalidated).toBe(false);
     });
 
+    it('derives the service of a static instance ID and clears pending only for a registered service', () => {
+        expect(staticServiceId('STATIC-localhost:staticclient:10012')).toEqual('staticclient');
+        expect(staticServiceId('STATIC-localhost:staticclient:10013')).toEqual('staticclient');
+        expect(staticServiceId('mockzosmf')).toEqual('mockzosmf');
+
+        markPendingStaticChanges('staticclient');
+        clearPendingStaticChangesIfRegistered([
+            'STATIC-localhost:otherservice:10011',
+            'STATIC-localhost:mockzosmf:10013',
+        ]);
+        expect(getPendingStaticChanges()).toEqual({ serviceId: 'staticclient' });
+
+        clearPendingStaticChangesIfRegistered([
+            'STATIC-localhost:staticclient:10012',
+            'STATIC-localhost:staticclient:10013',
+        ]);
+        expect(getPendingStaticChanges()).toBeNull();
+    });
+
     it('describes each refresh failure with its cause, action and message number', () => {
         const permission = refreshFailureDiagnostic({
             kind: 'permission',
@@ -88,21 +113,40 @@ describe('manage APIs state', () => {
         expect(permission.cause).toContain('ZWEAS102E');
         expect(permission.messageNumber).toEqual('ZWEAS102E');
         expect(permission.instance).toEqual('apiml-catalog · catalog-1');
-        expect(permission.action).toContain('Ask an administrator for permission');
+        expect(permission.action).toEqual(
+            'Ask an administrator for permission to refresh static API definitions, then try again.'
+        );
+        expect(permission.action).not.toContain('Retrying will not help');
+        expect(permission.retryable).toBe(true);
 
         const reported = refreshFailureDiagnostic({
             kind: 'reported-errors',
             status: 200,
-            registeredServices: [],
+            registeredServices: ['STATIC-localhost:staticclient:10012'],
             errors: [{ messageNumber: 'ZWESR012E', messageContent: 'Gateway route conflict' }],
             warnings: [{ messageNumber: 'ZWEAM601W', messageContent: 'Skipped an empty route' }],
         });
         expect(reported.kind).toEqual('request-failed');
-        expect(reported.title).toEqual('Refresh failed');
+        expect(reported.title).toEqual('Refresh completed with errors');
         expect(reported.cause).toContain('ZWESR012E: Gateway route conflict');
-        expect(reported.cause).toContain('No catalog data was changed');
+        expect(reported.cause).not.toContain('No catalog data was changed');
+        expect(reported.cause).toContain('1 static instance was registered by this reload.');
         expect(reported.cause).toContain('ZWEAM601W: Skipped an empty route');
         expect(reported.action).toContain('Fix the reported definition problems');
+        expect(reported.messageNumber).toEqual('ZWESR012E');
+        expect(reported.retryable).toBe(true);
+
+        const reportedNothingRegistered = refreshFailureDiagnostic({
+            kind: 'reported-errors',
+            status: 200,
+            registeredServices: [],
+            errors: [{ messageNumber: 'ZWESR012E', messageContent: 'Gateway route conflict' }],
+            warnings: [],
+        });
+        expect(reportedNothingRegistered.cause).not.toContain('No catalog data was changed');
+        expect(reportedNothingRegistered.cause).toContain(
+            'The reload was applied, but no static instances are registered.'
+        );
 
         const failed = refreshFailureDiagnostic({
             kind: 'failed',

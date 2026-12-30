@@ -60,7 +60,7 @@ function openMenu() {
 const SUCCESS: RefreshResult = {
     kind: 'success',
     status: 200,
-    registeredServices: ['staticclient', 'mockzosmf'],
+    registeredServices: ['STATIC-localhost:staticclient:10012', 'STATIC-localhost:mockzosmf:10013'],
     messages: [],
     warnings: [],
 };
@@ -164,8 +164,12 @@ describe('Manage APIs menu', () => {
 
         const result = await screen.findByTestId('manage-apis-result');
         expect(result).toHaveAttribute('role', 'status');
-        expect(result).toHaveTextContent('Refreshed static API definitions. 2 services are registered.');
-        expect(screen.getByTestId('manage-apis-services')).toHaveTextContent('staticclient, mockzosmf');
+        expect(result).toHaveTextContent(
+            'Refreshed static API definitions. 2 static instances registered for 2 services.'
+        );
+        expect(screen.getByTestId('manage-apis-instances')).toHaveTextContent(
+            'STATIC-localhost:staticclient:10012, STATIC-localhost:mockzosmf:10013'
+        );
         expect(screen.queryByTestId('manage-apis-busy')).toBeNull();
         expect(trigger).toHaveAttribute('aria-busy', 'false');
         expect(trigger).toHaveTextContent('Manage APIs');
@@ -174,6 +178,29 @@ describe('Manage APIs menu', () => {
         expect(client.getQueryState(keys.apidoc)?.isInvalidated).toBe(true);
         expect(client.getQueryState(keys.diff)?.isInvalidated).toBe(true);
         expect(client.getQueryState(keys.overview)?.isInvalidated).toBe(false);
+    });
+
+    it('counts distinct services when two static instances belong to one service', async () => {
+        const refresh = jest.fn().mockResolvedValue({
+            kind: 'success',
+            status: 200,
+            registeredServices: ['STATIC-localhost:staticclient:10012', 'STATIC-localhost:staticclient:10013'],
+            messages: [],
+            warnings: [],
+        } satisfies RefreshResult);
+        renderMenu({ refresh });
+
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: /Refresh static APIs/ }));
+
+        const result = await screen.findByTestId('manage-apis-result');
+        expect(result).toHaveTextContent(
+            'Refreshed static API definitions. 2 static instances registered for 1 service.'
+        );
+        expect(result).not.toHaveTextContent('2 services');
+        expect(screen.getByTestId('manage-apis-instances')).toHaveTextContent(
+            'STATIC-localhost:staticclient:10012, STATIC-localhost:staticclient:10013'
+        );
     });
 
     it('offers onboarding when a confirmed refresh has no registered static services and lists notes redacted', async () => {
@@ -233,13 +260,19 @@ describe('Manage APIs menu', () => {
         expect(permission).toHaveAttribute('data-diagnostic-kind', 'permission');
         expect(permission).toHaveTextContent('Permission required');
         expect(permission).not.toHaveTextContent('Refresh failed');
-        expect(permission).toHaveTextContent('Ask an administrator for permission');
+        expect(permission).toHaveTextContent(
+            'Ask an administrator for permission to refresh static API definitions, then try again.'
+        );
+        expect(permission).not.toHaveTextContent('Retrying will not help');
+        expect(screen.getByTestId('manage-apis-retry')).toBeInTheDocument();
         expect(screen.getByTestId('manage-apis-error-number')).toHaveTextContent('ZWEAS102E');
         expect(refresh).toHaveBeenCalledTimes(2);
 
         fireEvent.click(screen.getByTestId('manage-apis-retry'));
 
-        expect(await screen.findByTestId('manage-apis-result')).toHaveTextContent('2 services are registered');
+        expect(await screen.findByTestId('manage-apis-result')).toHaveTextContent(
+            '2 static instances registered for 2 services'
+        );
         expect(screen.queryByTestId('manage-apis-error')).toBeNull();
         expect(refresh).toHaveBeenCalledTimes(3);
     });
@@ -283,7 +316,7 @@ describe('Manage APIs menu', () => {
     });
 
     it('keeps a saved definition pending when the refresh fails and clears it on a confirmed retry', async () => {
-        markPendingStaticChanges('sampleservice');
+        markPendingStaticChanges('staticclient');
         const refresh = jest
             .fn()
             .mockResolvedValueOnce({
@@ -295,10 +328,10 @@ describe('Manage APIs menu', () => {
             .mockResolvedValueOnce(SUCCESS);
         renderMenu({ refresh });
 
-        expect(getPendingStaticChanges()).toEqual({ serviceId: 'sampleservice' });
+        expect(getPendingStaticChanges()).toEqual({ serviceId: 'staticclient' });
         const pending = screen.getByTestId('pending-static-changes');
         expect(pending).toHaveAttribute('role', 'status');
-        expect(pending).toHaveTextContent('Saved static definition for "sampleservice" is not displayed yet.');
+        expect(pending).toHaveTextContent('Saved static definition for "staticclient" is not displayed yet.');
         expect(pending).toHaveTextContent('Refresh static APIs to display it.');
 
         openMenu();
@@ -308,7 +341,7 @@ describe('Manage APIs menu', () => {
         expect(screen.getByTestId('pending-static-changes')).toHaveTextContent(
             'the last refresh did not complete. Retry the refresh to display it.'
         );
-        expect(getPendingStaticChanges()).toEqual({ serviceId: 'sampleservice' });
+        expect(getPendingStaticChanges()).toEqual({ serviceId: 'staticclient' });
 
         fireEvent.click(screen.getByTestId('manage-apis-retry'));
         await screen.findByTestId('manage-apis-result');
@@ -316,6 +349,91 @@ describe('Manage APIs menu', () => {
         expect(screen.queryByTestId('pending-static-changes')).toBeNull();
         expect(screen.getByTestId('manage-apis-result')).toHaveTextContent('Refreshed static API definitions.');
         expect(getPendingStaticChanges()).toBeNull();
+    });
+
+    it('keeps a pending definition when the refresh did not register its service', async () => {
+        markPendingStaticChanges('newservice');
+        const refresh = jest.fn().mockResolvedValue(SUCCESS);
+        renderMenu({ refresh });
+
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: /Refresh static APIs/ }));
+        await screen.findByTestId('manage-apis-result');
+
+        expect(getPendingStaticChanges()).toEqual({ serviceId: 'newservice' });
+        expect(screen.getByTestId('pending-static-changes')).toHaveTextContent(
+            'Saved static definition for "newservice" is not displayed yet.'
+        );
+    });
+
+    it('treats a 200 result with reported errors as a partial reload that still invalidated the catalog', async () => {
+        const client = createTestQueryClient();
+        const keys = {
+            containers: [1, 'gw', 'containers'],
+            service: [1, 'gw', 'service', 'staticclient'],
+            overview: [1, 'gw', 'overview'],
+        };
+        Object.values(keys).forEach((key) => client.setQueryData(key, { value: 1 }));
+        markPendingStaticChanges('staticclient');
+        const refresh = jest.fn().mockResolvedValue({
+            kind: 'reported-errors',
+            status: 200,
+            registeredServices: ['STATIC-localhost:staticclient:10012'],
+            errors: [
+                {
+                    messageNumber: 'ZWESR012E',
+                    messageContent: 'Gateway route conflict in otherservice',
+                    messageType: 'ERROR',
+                },
+            ],
+            warnings: [{ messageNumber: 'ZWEAM601W', messageContent: 'Skipped an empty route' }],
+        } satisfies RefreshResult);
+        renderMenu({ refresh, client });
+
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: /Refresh static APIs/ }));
+
+        const result = await screen.findByTestId('manage-apis-result');
+        expect(result).toHaveTextContent('Refreshed static API definitions.');
+        expect(result).toHaveTextContent('1 static instance registered for 1 service.');
+        expect(screen.getByTestId('manage-apis-instances')).toHaveTextContent('STATIC-localhost:staticclient:10012');
+        expect(result).not.toHaveTextContent('No catalog data was changed');
+
+        const alert = screen.getByTestId('manage-apis-error');
+        expect(alert).toHaveAttribute('role', 'alert');
+        expect(alert).toHaveAttribute('data-diagnostic-kind', 'request-failed');
+        expect(alert).toHaveTextContent('Refresh completed with errors');
+        expect(alert).toHaveTextContent('ZWESR012E: Gateway route conflict in otherservice');
+        expect(alert).not.toHaveTextContent('No catalog data was changed');
+        expect(screen.getByTestId('manage-apis-error-number')).toHaveTextContent('ZWESR012E');
+        expect(screen.getByTestId('manage-apis-notes')).toHaveTextContent('ZWEAM601W: Skipped an empty route');
+
+        await waitFor(() => expect(client.getQueryState(keys.containers)?.isInvalidated).toBe(true));
+        expect(client.getQueryState(keys.service)?.isInvalidated).toBe(true);
+        expect(client.getQueryState(keys.overview)?.isInvalidated).toBe(false);
+        expect(getPendingStaticChanges()).toBeNull();
+        expect(screen.queryByTestId('pending-static-changes')).toBeNull();
+    });
+
+    it('keeps the pending definition on a partial reload that did not register it', async () => {
+        markPendingStaticChanges('newservice');
+        const refresh = jest.fn().mockResolvedValue({
+            kind: 'reported-errors',
+            status: 200,
+            registeredServices: ['STATIC-localhost:staticclient:10012'],
+            errors: [{ messageNumber: 'ZWESR012E', messageContent: 'Gateway route conflict' }],
+            warnings: [],
+        } satisfies RefreshResult);
+        renderMenu({ refresh });
+
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: /Refresh static APIs/ }));
+        await screen.findByTestId('manage-apis-error');
+
+        expect(getPendingStaticChanges()).toEqual({ serviceId: 'newservice' });
+        expect(screen.getByTestId('pending-static-changes')).toHaveTextContent(
+            'the last refresh reported errors and did not register it'
+        );
     });
 
     it('does not start a second refresh while one is in flight', async () => {
