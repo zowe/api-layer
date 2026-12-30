@@ -280,4 +280,47 @@ describe('SwaggerView', () => {
             'Failed to fetch API documentation: invalid definition'
         );
     });
+
+    it('distinguishes a missing document from a document that is not OpenAPI', async () => {
+        const fetchMock = jest
+            .fn()
+            .mockResolvedValueOnce(
+                jsonResponse({ messages: [{ messageNumber: 'ZWEAC104E', messageContent: 'Doc missing' }] }, 404)
+            )
+            .mockResolvedValueOnce(jsonResponse({ status: 'ok' }));
+        global.fetch = fetchMock as unknown as typeof fetch;
+
+        renderWithQueryClient(
+            <SwaggerView service={service()} tiles={TILES} apiKey={KEY_V1} documentKey={null} generation={1} />
+        );
+
+        const missing = await screen.findByTestId('swagger-error');
+        expect(missing).toHaveAttribute('data-diagnostic-kind', 'missing-document');
+        expect(missing).toHaveTextContent('API document not found');
+        expect(screen.getByTestId('swagger-error-number')).toHaveTextContent('ZWEAC104E');
+        expect(missing).toHaveTextContent('The service does not publish API documentation for this selection.');
+        expect(screen.getByTestId('swagger-error-copy')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('swagger-retry'));
+
+        await waitFor(() =>
+            expect(screen.getByTestId('swagger-error')).toHaveAttribute('data-diagnostic-kind', 'invalid-document')
+        );
+        expect(screen.getByTestId('swagger-error')).toHaveTextContent('API document could not be read');
+        expect(screen.queryByTestId('swagger-ui')).not.toBeInTheDocument();
+    });
+
+    it('reports an unreachable catalog as a lost connection', async () => {
+        global.fetch = jest.fn(() => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
+
+        renderWithQueryClient(
+            <SwaggerView service={service()} tiles={TILES} apiKey={KEY_V1} documentKey={null} generation={1} />
+        );
+
+        const error = await screen.findByTestId('swagger-error');
+        expect(error).toHaveAttribute('data-diagnostic-kind', 'connectivity');
+        expect(error).toHaveTextContent('Connection lost');
+        expect(error).toHaveTextContent('Check your network connection or VPN');
+        expect(screen.getByTestId('swagger-retry')).toBeInTheDocument();
+    });
 });

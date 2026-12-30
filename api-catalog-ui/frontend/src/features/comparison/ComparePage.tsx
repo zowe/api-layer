@@ -17,6 +17,8 @@ import { useSession } from '../auth/session';
 import { useServiceDetails } from '../catalog/catalogQueries';
 import { defaultVersionKey, resolveCompareSelection } from '../service/apiVersions';
 import { useApiDiff } from '../service/documentQueries';
+import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
+import { diagnose } from '../diagnostics/diagnose';
 import ServiceVersionDiff from './ServiceVersionDiff';
 import './comparison.css';
 
@@ -102,35 +104,50 @@ export default function ComparePage() {
             );
         }
         if (details.isError) {
+            const retry = () => {
+                details.refetch().catch(() => {});
+            };
             if (notFound) {
                 return (
-                    <section role="alert" className="compare-error" data-testid="compare-service-not-found">
-                        <h1>Service not found</h1>
-                        <p>{`The service "${serviceId}" is not registered with API discovery.`}</p>
-                    </section>
+                    <DiagnosticAlert
+                        diagnostic={diagnose(details.error, {
+                            subject: 'comparison',
+                            serviceId,
+                            lead: `The service "${serviceId}" is not registered with API discovery.`,
+                        })}
+                        testId="compare-service-not-found"
+                        headingLevel="h1"
+                        onRetry={retry}
+                        retryTestId="compare-service-not-found-retry"
+                    />
                 );
             }
             if (forbidden) {
                 return (
-                    <div role="alert" className="compare-error" data-testid="compare-service-forbidden">
-                        <p>You do not have permission to view this service.</p>
-                    </div>
+                    <DiagnosticAlert
+                        diagnostic={diagnose(details.error, {
+                            subject: 'comparison',
+                            serviceId,
+                            lead: 'You do not have permission to view this service.',
+                        })}
+                        testId="compare-service-forbidden"
+                        onRetry={retry}
+                        retryTestId="compare-service-forbidden-retry"
+                    />
                 );
             }
             return (
-                <div role="alert" className="compare-error" data-testid="compare-service-error">
-                    <p>{`Details for service "${serviceId}" could not be retrieved.`}</p>
-                    <p data-testid="compare-service-error-message">{details.error?.message}</p>
-                    <button
-                        type="button"
-                        data-testid="compare-service-retry"
-                        onClick={() => {
-                            details.refetch().catch(() => {});
-                        }}
-                    >
-                        Try again
-                    </button>
-                </div>
+                <DiagnosticAlert
+                    diagnostic={diagnose(details.error, {
+                        subject: 'comparison',
+                        serviceId,
+                        lead: `Details for service "${serviceId}" could not be retrieved.`,
+                    })}
+                    testId="compare-service-error"
+                    messageTestId="compare-service-error-message"
+                    onRetry={retry}
+                    retryTestId="compare-service-retry"
+                />
             );
         }
         if (service === undefined || selection === null) {
@@ -209,18 +226,19 @@ export default function ComparePage() {
                             </p>
                         )}
                         {selection.status === 'ready' && diff.isError && (
-                            <div role="alert" className="compare-error" data-testid="compare-error">
-                                <p>{`The comparison could not be retrieved. ${diff.error.message}`}</p>
-                                <button
-                                    type="button"
-                                    data-testid="compare-retry"
-                                    onClick={() => {
-                                        diff.refetch().catch(() => {});
-                                    }}
-                                >
-                                    Try again
-                                </button>
-                            </div>
+                            <DiagnosticAlert
+                                diagnostic={diagnose(diff.error, {
+                                    subject: 'comparison',
+                                    serviceId,
+                                    lead: 'The comparison could not be retrieved.',
+                                })}
+                                testId="compare-error"
+                                messageTestId="compare-error-message"
+                                onRetry={() => {
+                                    diff.refetch().catch(() => {});
+                                }}
+                                retryTestId="compare-retry"
+                            />
                         )}
                         {selection.status === 'ready' && diff.isSuccess && diff.data !== undefined && (
                             <ServiceVersionDiff html={diff.data} />

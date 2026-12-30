@@ -37,6 +37,10 @@ export interface ApiMessage {
     messageNumber: string;
     messageContent: string;
     messageType?: ApiMessageType;
+    /** Optional server-reported instance information; only shown when the server returned it. */
+    messageInstanceId?: string;
+    messageComponent?: string;
+    messageSource?: string;
 }
 
 /**
@@ -75,7 +79,10 @@ function isApiMessage(value: unknown): value is ApiMessage {
         typeof value.messageNumber === 'string' &&
         typeof value.messageContent === 'string' &&
         (value.messageKey === undefined || typeof value.messageKey === 'string') &&
-        (value.messageType === undefined || typeof value.messageType === 'string' || isRecord(value.messageType))
+        (value.messageType === undefined || typeof value.messageType === 'string' || isRecord(value.messageType)) &&
+        (value.messageInstanceId === undefined || typeof value.messageInstanceId === 'string') &&
+        (value.messageComponent === undefined || typeof value.messageComponent === 'string') &&
+        (value.messageSource === undefined || typeof value.messageSource === 'string')
     );
 }
 

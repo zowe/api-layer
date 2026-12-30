@@ -12,6 +12,8 @@ import { Link } from 'react-router';
 import type { OverviewBuildInfo } from '../../api/overview';
 import { catalogPath, loginPath } from '../../app/routes';
 import { useSession } from '../auth/session';
+import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
+import { diagnose } from '../diagnostics/diagnose';
 import { useOverview } from './useOverview';
 import './overview.css';
 
@@ -108,18 +110,18 @@ export function OverviewPage() {
             )}
 
             {overview.isError && (
-                <div role="alert" className="overview-error" data-testid="overview-error">
-                    <p>The system overview is unavailable right now. You can still sign in and use the API Catalog.</p>
-                    <button
-                        type="button"
-                        data-testid="overview-retry"
-                        onClick={() => {
-                            overview.refetch();
-                        }}
-                    >
-                        Try again
-                    </button>
-                </div>
+                <DiagnosticAlert
+                    diagnostic={diagnose(overview.error, {
+                        subject: 'overview',
+                        lead: 'The system overview is unavailable right now. You can still sign in and use the API Catalog.',
+                    })}
+                    testId="overview-error"
+                    messageTestId="overview-error-message"
+                    onRetry={() => {
+                        overview.refetch();
+                    }}
+                    retryTestId="overview-retry"
+                />
             )}
 
             {data !== undefined && (

@@ -18,6 +18,8 @@ import { CustomizedSnippedGenerator } from '../../utils/generateSnippets';
 import InstanceInfo from './InstanceInfo';
 import { useApiDocument } from './documentQueries';
 import { codeSnippetsFor, transformSwaggerToCurrentHost, updateCsrfHeader } from './swaggerTransforms';
+import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
+import { diagnose, diagnoseInvalidDocument } from '../diagnostics/diagnose';
 
 export interface SwaggerViewProps {
     service: CatalogService;
@@ -76,6 +78,15 @@ function setFilterBarStyle(): void {
     }
 }
 
+/** A Swagger UI spec must at least declare `openapi` (3.x) or `swagger` (2.0). */
+function isOpenApiDocument(value: unknown): boolean {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return false;
+    }
+    const record = value as Record<string, unknown>;
+    return typeof record.openapi === 'string' || typeof record.swagger === 'string';
+}
+
 /**
  * Lazy-loaded Swagger UI for the selected API document. One fetch owner per document: the
  * TanStack Query document query requests `/apidoc/{serviceId}` (default) or
@@ -124,25 +135,25 @@ export default function SwaggerView({
         );
     }
 
-    if (documentQuery.isError || spec === undefined) {
-        const message =
-            service.apiDocErrorMessage ??
-            documentQuery.error?.message ??
-            'API documentation could not be retrieved. There may be something wrong in your Swagger definition.';
+    if (documentQuery.isError || spec === undefined || !isOpenApiDocument(specData)) {
+        const diagnostic = documentQuery.isError
+            ? diagnose(documentQuery.error, {
+                  subject: 'document',
+                  serviceId: service.serviceId,
+                  apiKey,
+                  lead: service.apiDocErrorMessage ?? undefined,
+              })
+            : diagnoseInvalidDocument(service.serviceId, apiKey);
         return (
-            <div role="alert" className="swagger-error" data-testid="swagger-error">
-                <p data-testid="swagger-error-message">{message}</p>
-                <button
-                    type="button"
-                    className="swagger-retry"
-                    data-testid="swagger-retry"
-                    onClick={() => {
-                        documentQuery.refetch().catch(() => {});
-                    }}
-                >
-                    Try again
-                </button>
-            </div>
+            <DiagnosticAlert
+                diagnostic={diagnostic}
+                testId="swagger-error"
+                messageTestId="swagger-error-message"
+                onRetry={() => {
+                    documentQuery.refetch().catch(() => {});
+                }}
+                retryTestId="swagger-retry"
+            />
         );
     }
 

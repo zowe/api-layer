@@ -18,6 +18,8 @@ import { useSession } from '../auth/session';
 import ConnectedCatalogActions from './CatalogActions';
 import { useContainers } from './catalogQueries';
 import { rememberCatalogSearch } from './catalogMemory';
+import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
+import { diagnose } from '../diagnostics/diagnose';
 import {
     buildCatalogRows,
     catalogFilterParams,
@@ -156,19 +158,18 @@ export default function CatalogPage() {
             )}
 
             {containers.isError && (
-                <div role="alert" className="catalog-error" data-testid="catalog-error">
-                    <p>The service list could not be retrieved.</p>
-                    <p data-testid="catalog-error-message">{containers.error.message}</p>
-                    <button
-                        type="button"
-                        data-testid="catalog-retry"
-                        onClick={() => {
-                            containers.refetch().catch(() => {});
-                        }}
-                    >
-                        Try again
-                    </button>
-                </div>
+                <DiagnosticAlert
+                    diagnostic={diagnose(containers.error, {
+                        subject: 'catalog',
+                        lead: 'The service list could not be retrieved.',
+                    })}
+                    testId="catalog-error"
+                    messageTestId="catalog-error-message"
+                    onRetry={() => {
+                        containers.refetch().catch(() => {});
+                    }}
+                    retryTestId="catalog-retry"
+                />
             )}
 
             {data !== undefined && emptyRegistry && (

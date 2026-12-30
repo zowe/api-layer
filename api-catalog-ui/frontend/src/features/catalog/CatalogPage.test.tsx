@@ -348,14 +348,94 @@ describe('API Catalog page', () => {
         renderCatalog();
 
         const error = await screen.findByTestId('catalog-error');
+        expect(error).toHaveAttribute('data-diagnostic-kind', 'permission');
         expect(error).toHaveTextContent('The service list could not be retrieved.');
         expect(screen.getByTestId('catalog-error-message')).toHaveTextContent('ZWEAS102E');
+        expect(screen.getByTestId('catalog-error-number')).toHaveTextContent('ZWEAS102E');
+        expect(error).toHaveTextContent('Ask an administrator for access');
         expect(sessionMock().markSessionExpired).not.toHaveBeenCalled();
 
         fireEvent.click(screen.getByTestId('catalog-retry'));
 
         expect(await screen.findByTestId('catalog-table')).toBeInTheDocument();
         expect(screen.queryByTestId('catalog-error')).not.toBeInTheDocument();
+    });
+
+    it('distinguishes a server failure from a permission refusal and keeps the message number, instance and action', async () => {
+        installFetch(() =>
+            Promise.resolve(
+                jsonResponse(
+                    {
+                        messages: [
+                            {
+                                messageNumber: 'ZWEAM502E',
+                                messageContent: 'The registry could not be read',
+                                messageComponent: 'apiml-catalog',
+                                messageInstanceId: 'catalog-1',
+                            },
+                        ],
+                    },
+                    500
+                )
+            )
+        );
+        renderCatalog();
+
+        const error = await screen.findByTestId('catalog-error');
+        expect(error).toHaveAttribute('data-diagnostic-kind', 'request-failed');
+        expect(error).toHaveTextContent('Request failed');
+        expect(screen.getByTestId('catalog-error-number')).toHaveTextContent('ZWEAM502E');
+        expect(screen.getByTestId('catalog-error-instance')).toHaveTextContent('apiml-catalog · catalog-1');
+        expect(error).toHaveTextContent('The server answered 500 ZWEAM502E: The registry could not be read');
+        expect(error).toHaveTextContent('Try again. If the problem persists');
+        expect(screen.getByTestId('catalog-error-copy')).toBeInTheDocument();
+    });
+
+    it('keeps the same alert element when a repeated background poll fails with the same diagnosis', async () => {
+        let call = 0;
+        let answer: (response: Response) => void = () => {};
+        installFetch(() => {
+            call += 1;
+            if (call === 1) {
+                return Promise.resolve(jsonResponse(CONTAINERS));
+            }
+            return new Promise<Response>((resolve) => {
+                answer = resolve;
+            });
+        });
+        const { client } = renderCatalog();
+        await screen.findByTestId('catalog-table');
+        const count = screen.getByTestId('catalog-count');
+
+        const poll = () => {
+            let pending: Promise<unknown> = Promise.resolve();
+            act(() => {
+                pending = client.refetchQueries({ predicate: (query) => query.queryKey[2] === 'containers' });
+            });
+            return pending;
+        };
+        const fail = () =>
+            jsonResponse({ messages: [{ messageNumber: 'ZWEAS102E', messageContent: 'Forbidden' }] }, 403);
+
+        const firstPoll = poll();
+        await waitFor(() => expect(call).toEqual(2));
+        await act(async () => {
+            answer(fail());
+            await firstPoll;
+        });
+        const alert = await screen.findByTestId('catalog-error');
+
+        const secondPoll = poll();
+        await waitFor(() => expect(call).toEqual(3));
+        await act(async () => {
+            answer(fail());
+            await secondPoll;
+        });
+
+        expect(screen.getByTestId('catalog-error')).toBe(alert);
+        expect(screen.getByTestId('catalog-count')).toBe(count);
+        expect(count).toHaveTextContent('4 of 4 services');
+        expect(alert).toHaveAttribute('data-diagnostic-kind', 'permission');
     });
 
     it('expires the session when the catalog request is refused with 401', async () => {

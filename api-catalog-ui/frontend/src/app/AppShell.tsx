@@ -17,6 +17,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ToastContainer } from 'react-toastify';
 import * as log from 'loglevel';
 import ErrorContainer from '../components/Error/ErrorContainer';
+import DiagnosticAlert from '../features/diagnostics/DiagnosticAlert';
+import { diagnose, diagnoseUnknownRoute } from '../features/diagnostics/diagnose';
 import { SessionProvider, useSession } from '../features/auth/session';
 import { LoginRoute } from '../features/auth/LoginRoute';
 import { consumeDestination } from '../features/auth/destination';
@@ -40,21 +42,23 @@ interface RouteBoundaryProps {
     children: ReactNode;
 }
 
-function RouteFallback({ resetErrorBoundary }: FallbackProps) {
+function RouteFallback({ error, resetErrorBoundary }: FallbackProps) {
     return (
-        <div role="alert" className="route-error" data-testid="route-error">
-            <h2>This page could not be loaded</h2>
+        <DiagnosticAlert
+            diagnostic={diagnose(error, { subject: 'route', lead: 'This page could not be loaded.' })}
+            testId="route-error"
+            className="route-error"
+            onRetry={resetErrorBoundary}
+            retryTestId="route-error-retry"
+        >
             <p>
                 The rest of the API Catalog is still available. Try loading this page again, or open another page from
                 the header.
             </p>
-            <button type="button" onClick={resetErrorBoundary} data-testid="route-error-retry">
-                Try again
-            </button>
             <Link to={overviewPath()} className="route-error-link">
                 Go to Overview
             </Link>
-        </div>
+        </DiagnosticAlert>
     );
 }
 
@@ -149,16 +153,20 @@ function CatalogAliasRoute() {
 }
 
 function UnknownRoute() {
+    const location = useLocation();
     return (
-        <section className="not-found" aria-labelledby="not-found-title" data-testid="unknown-route">
-            <h1 id="not-found-title">Page not found</h1>
-            <p>Check the link, or choose a page from the header.</p>
+        <DiagnosticAlert
+            diagnostic={diagnoseUnknownRoute(location.pathname)}
+            testId="unknown-route"
+            className="not-found"
+            headingLevel="h1"
+        >
             <p>
                 <Link to={overviewPath()}>Go to Overview</Link>
                 {' · '}
                 <Link to={catalogPath()}>Open API Catalog</Link>
             </p>
-        </section>
+        </DiagnosticAlert>
     );
 }
 

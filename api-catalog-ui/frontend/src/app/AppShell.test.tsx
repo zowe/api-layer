@@ -445,7 +445,11 @@ describe('application shell', () => {
         installFetch();
         renderShell({ entries: ['/does-not-exist'], authenticated: true });
 
-        expect(await screen.findByTestId('unknown-route')).toBeInTheDocument();
+        const unknown = await screen.findByTestId('unknown-route');
+        expect(unknown).toBeInTheDocument();
+        expect(unknown).toHaveTextContent('No page exists at "/does-not-exist".');
+        expect(unknown).toHaveTextContent('Check the link, or choose a page from the header.');
+        expect(within(unknown).getByRole('button', { name: 'Copy details' })).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
         expect(document.title).toEqual('Page not found · API Catalog');
 

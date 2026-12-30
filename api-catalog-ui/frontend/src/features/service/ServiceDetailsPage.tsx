@@ -27,6 +27,8 @@ import {
     statusLabel,
 } from '../catalog/catalogFilters';
 import ServiceDocsPanel from './ServiceDocsPanel';
+import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
+import { diagnose } from '../diagnostics/diagnose';
 import './service.css';
 
 function detailName(title: string, serviceId: string): string {
@@ -95,36 +97,52 @@ export default function ServiceDetailsPage() {
             );
         }
         if (details.isError) {
+            const retry = () => {
+                details.refetch().catch(() => {});
+            };
             if (notFound) {
                 return (
-                    <section role="alert" className="service-not-found" data-testid="service-not-found">
-                        <h2>Service not found</h2>
-                        <p>{`The service "${serviceId}" is not registered with API discovery.`}</p>
+                    <DiagnosticAlert
+                        diagnostic={diagnose(details.error, {
+                            subject: 'service',
+                            serviceId,
+                            lead: `The service "${serviceId}" is not registered with API discovery.`,
+                        })}
+                        testId="service-not-found"
+                        onRetry={retry}
+                        retryTestId="service-not-found-retry"
+                    >
                         <Link to={backPath}>Return to the catalog</Link>
-                    </section>
+                    </DiagnosticAlert>
                 );
             }
             if (forbidden) {
                 return (
-                    <div role="alert" className="service-error" data-testid="service-forbidden">
-                        <p>You do not have permission to view this service.</p>
-                    </div>
+                    <DiagnosticAlert
+                        diagnostic={diagnose(details.error, {
+                            subject: 'service',
+                            serviceId,
+                            lead: 'You do not have permission to view this service.',
+                        })}
+                        testId="service-forbidden"
+                        messageTestId="service-forbidden-message"
+                        onRetry={retry}
+                        retryTestId="service-forbidden-retry"
+                    />
                 );
             }
             return (
-                <div role="alert" className="service-error" data-testid="service-error">
-                    <p>{`Details for service "${serviceId}" could not be retrieved.`}</p>
-                    <p data-testid="service-error-message">{details.error?.message}</p>
-                    <button
-                        type="button"
-                        data-testid="service-retry"
-                        onClick={() => {
-                            details.refetch().catch(() => {});
-                        }}
-                    >
-                        Try again
-                    </button>
-                </div>
+                <DiagnosticAlert
+                    diagnostic={diagnose(details.error, {
+                        subject: 'service',
+                        serviceId,
+                        lead: `Details for service "${serviceId}" could not be retrieved.`,
+                    })}
+                    testId="service-error"
+                    messageTestId="service-error-message"
+                    onRetry={retry}
+                    retryTestId="service-retry"
+                />
             );
         }
         if (service === undefined) {
@@ -164,6 +182,23 @@ export default function ServiceDetailsPage() {
                 <p id="description" className="service-description" data-testid="service-description">
                     {service.description !== '' ? service.description : service.tileDescription}
                 </p>
+                {service.status !== 'UP' && (
+                    <section
+                        role="status"
+                        className="service-unavailable"
+                        data-testid="service-unavailable"
+                        aria-labelledby="service-unavailable-heading"
+                    >
+                        <h2 id="service-unavailable-heading">Service unavailable</h2>
+                        <p>
+                            {`The service "${service.serviceId}" is registered but not running, so its endpoints may not respond.`}
+                        </p>
+                        <p>Check again later; the status refreshes with the service list.</p>
+                        {!hideServiceInfo && service.baseUrl !== '' && (
+                            <p data-testid="service-unavailable-instance">{`Instance: ${service.baseUrl}`}</p>
+                        )}
+                    </section>
+                )}
                 <dl className="service-meta">
                     <div className="service-meta-item">
                         <dt>Service ID</dt>

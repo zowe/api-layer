@@ -1,0 +1,83 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+.diagnostic-alert {
+    padding: 1rem;
+    margin: 0 0 1rem;
+    background: #fff5f5;
+    border: 1px solid #f5c2c7;
+    border-radius: 6px;
+    color: #7a1e1e;
+}
+
+.diagnostic-title {
+    margin: 0 0 0.5rem;
+    font-size: 1.125rem;
+    color: #7a1e1e;
+}
+
+.diagnostic-cause,
+.diagnostic-action {
+    margin: 0 0 0.5rem;
+}
+
+.diagnostic-action {
+    font-weight: 550;
+}
+
+.diagnostic-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    margin: 0 0 0.5rem;
+}
+
+.diagnostic-fact {
+    display: flex;
+    gap: 0.375rem;
+    align-items: baseline;
+}
+
+.diagnostic-fact dt {
+    font-size: 0.8125rem;
+    color: #5b2b2b;
+}
+
+.diagnostic-fact dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.diagnostic-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+}
+
+.diagnostic-actions button {
+    padding: 0.5rem 0.875rem;
+    font: inherit;
+    color: var(--color-navy, #102f60);
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.diagnostic-actions button:focus-visible {
+    outline: 2px solid var(--color-primary, #155bc7);
+    outline-offset: 2px;
+}
+
+.diagnostic-copied {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+}

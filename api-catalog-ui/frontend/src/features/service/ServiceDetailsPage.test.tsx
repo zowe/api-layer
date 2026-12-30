@@ -366,11 +366,52 @@ describe('Service details page', () => {
         renderDetails();
 
         const error = await screen.findByTestId('service-error');
+        expect(error).toHaveAttribute('data-diagnostic-kind', 'request-failed');
         expect(error).toHaveTextContent('Details for service "apicatalog" could not be retrieved.');
         expect(screen.getByTestId('service-error-message')).toHaveTextContent('ZWEAM101E');
+        expect(screen.getByTestId('service-error-number')).toHaveTextContent('ZWEAM101E');
+        expect(error).toHaveTextContent('Try again. If the problem persists');
 
         fireEvent.click(screen.getByTestId('service-retry'));
         expect(await screen.findByTestId('service-title')).toHaveTextContent('API Catalog');
+    });
+
+    it('reports a registered but unavailable service with its cause, action and instance while navigation stays usable', async () => {
+        const down = service({
+            serviceId: 'zosmf',
+            title: 'z/OSMF',
+            status: 'DOWN',
+            baseUrl: 'https://host:10010/zosmf',
+        });
+        installFetch(
+            () => Promise.resolve(jsonResponse(down)),
+            () => Promise.resolve(jsonResponse([container([service(), down, service({ serviceId: 'gateway' })])]))
+        );
+        renderDetails('/service/zosmf');
+
+        const notice = await screen.findByTestId('service-unavailable');
+        expect(notice).toHaveAttribute('role', 'status');
+        expect(notice).toHaveTextContent('Service unavailable');
+        expect(notice).toHaveTextContent('The service "zosmf" is registered but not running');
+        expect(notice).toHaveTextContent('Check again later');
+        expect(screen.getByTestId('service-unavailable-instance')).toHaveTextContent(
+            'Instance: https://host:10010/zosmf'
+        );
+        expect(screen.getByTestId('service-status')).toHaveTextContent('Unavailable');
+        expect(screen.getByTestId('go-back-button')).toBeInTheDocument();
+        expect(within(screen.getByRole('navigation', { name: 'Services' })).getAllByRole('link')).toHaveLength(3);
+    });
+
+    it('hides the instance of an unavailable service when hideServiceInfo is set', async () => {
+        const down = service({ serviceId: 'zosmf', title: 'z/OSMF', status: 'DOWN' });
+        installFetch(
+            () => Promise.resolve(jsonResponse(down)),
+            () => Promise.resolve(jsonResponse([container([down], { hideServiceInfo: true })]))
+        );
+        renderDetails('/service/zosmf');
+
+        expect(await screen.findByTestId('service-unavailable')).toBeInTheDocument();
+        expect(screen.queryByTestId('service-unavailable-instance')).not.toBeInTheDocument();
     });
 
     it('expires the session when the details request is refused with 401', async () => {
