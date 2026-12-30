@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MaskingLogPatternLayoutTest {
     @Nested
@@ -115,6 +116,20 @@ public class MaskingLogPatternLayoutTest {
                 Level.WARN, "user\ntext\r\nforged line", null, null);
 
             assertEquals("user text forged line" + System.lineSeparator(), underTest.doLayout(event));
+        }
+
+        @Test
+        void givenAnEventWithAThrowable_thenTheStackTraceIsOneTerminatedLine() {
+            var event = new LoggingEvent(MaskingLogPatternLayoutTest.class.getName(), context.getLogger("test"),
+                Level.ERROR, "failure", new IllegalStateException("boom"), null);
+
+            String layout = underTest.doLayout(event);
+
+            assertTrue(layout.contains("java.lang.IllegalStateException"), layout);
+            assertTrue(layout.endsWith(System.lineSeparator()), layout);
+            assertEquals(1, layout.lines().count(), layout);
+            assertEquals(layout.length() - System.lineSeparator().length(),
+                layout.indexOf(System.lineSeparator()), layout);
         }
     }
 }
