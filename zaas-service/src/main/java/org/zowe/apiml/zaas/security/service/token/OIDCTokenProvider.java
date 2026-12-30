@@ -134,6 +134,10 @@ public class OIDCTokenProvider implements OIDCProvider {
     }
 
     boolean isRequiredAudienceSet(String jwt) {
+        if (StringUtils.isEmpty(requiredAudience)) {
+            return true;
+        }
+
         try {
             return isRequiredAudienceSet(JWTParser.parse(jwt).getJWTClaimsSet());
         } catch (ParseException pe) {

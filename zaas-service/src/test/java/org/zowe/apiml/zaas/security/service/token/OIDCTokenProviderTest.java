@@ -10,6 +10,7 @@
 
 package org.zowe.apiml.zaas.security.service.token;
 
+import com.nimbusds.jwt.JWTParser;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import lombok.SneakyThrows;
@@ -46,7 +47,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -348,9 +351,23 @@ class OIDCTokenProviderTest {
             }
 
             @Test
-            void whenValidToken_thenReturnValid() {
+            void whenNoAudienceRequired_thenAcceptValidTokenWithoutParsingClaims() throws Exception {
+                ReflectionTestUtils.setField(oidcTokenProvider, "requiredAudience", "");
                 mockOIDCEndpointResponse(HttpStatus.SC_OK);
-                assertTrue(oidcTokenProvider.isValid(VALID_TOKEN));
+
+                try (var parser = mockStatic(JWTParser.class, CALLS_REAL_METHODS)) {
+                    assertTrue(oidcTokenProvider.isValid(VALID_TOKEN));
+                    parser.verifyNoInteractions();
+                }
+                verifyUserInfoCalled(VALID_TOKEN);
+            }
+
+            @Test
+            void whenAudienceRequiredAndUserInfoAcceptsMalformedToken_thenReject() {
+                ReflectionTestUtils.setField(oidcTokenProvider, "requiredAudience", REQUIRED_AUDIENCE);
+                mockOIDCEndpointResponse(HttpStatus.SC_OK);
+
+                assertFalse(oidcTokenProvider.isValid(MALFORMED_TOKEN));
             }
 
             @ParameterizedTest(name = "Audience required: {0}, provided: {1}, validation result: {2}")
