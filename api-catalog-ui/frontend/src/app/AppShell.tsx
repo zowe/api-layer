@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { ErrorBoundary } from 'react-error-boundary';
@@ -92,19 +92,32 @@ function RequireSession({ children }: RequireSessionProps) {
     return children;
 }
 
+interface OverviewRouteProps {
+    /** Entry target of the first location of this page load, or null when the hash route applies. */
+    entryTarget: string | null;
+    onEntryHandled: () => void;
+}
+
 /**
  * `/` — the public Overview, except on the legacy Catalog entry points without a hash route, where the
- * existing Catalog entry behaviour is kept (`legacyEntryRedirect`). A validated session returning from
- * an OIDC round trip is sent on to the internal destination remembered before the redirect.
+ * existing Catalog entry behaviour is kept (`legacyEntryRedirect`). That entry behaviour belongs to the
+ * first location of a page load only: an in-app visit to `#/` (header Overview, brand, "Back to
+ * Overview") is a real Overview visit even under `/apicatalog/ui/v1/`. A validated session returning
+ * from an OIDC round trip is sent on to the internal destination remembered before the redirect, on the
+ * legacy entry point too.
  */
-function OverviewRoute() {
+function OverviewRoute({ entryTarget, onEntryHandled }: OverviewRouteProps) {
     const session = useSession();
     const navigate = useNavigate();
-    const legacyTarget = legacyEntryRedirect(window.location.pathname, window.location.hash);
 
     useEffect(() => {
-        if (legacyTarget !== null) {
-            navigate(legacyTarget, { replace: true });
+        if (session.status === 'loading') {
+            return;
+        }
+        if (entryTarget !== null) {
+            const destination = session.status === 'authenticated' ? consumeDestination() : null;
+            onEntryHandled();
+            navigate(destination ?? entryTarget, { replace: true });
             return;
         }
         if (session.status === 'authenticated') {
@@ -113,10 +126,13 @@ function OverviewRoute() {
                 navigate(destination, { replace: true });
             }
         }
-    }, [legacyTarget, session.status, navigate]);
+    }, [entryTarget, onEntryHandled, session.status, navigate]);
 
-    if (legacyTarget !== null) {
+    if (entryTarget !== null) {
         return <RouteLoading label="Opening the API Catalog…" />;
+    }
+    if (session.status === 'loading') {
+        return <RouteLoading label="Checking your session…" />;
     }
     return <OverviewPage />;
 }
@@ -173,6 +189,13 @@ function useRouteTitleAndFocus() {
 
 function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
     useRouteTitleAndFocus();
+    // The legacy entry behaviour is snapshotted once when the shell mounts (one page load), so a later
+    // in-app visit to `#/` under `/apicatalog/ui/v1/` stays on the Overview instead of bouncing to the
+    // Catalog (or back to the login page).
+    const [entryTarget, setEntryTarget] = useState<string | null>(() =>
+        legacyEntryRedirect(window.location.pathname, window.location.hash)
+    );
+    const handleEntry = useCallback(() => setEntryTarget(null), []);
 
     return (
         <Routes>
@@ -189,7 +212,7 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
                     index
                     element={
                         <RouteBoundary name="Overview">
-                            <OverviewRoute />
+                            <OverviewRoute entryTarget={entryTarget} onEntryHandled={handleEntry} />
                         </RouteBoundary>
                     }
                 />

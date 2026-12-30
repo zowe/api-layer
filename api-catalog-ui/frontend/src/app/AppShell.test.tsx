@@ -246,6 +246,17 @@ describe('application shell', () => {
         expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toBeNull();
     });
 
+    it('restores a remembered internal destination when the OIDC return lands on the legacy entry point', async () => {
+        window.history.replaceState({}, '', '/apicatalog/ui/v1/');
+        window.sessionStorage.setItem(DESTINATION_STORAGE_KEY, '/service/discoverableclient');
+        installFetch();
+        renderShell({ entries: ['/'], authenticated: true });
+
+        expect(await screen.findByTestId('service-screen')).toBeInTheDocument();
+        expect(screen.getByTestId('location').textContent).toEqual('/service/discoverableclient');
+        expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toBeNull();
+    });
+
     it('opens the protected route directly for an authenticated visitor', async () => {
         installFetch();
         renderShell({ entries: ['/catalog'], authenticated: true });

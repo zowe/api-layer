@@ -65,6 +65,21 @@ describe('>>> Overview and navigation', () => {
         cy.logoutFromHeader();
     });
 
+    it('shows an overview link that stays on the overview from the legacy entry point', () => {
+        cy.login(Cypress.env('username'), Cypress.env('password'));
+
+        cy.visit(`${catalogHomePage}/index.html`);
+
+        cy.url().should('contain', '/catalog');
+        cy.get('#search').should('exist');
+
+        cy.get('nav[aria-label="Primary"]').contains('a', 'Overview').click();
+
+        cy.get('[data-testid="overview-page"]').should('exist');
+        cy.url().should('match', /#\/$/);
+        cy.logoutFromHeader();
+    });
+
     it('shows a page not found page for an unknown route and keeps the navigation usable', () => {
         cy.visit(`${catalogHomePage}/index.html#/no-such-page`);
 
