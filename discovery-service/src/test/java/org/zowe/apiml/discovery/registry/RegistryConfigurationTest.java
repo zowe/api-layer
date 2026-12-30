@@ -89,6 +89,8 @@ class RegistryConfigurationTest {
         ReflectionTestUtils.setField(configuration, "deltaRetentionMs", 60000L);
         ReflectionTestUtils.setField(configuration, "defaultLeaseDurationSecs", 45);
         ReflectionTestUtils.setField(configuration, "defaultRenewalIntervalSecs", 15);
+        ReflectionTestUtils.setField(configuration, "maxInstancesPerApp", 25);
+        ReflectionTestUtils.setField(configuration, "maxMetadataEntries", 40);
 
         RegistrySettings settings = configuration.registrySettings();
 
@@ -98,6 +100,19 @@ class RegistryConfigurationTest {
         assertEquals(60000L, settings.deltaRetentionMs());
         assertEquals(45, settings.defaultLeaseDurationSecs());
         assertEquals(15, settings.defaultRenewalIntervalSecs());
+        assertEquals(25, settings.maxInstancesPerApp());
+        assertEquals(40, settings.maxMetadataEntries());
+    }
+
+    @Test
+    @DisplayName("unset capacity limits fall back to the defaults far above real use")
+    void registrySettingsDefaultCapacityLimits() {
+        RegistryConfiguration configuration = new RegistryConfiguration();
+
+        RegistrySettings settings = configuration.registrySettings();
+
+        assertEquals(RegistrySettings.DEFAULT_MAX_INSTANCES_PER_APP, settings.maxInstancesPerApp());
+        assertEquals(RegistrySettings.DEFAULT_MAX_METADATA_ENTRIES, settings.maxMetadataEntries());
     }
 
     @Test

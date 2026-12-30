@@ -28,6 +28,8 @@ package org.zowe.apiml.registry;
  * @param deltaRetentionMs              how long a change stays visible in the delta response
  * @param defaultLeaseDurationSecs      lease duration used when a registrant does not supply one
  * @param defaultRenewalIntervalSecs    renewal interval used when a registrant does not supply one
+ * @param maxInstancesPerApp            how many instances one application may hold at once
+ * @param maxMetadataEntries            how many metadata entries one instance may declare
  */
 public record RegistrySettings(
     boolean selfPreservationEnabled,
@@ -35,7 +37,9 @@ public record RegistrySettings(
     int expectedClientRenewalIntervalSeconds,
     long deltaRetentionMs,
     int defaultLeaseDurationSecs,
-    int defaultRenewalIntervalSecs
+    int defaultRenewalIntervalSecs,
+    int maxInstancesPerApp,
+    int maxMetadataEntries
 ) {
 
     public static final double DEFAULT_RENEWAL_PERCENT_THRESHOLD = 0.85;
@@ -44,6 +48,31 @@ public record RegistrySettings(
     public static final int DEFAULT_LEASE_DURATION_SECS = 90;
     public static final int DEFAULT_RENEWAL_INTERVAL_SECS = 30;
 
+    /**
+     * Far above any real application - a big API ML deployment runs a few instances of each service - and low
+     * enough that a client registering in a loop cannot grow the registry without bound.
+     */
+    public static final int DEFAULT_MAX_INSTANCES_PER_APP = 1000;
+
+    /**
+     * Far above any real registration - a service with many routes and APIs declares perhaps a hundred metadata
+     * keys - and low enough that one instance cannot carry an arbitrary payload into the registry.
+     */
+    public static final int DEFAULT_MAX_METADATA_ENTRIES = 256;
+
+    /**
+     * A non-positive limit is a missing or mistyped property, not a request to switch the protection off: a limit
+     * of 0 would otherwise mean "refuse everything" and a negative one "no limit".
+     */
+    public RegistrySettings {
+        if (maxInstancesPerApp <= 0) {
+            maxInstancesPerApp = DEFAULT_MAX_INSTANCES_PER_APP;
+        }
+        if (maxMetadataEntries <= 0) {
+            maxMetadataEntries = DEFAULT_MAX_METADATA_ENTRIES;
+        }
+    }
+
     public static RegistrySettings defaults() {
         return new RegistrySettings(
             true,
@@ -51,18 +80,28 @@ public record RegistrySettings(
             DEFAULT_EXPECTED_CLIENT_RENEWAL_INTERVAL_SECONDS,
             DEFAULT_DELTA_RETENTION_MS,
             DEFAULT_LEASE_DURATION_SECS,
-            DEFAULT_RENEWAL_INTERVAL_SECS
+            DEFAULT_RENEWAL_INTERVAL_SECS,
+            DEFAULT_MAX_INSTANCES_PER_APP,
+            DEFAULT_MAX_METADATA_ENTRIES
         );
     }
 
     public RegistrySettings withSelfPreservation(boolean enabled) {
         return new RegistrySettings(enabled, renewalPercentThreshold, expectedClientRenewalIntervalSeconds,
-            deltaRetentionMs, defaultLeaseDurationSecs, defaultRenewalIntervalSecs);
+            deltaRetentionMs, defaultLeaseDurationSecs, defaultRenewalIntervalSecs,
+            maxInstancesPerApp, maxMetadataEntries);
     }
 
     public RegistrySettings withDeltaRetentionMs(long retentionMs) {
         return new RegistrySettings(selfPreservationEnabled, renewalPercentThreshold,
-            expectedClientRenewalIntervalSeconds, retentionMs, defaultLeaseDurationSecs, defaultRenewalIntervalSecs);
+            expectedClientRenewalIntervalSeconds, retentionMs, defaultLeaseDurationSecs, defaultRenewalIntervalSecs,
+            maxInstancesPerApp, maxMetadataEntries);
+    }
+
+    public RegistrySettings withLimits(int instancesPerApp, int metadataEntries) {
+        return new RegistrySettings(selfPreservationEnabled, renewalPercentThreshold,
+            expectedClientRenewalIntervalSeconds, deltaRetentionMs, defaultLeaseDurationSecs,
+            defaultRenewalIntervalSecs, instancesPerApp, metadataEntries);
     }
 
 }

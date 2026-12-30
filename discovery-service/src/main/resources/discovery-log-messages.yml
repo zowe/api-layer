@@ -123,4 +123,11 @@ messages:
       reason: "A peer-replication batch applies registrations, cancellations and status overrides for any service with the peer semantics, so with apiml.registry.ownership.mode set to enforce and an ownership mapping configured only a principal listed in apiml.registry.ownership.peers may submit one."
       action: "Add the peer's certificate subject (or its basic-auth user name when certificate verification is disabled) to apiml.registry.ownership.peers, or set apiml.registry.ownership.mode to off or warn."
 
+    - key: org.zowe.apiml.discovery.registry.capacityExceeded
+      number: ZWEAD711
+      type: WARNING
+      text: "The registry refused the write because it would exceed a configured limit: %s"
+      reason: "The in-memory registry caps how many instances one application may hold (apiml.registry.maxInstancesPerApp) and how many metadata entries one instance may declare (apiml.registry.maxMetadataEntries), so that one caller cannot grow the registry without bound. Nothing was stored."
+      action: "Reduce the registration or the metadata to stay within the limit, or raise apiml.registry.maxInstancesPerApp / apiml.registry.maxMetadataEntries if this deployment legitimately needs more."
+
     # Legacy messages

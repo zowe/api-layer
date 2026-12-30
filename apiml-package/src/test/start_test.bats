@@ -1042,6 +1042,26 @@ assert_deprecation_warning() {
     assert_mapping_argument apiml.registry.ownership.peers 'CN=peer-a,OU=api,O=Zowe;CN=peer-b,OU=api,O=Zowe'
 }
 
+@test "apiml-start: registry capacity limits are mapped and default to 1000 instances and 256 metadata entries" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.registry.maxInstancesPerApp 1000
+    assert_mapping_argument apiml.registry.maxMetadataEntries 256
+}
+
+@test "apiml-start: registry capacity limits use the schema variables" {
+    capture_mapping_arguments ZWE_configs_apiml_registry_maxInstancesPerApp=25 \
+        ZWE_configs_apiml_registry_maxMetadataEntries=40
+    assert_mapping_argument apiml.registry.maxInstancesPerApp 25
+    assert_mapping_argument apiml.registry.maxMetadataEntries 40
+}
+
+@test "apiml-start: an empty registry capacity limit falls back to the default" {
+    capture_mapping_arguments ZWE_configs_apiml_registry_maxInstancesPerApp= \
+        ZWE_configs_apiml_registry_maxMetadataEntries=
+    assert_mapping_argument apiml.registry.maxInstancesPerApp 1000
+    assert_mapping_argument apiml.registry.maxMetadataEntries 256
+}
+
 @test "apiml-start: apiml.service.ssl.trust-store-required uses the schema variable" {
     capture_mapping_arguments ZWE_configs_apiml_service_ssl_trust_store_required=true
     assert_mapping_argument apiml.service.ssl.trust-store-required true

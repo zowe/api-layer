@@ -25,10 +25,9 @@ import org.zowe.apiml.registry.spi.RegistrationInterceptor;
 import org.zowe.apiml.registry.spi.RegistryCaller;
 import org.zowe.apiml.registry.spi.RegistryOperation;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.Deque;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -102,7 +101,17 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
      */
     private final Map<OverrideKey, InstanceStatus> statusOverrides = new ConcurrentHashMap<>();
 
-    private final Deque<Change> recentChanges = new ArrayDeque<>();
+    /**
+     * Recent changes for the delta view, keyed by application and instance id.
+     * <p>
+     * The {@link LinkedHashMap} is both indexes at once: the key makes a re-change of the same instance replace
+     * its entry in O(1) without scanning the queue (the queue was scanned under the registry's global
+     * {@link #lock} on every write, which made registering n instances quadratic), and insertion order makes the
+     * oldest change the head, so expiring what has left the retention window only walks the entries that are
+     * leaving instead of the whole queue. Removing before putting moves a repeated change to the tail, which is
+     * the order the delta response has always reported.
+     */
+    private final LinkedHashMap<ChangeKey, Change> recentChanges = new LinkedHashMap<>();
     private final AtomicLong version = new AtomicLong(1);
     private final AtomicBoolean versionRefusalLogged = new AtomicBoolean();
     private final MeasuredRate renewals;
@@ -115,6 +124,10 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     }
 
     private record Change(long at, String appName, String instanceId) {
+    }
+
+    /** Identity of a change in the delta queue: the same instance id under another application is another change. */
+    private record ChangeKey(String appName, String instanceId) {
     }
 
     /** Identity of an operator status override: one application's instance id says nothing about another's. */
@@ -238,6 +251,11 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 keepFresherCopy(instances, existing, appName, kind, now);
                 return;
             }
+
+            // R-7: the registry never stores more than the configured number of instances per application or
+            // metadata entries per instance. Checked under the lock and before any state moves, so a refused
+            // registration leaves the registry, the renewal counters and the delta exactly as they were.
+            requireWithinLimits(appName, instances, existing, incoming, "registration");
 
             expectedClientsSendingRenews += expectedRenewalsDelta(existing, kind);
             InstanceStatus effectiveOverride = effectiveStatusOverride(appName, incoming, kind);
@@ -654,6 +672,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             for (RegistrationInterceptor interceptor : interceptors) {
                 accepted = interceptor.intercept(accepted);
             }
+            requireMetadataWithinLimit("metadata update", app, accepted);
 
             instances.put(instanceId, new Entry(accepted, entry.lease(), entry.kind()));
             recordChange(now, app, instanceId, true);
@@ -771,8 +790,14 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         Map<String, List<ServiceInstance>> byApp = new LinkedHashMap<>();
 
         synchronized (recentChanges) {
-            recentChanges.removeIf(change -> now - change.at() > config.deltaRetentionMs());
-            for (Change change : recentChanges) {
+            pruneExpiredChanges(now);
+            for (Change change : recentChanges.values()) {
+                if (now - change.at() > config.deltaRetentionMs()) {
+                    // Reachable only when the wall clock stepped backwards between two writes: insertion order
+                    // is then no longer time order and the head-first expiry stopped at a change that is still
+                    // live. Skipping it here keeps the delta window exact until the head expiry reaches it.
+                    continue;
+                }
                 Entry entry = lookup(change.appName(), change.instanceId());
                 ServiceInstance instance = entry != null
                     ? entry.instance()
@@ -901,6 +926,52 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     }
 
     /**
+     * Refuses a registration that would exceed a configured registry limit (R-7).
+     * <p>
+     * Caller holds {@link #lock} and nothing has been stored yet, so the exception leaves the registry, the
+     * renewal counters, the status overrides and the delta unchanged. The instance limit counts the instances the
+     * application already holds, so an existing instance id can always be re-registered and updated; only a new
+     * id when the application is at its limit is refused. The metadata limit applies to every registration,
+     * because every registration stores its metadata.
+     */
+    private void requireWithinLimits(String appName, Map<String, Entry> instances, Entry existing,
+                                     ServiceInstance incoming, String operation) {
+        if (existing == null && instances != null && instances.size() >= config.maxInstancesPerApp()) {
+            throw refuse(operation, appName, "the application already holds the maximum of "
+                + config.maxInstancesPerApp() + " instances (apiml.registry.maxInstancesPerApp)");
+        }
+        requireMetadataWithinLimit(operation, appName, incoming);
+    }
+
+    /**
+     * Refuses a write whose resulting metadata map exceeds the configured entry limit (R-7). Caller holds
+     * {@link #lock} and has not stored anything yet.
+     */
+    private void requireMetadataWithinLimit(String operation, String appName, ServiceInstance candidate) {
+        int entries = metadataEntries(candidate);
+        if (entries > config.maxMetadataEntries()) {
+            throw refuse(operation, appName, "the instance declares " + entries
+                + " metadata entries, more than the maximum of " + config.maxMetadataEntries()
+                + " (apiml.registry.maxMetadataEntries)");
+        }
+    }
+
+    private RegistryCapacityExceededException refuse(String operation, String appName, String reason) {
+        log.warn("Refused a registry {} for application '{}': {}", operation, sanitize(appName), reason);
+        return new RegistryCapacityExceededException(reason);
+    }
+
+    private static int metadataEntries(ServiceInstance instance) {
+        Map<String, String> metadata = instance.metadata();
+        return metadata == null ? 0 : metadata.size();
+    }
+
+    /** Strips line breaks from a caller-supplied identifier before it reaches a log line (CWE-117). */
+    private static String sanitize(String value) {
+        return value == null ? "" : value.replace('\r', '_').replace('\n', '_');
+    }
+
+    /**
      * Records a change for the delta view, and advances the version for a change this node originated.
      * <p>
      * A change that arrived from a peer already carries the origin's version; bumping the counter again on
@@ -912,11 +983,29 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         if (local) {
             version.incrementAndGet();
         }
+        ChangeKey key = new ChangeKey(appName, instanceId);
         synchronized (recentChanges) {
-            recentChanges.removeIf(change ->
-                now - change.at() > config.deltaRetentionMs()
-                    || (change.appName().equals(appName) && change.instanceId().equals(instanceId)));
-            recentChanges.addLast(new Change(now, appName, instanceId));
+            pruneExpiredChanges(now);
+            // Remove before put: a repeated change of the same instance moves to the tail, where a fresh change
+            // belongs, and the entry of the same instance id under another application is a separate key.
+            recentChanges.remove(key);
+            recentChanges.put(key, new Change(now, appName, instanceId));
+        }
+    }
+
+    /**
+     * Drops the changes that have left the retention window from the head of the insertion-ordered queue.
+     * <p>
+     * O(1) per write: a write only pays for the changes that actually expire, instead of scanning every change
+     * currently in the window on every write. The caller holds the {@code recentChanges} monitor.
+     */
+    private void pruneExpiredChanges(long now) {
+        Iterator<Map.Entry<ChangeKey, Change>> entries = recentChanges.entrySet().iterator();
+        while (entries.hasNext()) {
+            if (now - entries.next().getValue().at() <= config.deltaRetentionMs()) {
+                return;
+            }
+            entries.remove();
         }
     }
 

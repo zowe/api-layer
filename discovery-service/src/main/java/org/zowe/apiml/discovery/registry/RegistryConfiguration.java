@@ -76,6 +76,12 @@ public class RegistryConfiguration {
     @Value("${apiml.registry.ownership.peers:}")
     private String ownershipPeers;
 
+    @Value("${apiml.registry.maxInstancesPerApp:1000}")
+    private int maxInstancesPerApp;
+
+    @Value("${apiml.registry.maxMetadataEntries:256}")
+    private int maxMetadataEntries;
+
     /**
      * Named {@code registrySettings}, not {@code registryConfig}.
      * <p>
@@ -92,7 +98,9 @@ public class RegistryConfiguration {
             expectedClientRenewalIntervalSeconds,
             deltaRetentionMs,
             defaultLeaseDurationSecs,
-            defaultRenewalIntervalSecs
+            defaultRenewalIntervalSecs,
+            maxInstancesPerApp,
+            maxMetadataEntries
         );
     }
 

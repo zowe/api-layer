@@ -21,6 +21,15 @@ apiml.registry:
         useReadOnlyResponseCache: false
         peer-node-read-timeout-ms: 30000 # Gives peer replication more headroom before permanent-error escalation (GH#4777)
 spring:
+    # The registry API accepts a registration or a peer-replication batch as one request body. A single
+    # registration is one instance whose metadata is capped at apiml.registry.maxMetadataEntries (256) entries
+    # - roughly 250-300 KB at a generous 1 KB per entry - and a replication batch carries up to
+    # apiml.registry.server.maxElementsInPeerReplicationPool (250) instances, about 2.5 MB at 10 KB each. The
+    # framework default of 256 KB rejects a full batch, so the limit is raised to 4 MB: enough for the largest
+    # legitimate registry request, about the ceiling the HTTP clients use elsewhere (WebClientConfig, 2 MB) and
+    # still a bound on any single request. Applies to every reactive codec in the modulith, not only /eureka.
+    codec:
+        max-in-memory-size: 4MB
     profiles:
         group:
             attls: attlsServer,attlsClient

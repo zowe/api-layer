@@ -215,8 +215,20 @@
                 },
                 "registry": {
                     "type": "object",
-                    "description": "Policy of the in-process service registry served on the internal discovery connector.",
+                    "description": "Policy and limits of the in-process service registry served on the internal discovery connector.",
                     "properties": {
+                        "maxInstancesPerApp": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Maximum number of instances one application may hold in the registry at once. A registration of a new instance id for an application already at the limit is refused with HTTP 400 (ZWEAD711) and the registry is unchanged; re-registering or renewing an instance already held is not affected. The default is far above any real deployment and bounds how far a single caller can grow the registry in memory.",
+                            "default": 1000
+                        },
+                        "maxMetadataEntries": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Maximum number of metadata entries one instance may declare, on registration and after a metadata update (the merged map). A registration or metadata update that would exceed it is refused with HTTP 400 (ZWEAD711) and the registry is unchanged. The default is far above any real registration - a service with many routes and APIs declares a hundred or so keys - and bounds the size one instance can add to the registry and to the delta responses.",
+                            "default": 256
+                        },
                         "ownership": {
                             "type": "object",
                             "description": "Per-caller ownership policy for registry writes. The registry API authenticates a caller - with a trusted client certificate, or with HTTP Basic authentication when certificate verification is disabled - but does not authorise it: by default any authenticated caller may register, update, cancel or override any service. With a mapping configured the policy ties each principal to the serviceIds it may write; with no mapping configured it is a no-op in every mode.",

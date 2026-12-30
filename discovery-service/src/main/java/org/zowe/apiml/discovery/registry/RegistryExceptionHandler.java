@@ -22,6 +22,7 @@ import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
 import org.zowe.apiml.registry.RegistrationRejectedException;
 import org.zowe.apiml.registry.RegistryAccessDeniedException;
+import org.zowe.apiml.registry.RegistryCapacityExceededException;
 import org.zowe.apiml.registry.RegistryReplicationDeniedException;
 import org.zowe.apiml.registry.RestrictedMetadataException;
 
@@ -83,6 +84,20 @@ public class RegistryExceptionHandler {
             .contentType(MediaType.APPLICATION_JSON)
             .body(messageService.createMessage("org.zowe.apiml.discovery.registry.peerReplicationDenied",
                 exception.principal()).mapToView());
+    }
+
+    /**
+     * A registration or metadata update that would exceed a registry capacity limit (R-7). 400: the payload is
+     * larger than this registry holds, so retrying it cannot succeed; the body names the limit. The registry has
+     * not been changed.
+     */
+    @ExceptionHandler(RegistryCapacityExceededException.class)
+    public ResponseEntity<ApiMessageView> handleCapacityExceeded(RegistryCapacityExceededException exception) {
+        log.debug("Registry capacity limit refused a write: {}", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(messageService.createMessage("org.zowe.apiml.discovery.registry.capacityExceeded",
+                exception.getMessage()).mapToView());
     }
 
     /**
