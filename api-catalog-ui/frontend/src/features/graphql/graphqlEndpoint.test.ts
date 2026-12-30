@@ -69,7 +69,6 @@ describe('GraphQL endpoint construction', () => {
         const resolved = graphqlEndpointUrl(advertised, LOCATION);
 
         expect(resolved).toEqual('https://gateway.example.com:10010/discoverableclient/api/v3/graphql');
-        expect(resolved).not.toContain('/graphqlclient/');
     });
 });
 
