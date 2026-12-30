@@ -166,11 +166,21 @@ describe('>>> GraphiQL Playground page test', () => {
         cy.get('.graphiql-history').should('be.visible').should('contain', 'History');
     });
 
-    it('Refetch button is present', () => {
+    it('Refetch button re-introspects the schema', () => {
+        cy.intercept('POST', '**/graphqlclient/api/v3/graphql').as('graphqlRequest');
+
         login();
         cy.contains('Discoverable client with GraphQL').click();
 
-        cy.get('[aria-label="Re-fetch GraphQL schema"]').should('be.visible');
+        cy.wait('@graphqlRequest').then(({ request }) => {
+            expect(JSON.stringify(request.body)).to.include('__schema');
+        });
+
+        cy.get('[aria-label="Re-fetch GraphQL schema"]').should('be.visible').should('not.be.disabled').click();
+
+        cy.wait('@graphqlRequest').then(({ request }) => {
+            expect(JSON.stringify(request.body)).to.include('__schema');
+        });
     });
 
     it('Should open the short keys dialog', () => {
