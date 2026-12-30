@@ -79,6 +79,61 @@ class AdditionalRegistrationParserTest {
         }
 
         @Test
+        void shouldIgnoreARouteIndexAboveTheLimitWithAWarning() {
+            Map<String, String> allProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_101_SERVICEURL", "/too-far",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL", "/api/v1");
+            Logger logger = (Logger) LoggerFactory.getLogger(AdditionalRegistrationParser.class);
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            List<AdditionalRegistration> registrations;
+            try {
+                registrations = parser.extractAdditionalRegistrations(allProperties);
+            } finally {
+                logger.detachAppender(appender);
+            }
+
+            assertThat(registrations).containsExactly(AdditionalRegistration.builder()
+                .discoveryServiceUrls("https://eureka")
+                .routes(singletonList(new AdditionalRegistration.Route("/api/v1", null)))
+                .build());
+            assertThat(appender.list)
+                .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+                .containsExactly(tuple(Level.WARN,
+                    "Ignoring route of additional registration 0: the route index 101 is outside 0..100"));
+        }
+
+        @Test
+        void shouldIgnoreARouteIndexThatOverflowsAnIntegerInsteadOfFailingStartup() {
+            Map<String, String> allProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_2147483648_SERVICEURL", "/overflow");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(allProperties);
+
+            assertThat(registrations).containsExactly(AdditionalRegistration.builder()
+                .discoveryServiceUrls("https://eureka")
+                .routes(emptyList())
+                .build());
+        }
+
+        @Test
+        void shouldAcceptTheHighestAllowedRouteIndex() {
+            Map<String, String> allProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_100_SERVICEURL", "/last");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(allProperties);
+
+            assertThat(registrations).containsExactly(AdditionalRegistration.builder()
+                .discoveryServiceUrls("https://eureka")
+                .routes(singletonList(new AdditionalRegistration.Route(null, "/last")))
+                .build());
+        }
+
+        @Test
         void shouldParseBadIndexToEmptyRegistrations() {
             Map<String, String> allProperties = ImmutableMap.of(
                 "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION__DISCOVERYSERVICEURLS", "https://eureka");
