@@ -17,7 +17,7 @@ const createField = (question, tooltip = '', options = {}) => ({
 
 export const nonJavaSpecificCategories = [
     {
-        text: 'SSL for ',
+        text: 'SSL for Python',
         content: {
             certificate: createField('Certificate:', 'Example: ssl/localhost.keystore.cer'),
             keyStore: createField(

@@ -15,9 +15,13 @@ import {
 
 /**
  * Define which categories each enabler needs. Properties indentation and multiple can be used here as well.(override)
+ *
+ * The `id` of each method is the stable identifier the router, the tests and the generated
+ * configuration use; the human-readable `text` is a label and may be reworded.
  */
 export const enablerData = [
     {
+        id: 'plain-java',
         text: 'Plain Java Enabler',
         categories: [
             { name: 'Basic info', nav: 'Basics' },
@@ -35,6 +39,7 @@ export const enablerData = [
         defaults: defaultPJE,
     },
     {
+        id: 'spring',
         text: 'Spring Enabler',
         categories: [
             { name: 'Spring', indentation: 'spring/application', nav: 'Basics' },
@@ -59,6 +64,7 @@ export const enablerData = [
         defaults: defaultSpring,
     },
     {
+        id: 'node-js',
         text: 'Node JS Enabler',
         categories: [
             { name: 'Eureka', indentation: 'eureka', nav: 'Basics' },
@@ -69,6 +75,7 @@ export const enablerData = [
         defaults: defaultNonJava,
     },
     {
+        id: 'python',
         text: 'Python Enabler',
         categories: [
             { name: 'Eureka', indentation: 'eureka', nav: 'Basics' },
@@ -79,6 +86,7 @@ export const enablerData = [
         defaults: defaultNonJava,
     },
     {
+        id: 'static-onboarding',
         text: 'Static Onboarding',
         categories: [
             { name: 'Basic info', nav: 'Basics', inArr: true },
@@ -105,6 +113,7 @@ export const enablerData = [
         ],
     },
     {
+        id: 'direct-eureka',
         text: 'Direct Call to Eureka',
     },
 ];
