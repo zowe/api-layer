@@ -645,8 +645,11 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             // `incoming > local >= 1` here, so the subtraction cannot overflow. A batch can only move the counter a
             // bounded step, which keeps Long.MAX_VALUE (and the wrap to Long.MIN_VALUE on the next local write)
             // out of reach; walking it there one window at a time would take ~10^15 accepted batches.
+            //
+            // DEBUG, not WARN: the replication endpoint reports the refusal once with the identifiers of the
+            // item it came from, and one refused version must produce one WARN line in the process, not two.
             if (versionRefusalLogged.compareAndSet(false, true)) {
-                log.warn("Ignoring a replicated registry version {}: more than {} ahead of the local version {}",
+                log.debug("Ignoring a replicated registry version {}: more than {} ahead of the local version {}",
                     incoming, VERSION_ADOPTION_WINDOW, local);
             }
             return false;

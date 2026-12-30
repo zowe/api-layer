@@ -331,12 +331,12 @@ class RegistryControllerBranchesTest {
     @Test
     @DisplayName("the out-of-window warning is logged once and strips line breaks from the identifiers")
     void implausibleVersionWarningIsLoggedOnceWithSanitizedIds() {
-        Logger logger = (Logger) LoggerFactory.getLogger(RegistryEndpoints.class);
-        Level previousLevel = logger.getLevel();
+        // Captured on the root logger: the registry and the endpoint are both on this path, and one refused
+        // version must produce one WARN line in the process, not one from each logger.
+        Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
-        logger.setLevel(Level.WARN);
-        logger.addAppender(appender);
+        root.addAppender(appender);
         try {
             var endpoints = new RegistryEndpoints(registry, codec);
             String payload = """
@@ -351,14 +351,17 @@ class RegistryControllerBranchesTest {
 
             List<ILoggingEvent> warnings = appender.list.stream()
                 .filter(event -> event.getLevel() == Level.WARN)
+                .filter(event -> event.getLoggerName().startsWith("org.zowe.apiml"))
                 .toList();
-            assertEquals(1, warnings.size(), "one line per process, not one per replicated item");
+            assertEquals(1, warnings.size(),
+                "one WARN per process for one refused version - the registry must not add a second line");
+            assertEquals(RegistryEndpoints.class.getName(), warnings.get(0).getLoggerName(),
+                "the endpoint knows the item's identifiers, so it owns the WARN");
             String message = warnings.get(0).getFormattedMessage();
             assertTrue(message.contains("DISCOVERABLECLIENT_forged"), "the identifier is still there to correlate");
             assertFalse(message.contains("\n"), "a line break from the request must not reach the log");
         } finally {
-            logger.detachAppender(appender);
-            logger.setLevel(previousLevel);
+            root.detachAppender(appender);
             appender.stop();
         }
     }

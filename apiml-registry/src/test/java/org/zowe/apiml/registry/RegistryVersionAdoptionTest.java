@@ -117,26 +117,31 @@ class RegistryVersionAdoptionTest {
     }
 
     @Test
-    @DisplayName("the refusal is logged once at WARN, not once per replicated item")
+    @DisplayName("the refusal is logged once per registry, at DEBUG - the endpoint owns the single WARN")
     void theRefusalIsLoggedOnce() {
         registry.adoptVersion(Long.MAX_VALUE);
         registry.adoptVersion(Long.MAX_VALUE);
         registry.adoptVersion(1 + InMemoryServiceRegistry.VERSION_ADOPTION_WINDOW + 1);
 
-        List<ILoggingEvent> warnings = appender.list.stream()
-            .filter(event -> event.getLevel() == Level.WARN)
+        List<ILoggingEvent> refusals = appender.list.stream()
+            .filter(event -> event.getFormattedMessage().startsWith("Ignoring a replicated registry version"))
             .toList();
-        assertEquals(1, warnings.size(), "a peer flooding implausible versions must not flood the log");
-        assertTrue(warnings.get(0).getFormattedMessage().contains(String.valueOf(Long.MAX_VALUE)));
-        assertTrue(warnings.get(0).getFormattedMessage()
+        assertEquals(1, refusals.size(), "a peer flooding implausible versions must not flood the log");
+        assertEquals(Level.DEBUG, refusals.get(0).getLevel(),
+            "one WARN per refusal in the process; the replication endpoint logs it with the item's identifiers");
+        assertTrue(refusals.get(0).getFormattedMessage().contains(String.valueOf(Long.MAX_VALUE)));
+        assertTrue(refusals.get(0).getFormattedMessage()
             .contains(String.valueOf(InMemoryServiceRegistry.VERSION_ADOPTION_WINDOW)));
+        assertTrue(appender.list.stream().noneMatch(event -> event.getLevel() == Level.WARN),
+            "the registry must not log a second WARN beside the endpoint's");
     }
 
     @Test
     void anAdoptedVersionIsNotLogged() {
         registry.adoptVersion(2);
 
-        assertTrue(appender.list.stream().noneMatch(event -> event.getLevel() == Level.WARN));
+        assertTrue(appender.list.stream().noneMatch(
+            event -> event.getFormattedMessage().startsWith("Ignoring a replicated registry version")));
     }
 
 }
