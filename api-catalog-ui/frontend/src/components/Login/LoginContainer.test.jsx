@@ -7,32 +7,28 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { Provider } from 'react-redux';
-import configureStore from 'redux-mock-store';
-import {HashRouter, Router} from 'react-router';
+import { MemoryRouter } from 'react-router';
+import { SessionProvider } from '../../features/auth/session';
 import LoginContainer from './LoginContainer';
 
-const mockStore = configureStore();
+jest.mock('../../services/user.service');
 
 describe('Login Container', () => {
-    let store;
     let container;
     beforeEach(() => {
-        store = mockStore({
-            authenticationReducer: {},
-        });
         container = render(
-            <HashRouter>
-                <Provider store={store}>
+            <SessionProvider>
+                <MemoryRouter initialEntries={['/login']}>
                     <LoginContainer />
-                </Provider>
-            </HashRouter>
+                </MemoryRouter>
+            </SessionProvider>
         );
     });
 
-    it('should render the container', () => {
+    it('should render the container', async () => {
         expect(container).not.toBeNull();
+        expect(await screen.findByText('LOG IN')).toBeInTheDocument();
     });
 });
