@@ -10,11 +10,12 @@
 
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { Provider, useSelector } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
 import { useQuery } from '@tanstack/react-query';
 import { AppProviders } from './AppProviders';
 import { createQueryClient } from './queryClient';
 import { renderWithQueryClient } from './test-utils';
-import { setupStore } from '../helpers/detail-page-store';
+import { rootReducer } from '../reducers';
 
 interface TilesPayload {
     containers: { id: string }[];
@@ -108,17 +109,15 @@ describe('AppProviders', () => {
     });
 
     it('keeps the Redux store and provider alive alongside the query provider', async () => {
-        const store = setupStore({
-            selectedServiceReducer: {
-                selectedService: { title: 'Legacy Redux service' },
-                selectedTile: null,
-                selectedContentAnchor: null,
-            },
+        const store = configureStore({
+            reducer: rootReducer,
+            preloadedState: { authenticationReducer: { user: 'Legacy Redux user' } } as never,
+            middleware: (getDefaultMiddleware) =>
+                getDefaultMiddleware({ immutableCheck: false, serializableCheck: false }),
         });
         function LegacyTitle() {
             const title = useSelector(
-                (state: { selectedServiceReducer: { selectedService: { title?: string } } }) =>
-                    state.selectedServiceReducer.selectedService.title
+                (state: { authenticationReducer: { user?: string } }) => state.authenticationReducer.user
             );
             return <span data-testid="legacy-title">{title}</span>;
         }
@@ -133,7 +132,7 @@ describe('AppProviders', () => {
             </AppProviders>
         );
 
-        expect(screen.getByTestId('legacy-title').textContent).toEqual('Legacy Redux service');
+        expect(screen.getByTestId('legacy-title').textContent).toEqual('Legacy Redux user');
         expect(await screen.findByText('c1')).toBeTruthy();
     });
 });

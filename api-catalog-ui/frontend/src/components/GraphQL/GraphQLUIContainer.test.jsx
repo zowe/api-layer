@@ -9,14 +9,9 @@
  */
 import { render } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { Provider } from 'react-redux';
-import configureStore from 'redux-mock-store';
 import GraphQLUIApiml from './GraphQLUIApiml';
 
-const mockStore = configureStore();
-
-describe('GraphQL Container', () => {
-    let store;
+describe('GraphQLUI Container', () => {
     let container;
 
     // mock codemirror getBoundingClientRect()
@@ -31,22 +26,7 @@ describe('GraphQL Container', () => {
     };
 
     beforeEach(() => {
-        store = mockStore({
-            selectedServiceReducer: {
-                selectedService: {
-                    apis: [],
-                    serviceId: 'service',
-                },
-            },
-            tilesReducer: {
-                tiles: [{}],
-            },
-        });
-        container = render(
-            <Provider store={store}>
-                <GraphQLUIApiml graphqlUrl="http://localhost:4000/graphql" />
-            </Provider>
-        );
+        container = render(<GraphQLUIApiml graphqlUrl="http://localhost:4000/graphql" />);
     });
 
     it('should render the container', () => {

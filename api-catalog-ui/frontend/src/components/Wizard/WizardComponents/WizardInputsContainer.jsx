@@ -15,11 +15,11 @@ import {
     validateInput,
     updateServiceId,
 } from '../../../actions/wizard-actions';
+import { useCachedContainerTiles } from '../../../features/catalog/catalogQueries';
 import WizardInputs from './WizardInputs';
 
 const mapStateToProps = (state) => ({
     inputData: state.wizardReducer.inputData,
-    tiles: state.tilesReducer.tiles,
 });
 
 const mapDispatchToProps = {
@@ -29,4 +29,15 @@ const mapDispatchToProps = {
     updateServiceId,
 };
 
-export default connect(mapStateToProps, mapDispatchToProps)(WizardInputs);
+const ConnectedWizardInputs = connect(mapStateToProps, mapDispatchToProps)(WizardInputs);
+
+/**
+ * The wizard's tile choices come from the cached catalog tiles (owned by TanStack Query); this
+ * narrow adapter stops existing once the wizard migrates in the administration milestone.
+ */
+function WizardInputsContainer(props) {
+    const tiles = useCachedContainerTiles();
+    return <ConnectedWizardInputs {...props} tiles={tiles} />;
+}
+
+export default WizardInputsContainer;

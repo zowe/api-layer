@@ -11,8 +11,6 @@
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { applyMiddleware, compose, createStore } from 'redux';
-import { createEpicMiddleware } from 'redux-observable';
-import { ajax } from 'rxjs/ajax';
 import logger from 'redux-logger';
 import * as log from 'loglevel';
 import { HashRouter } from 'react-router';
@@ -24,7 +22,6 @@ import storageSession from 'redux-persist/lib/storage/session';
 import { persistReducer, persistStore } from 'redux-persist';
 import { thunk } from 'redux-thunk';
 import { rootReducer } from './reducers/index';
-import { rootEpic } from './epics';
 import { sendError } from './actions/error-actions';
 import Spinner from './components/Spinner/Spinner';
 import { AppProviders } from './app/AppProviders';
@@ -45,22 +42,16 @@ const authenticationReducerBlacklistFilter = createBlacklistFilter('authenticati
 const persistConfig = {
     key: 'root',
     storage: storageSession,
-    blacklist: ['filtersReducer', 'loadingReducer'],
     transforms: [authenticationReducerBlacklistFilter],
 };
 
-const epicMiddleware = createEpicMiddleware({
-    dependencies: { ajax },
-});
-
 const composeEnhancers = compose;
-const middlewares = [epicMiddleware, thunk, reduxCatch(errorHandler)];
+const middlewares = [thunk, reduxCatch(errorHandler)];
 if (typeof process !== 'undefined' && process?.env?.NODE_ENV !== 'production') {
     middlewares.push(logger);
 }
 const persistedReducer = persistReducer(persistConfig, rootReducer);
 const store = createStore(persistedReducer, composeEnhancers(applyMiddleware(...middlewares)));
-epicMiddleware.run(rootEpic);
 const persistor = persistStore(store);
 
 const container = document.getElementById('root');

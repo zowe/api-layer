@@ -45,14 +45,12 @@ export function wizardToggleDisplay() {
 /**
  * Notify which onboarding method the user has selected
  * @param enablerName the type/name of the onboarding method
+ * @param tiles the catalog tiles to offer as existing catalog UI tiles (read from the Query cache)
  */
-export function selectEnabler(enablerName) {
-    return (dispatch, getState) => {
-        const { tiles } = getState().tilesReducer;
-        dispatch({
-            type: SELECT_ENABLER,
-            payload: { enablerName, tiles: tiles.map((tile) => tile.title) },
-        });
+export function selectEnabler(enablerName, tiles = []) {
+    return {
+        type: SELECT_ENABLER,
+        payload: { enablerName, tiles: tiles.map((tile) => tile.title) },
     };
 }
 

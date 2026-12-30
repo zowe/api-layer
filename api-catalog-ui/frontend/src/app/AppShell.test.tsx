@@ -8,14 +8,17 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
+import type { QueryClient } from '@tanstack/react-query';
 import * as log from 'loglevel';
 import '@testing-library/jest-dom';
 import { rootReducer } from '../reducers';
 import { AppProviders } from './AppProviders';
+import { createQueryClient } from './queryClient';
+import { effectiveGateway } from '../features/catalog/catalogQueries';
 import { userService } from '../services';
 import { DESTINATION_STORAGE_KEY } from '../features/auth/destination';
 import { AppShell } from './AppShell';
@@ -24,11 +27,11 @@ jest.mock('../services', () => ({
     userService: { login: jest.fn(), logout: jest.fn(), query: jest.fn() },
 }));
 
-jest.mock('../components/Dashboard/DashboardContainer', () => {
+jest.mock('../features/catalog/CatalogPage', () => {
     const React = jest.requireActual('react');
     return {
         __esModule: true,
-        default: function DashboardStub() {
+        default: function CatalogStub() {
             if ((globalThis as { __mockThrowOnCatalog?: boolean }).__mockThrowOnCatalog) {
                 throw new Error('catalog screen failed');
             }
@@ -37,7 +40,7 @@ jest.mock('../components/Dashboard/DashboardContainer', () => {
     };
 });
 
-jest.mock('../components/DetailPage/DetailPageContainer', () => {
+jest.mock('../features/service/ServiceDetailsPage', () => {
     const React = jest.requireActual('react');
     return {
         __esModule: true,
@@ -116,15 +119,17 @@ function renderShell({
     authenticated = false,
     withBack = false,
     store = createTestStore(),
+    client = createQueryClient(),
 }: {
     entries?: Parameters<typeof MemoryRouter>[0]['initialEntries'];
     authenticated?: boolean;
     withBack?: boolean;
     store?: ReturnType<typeof createTestStore>;
+    client?: QueryClient;
 } = {}) {
     queryMock().mockResolvedValue(authenticated ? { status: 200, userId: 'jdoe' } : { status: 401 });
     return render(
-        <AppProviders>
+        <AppProviders client={client}>
             <Provider store={store}>
                 <MemoryRouter initialEntries={entries}>
                     <AppShell />
@@ -401,35 +406,39 @@ describe('application shell', () => {
         await waitFor(() => expect(store.getState().authenticationReducer.user).toBeNull());
     });
 
-    it('expires the session context once when a Redux-owned catalog request is refused with 401', async () => {
-        const store = createTestStore();
+    it('drops the cached catalog answers when the session ends', async () => {
+        const client = createQueryClient();
+        client.setQueryData([1, effectiveGateway(), 'containers'], []);
+        client.setQueryData([1, effectiveGateway(), 'service', 'apicatalog'], { serviceId: 'apicatalog' });
         installFetch();
-        renderShell({ entries: ['/catalog'], authenticated: true, store });
-        await screen.findByTestId('catalog-screen');
-        await waitFor(() => expect(store.getState().authenticationReducer.user).toEqual('jdoe'));
+        renderShell({ entries: ['/catalog'], authenticated: true, client });
 
-        act(() => {
-            store.dispatch({ type: 'AUTHENTICATION_FAILURE', error: { status: 401 } });
-        });
+        expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
+        await waitFor(() => expect(client.getQueryCache().findAll().length).toBeGreaterThan(0));
 
-        await screen.findByTestId('login-form');
-        expect(screen.getByTestId('location').textContent).toEqual('/login');
-        expect(store.getState().authenticationReducer.user).toBeNull();
-        // The refused session is expired once: a second refusal does not bounce the login page.
-        act(() => {
-            store.dispatch({ type: 'AUTHENTICATION_FAILURE', error: { status: 401 } });
-        });
-        expect(screen.getByTestId('location').textContent).toEqual('/login');
+        const header = document.querySelector('.header') as HTMLElement;
+        fireEvent.click(within(header).getByTestId('logout-menu'));
+        logoutMock().mockResolvedValue({});
+        fireEvent.click(within(header).getByTestId('logout'));
+
+        await waitFor(() => expect(client.getQueryCache().findAll()).toHaveLength(0));
     });
 
     it('shows the configured custom documentation link from the catalog configuration in the header', async () => {
-        const store = createTestStore({
-            tilesReducer: {
-                tiles: [{ customStyleConfig: { docLink: 'Internal Docs|https://docs.internal.example/guide' } }],
-            },
-        });
+        const client = createQueryClient();
+        client.setQueryData(
+            [1, effectiveGateway(), 'containers'],
+            [
+                {
+                    id: 'static',
+                    title: 'Static API Services',
+                    services: [],
+                    customStyleConfig: { docLink: 'Internal Docs|https://docs.internal.example/guide' },
+                },
+            ]
+        );
         installFetch();
-        renderShell({ entries: ['/'], store });
+        renderShell({ entries: ['/'], authenticated: true, client });
 
         const link = await screen.findByTestId('internal-link');
         expect(link).toHaveTextContent('Internal Docs');

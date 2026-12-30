@@ -29,7 +29,7 @@ jest.mock('../services', () => ({
     userService: { login: jest.fn(), logout: jest.fn(), query: jest.fn() },
 }));
 
-jest.mock('../components/Dashboard/DashboardContainer', () => {
+jest.mock('../features/catalog/CatalogPage', () => {
     const React = jest.requireActual('react');
     return {
         __esModule: true,
@@ -37,7 +37,7 @@ jest.mock('../components/Dashboard/DashboardContainer', () => {
     };
 });
 
-jest.mock('../components/DetailPage/DetailPageContainer', () => {
+jest.mock('../features/service/ServiceDetailsPage', () => {
     const React = jest.requireActual('react');
     return {
         __esModule: true,

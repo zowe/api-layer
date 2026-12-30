@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { ErrorBoundary } from 'react-error-boundary';
 import type { FallbackProps } from 'react-error-boundary';
+import { useQueryClient } from '@tanstack/react-query';
 import { ToastContainer } from 'react-toastify';
 import * as log from 'loglevel';
 import ErrorContainer from '../components/Error/ErrorContainer';
@@ -20,15 +21,16 @@ import { SessionProvider, useSession } from '../features/auth/session';
 import { LoginRoute } from '../features/auth/LoginRoute';
 import { consumeDestination } from '../features/auth/destination';
 import { OverviewPage } from '../features/overview/OverviewPage';
+import { useCatalogDocLink } from '../features/catalog/catalogQueries';
 import { catalogPath, loginPath, overviewPath } from './routes';
 import { legacyEntryRedirect } from './entry';
 import { documentTitle } from './routeMeta';
 import { ProductHeader } from './ProductHeader';
-import { useLegacyAuthSync, useLegacyDocLink, useLegacySessionExpired } from './legacyRedux';
+import { useLegacyAuthSync } from './legacyRedux';
 import './app-shell.css';
 
-const AsyncDashboardContainer = lazy(() => import('../components/Dashboard/DashboardContainer'));
-const AsyncDetailPageContainer = lazy(() => import('../components/DetailPage/DetailPageContainer'));
+const AsyncCatalogPage = lazy(() => import('../features/catalog/CatalogPage'));
+const AsyncServiceDetailsPage = lazy(() => import('../features/service/ServiceDetailsPage'));
 
 interface RouteBoundaryProps {
     name: string;
@@ -223,7 +225,7 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
                         <RouteBoundary name="API Catalog">
                             <RequireSession>
                                 <Suspense fallback={<RouteLoading label="Loading the API Catalog…" />}>
-                                    <AsyncDashboardContainer />
+                                    <AsyncCatalogPage />
                                 </Suspense>
                             </RequireSession>
                         </RouteBoundary>
@@ -235,7 +237,7 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
                         <RouteBoundary name="Service details">
                             <RequireSession>
                                 <Suspense fallback={<RouteLoading label="Loading service details…" />}>
-                                    <AsyncDetailPageContainer />
+                                    <AsyncServiceDetailsPage />
                                 </Suspense>
                             </RequireSession>
                         </RouteBoundary>
@@ -256,33 +258,36 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
 
 /**
  * Application shell: one product header, the hash routes of the URL contract, the session provider and
- * route-level error boundaries. The Catalog and service screens are still the existing Redux-owned
- * components mounted under the new routes (coexistence); their data owner does not change here.
+ * route-level error boundaries. The Catalog and service screens own their server data through TanStack
+ * Query; the onboarding wizard and error dialogs are still Redux-owned until the administration milestone.
  */
-/** Expires the session context once when a Redux-owned catalog request is refused with 401. */
-function LegacyExpiryBridge() {
-    const legacyExpired = useLegacySessionExpired();
+/** Drops cached catalog answers when the session ends or another account signs in (brief §4 "State and lifecycle"). */
+function PrivateCacheBoundary() {
     const session = useSession();
+    const queryClient = useQueryClient();
+    const seenGeneration = useRef(session.generation);
 
     useEffect(() => {
-        if (legacyExpired) {
-            session.markSessionExpired();
+        if (seenGeneration.current === session.generation) {
+            return;
         }
-    }, [legacyExpired, session]);
+        seenGeneration.current = session.generation;
+        queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== session.generation });
+    }, [session.generation, queryClient]);
 
     return null;
 }
 
 export function AppShell() {
     const syncLegacyUser = useLegacyAuthSync();
-    const docLink = useLegacyDocLink();
+    const docLink = useCatalogDocLink();
 
     return (
         <SessionProvider onUserChange={syncLegacyUser}>
             <div className="App app-shell">
                 <ToastContainer />
                 <ErrorContainer />
-                <LegacyExpiryBridge />
+                <PrivateCacheBoundary />
                 <ShellRoutes docLink={docLink} />
             </div>
         </SessionProvider>

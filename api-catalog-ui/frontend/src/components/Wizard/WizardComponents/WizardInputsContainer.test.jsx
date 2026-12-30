@@ -11,19 +11,20 @@ import { render } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
+import { AppProviders } from '../../../app/AppProviders';
+import { createTestQueryClient } from '../../../app/test-utils';
+import { effectiveGateway } from '../../../features/catalog/catalogQueries';
 import WizardInputsContainer from './WizardInputsContainer';
 
 const mockStore = configureStore();
 
 describe('WizardInputs Container', () => {
-    let store;
-    let container;
-    beforeEach(() => {
-        const tiles = [{ title: 'test', id: '2', description: 'test' }];
-        store = mockStore({
-            tilesReducer: {
-                tiles,
-            },
+    it('should render the container with the cached catalog tiles', () => {
+        const client = createTestQueryClient();
+        client.setQueryData([1, effectiveGateway(), 'containers'], [
+            { id: 'static', title: 'Static API Services', description: 'Static', version: '1.0.0', services: [] },
+        ]);
+        const store = mockStore({
             wizardReducer: {
                 inputData: [],
             },
@@ -32,14 +33,14 @@ describe('WizardInputs Container', () => {
             multiple: true,
             isMinion: false,
         };
-        container = render(
-            <Provider store={store}>
-                <WizardInputsContainer data={data} />
-            </Provider>
+        const container = render(
+            <AppProviders client={client}>
+                <Provider store={store}>
+                    <WizardInputsContainer data={data} />
+                </Provider>
+            </AppProviders>
         );
-    });
 
-    it('should render the container', () => {
         expect(container).not.toBeNull();
     });
 });

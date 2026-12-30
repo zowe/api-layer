@@ -39,9 +39,13 @@ describe('>>> Wizard actions tests', () => {
             type: constants.SELECT_ENABLER,
             payload: { enablerName: 'Test', tiles: ['test'] },
         };
-        const fn = jest.fn();
-        actions.selectEnabler('Test')(fn, () => ({ tilesReducer: { tiles } }));
-        expect(fn).toHaveBeenCalledWith(expectedAction);
+        expect(actions.selectEnabler('Test', tiles)).toEqual(expectedAction);
+    });
+    it('should select enabler without cached tiles', () => {
+        expect(actions.selectEnabler('Test')).toEqual({
+            type: constants.SELECT_ENABLER,
+            payload: { enablerName: 'Test', tiles: [] },
+        });
     });
     it('should insert if parent is empty', () => {
         const parent = {};
