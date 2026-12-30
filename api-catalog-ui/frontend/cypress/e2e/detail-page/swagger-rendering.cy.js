@@ -101,9 +101,17 @@ describe('Swagger rendering', () => {
                 .should('exist');
             cy.get('@operationBlock').get('button:first-child').should('have.class', 'opblock-summary-control');
 
-            cy.get('@serviceHomepage').click();
-
-            cy.url().should('contain', service.serviceHomepage);
+            // The homepage opens in a new tab so the catalog stays in place; a click would leave the
+            // window on the catalog page, so assert the destination and the new-tab contract instead.
+            cy.get('@serviceHomepage').should('have.prop', 'tagName', 'A');
+            cy.get('@serviceHomepage')
+                .invoke('attr', 'href')
+                .should('include', service.serviceHomepage);
+            cy.get('@serviceHomepage').should('have.attr', 'target', '_blank');
+            cy.get('@serviceHomepage')
+                .invoke('attr', 'rel')
+                .should('include', 'noopener')
+                .and('include', 'noreferrer');
         });
     });
 });
