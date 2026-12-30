@@ -782,6 +782,36 @@ assert_deprecation_warning() {
     assert_deprecation_warning_count 0
 }
 
+@test "apiml-start: apiml.security.oidc.aud uses the APIML setting" {
+    capture_mapping_arguments ZWE_configs_apiml_security_oidc_aud=apiml-config
+    assert_mapping_argument apiml.security.oidc.aud apiml-config
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.oidc.aud prefers components.apiml when both namespaces are set" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_security_oidc_aud=apiml-config \
+        ZWE_components_gateway_apiml_security_oidc_aud=apiml-gateway
+    assert_mapping_argument apiml.security.oidc.aud apiml-config
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.oidc.aud falls back to the deprecated gateway setting with one warning" {
+    capture_mapping_arguments ZWE_components_gateway_apiml_security_oidc_aud=apiml-gateway
+    assert_mapping_argument apiml.security.oidc.aud apiml-gateway
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_security_oidc_aud \
+        ZWE_configs_apiml_security_oidc_aud \
+        components.apiml.apiml.security.oidc.aud
+}
+
+@test "apiml-start: apiml.security.oidc.aud is empty when neither namespace is set" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.security.oidc.aud ''
+    assert_deprecation_warning_count 0
+}
+
 @test "apiml-start: apiml.security.forwardHeader.trustedProxies prefers components.apiml when both namespaces are set" {
     capture_mapping_arguments \
         ZWE_configs_apiml_security_forwardHeader_trustedProxies=10.0.0.1 \
