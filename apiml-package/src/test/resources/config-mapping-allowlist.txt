@@ -67,7 +67,7 @@ ZWE_ALLOWED_DOMAINS derived origin pending SME confirmation; passed to -Dapiml.s
 ZWE_STATIC_DEFINITIONS_DIR derived origin pending SME confirmation; passed to -Dapiml.discovery.staticApiDefinitionsDirectories at start.sh:393
 ZWE_GATEWAY_SHARED_LIBS derived origin pending SME confirmation; API ML v4 no longer loads it on the loader path, the directory is scanned for leftover extension jars and warned about at start.sh:198-213
 ZWE_DISCOVERY_SHARED_LIBS derived origin pending SME confirmation; API ML v4 no longer loads it on the loader path, the directory is scanned for leftover extension jars and warned about at start.sh:198-213
-ZWE_DISCOVERY_SERVICES_LIST derived origin pending SME confirmation; passed to -Dapiml.discovery.allPeersUrls and the registry client (-Dapiml.registry.client.serviceUrl.defaultZone) at start.sh:390,644
+ZWE_DISCOVERY_SERVICES_LIST derived origin pending SME confirmation; passed to -Dapiml.discovery.allPeersUrls and the registry client (-Dapiml.registry.client.serviceUrl.defaultZone) at start.sh:390,495
 ZWE_GATEWAY_LIBRARY_PATH derived origin pending SME confirmation; appended to LIBPATH at start.sh:326-327
 LAUNCH_COMPONENT derived origin pending SME confirmation; locates apiml.jar and the helper scripts at start.sh:178-188
 ZWE_java_home derived origin pending SME confirmation; sets JAVA_BIN_DIR at scripts/apiml-common-scripts.sh:279-280
