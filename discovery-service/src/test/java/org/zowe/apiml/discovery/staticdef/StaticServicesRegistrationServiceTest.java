@@ -132,7 +132,7 @@ class StaticServicesRegistrationServiceTest {
 
             assertThat(result.getRegisteredServices().contains(service), is(false));
             verify(serviceDefinitionProcessor, times(2)).findStaticServicesData(null);
-            verify(mockRegistry, times(1)).cancel(instance.appName(), instance.instanceId(), false);
+            verify(mockRegistry, times(1)).removeOwned(instance.appName(), instance.instanceId());
         }
 
         @Test
@@ -153,7 +153,7 @@ class StaticServicesRegistrationServiceTest {
             assertThat(result.getRegisteredServices().contains(serviceA), is(true));
             assertThat(result.getRegisteredServices().contains(serviceB), is(true));
             verify(serviceDefinitionProcessor, times(2)).findStaticServicesData(null);
-            verify(mockRegistry, times(0)).cancel(any(String.class), any(String.class), eq(false));
+            verify(mockRegistry, never()).removeOwned(any(String.class), any(String.class));
         }
 
         @Test
@@ -228,7 +228,7 @@ class StaticServicesRegistrationServiceTest {
             assertEquals(List.of(allowedInstance.instanceId()), result.getRegisteredServices());
             assertEquals(List.of(allowedInstance), service.getStaticInstances());
             verify(mockRegistry).register(allowedInstance, RegistrationKind.STATIC);
-            verify(mockRegistry).cancel(rejectedInstance.appName(), rejectedInstance.instanceId(), false);
+            verify(mockRegistry).removeOwned(rejectedInstance.appName(), rejectedInstance.instanceId());
         }
 
         @Test
@@ -238,7 +238,7 @@ class StaticServicesRegistrationServiceTest {
             doReturn(testMessage).when(apimlLogger).log(eq("org.zowe.apiml.discovery.staticDefinitionRegistration"), any(), any());
             service = spy(service);
             doReturn(new StaticRegistrationResult()).when(service).registerServices(any());
-            doThrow(new RuntimeException("CannotCancelRegistration")).when(mockRegistry).cancel(any(), any(), anyBoolean());
+            doThrow(new RuntimeException("CannotCancelRegistration")).when(mockRegistry).removeOwned(any(), any());
 
             var result = service.reloadServices();
             assertEquals(1, result.getErrors().size());

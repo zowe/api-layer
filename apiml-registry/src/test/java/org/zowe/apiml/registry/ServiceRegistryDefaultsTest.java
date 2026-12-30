@@ -79,6 +79,11 @@ class ServiceRegistryDefaultsTest {
         }
 
         @Override
+        public boolean removeOwned(String appName, String instanceId) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
                                       boolean fromPeer) {
             throw new UnsupportedOperationException();

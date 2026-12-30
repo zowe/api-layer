@@ -58,6 +58,12 @@ public class PrefixRewritingServiceRegistry implements ServiceRegistry {
     }
 
     @Override
+    public boolean removeOwned(String appName, String instanceId) {
+        String[] rewritten = rewriter.rewrite(appName, instanceId);
+        return delegate.removeOwned(rewritten[0], rewritten[1]);
+    }
+
+    @Override
     public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
                                   boolean fromPeer) {
         String[] rewritten = rewriter.rewrite(appName, instanceId);

@@ -40,10 +40,26 @@ public interface ServiceRegistry extends RegistryView {
     /** Record a heartbeat. Missing instances and UNKNOWN status require the client to re-register. */
     boolean renew(String appName, String instanceId, boolean fromPeer);
 
-    /** Remove an instance. Returns false when it was not there. */
+    /**
+     * Remove an instance. Returns false when it was not there.
+     * <p>
+     * A permanent entry - a core service, a static definition or the Discovery Service's own registration -
+     * is acknowledged and left in place: a client or a peer cannot remove a definition that does not expire.
+     * The node that owns the definition removes it through {@link #removeOwned}.
+     */
     boolean cancel(String appName, String instanceId, boolean fromPeer);
 
-    /** Set an operator status override. */
+    /**
+     * Remove an instance regardless of its lease, for the node that owns the definition - the static
+     * definition service dropping an instance that is no longer defined in its YAML.
+     *
+     * @return false when the instance was not there
+     */
+    boolean removeOwned(String appName, String instanceId);
+
+    /**
+     * Set an operator status override. A permanent entry is acknowledged and left unchanged.
+     */
     default boolean overrideStatus(String appName, String instanceId, InstanceStatus status, boolean fromPeer) {
         return overrideStatus(appName, instanceId, status, null, fromPeer);
     }
@@ -61,10 +77,16 @@ public interface ServiceRegistry extends RegistryView {
     boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
                            boolean fromPeer);
 
-    /** Clear an override. A null replacement restores local CORE services to UP and leaves others UNKNOWN. */
+    /**
+     * Clear an override. A null replacement leaves the instance UNKNOWN until it reports again. A permanent
+     * entry is acknowledged and left unchanged.
+     */
     boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer);
 
-    /** Merge metadata into a registered instance, as used by PUT /eureka/apps/{app}/{id}/metadata. */
+    /**
+     * Merge metadata into a registered instance, as used by PUT /eureka/apps/{app}/{id}/metadata. A permanent
+     * entry is acknowledged and left unchanged.
+     */
     boolean updateMetadata(String appName, String instanceId, java.util.Map<String, String> metadata);
 
     /** The whole registry. */

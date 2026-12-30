@@ -160,7 +160,9 @@ class InMemoryServiceRegistryTest {
         void cancellingAStaticRegistrationDoesNotLowerTheRate() {
             registry.openForTraffic(4);
             registry.register(instance("staticclient", 10013), RegistrationKind.STATIC);
-            registry.cancel("STATICCLIENT", "localhost:staticclient:10013", false);
+            assertTrue(registry.removeOwned("STATICCLIENT", "localhost:staticclient:10013"),
+                "the static definition service removes an instance its YAML no longer defines");
+            assertEquals(0, registry.size());
             assertEquals(4, registry.expectedClientsSendingRenews());
         }
     }
@@ -882,8 +884,12 @@ class InMemoryServiceRegistryTest {
         registry.register(instance("gateway", 10010), RegistrationKind.STATIC);
         assertEquals(1, registry.expectedClientsSendingRenews());
 
+        // A permanent entry is not demoted by a client registration (R-1), so the count must not move either.
         registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
-        assertEquals(2, registry.expectedClientsSendingRenews());
+        assertEquals(1, registry.expectedClientsSendingRenews());
+        assertEquals(InstanceStatus.UP, registry.instance("GATEWAY", "localhost:gateway:10010")
+            .orElseThrow().status());
+        assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow().lease().permanent());
     }
 
     @Test

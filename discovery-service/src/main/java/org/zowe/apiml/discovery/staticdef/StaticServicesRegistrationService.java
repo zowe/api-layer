@@ -117,7 +117,7 @@ public class StaticServicesRegistrationService implements StaticServicesRegistra
             if (!result.getRegisteredServices().contains(info.instanceId())) {
                 log.info("Instance {} is not defined in the new static API definitions. It will be removed", info.instanceId());
                 try {
-                    registry.cancel(info.appName(), info.instanceId(), false);
+                    registry.removeOwned(info.appName(), info.instanceId());
                 } catch (Exception e) {
                     final Message msg = apimlLog.log("org.zowe.apiml.discovery.staticDefinitionRegistration", staticApiDefinitionsDirectories, getAllMessages(e));
                     result.getErrors().add(msg);

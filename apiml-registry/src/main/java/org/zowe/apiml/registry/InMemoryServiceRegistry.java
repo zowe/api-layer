@@ -60,6 +60,16 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     private static final long RENEWAL_WINDOW_MS = 60_000L;
 
+    /**
+     * How far ahead of this node's clock an incoming {@code lastDirtyTimestamp} may be before it is capped.
+     * <p>
+     * The timestamp is the registrant's own wall clock, so some skew between hosts is normal and accepted. A
+     * value further ahead would beat every later registration, and one of {@code Long.MAX_VALUE} would beat
+     * them forever - the attacker's copy of an instance would stay in the registry after the owner
+     * re-registered, and the owner's heartbeats would keep renewing it.
+     */
+    static final long MAX_CLOCK_SKEW_MS = 60_000L;
+
     private final RegistrySettings config;
     private final StatusOverridePolicy statusPolicy;
     private final SelfPreservation selfPreservation;
@@ -141,9 +151,10 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public void register(ServiceInstance instance, RegistrationKind kind) {
-        ServiceInstance incoming = applyInterceptors(validateRegistration(instance), kind);
+        ServiceInstance intercepted = applyInterceptors(validateRegistration(instance), kind);
 
         long now = clock.getAsLong();
+        ServiceInstance incoming = withClampedDirtyTimestamp(intercepted, now);
         String appName = key(incoming.appName());
 
         synchronized (lock) {
@@ -151,6 +162,19 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             // computed outside the lock would then be orphaned - the instance stored into it would vanish.
             Map<String, Entry> instances = registry.get(appName);
             Entry existing = instances == null ? null : instances.get(incoming.instanceId());
+
+            // A core, static or self entry carries a permanent lease: it is this node's own definition and does
+            // not expire. Neither a client (DYNAMIC) nor a peer (REPLICATED, RECONCILED) may replace it -
+            // otherwise any trusted certificate takes over a core service or a static definition and keeps the
+            // takeover, because the owner's heartbeats go on renewing the entry the attacker registered.
+            // Only a permanent writer - the static definition reload and the node's own core/self registration -
+            // replaces a permanent entry.
+            if (existing != null && existing.kind().permanentLease() && !kind.permanentLease()) {
+                log.debug("Ignoring a {} registration of an instance whose existing entry has a permanent lease",
+                    kind);
+                return;
+            }
+
             // A 409 response may arrive after cancellation or another successful registration.
             if (kind == RegistrationKind.RECONCILED && (existing == null
                 || existing.instance().lastDirtyTimestamp() >= incoming.lastDirtyTimestamp())) {
@@ -159,11 +183,6 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             if (instances == null) {
                 instances = new ConcurrentHashMap<>();
                 registry.put(appName, instances);
-            }
-
-            // A peer cannot replace a definition owned by this node with a renewable copy.
-            if (kind.fromPeer() && existing != null && existing.kind().permanentLease()) {
-                return;
             }
 
             // Eureka's stale-registration guard. A registrant whose lastDirtyTimestamp is older than the copy we
@@ -239,14 +258,33 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
      * or disabling eviction for everyone. Caller holds {@code lock} and applies the returned delta.
      */
     private int expectedRenewalsDelta(Entry existing, RegistrationKind kind) {
-        boolean willCount = kind.countsTowardsRenewThreshold();
         if (existing == null) {
-            return willCount ? 1 : 0;
+            return kind.countsTowardsRenewThreshold() ? 1 : 0;
         }
-        if (existing.kind().countsTowardsRenewThreshold() == willCount) {
-            return 0;
-        }
-        return willCount ? 1 : -1;
+        boolean counted = existing.kind().countsTowardsRenewThreshold();
+        boolean willCount = kind.countsTowardsRenewThreshold();
+        // A permanent entry cannot be replaced by a renewable writer (see register), so an existing id either
+        // stays counted or becomes permanent and stops being counted.
+        return counted && !willCount ? -1 : 0;
+    }
+
+    /**
+     * Caps an incoming {@code lastDirtyTimestamp} at this node's clock plus {@link #MAX_CLOCK_SKEW_MS}.
+     * <p>
+     * Every comparison against a stored timestamp uses the clamped value, and the clamped value is what gets
+     * stored - capping only the comparison would leave {@code Long.MAX_VALUE} in the entry and keep it sticky
+     * against every later registration.
+     */
+    static long clampDirtyTimestamp(long incoming, long now) {
+        long ceiling = now > Long.MAX_VALUE - MAX_CLOCK_SKEW_MS ? Long.MAX_VALUE : now + MAX_CLOCK_SKEW_MS;
+        return Math.min(incoming, ceiling);
+    }
+
+    private static ServiceInstance withClampedDirtyTimestamp(ServiceInstance incoming, long now) {
+        long clamped = clampDirtyTimestamp(incoming.lastDirtyTimestamp(), now);
+        return clamped == incoming.lastDirtyTimestamp()
+            ? incoming
+            : incoming.toBuilder().lastDirtyTimestamp(clamped).build();
     }
 
     /**
@@ -324,10 +362,16 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public boolean cancel(String appName, String instanceId, boolean fromPeer) {
-        return internalCancel(appName, instanceId, fromPeer, null);
+        return internalCancel(appName, instanceId, fromPeer, null, false);
     }
 
-    private boolean internalCancel(String appName, String instanceId, boolean fromPeer, Entry evictionCandidate) {
+    @Override
+    public boolean removeOwned(String appName, String instanceId) {
+        return internalCancel(appName, instanceId, false, null, true);
+    }
+
+    private boolean internalCancel(String appName, String instanceId, boolean fromPeer, Entry evictionCandidate,
+                                   boolean owner) {
         long now = clock.getAsLong();
         String app = key(appName);
         synchronized (lock) {
@@ -337,11 +381,12 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             if (existing == null || (evictionCandidate != null && existing != evictionCandidate)) {
                 return false;
             }
-            if (fromPeer && existing.kind().permanentLease()) {
-                // A peer's copy of a static or self registration is not authoritative over the owner's own
-                // definition: a replicated cancel for it (Eureka never replicated evictions, and a peer that
-                // evicted its copy must not remove ours) is acknowledged and ignored.
-                log.debug("Ignoring a replicated cancel of static instance {}/{}", app, instanceId);
+            if (!owner && existing.kind().permanentLease()) {
+                // A core, static or self entry is this node's own definition, not a client's registration: a
+                // cancel from a client or from a peer is acknowledged and ignored. Only the owner of the
+                // definition - the static definition service reloading its YAML - removes it (removeOwned).
+                // Evictions never get here for such an entry: a permanent lease never expires.
+                log.debug("Ignoring a cancel of an instance whose existing entry has a permanent lease");
                 return true;
             }
             Entry removed = instances.remove(instanceId);
@@ -371,16 +416,25 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             if (entry == null) {
                 return false;
             }
+            if (entry.kind().permanentLease()) {
+                // A core, static or self entry's status is decided by its owner; a status write from a client or
+                // a peer is acknowledged and ignored, so no trusted certificate can pull a core service out of
+                // rotation (or push an operator's decision back to UP).
+                log.debug("Ignoring a status override of an instance whose existing entry has a permanent lease");
+                return true;
+            }
             statusOverrides.put(instanceId, status);
 
             // Eureka's statusUpdate renews the lease: an operator's decision is also a sign of life, and the
             // instance must not be evicted out from under an override just because its own heartbeats lagged.
             Lease lease = entry.lease() == null ? null : entry.lease().renewedAt(now);
             // A supplied timestamp advances the stored one when it is newer, exactly as Eureka did; it never
-            // moves it backwards, so a delayed status message cannot loosen the stale-registration guard.
-            long dirty = lastDirtyTimestamp != null && lastDirtyTimestamp > entry.instance().lastDirtyTimestamp()
-                ? lastDirtyTimestamp
-                : entry.instance().lastDirtyTimestamp();
+            // moves it backwards, so a delayed status message cannot loosen the stale-registration guard. It is
+            // capped like a registration's timestamp, or a status update with Long.MAX_VALUE pins the entry.
+            long storedDirty = entry.instance().lastDirtyTimestamp();
+            long dirty = lastDirtyTimestamp == null
+                ? storedDirty
+                : Math.max(storedDirty, clampDirtyTimestamp(lastDirtyTimestamp, now));
 
             ServiceInstance updated = entry.instance().toBuilder()
                 .overriddenStatus(status)
@@ -407,15 +461,15 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             if (entry == null) {
                 return false;
             }
+            if (entry.kind().permanentLease()) {
+                log.debug("Ignoring a status override clear of an instance whose existing entry has a permanent lease");
+                return true;
+            }
             if (statusOverrides.remove(instanceId) == null) {
                 return true;
             }
 
-            // Local CORE entries start UP and have no local heartbeat to trigger a fresh registration.
-            InstanceStatus restored = revertTo;
-            if (restored == null) {
-                restored = entry.kind() == RegistrationKind.CORE ? InstanceStatus.UP : InstanceStatus.UNKNOWN;
-            }
+            InstanceStatus restored = revertTo == null ? InstanceStatus.UNKNOWN : revertTo;
             ServiceInstance updated = entry.instance().toBuilder()
                 .overriddenStatus(InstanceStatus.UNKNOWN)
                 .status(restored)
@@ -440,6 +494,12 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             Entry entry = instances == null ? null : instances.get(instanceId);
             if (entry == null) {
                 return false;
+            }
+            if (entry.kind().permanentLease()) {
+                // A core, static or self entry's metadata is its owner's definition - a static YAML sets it, and
+                // a client PUT is not allowed to rewrite routing or security keys on it. Acknowledged, ignored.
+                log.debug("Ignoring a metadata update of an instance whose existing entry has a permanent lease");
+                return true;
             }
             Map<String, String> merged = new TreeMap<>(entry.instance().metadata());
             merged.putAll(metadata);
@@ -516,7 +576,7 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             Entry chosen = expired.get(next);
             expired.set(next, expired.get(i));
             expired.set(i, chosen);
-            if (internalCancel(chosen.instance().appName(), chosen.instance().instanceId(), false, chosen)) {
+            if (internalCancel(chosen.instance().appName(), chosen.instance().instanceId(), false, chosen, false)) {
                 evicted++;
             }
         }

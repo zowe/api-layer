@@ -142,6 +142,14 @@ class PrefixRewritingServiceRegistryTest {
     }
 
     @Test
+    void removeOwnedRewritesAndReturnsTheDelegatesVerdict() {
+        when(delegate.removeOwned(NEW_APP, NEW_INSTANCE_ID)).thenReturn(true);
+
+        assertTrue(registry.removeOwned(OLD_APP, OLD_INSTANCE_ID));
+        verify(delegate).removeOwned(NEW_APP, NEW_INSTANCE_ID);
+    }
+
+    @Test
     void overrideStatusRewritesAndReturnsTheDelegatesVerdict() {
         when(delegate.overrideStatus(NEW_APP, NEW_INSTANCE_ID, InstanceStatus.OUT_OF_SERVICE, null, false))
             .thenReturn(true);
