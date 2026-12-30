@@ -17,7 +17,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
-import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
 
 import java.util.*;
@@ -59,34 +58,6 @@ public class AdditionalRegistrationParser {
                 + "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_* environment variables are ignored", ignoredRegistrations);
         }
         return springRegistrations;
-    }
-
-    /**
-     * Returns whether at least one usable additional registration is configured, in either the bound Spring form
-     * or the indexed environment form. Uses the same binding and filtering as
-     * {@link #extractAdditionalRegistrations(Environment, Map)}, so a bean condition and the bean agree.
-     */
-    public static boolean isAdditionalRegistrationConfigured(Environment environment) {
-        if (environment == null) {
-            return false;
-        }
-        if (!extractSpringAdditionalRegistrations(environment).isEmpty()) {
-            return true;
-        }
-        return !new AdditionalRegistrationParser().extractAdditionalRegistrations(systemEnvironment(environment)).isEmpty();
-    }
-
-    private static Map<String, String> systemEnvironment(Environment environment) {
-        if (!(environment instanceof ConfigurableEnvironment configurableEnvironment)) {
-            return Collections.emptyMap();
-        }
-        Map<String, String> systemEnvironment = new HashMap<>();
-        configurableEnvironment.getSystemEnvironment().forEach((key, value) -> {
-            if (value != null) {
-                systemEnvironment.put(key, String.valueOf(value));
-            }
-        });
-        return systemEnvironment;
     }
 
     private static List<AdditionalRegistration> extractSpringAdditionalRegistrations(Environment environment) {

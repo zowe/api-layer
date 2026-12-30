@@ -11,17 +11,13 @@
 package org.zowe.apiml.gateway.config;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.context.annotation.ConditionContext;
 import org.springframework.mock.env.MockEnvironment;
 import org.zowe.apiml.config.AdditionalRegistration;
-import org.zowe.apiml.config.AdditionalRegistrationCondition;
 
 import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 class ConnectionsConfigAdditionalRegistrationTest {
 
@@ -42,16 +38,6 @@ class ConnectionsConfigAdditionalRegistrationTest {
         assertThat(registrations).containsExactly(
             new AdditionalRegistration("https://eureka-1:8761/eureka/", List.of(new AdditionalRegistration.Route("/api/v1", "/service/api/v1"))),
             new AdditionalRegistration("https://eureka-2:8761/eureka/", Collections.emptyList()));
-    }
-
-    @Test
-    void givenSpringListProperty_whenConditionAndBeanRun_thenBothDetectTheRegistrations() {
-        MockEnvironment environment = yamlListEnvironment();
-        ConditionContext context = mock(ConditionContext.class);
-        when(context.getEnvironment()).thenReturn(environment);
-
-        assertThat(new AdditionalRegistrationCondition().matches(context, null)).isTrue();
-        assertThat(connectionsConfig.additionalRegistration(environment)).isNotEmpty();
     }
 
     @Test
