@@ -61,6 +61,16 @@ describe('GraphQL endpoint construction', () => {
             `${window.location.protocol}//${window.location.host}/discoverableclient/api/v3/graphql`
         );
     });
+
+    it('resolves the graphqlUrl advertised for graphqlclient in the docker static definition', () => {
+        // config/docker/api-defs/staticclient.yml:127 - the value the Catalog serves and the
+        // GraphiQL page therefore posts to.
+        const advertised = 'https://discoverable-client:10012/discoverableclient/api/v3/graphql';
+        const resolved = graphqlEndpointUrl(advertised, LOCATION);
+
+        expect(resolved).toEqual('https://gateway.example.com:10010/discoverableclient/api/v3/graphql');
+        expect(resolved).not.toContain('/graphqlclient/');
+    });
 });
 
 function serviceWithApis(apis: CatalogService['apis']): Pick<CatalogService, 'apis'> {
@@ -121,6 +131,23 @@ describe('GraphQL service detection from metadata', () => {
         expect(endpointOf(serviceWithApis({}))).toBeNull();
         expect(endpointOf(null)).toBeNull();
         expect(endpointOf(undefined)).toBeNull();
+    });
+
+    it('builds the same-origin endpoint from the graphqlclient metadata the Catalog serves', () => {
+        const service = serviceWithApis({
+            'zowe.apiml.discoverableclient v1.0.0': {
+                apiId: 'zowe.apiml.discoverableclient',
+                gatewayUrl: 'api/v3',
+                version: '1.0.0',
+                swaggerUrl: null,
+                graphqlUrl: 'https://discoverable-client:10012/discoverableclient/api/v3/graphql',
+                documentationUrl: null,
+                codeSnippet: [],
+                defaultApi: true,
+            },
+        });
+
+        expect(endpointOf(service)).toEqual('https://gateway.example.com:10010/discoverableclient/api/v3/graphql');
     });
 
     it('reports no endpoint when the advertised value is not a usable URL', () => {
