@@ -29,6 +29,7 @@ import org.zowe.apiml.apicatalog.staticapi.StaticRegistrationService;
 import org.zowe.apiml.apicatalog.staticapi.StaticDefinitionGenerator;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -75,17 +76,21 @@ class StaticAPIRefreshControllerTest {
     @Test
     void givenRestClientException_whenCallRefreshAPI_thenResponseShouldBe500WithSpecificMessage() {
         when(staticServiceRest.refresh()).thenThrow(
-            new RestClientException("Exception")
+            new RestClientException("POST https://discovery.internal:10011/eureka/apps failed")
         );
 
-        webTestClient.post().uri(API_REFRESH_ENDPOINT).exchange()
+        var response = webTestClient.post().uri(API_REFRESH_ENDPOINT).exchange()
             .expectStatus().isEqualTo(HttpStatus.SC_INTERNAL_SERVER_ERROR)
             .expectBody()
                 .jsonPath("$.messages").value(List.class, messages -> assertThat(messages).hasSize(1))
                 .jsonPath("$.messages[0].messageType").isEqualTo("ERROR")
                 .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWEAC707E")
-                .jsonPath("$.messages[0].messageContent").isEqualTo("Static API refresh failed, caused by exception: org.springframework.web.client.RestClientException: Exception")
-                .jsonPath("$.messages[0].messageKey").isEqualTo("org.zowe.apiml.apicatalog.StaticApiRefreshFailed");
+                .jsonPath("$.messages[0].messageContent").isEqualTo("Static API refresh failed")
+                .jsonPath("$.messages[0].messageKey").isEqualTo("org.zowe.apiml.apicatalog.StaticApiRefreshFailed")
+            .returnResult();
+
+        assertThat(new String(response.getResponseBody(), StandardCharsets.UTF_8))
+            .doesNotContain("RestClientException", "discovery.internal", "eureka/apps");
     }
 
     @Test

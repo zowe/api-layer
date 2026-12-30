@@ -119,9 +119,9 @@ messages:
     - key: org.zowe.apiml.apicatalog.StaticApiRefreshFailed
       number: ZWEAC707
       type: ERROR
-      text: "Static API refresh failed, caused by exception: %s"
+      text: "Static API refresh failed"
       reason: "The Static API refresh could not be performed because of exception."
-      action: "Check the specific exception for troubleshooting."
+      action: "Refer to the service log for details."
 
     - key: org.zowe.apiml.apicatalog.getApiBasePathFailed
       number: ZWEAC708
@@ -136,6 +136,6 @@ messages:
     - key: org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed
       number: ZWEAC709
       type: ERROR
-      text: "Static definition generation failed, caused by exception: %s"
+      text: "Static definition generation failed"
       reason: "The Static definition generation could not be performed because of exception."
-      action: "Check the specific exception for troubleshooting."
+      action: "Refer to the service log for details."

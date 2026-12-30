@@ -47,8 +47,7 @@ public class StaticDefinitionControllerExceptionHandler {
     @ExceptionHandler(IOException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleIOException(IOException exception) {
         log.error("Cannot write the static definition file because: {}", exception.getMessage());
-        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed",
-            exception);
+        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed");
 
         return Mono.just(ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -64,8 +63,8 @@ public class StaticDefinitionControllerExceptionHandler {
      */
     @ExceptionHandler(FileAlreadyExistsException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleFileAlreadyExistsException(FileAlreadyExistsException exception) {
-        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed",
-            exception);
+        log.error("The static definition file already exists: {}", exception.getMessage());
+        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed");
 
         return Mono.just(ResponseEntity
             .status(HttpStatus.CONFLICT)
