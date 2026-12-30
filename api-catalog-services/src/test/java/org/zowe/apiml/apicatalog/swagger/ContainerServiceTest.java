@@ -272,4 +272,133 @@ class ContainerServiceTest {
 
     }
 
+    /**
+     * An additional gateway registration is registered under the discovery service id {@code gateway} with an
+     * {@code apimlId} in its metadata; the catalog rewrites the service id to that apimlId, but the discovery
+     * client still only knows the instance under {@code gateway}.
+     */
+    @Nested
+    class GivenAnAdditionalGatewayRegistration {
+
+        private static final String GATEWAY_SERVICE_ID = CoreService.GATEWAY.getServiceId();
+        private static final String APIML_ID_VALUE = "apiml2";
+        private static final String CATALOG_ID_VALUE = "apiml";
+        private static final String ADDITIONAL_INSTANCE_ID = GATEWAY_SERVICE_ID + ":localhost:20010";
+
+        private DiscoveryClient discoveryClient;
+        private ContainerService containerService;
+        private ServiceInstance primaryGateway;
+        private ServiceInstance additionalGateway;
+
+        @BeforeEach
+        void setUp() {
+            discoveryClient = mock(DiscoveryClient.class);
+            containerService = new ContainerService(
+                discoveryClient,
+                new TransformService(new GatewayClient(ServiceAddress.builder().scheme("https").hostname("localhost").build())),
+                new CustomStyleConfig()
+            );
+            primaryGateway = gatewayInstance(RegistrationType.PRIMARY, "apiml", "gateway:localhost:10010", 10010);
+            additionalGateway = gatewayInstance(RegistrationType.ADDITIONAL, APIML_ID_VALUE, ADDITIONAL_INSTANCE_ID, 20010);
+            when(discoveryClient.getInstances(GATEWAY_SERVICE_ID))
+                .thenReturn(Arrays.asList(primaryGateway, additionalGateway));
+            // Discovery only knows the additional registration under the gateway service id.
+            lenient().when(discoveryClient.getInstances(APIML_ID_VALUE)).thenReturn(Collections.emptyList());
+        }
+
+        private ServiceInstance gatewayInstance(RegistrationType registrationType, String apimlId,
+                                                String instanceId, int port) {
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put(CATALOG_ID, CATALOG_ID_VALUE);
+            metadata.put(CATALOG_TITLE, "API Mediation Layer");
+            metadata.put(CATALOG_DESCRIPTION, "API Mediation Layer");
+            metadata.put(CATALOG_VERSION, "1.0.0");
+            metadata.put(SERVICE_TITLE, "API Gateway");
+            metadata.put(SERVICE_DESCRIPTION, "API Gateway service");
+            metadata.put(REGISTRATION_TYPE, registrationType.getValue());
+            metadata.put(APIML_ID, apimlId);
+            metadata.put(DiscoveryMetadata.HOME_PAGE_URL, "https://gateway-service:" + port + "/");
+            metadata.put(DiscoveryMetadata.INSTANCE_STATUS, InstanceStatus.UP.name());
+            return new DefaultServiceInstance(instanceId, GATEWAY_SERVICE_ID, "localhost", port, true, metadata);
+        }
+
+        @Nested
+        class WhenGettingTheServiceDetails {
+
+            @Test
+            void thenTheAdditionalGatewayIsReportedUp() {
+                APIService apiService = containerService.getService(APIML_ID_VALUE);
+
+                assertNotNull(apiService);
+                assertEquals(APIML_ID_VALUE, apiService.getServiceId());
+                assertEquals("/" + APIML_ID_VALUE, apiService.getBasePath());
+                assertEquals("UP", apiService.getStatus());
+            }
+
+            @Test
+            void thenThePrimaryGatewayStaysUp() {
+                APIService apiService = containerService.getService(GATEWAY_SERVICE_ID);
+
+                assertNotNull(apiService);
+                assertEquals(GATEWAY_SERVICE_ID, apiService.getServiceId());
+                assertEquals("UP", apiService.getStatus());
+            }
+
+            @Test
+            void givenTheAdditionalGatewayIsDown_thenItIsReportedDown() {
+                additionalGateway.getMetadata().put(DiscoveryMetadata.INSTANCE_STATUS, InstanceStatus.DOWN.name());
+
+                APIService apiService = containerService.getService(APIML_ID_VALUE);
+
+                assertNotNull(apiService);
+                assertEquals(APIML_ID_VALUE, apiService.getServiceId());
+                assertEquals("DOWN", apiService.getStatus());
+            }
+
+        }
+
+        @Nested
+        class WhenListingTheContainer {
+
+            @Test
+            void thenTheAdditionalGatewayIsCountedAsActive() {
+                when(discoveryClient.getServices()).thenReturn(Collections.singletonList(GATEWAY_SERVICE_ID));
+
+                APIContainer container = containerService.getContainerById(CATALOG_ID_VALUE);
+
+                assertNotNull(container);
+                assertEquals(2, container.getTotalServices().intValue());
+                assertEquals(2, container.getActiveServices().intValue());
+                assertEquals("UP", container.getStatus());
+                APIService apiml2 = container.getServices().stream()
+                    .filter(service -> APIML_ID_VALUE.equals(service.getServiceId()))
+                    .findFirst()
+                    .orElse(null);
+                assertNotNull(apiml2);
+                assertEquals("UP", apiml2.getStatus());
+            }
+
+            @Test
+            void givenTheAdditionalGatewayIsDown_thenTheContainerIsWarning() {
+                additionalGateway.getMetadata().put(DiscoveryMetadata.INSTANCE_STATUS, InstanceStatus.DOWN.name());
+                when(discoveryClient.getServices()).thenReturn(Collections.singletonList(GATEWAY_SERVICE_ID));
+
+                APIContainer container = containerService.getContainerById(CATALOG_ID_VALUE);
+
+                assertNotNull(container);
+                assertEquals(2, container.getTotalServices().intValue());
+                assertEquals(1, container.getActiveServices().intValue());
+                assertEquals("WARNING", container.getStatus());
+                APIService apiml2 = container.getServices().stream()
+                    .filter(service -> APIML_ID_VALUE.equals(service.getServiceId()))
+                    .findFirst()
+                    .orElse(null);
+                assertNotNull(apiml2);
+                assertEquals("DOWN", apiml2.getStatus());
+            }
+
+        }
+
+    }
+
 }
