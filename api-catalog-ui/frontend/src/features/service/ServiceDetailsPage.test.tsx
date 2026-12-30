@@ -168,6 +168,8 @@ describe('Service details page', () => {
         expect(screen.getByTestId('sso')).toHaveTextContent('Supported');
         expect(screen.getByTestId('instance-url')).toHaveTextContent('https://host:10010/apicatalog');
         expect(screen.getByTestId('service-homepage')).toHaveAttribute('href', 'https://host:10010/apicatalog/ui/v1');
+        expect(screen.getByTestId('service-homepage')).toHaveAttribute('target', '_blank');
+        expect(screen.getByTestId('service-homepage')).toHaveAttribute('rel', 'noreferrer noopener');
         expect(screen.getByTestId('service-documentation')).toHaveTextContent(
             'Documentation for zowe.apiml.apicatalog'
         );
