@@ -12,6 +12,8 @@ package org.zowe.apiml.discovery.registry;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +39,12 @@ import org.zowe.apiml.registry.RestrictedMetadataException;
  */
 // Scoped by package rather than by type so it covers the reactive adapter too, which lives in the same
 // package but in the apiml module - naming that class here would drag reactor onto this module's classpath.
+//
+// Highest precedence on purpose: the modulith also registers ApimlExceptionHandler, whose
+// @ExceptionHandler(Exception.class) catches everything. Spring resolves an exception with the FIRST advice that can
+// handle it, not with the most specific one, so without this order every refused registry write came back as
+// HTTP 500 ZWEAO500E in the modulith instead of the 400/403 ZWEAD message documented for the endpoint.
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(basePackages = "org.zowe.apiml.discovery.registry")
 @RequiredArgsConstructor
 @Slf4j

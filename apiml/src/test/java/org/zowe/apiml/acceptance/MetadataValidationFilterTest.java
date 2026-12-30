@@ -10,6 +10,9 @@
 
 package org.zowe.apiml.acceptance;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.http.ContentType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -80,9 +83,11 @@ class MetadataValidationFilterTest {
                 .log().all()
                 .statusCode(SC_BAD_REQUEST).and().extract().body().asString();
 
-            assertEquals("""
-                {"messages":[{"messageType":"WARNING","messageNumber":"ZWEAM604W","messageContent":"Invalid metadata found in registration","messageAction":"Validate URL / IP Address against the allowed domains configuration.","messageReason":"The URL / IP Address is not allowed","messageKey":"org.zowe.apiml.common.metadataNotAllowedInRegistration"}]}
-                """.trim(), responseBody);
+            assertEquals(
+                readTree("""
+                    {"messages":[{"messageType":"WARNING","messageNumber":"ZWEAM604W","messageContent":"Invalid metadata found in registration","messageAction":"Validate URL / IP Address against the allowed domains configuration.","messageReason":"The URL / IP Address is not allowed","messageKey":"org.zowe.apiml.common.metadataNotAllowedInRegistration"}]}
+                    """),
+                readTree(responseBody));
 
             given()
                 .config(SslContext.clientCertApiml)
@@ -93,6 +98,14 @@ class MetadataValidationFilterTest {
                 .statusCode(404);
         }
 
+    }
+
+    private static JsonNode readTree(String json) {
+        try {
+            return new ObjectMapper().readTree(json);
+        } catch (JsonProcessingException e) {
+            throw new AssertionError("Not a JSON document: " + json, e);
+        }
     }
 
 }
