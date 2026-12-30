@@ -10,7 +10,9 @@
 
 package org.zowe.apiml.security.common.auth;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
 
+@Slf4j
 @ControllerAdvice
 @RequiredArgsConstructor
 public class SecurityControllerExceptionHandler {
@@ -29,8 +32,9 @@ public class SecurityControllerExceptionHandler {
     private final MessageService messageService;
 
     @ExceptionHandler({ AccessDeniedException.class })
-    public ResponseEntity<Object> handleAccessDeniedException(AccessDeniedException ex) {
-        Message message = messageService.createMessage(FORBIDDEN_MESSAGE_KEY, ex.getMessage());
+    public ResponseEntity<Object> handleAccessDeniedException(AccessDeniedException ex, HttpServletRequest request) {
+        log.debug("Access denied for {}: {}", request.getRequestURI(), ex.getMessage());
+        Message message = messageService.createMessage(FORBIDDEN_MESSAGE_KEY, request.getRequestURI());
         return ResponseEntity.status(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON).body(message.mapToView());
     }
 

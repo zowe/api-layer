@@ -547,7 +547,8 @@ public class ZosmfService extends AbstractZosmfService {
 
                 if (re.getStatusCode().is2xxSuccessful())
                     return;
-                apimlLog.log("org.zowe.apiml.security.serviceUnavailable", url, re.getStatusCode());
+                log.debug("z/OSMF token invalidation failed at {} with status {}", url, re.getStatusCode());
+                apimlLog.log("org.zowe.apiml.security.serviceUnavailable", url);
                 throw new ServiceNotAccessibleException("Could not get an access to z/OSMF service.");
             } catch (RuntimeException re) {
                 throw handleExceptionOnCall(url, re);

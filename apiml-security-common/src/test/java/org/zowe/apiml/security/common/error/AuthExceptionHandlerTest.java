@@ -40,6 +40,7 @@ import org.zowe.apiml.security.common.token.TokenFormatNotValidException;
 import org.zowe.apiml.security.common.token.TokenNotProvidedException;
 import org.zowe.apiml.security.common.token.TokenNotValidException;
 
+import java.io.IOException;
 import java.util.function.BiConsumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -109,13 +110,17 @@ class AuthExceptionHandlerTest {
 
     @Test
     void testAuthenticationFailure_whenExceptionIsAuthMethodNotSupportedException() throws ServletException {
-        AuthMethodNotSupportedException authMethodNotSupportedException = new AuthMethodNotSupportedException("ERROR");
+        AuthMethodNotSupportedException authMethodNotSupportedException = new AuthMethodNotSupportedException("SECRET-method");
         authExceptionHandler.handleException(httpServletRequest.getRequestURI(),
             function, addHeader, authMethodNotSupportedException);
 
-        Message message = messageService.createMessage(ErrorType.METHOD_NOT_ALLOWED.getErrorMessageKey(), authMethodNotSupportedException.getMessage(), httpServletRequest.getRequestURI());
+        Message message = messageService.createMessage(ErrorType.METHOD_NOT_ALLOWED.getErrorMessageKey());
 
         verify(function).accept(message.mapToView(), HttpStatus.METHOD_NOT_ALLOWED);
+        ApiMessage apiMessage = acceptedMessage();
+        assertEquals("The request method has been disabled and cannot be used for the requested resource.", apiMessage.getMessageContent());
+        assertFalse(apiMessage.getMessageContent().contains("SECRET-method"));
+        assertFalse(apiMessage.getMessageContent().contains(AuthMethodNotSupportedException.class.getSimpleName()));
     }
 
     @Test
@@ -169,13 +174,28 @@ class AuthExceptionHandlerTest {
 
     @Test
     void testAuthenticationFailure_whenExceptionIsAuthenticationException() throws ServletException {
-        AuthenticationServiceException serviceException = new AuthenticationServiceException("ERROR");
+        AuthenticationServiceException serviceException = new AuthenticationServiceException("SECRET-authentication-detail");
         authExceptionHandler.handleException(httpServletRequest.getRequestURI(),
             function, addHeader, serviceException);
 
-        Message message = messageService.createMessage(ErrorType.AUTH_GENERAL.getErrorMessageKey(), serviceException.getMessage(), httpServletRequest.getRequestURI());
+        Message message = messageService.createMessage(ErrorType.AUTH_GENERAL.getErrorMessageKey(), httpServletRequest.getRequestURI());
 
         verify(function).accept(message.mapToView(), HttpStatus.INTERNAL_SERVER_ERROR);
+        assertEquals("Authentication exception for URL 'URI'", acceptedMessage().getMessageContent());
+    }
+
+    @Test
+    void testAuthenticationFailure_whenExceptionIsNotAHandledType() throws ServletException {
+        authExceptionHandler.handleException(httpServletRequest.getRequestURI(),
+            function, addHeader, new IOException("SECRET-unhandled-detail"));
+
+        Message message = messageService.createMessage(ErrorType.AUTH_GENERAL.getErrorMessageKey(), httpServletRequest.getRequestURI());
+
+        verify(function).accept(message.mapToView(), HttpStatus.INTERNAL_SERVER_ERROR);
+        ApiMessage apiMessage = acceptedMessage();
+        assertEquals("Authentication exception for URL 'URI'", apiMessage.getMessageContent());
+        assertFalse(apiMessage.getMessageContent().contains("SECRET-unhandled-detail"));
+        assertFalse(apiMessage.getMessageContent().contains(IOException.class.getSimpleName()));
     }
 
     @Test
@@ -193,6 +213,11 @@ class AuthExceptionHandlerTest {
             function, addHeader, new ZosAuthenticationException(platformReturned));
 
         verify(function).accept(any(), eq(HttpStatus.UNAUTHORIZED));
+        ApiMessage apiMessage = acceptedMessage();
+        assertEquals("ZWEAT410E", apiMessage.getMessageNumber());
+        assertEquals("The platform returned error: EACCES: Permission is denied; the specified password is incorrect",
+            apiMessage.getMessageContent());
+        assertFalse(apiMessage.getMessageContent().contains(ZosAuthenticationException.class.getSimpleName()));
     }
 
     @Test
@@ -225,11 +250,16 @@ class AuthExceptionHandlerTest {
         authExceptionHandler.handleException(
             httpServletRequest.getRequestURI(),
             function, addHeader,
-            new ServiceNotAccessibleException("URI"));
+            new ServiceNotAccessibleException("SECRET-service-detail"));
 
         Message message = messageService.createMessage(ErrorType.SERVICE_UNAVAILABLE.getErrorMessageKey(), httpServletRequest.getRequestURI());
 
         verify(function).accept(message.mapToView(), HttpStatus.SERVICE_UNAVAILABLE);
+        ApiMessage apiMessage = acceptedMessage();
+        assertEquals("ZWEAS104E", apiMessage.getMessageNumber());
+        assertEquals("Authentication service is not available", apiMessage.getMessageContent());
+        assertFalse(apiMessage.getMessageContent().contains("SECRET-service-detail"));
+        assertFalse(apiMessage.getMessageContent().contains(ServiceNotAccessibleException.class.getSimpleName()));
     }
 
     @Test
@@ -283,6 +313,12 @@ class AuthExceptionHandlerTest {
         assertEquals("ZWEAT613E", apiMessage.getMessageNumber());
         assertTrue(apiMessage.getMessageContent().contains("-1"), apiMessage.getMessageContent());
         assertFalse(apiMessage.getMessageContent().contains(httpServletRequest.getRequestURI()), apiMessage.getMessageContent());
+    }
+
+    private ApiMessage acceptedMessage() {
+        ArgumentCaptor<ApiMessageView> captor = ArgumentCaptor.forClass(ApiMessageView.class);
+        verify(function).accept(captor.capture(), any());
+        return captor.getValue().getMessages().get(0);
     }
 
     @TestConfiguration

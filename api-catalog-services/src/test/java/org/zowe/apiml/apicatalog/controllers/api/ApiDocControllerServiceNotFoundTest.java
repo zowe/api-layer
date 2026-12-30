@@ -25,8 +25,6 @@ import org.zowe.apiml.apicatalog.controllers.handlers.CatalogApiDocControllerExc
 import org.zowe.apiml.apicatalog.exceptions.ServiceNotFoundException;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -56,8 +54,14 @@ class ApiDocControllerServiceNotFoundTest {
     void getApiDocForServiceDown() {
         webTestClient.get().uri("/apicatalog/api/v1/apidoc/service1/v1").exchange()
             .expectStatus().isNotFound()
-            .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC706E')].messageContent")
-                .value(List.class, contents -> assertThat(contents).contains("Service not located, API Documentation not retrieved, The service is running."));
+            .expectBody(String.class)
+            .value(body -> {
+                assertThat(body).contains("ZWEAC706E");
+                assertThat(body).contains("Service not located");
+                assertThat(body).doesNotContain("The service is running.");
+                assertThat(body).doesNotContain("API Documentation not retrieved");
+                assertThat(body).doesNotContain(ServiceNotFoundException.class.getSimpleName());
+            });
     }
 
 }

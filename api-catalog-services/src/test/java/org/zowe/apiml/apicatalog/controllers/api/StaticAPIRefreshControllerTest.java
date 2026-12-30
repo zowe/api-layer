@@ -68,7 +68,7 @@ class StaticAPIRefreshControllerTest {
                 .jsonPath("$.messages").value(List.class, messages -> assertThat(messages).hasSize(1))
                 .jsonPath("$.messages[0].messageType").isEqualTo("ERROR")
                 .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWEAC706E")
-                .jsonPath("$.messages[0].messageContent").isEqualTo("Service not located, discovery")
+                .jsonPath("$.messages[0].messageContent").isEqualTo("Service not located")
                 .jsonPath("$.messages[0].messageKey").isEqualTo("org.zowe.apiml.apicatalog.serviceNotFound");
     }
 

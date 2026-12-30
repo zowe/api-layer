@@ -43,9 +43,9 @@ messages:
     - key: org.zowe.apiml.security.generic
       number: ZWEAG100
       type: ERROR
-      text: "Authentication exception: '%s' for URL '%s'"
+      text: "Authentication exception for URL '%s'"
       reason: "A generic failure occurred during authentication."
-      action: "Refer to the specific authentication exception details for troubleshooting."
+      action: "Refer to the service log for details."
 
     - key: org.zowe.apiml.zaas.security.invalidToken
       number: ZWEAG102
@@ -76,7 +76,7 @@ messages:
     - key: org.zowe.apiml.security.serviceUnavailable
       number: ZWEAG104
       type: ERROR
-      text: "Authentication service is not available at URL '%s'. Error returned: '%s'"
+      text: "Authentication service is not available at URL '%s'"
       reason: "The authentication service is not available."
       action: "Make sure that the authentication service is running and is accessible by the URL provided in the message."
 

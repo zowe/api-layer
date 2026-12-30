@@ -12,6 +12,7 @@ package org.zowe.apiml.zaas.security.service.zosmf;
 
 import java.util.Map.Entry;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.*;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestTemplate;
@@ -25,6 +26,7 @@ import static org.zowe.apiml.zaas.security.service.zosmf.AbstractZosmfService.ZO
  * Strategy to validate token through Authentication endpoint of zOSMF
  */
 @RequiredArgsConstructor
+@Slf4j
 public class AuthenticatedEndpointStrategy implements TokenValidationStrategy {
 
     private final RestTemplate restTemplateWithoutKeystore;
@@ -69,7 +71,8 @@ public class AuthenticatedEndpointStrategy implements TokenValidationStrategy {
             }
         }
 
-        apimlLog.log("org.zowe.apiml.security.serviceUnavailable", url, errorReturned);
+        log.debug("z/OSMF token validation failed at {}: {}", url, errorReturned);
+        apimlLog.log("org.zowe.apiml.security.serviceUnavailable", url);
         throw new ServiceNotAccessibleException("Could not get an access to z/OSMF service.");
     }
 

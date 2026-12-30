@@ -22,7 +22,6 @@ import org.zowe.apiml.cache.StorageException;
 import org.zowe.apiml.gateway.controllers.GatewayExceptionHandler;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.log.ApimlLogger;
-import org.zowe.apiml.passticket.IRRPassTicketGenerationException;
 import org.zowe.apiml.passticket.PassTicketException;
 import org.zowe.apiml.passticket.UsernameNotProvidedException;
 import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
@@ -32,11 +31,10 @@ import org.zowe.apiml.security.common.error.AccessTokenInvalidExpirationExceptio
 import org.zowe.apiml.security.common.error.AccessTokenMissingBodyException;
 import org.zowe.apiml.security.common.error.AccessTokenTooManyScopesException;
 import org.zowe.apiml.security.common.error.ErrorType;
+import org.zowe.apiml.security.common.error.PlatformPwdErrno;
 import org.zowe.apiml.security.common.error.ZosAuthenticationException;
 import org.zowe.apiml.zaas.cache.CachingServiceClientException;
 import reactor.core.publisher.Mono;
-
-import java.util.Optional;
 
 import static jakarta.servlet.http.HttpServletResponse.SC_BAD_REQUEST;
 import static jakarta.servlet.http.HttpServletResponse.SC_INTERNAL_SERVER_ERROR;
@@ -48,6 +46,7 @@ import static jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED;
 public class ApimlExceptionHandler extends GatewayExceptionHandler {
 
     private static final String GENERATE_FAILED_MESSAGE_KEY = "org.zowe.apiml.security.ticket.generateFailed";
+    private static final String GENERATE_FAILED_REASON = "Refer to the service log for details.";
 
     @InjectApimlLogger
     private final ApimlLogger apimlLog = ApimlLogger.empty();
@@ -85,7 +84,7 @@ public class ApimlExceptionHandler extends GatewayExceptionHandler {
     @ExceptionHandler(CachingServiceClientException.class)
     public Mono<Void> handleCachingServiceClientException(ServerWebExchange exchange, CachingServiceClientException ex) {
         log.debug("The caching service could not be reached. Status: {}, message: {}", SC_SERVICE_UNAVAILABLE,  ex.getMessage());
-        return setBodyResponse(exchange, SC_SERVICE_UNAVAILABLE, "org.zowe.apiml.zaas.pat.cachingServiceUnavailable", ex.getMessage());
+        return setBodyResponse(exchange, SC_SERVICE_UNAVAILABLE, "org.zowe.apiml.zaas.pat.cachingServiceUnavailable");
     }
 
     @ExceptionHandler(AuthenticationCredentialsNotFoundException.class)
@@ -120,12 +119,8 @@ public class ApimlExceptionHandler extends GatewayExceptionHandler {
 
     @ExceptionHandler(PassTicketException.class)
     public Mono<Void> handlePassTicketException(ServerWebExchange exchange, PassTicketException ex) {
-        log.debug("PassTicket generation exception: {}", ex.getMessage());
-        if (ex.getCause() instanceof IRRPassTicketGenerationException irrEx && irrEx.getCause() != null) {
-            var reason = irrEx.getCause().getMessage();
-            return setBodyResponse(exchange, SC_INTERNAL_SERVER_ERROR, GENERATE_FAILED_MESSAGE_KEY, reason);
-        }
-        return setBodyResponse(exchange, SC_INTERNAL_SERVER_ERROR, GENERATE_FAILED_MESSAGE_KEY, ex.getMessage());
+        log.debug("PassTicket generation exception: {}", ex.getMessage(), ex);
+        return setBodyResponse(exchange, SC_INTERNAL_SERVER_ERROR, GENERATE_FAILED_MESSAGE_KEY, GENERATE_FAILED_REASON);
     }
 
     @ExceptionHandler(BadCredentialsException.class)
@@ -142,8 +137,10 @@ public class ApimlExceptionHandler extends GatewayExceptionHandler {
 
     @ExceptionHandler(ZosAuthenticationException.class)
     public Mono<Void> handleZosAuthenticationException(ServerWebExchange exchange, ZosAuthenticationException ex) {
-        log.debug("Zos Authentication Exception: {}", ex.getMessage());
-        return setBodyResponse(exchange, ex.getPlatformError().responseCode.value(), Optional.ofNullable(ex.getPlatformError()).map(e -> e.errorMessage).orElse(null), ex.getMessage());
+        log.debug("Zos Authentication Exception: {}", ex.getMessage(), ex);
+        final PlatformPwdErrno platformError = ex.getPlatformError();
+        return setBodyResponse(exchange, platformError.responseCode.value(), platformError.errorMessage,
+            platformError.shortErrorName + ": " + platformError.explanation);
     }
 
     @ExceptionHandler(DomainAllowListMetadataException.class)

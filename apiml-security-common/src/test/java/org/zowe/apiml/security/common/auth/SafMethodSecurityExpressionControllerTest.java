@@ -46,7 +46,10 @@ import org.zowe.apiml.security.common.config.SafSecurityConfigurationProperties;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = SafMethodSecurityExpressionControllerTest.TestController.class)
@@ -86,7 +89,10 @@ class SafMethodSecurityExpressionControllerTest {
             .perform(
                 get("/gateway/" + testPrefix + "Update")
                     .header(HttpHeaders.AUTHORIZATION, AUTHORIZATION_HEADER))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isForbidden())
+            .andExpect(content().string(containsString("ZWEAT403E")))
+            .andExpect(content().string(containsString("/gateway/" + testPrefix + "Update")))
+            .andExpect(content().string(not(containsString("Access Denied"))));
     }
 
     @Test

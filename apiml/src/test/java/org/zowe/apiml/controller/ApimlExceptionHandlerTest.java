@@ -21,17 +21,19 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.i18n.FixedLocaleContextResolver;
 import org.zowe.apiml.message.yaml.YamlMessageService;
+import org.zowe.apiml.passticket.PassTicketException;
 import org.zowe.apiml.security.common.auth.saf.PlatformReturned;
 import org.zowe.apiml.security.common.error.AccessTokenInvalidBodyException;
 import org.zowe.apiml.security.common.error.AccessTokenInvalidExpirationException;
 import org.zowe.apiml.security.common.error.AccessTokenTooManyScopesException;
+import org.zowe.apiml.security.common.error.PlatformPwdErrno;
 import org.zowe.apiml.security.common.error.ZosAuthenticationException;
 import org.zowe.apiml.zaas.cache.CachingServiceClientException;
 import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -68,7 +70,28 @@ class ApimlExceptionHandlerTest {
 
                 exceptionHandler.handleZosAuthenticationException(exchange, ex);
 
-                verify(exceptionHandler).setBodyResponse(eq(exchange), eq(500), eq("org.zowe.apiml.security.platform.errno.ERROR"), anyString());
+                verify(exceptionHandler).setBodyResponse(eq(exchange), eq(500),
+                    eq("org.zowe.apiml.security.platform.errno.ERROR"),
+                    eq("EPERM: " + PlatformPwdErrno.EPERM.explanation));
+            }
+
+            @Test
+            void thenTheResponseDoesNotCarryTheExceptionMessage() throws Exception {
+                var messageService = new YamlMessageService("/security-common-log-messages.yml");
+                var handler = new ApimlExceptionHandler(new ObjectMapper(), messageService, new FixedLocaleContextResolver());
+                var exchange = MockServerWebExchange.from(MockServerHttpRequest.get("https://localhost/some/url").build());
+                var ex = new ZosAuthenticationException(PlatformReturned.builder()
+                    .errno(139)
+                    .errnoMsg("SECRET-platform-detail")
+                    .build());
+
+                handler.handleZosAuthenticationException(exchange, ex).block();
+
+                var body = exchange.getResponse().getBodyAsString().block();
+                assertTrue(body.contains("The platform returned error: EPERM: "
+                    + PlatformPwdErrno.EPERM.explanation), body);
+                assertFalse(body.contains("SECRET-platform-detail"), body);
+                assertFalse(body.contains(ZosAuthenticationException.class.getSimpleName()), body);
             }
 
         }
@@ -99,7 +122,48 @@ class ApimlExceptionHandlerTest {
                     new CachingServiceClientException("cannot reach the caching service"));
 
                 verify(exceptionHandler).setBodyResponse(eq(exchange), eq(503),
-                    eq("org.zowe.apiml.zaas.pat.cachingServiceUnavailable"), anyString());
+                    eq("org.zowe.apiml.zaas.pat.cachingServiceUnavailable"));
+            }
+
+            @Test
+            void thenTheResponseDoesNotCarryTheExceptionMessage() throws Exception {
+                var messageService = new YamlMessageService("/zaas-log-messages.yml");
+                var handler = new ApimlExceptionHandler(new ObjectMapper(), messageService, new FixedLocaleContextResolver());
+                var exchange = MockServerWebExchange.from(MockServerHttpRequest.delete("https://localhost/revoke").build());
+
+                handler.handleCachingServiceClientException(exchange,
+                    new CachingServiceClientException("SECRET-caching-host:7554 refused")).block();
+
+                var response = exchange.getResponse();
+                assertEquals(503, response.getStatusCode().value());
+                var body = response.getBodyAsString().block();
+                assertTrue(body.contains("ZWEAZ606E"), body);
+                assertTrue(body.contains("The personal access token revocation store could not be reached"), body);
+                assertFalse(body.contains("SECRET-caching-host"), body);
+                assertFalse(body.contains(CachingServiceClientException.class.getSimpleName()), body);
+            }
+        }
+
+        @Nested
+        class WhenPassTicketException {
+
+            @Test
+            void thenTheResponseDoesNotCarryTheExceptionMessage() throws Exception {
+                var messageService = new YamlMessageService("/core-log-messages.yml");
+                var handler = new ApimlExceptionHandler(new ObjectMapper(), messageService, new FixedLocaleContextResolver());
+                var exchange = MockServerWebExchange.from(MockServerHttpRequest.post("https://localhost/gateway/api/v1/auth/ticket").build());
+
+                handler.handlePassTicketException(exchange,
+                    new PassTicketException("SECRET-irr-error-detail")).block();
+
+                var response = exchange.getResponse();
+                assertEquals(500, response.getStatusCode().value());
+                var body = response.getBodyAsString().block();
+                assertTrue(body.contains("ZWEAG141E"), body);
+                assertTrue(body.contains("The generation of the PassTicket failed. Reason: "
+                    + "Refer to the service log for details."), body);
+                assertFalse(body.contains("SECRET-irr-error-detail"), body);
+                assertFalse(body.contains(PassTicketException.class.getSimpleName()), body);
             }
         }
 

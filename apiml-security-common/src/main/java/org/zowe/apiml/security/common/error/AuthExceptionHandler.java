@@ -69,7 +69,7 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
         entry(AuthenticationCredentialsNotFoundException.class,
             (ex, ctx) -> handleAuthenticationCredentialsNotFound(ctx.requestUri, ctx.function, ex)),
         entry(AuthMethodNotSupportedException.class,
-            (ex, ctx) -> handleAuthMethodNotSupported(ctx.requestUri, ctx.function, ex)),
+            (ex, ctx) -> handleAuthMethodNotSupported(ctx.function, ex)),
         entry(TokenNotValidException.class,
             (ex, ctx) -> handleTokenNotValid(ctx.requestUri, ctx.function, ctx.addHeader, ex)),
         entry(NoMainframeIdentityException.class,
@@ -153,8 +153,12 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
     }
 
     private void handleZosAuthenticationException(BiConsumer<ApiMessageView, HttpStatus> function, ZosAuthenticationException ex) {
-        final ApiMessageView message = messageService.createMessage(ex.getPlatformError().errorMessage, ex.getMessage()).mapToView();
-        final HttpStatus status = ex.getPlatformError().responseCode;
+        // The response text is a fixed string of the platform error table, never text carried by the exception.
+        final PlatformPwdErrno platformError = ex.getPlatformError();
+        final HttpStatus status = platformError.responseCode;
+        log.debug(MESSAGE_FORMAT, status.value(), ex.getMessage());
+        final ApiMessageView message = messageService.createMessage(platformError.errorMessage,
+            platformError.shortErrorName + ": " + platformError.explanation).mapToView();
         function.accept(message, status);
     }
 
@@ -175,10 +179,10 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
         writeErrorResponse(ErrorType.AUTH_CREDENTIALS_NOT_FOUND.getErrorMessageKey(), HttpStatus.BAD_REQUEST, function, requestUri);
     }
 
-    private void handleAuthMethodNotSupported(String requestUri, BiConsumer<ApiMessageView, HttpStatus> function, AuthMethodNotSupportedException ex) {
+    private void handleAuthMethodNotSupported(BiConsumer<ApiMessageView, HttpStatus> function, AuthMethodNotSupportedException ex) {
         final HttpStatus status = HttpStatus.METHOD_NOT_ALLOWED;
         log.debug(MESSAGE_FORMAT, status.value(), ex.getMessage());
-        final ApiMessageView message = messageService.createMessage(ErrorType.METHOD_NOT_ALLOWED.getErrorMessageKey(), ex.getMessage(), requestUri).mapToView();
+        final ApiMessageView message = messageService.createMessage(ErrorType.METHOD_NOT_ALLOWED.getErrorMessageKey()).mapToView();
         function.accept(message, status);
     }
 
@@ -237,7 +241,7 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
     }
 
     private void handleAuthenticationException(String uri, BiConsumer<ApiMessageView, HttpStatus> function, AuthenticationException ex) {
-        final ApiMessageView message = messageService.createMessage(ErrorType.AUTH_GENERAL.getErrorMessageKey(), ex.getMessage(), uri).mapToView();
+        final ApiMessageView message = messageService.createMessage(ErrorType.AUTH_GENERAL.getErrorMessageKey(), uri).mapToView();
         final HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         log.debug(MESSAGE_FORMAT, status.value(), ex.getMessage());
         function.accept(message, status);
@@ -245,14 +249,14 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
 
     private void handleUnknownHandler(String uri, BiConsumer<ApiMessageView, HttpStatus> function, Exception ex) {
         // TODO: it should be a general message, this is just for back-compatibility
-        final ApiMessageView message = messageService.createMessage(ErrorType.AUTH_GENERAL.getErrorMessageKey(), ex.getMessage(), uri).mapToView();
+        final ApiMessageView message = messageService.createMessage(ErrorType.AUTH_GENERAL.getErrorMessageKey(), uri).mapToView();
         final HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
         log.debug(MESSAGE_FORMAT, status.value(), ex.getMessage());
         function.accept(message, status);
     }
 
     private void handleServiceNotAccessibleException(String uri, BiConsumer<ApiMessageView, HttpStatus> function, ServiceNotAccessibleException ex) {
-        final ApiMessageView message = messageService.createMessage(ErrorType.SERVICE_UNAVAILABLE.getErrorMessageKey(), ex.getMessage(), uri).mapToView();
+        final ApiMessageView message = messageService.createMessage(ErrorType.SERVICE_UNAVAILABLE.getErrorMessageKey(), uri).mapToView();
         final HttpStatus status = HttpStatus.SERVICE_UNAVAILABLE;
         log.debug(MESSAGE_FORMAT, status.value(), ex.getMessage());
         function.accept(message, status);
