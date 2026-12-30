@@ -34,6 +34,15 @@ import java.lang.annotation.Target;
         @ComponentScan.Filter(
             type = FilterType.REGEX,
             pattern = ".*Application"
+        ),
+        // Mirror the exclusions of ApimlApplication: the legacy ZAAS servlet controllers are not part of the modulith.
+        @ComponentScan.Filter(
+            type = FilterType.REGEX,
+            pattern = {
+                "org\\.zowe\\.apiml\\.zaas\\.controllers\\..*",
+                "org\\.zowe\\.apiml\\.zaas\\.zaas\\.SchemeController",
+                "org\\.zowe\\.apiml\\.zaas\\.error\\.controllers\\.ZaasErrorController"
+            }
         )
     }
 )

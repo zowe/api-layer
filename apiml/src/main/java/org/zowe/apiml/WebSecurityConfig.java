@@ -776,6 +776,26 @@ public class WebSecurityConfig {
     }
 
     /**
+     * The legacy ZAAS servlet API does not exist in the modulith: its controllers are excluded from the
+     * component scan and their paths are denied on every connector. The reactive controllers under
+     * {@code /gateway/api/v1/auth} serve the supported API. Denying the paths here keeps the surface closed
+     * even if a controller is scanned again or a new handler lands under {@code /zaas/**}.
+     */
+    @Bean
+    @Order(35)
+    SecurityWebFilterChain legacyZaasEndpointsDenied(ServerHttpSecurity http) {
+        return http
+            .securityMatcher(pathMatchers("/zaas/**"))
+            .csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .authorizeExchange(exchange -> exchange.anyExchange().denyAll())
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+            .exceptionHandling(exceptionHandling -> exceptionHandling
+                .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.FORBIDDEN)))
+            .build();
+    }
+
+    /**
      * This security filter chain secures the Gateway's endpoints:
      * /services
      * /registry

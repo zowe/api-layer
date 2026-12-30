@@ -40,6 +40,17 @@ import org.zowe.apiml.enable.register.RegisterToApiLayer;
         @ComponentScan.Filter(
             type = FilterType.ANNOTATION,
             classes = EnableApiDiscovery.class
+        ),
+        // The ZAAS servlet controllers predate the modulith. The reactive controllers under org.zowe.apiml.controller
+        // replace them; the servlet ones would otherwise be registered as WebFlux handlers under /zaas/** without a
+        // security policy of their own.
+        @ComponentScan.Filter(
+            type = FilterType.REGEX,
+            pattern = {
+                "org\\.zowe\\.apiml\\.zaas\\.controllers\\..*",
+                "org\\.zowe\\.apiml\\.zaas\\.zaas\\.SchemeController",
+                "org\\.zowe\\.apiml\\.zaas\\.error\\.controllers\\.ZaasErrorController"
+            }
         )
     }
 )
