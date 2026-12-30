@@ -130,7 +130,8 @@ public class ApiDocController {
      * <p>
      * {@code ApiDocService.findApi} splits an API id on the space and drops 'v' from the version, so '{@code x v1}'
      * and '{@code x 1}' both reach the same API. Comparing the two strings as they are would answer 404 to the
-     * second, which the retrieval accepted before this check existed.
+     * second, which the retrieval accepted before this check existed. An API registered without a version is declared
+     * as '{@code x vnull}' and requested as '{@code x}', so the version 'null' reads as no version.
      */
     private boolean readsAsTheSameApi(String declared, String requested) {
         return asRetrievalReadsIt(declared).equals(asRetrievalReadsIt(requested));
@@ -140,6 +141,9 @@ public class ApiDocController {
         String[] parts = apiId.split(" ");
         String id = parts.length > 0 ? parts[0] : "";
         String version = parts.length > 1 ? parts[1].replace("v", "") : "";
+        if ("null".equals(version)) {
+            version = "";
+        }
         return id + " " + version;
     }
 
