@@ -1,8 +1,13 @@
-# for back-compatibility
-eureka:
+# Registry client/server configuration (legacy eureka.* aliases accepted as deprecated)
+apiml.registry:
     dashboard:
         path: /eureka
     client:
+        # Neither registering nor fetching, because the registry is a bean in this same JVM: ModulithConfig
+        # registers the core services into it directly and supplies a DiscoveryClient over it. Under Eureka
+        # this arrangement still created a client that polled /eureka/apps on its own port - refused, because
+        # /eureka/** is gated to the internal Discovery port - and retried on a timer for the life of the
+        # process. With both flags off no client is built at all; see RegistryClientAutoConfiguration.
         fetchRegistry: false
         registerWithEureka: false
         instanceInfoReplicationIntervalSeconds: 30
@@ -21,6 +26,13 @@ spring:
             attls: attlsServer,attlsClient
             debug-control: debug
     cloud:
+        discovery:
+            client:
+                # RegistryEurekaHealthIndicator supplies the registry-backed eureka component. The built-in
+                # indicator waits for Spring Cloud's registration event, which the in-JVM registry never
+                # publishes, so it would report UNKNOWN and drag the discoveryComposite component down.
+                health-indicator:
+                    enabled: false
         gateway:
             server:
                 webflux:
@@ -69,7 +81,7 @@ springdoc:
 apiml:
     catalog:
         serviceId: apicatalog
-        eureka:
+        registry:
             instance:
                 metadata-map:
                     apiml:
@@ -110,7 +122,7 @@ apiml:
         address: ${server.address}
         port: 10011
     gateway:
-        eureka:
+        registry:
             instance:
                 instanceId: ${apiml.service.hostname}:${apiml.service.id}:${apiml.service.port}
                 hostname: ${apiml.service.hostname}
@@ -153,11 +165,10 @@ apiml:
                         authentication:
                             sso: true
                     management.port: 10010
-        registry:
             enabled: false
             metadata-key-allow-list: zos.sysname,zos.system,zos.sysplex,zos.cpcName,zos.zosName,zos.lpar
     caching:
-        eureka:
+        registry:
             instance:
                 metadata-map:
                     apiml:
