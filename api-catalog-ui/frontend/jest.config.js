@@ -19,7 +19,7 @@ const config = {
     ],
     collectCoverageFrom: [
         'src/App.{jsx,js}',
-        'src/**/*.{jsx,js}',
+        'src/**/*.{jsx,js,ts,tsx}',
         'src/**/reducers/*.{jsx,js}',
         '!src/index.jsx',
         '!src/responsive-tests/**',
@@ -52,10 +52,10 @@ const config = {
         'cheerio/lib/utils': '<rootDir>/node_modules/cheerio',
     },
     transform: {
-        '^.+\\.(js|jsx)$': 'babel-jest',
+        '^.+\\.(js|jsx|ts|tsx)$': 'babel-jest',
         '^.+\\.css$': '<rootDir>/jest.transform.css.js',
         '^.+\\.scss$': '<rootDir>/jest.transform.css.js',
-        '^(?!.*\\.(js|jsx|css|scss|json)$)': '<rootDir>/jest.transform.file.js',
+        '^(?!.*\\.(js|jsx|ts|tsx|css|scss|json)$)': '<rootDir>/jest.transform.file.js',
     },
     setupFiles: ['./jest.polyfills.js'],
     setupFilesAfterEnv: ['@testing-library/jest-dom', '<rootDir>/src/setupTests.js'],

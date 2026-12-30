@@ -6,6 +6,8 @@ import react from "eslint-plugin-react";
 import { fixupPluginRules } from "@eslint/compat";
 import globals from "globals";
 import babelParser from "@babel/eslint-parser";
+import tsParser from "@typescript-eslint/parser";
+import tsPlugin from "@typescript-eslint/eslint-plugin";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import js from "@eslint/js";
@@ -90,7 +92,7 @@ export default [...compat.extends("airbnb", "prettier"), {
         "react/prefer-stateless-function": 0,
 
         "react/jsx-filename-extension": [1, {
-            extensions: [".js", ".jsx"],
+            extensions: [".js", ".jsx", ".ts", ".tsx"],
         }],
 
         "react/no-unused-prop-types": 2,
@@ -124,5 +126,53 @@ export default [...compat.extends("airbnb", "prettier"), {
         "react/jsx-props-no-spreading": 0,
         "react/sort-comp": 0,
         "jsx-a11y/label-has-associated-control": 0,
+    },
+    settings: {
+        "import/resolver": {
+            node: {
+                extensions: [".js", ".jsx", ".ts", ".tsx"],
+            },
+        },
+    },
+}, {
+    // TypeScript: new and touched modules are written in TS/TSX (brief §4).
+    files: ["**/*.{ts,tsx}"],
+    languageOptions: {
+        globals: {
+            ...globals.browser,
+            ...globals.node,
+            ...globals.jest,
+        },
+        parser: tsParser,
+        ecmaVersion: 2022,
+        sourceType: "module",
+        parserOptions: {
+            ecmaFeatures: {
+                jsx: true,
+            },
+        },
+    },
+    plugins: {
+        "@typescript-eslint": tsPlugin,
+    },
+    rules: {
+        // TypeScript handles undefined identifiers; the rule cannot see type-only names.
+        "no-undef": "off",
+        "no-shadow": "off",
+        "@typescript-eslint/no-shadow": [2, {
+            hoist: "all",
+            allow: ["resolve", "reject", "done", "next", "err", "error"],
+        }],
+        "no-unused-vars": "off",
+        "@typescript-eslint/no-unused-vars": [1, {
+            argsIgnorePattern: "res|next|^err",
+        }],
+        "no-use-before-define": "off",
+        "@typescript-eslint/no-use-before-define": [2, {
+            functions: true,
+            classes: true,
+            variables: true,
+            typedefs: false,
+        }],
     },
 }];
