@@ -234,6 +234,41 @@ describe('ApiClient', () => {
         expect(error.message).toEqual(`502 ${body}`);
     });
 
+    it('reads a JSON error body that only carries a message field', async () => {
+        const body = JSON.stringify({ message: 'Gateway error', status: 'BADSERVICE' });
+        const fetchMock = createFetchMock(fakeResponse(body, { status: 502 }));
+        const client = createClient(fetchMock);
+
+        const error = (await client.getJson('/containers').catch((caught: unknown) => caught)) as ApiError;
+
+        expect(error.messages).toEqual([]);
+        expect(error.response.message).toEqual('Gateway error');
+        expect(error.message).toEqual('502 Gateway error');
+    });
+
+    it('falls back to the HTTP status when the error body is empty', async () => {
+        const fetchMock = createFetchMock(fakeResponse('', { status: 503, statusText: 'Service Unavailable' }));
+        const client = createClient(fetchMock);
+
+        const error = (await client.getJson('/containers').catch((caught: unknown) => caught)) as ApiError;
+
+        expect(error.status).toEqual(503);
+        expect(error.response.message).toBeUndefined();
+        expect(error.message).toEqual('503 Service Unavailable');
+    });
+
+    it('ignores JSON error bodies whose messages do not follow the APIML contract', async () => {
+        const body = JSON.stringify({ messages: [{ messageNumber: 123 }] });
+        const fetchMock = createFetchMock(fakeResponse(body, { status: 409 }));
+        const client = createClient(fetchMock);
+
+        const error = (await client.getJson('/containers').catch((caught: unknown) => caught)) as ApiError;
+
+        expect(error.status).toEqual(409);
+        expect(error.messages).toEqual([]);
+        expect(error.response.message).toEqual(body);
+    });
+
     it('wraps a network failure as an ApiError with status 0 and the original cause', async () => {
         const cause = new TypeError('Failed to fetch');
         const fetchMock = jest.fn<Promise<Response>, [string, RequestInit]>();
