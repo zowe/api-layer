@@ -30,7 +30,9 @@ describe('>>> Login ok page test', () => {
 
         cy.url().should('contain', '/login');
 
-        cy.contains('API Catalog');
+        // Scope to the login form: the page also carries the invisible no-script startup fallback,
+        // which contains the product name too and is not the rendered page.
+        cy.get('#login-form').contains('API Catalog');
 
         cy.contains('Please enter your mainframe username and password');
 

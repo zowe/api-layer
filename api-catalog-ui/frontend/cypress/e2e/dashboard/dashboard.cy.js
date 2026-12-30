@@ -55,8 +55,9 @@ describe('>>> Dashboard test', () => {
         cy.get('[data-testid="service-row"]').should('have.length.gte', 2);
         cy.get('@search').should('have.value', '');
 
-        // The catalog link in the product header keeps the Catalog open and lets the account menu log out.
-        cy.get('.header').contains('a', 'API Catalog').click();
+        // The "API Catalog" link in the product header navigation keeps the Catalog open (the brand
+        // link next to it opens the Overview), then the account menu logs out.
+        cy.get('nav[aria-label="Primary"]').contains('a', 'API Catalog').click();
         cy.url().should('contain', '/catalog');
         cy.logoutFromHeader();
         cy.get('[data-testid="sign-in-link"]').should('exist').should('contain', 'Sign in');
