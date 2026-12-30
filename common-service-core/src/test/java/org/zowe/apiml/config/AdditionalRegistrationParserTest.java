@@ -349,6 +349,26 @@ class AdditionalRegistrationParserTest {
         }
 
         @Test
+        void shouldKeepValidEntriesAfterABlankBoundEntry() {
+            StandardEnvironment environment = environmentFromYaml(
+                """
+                apiml:
+                  service:
+                    additionalRegistration:
+                      - discoveryServiceUrls: ""
+                      - discoveryServiceUrls: https://eureka-2:8761/eureka/
+                        routes:
+                          - gatewayUrl: /api/v1
+                            serviceUrl: /service/api/v1
+                """);
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(environment, Collections.emptyMap());
+
+            assertThat(registrations).containsExactly(new AdditionalRegistration("https://eureka-2:8761/eureka/",
+                List.of(new AdditionalRegistration.Route("/api/v1", "/service/api/v1"))));
+        }
+
+        @Test
         void shouldFallBackToEnvironmentVariablesWhenSpringListEntriesAreBlank() {
             StandardEnvironment environment = environmentFromYaml(
                 """
