@@ -102,4 +102,25 @@ messages:
       reason: "The service is onboarded with the httpBasicPassTicket authentication scheme but does not provide an APPLID, which is required to generate PassTickets."
       action: "Configure the 'authentication.applid' parameter of the httpBasicPassTicket authentication scheme in the service metadata."
 
+    - key: org.zowe.apiml.discovery.registry.ownershipDenied
+      number: ZWEAD708
+      type: WARNING
+      text: "The caller '%s' is not mapped to service '%s' in the registry ownership policy"
+      reason: "The registry ownership policy only lets a caller write the registration of a service whose serviceId its principal is mapped to in apiml.registry.ownership.mapping."
+      action: "Map the caller's certificate subject (or its basic-auth user name when certificate verification is disabled) to the serviceId in apiml.registry.ownership.mapping, or set apiml.registry.ownership.mode to off or warn."
+
+    - key: org.zowe.apiml.discovery.registry.metadataUpdateRestricted
+      number: ZWEAD709
+      type: WARNING
+      text: "A metadata update may not set or change the restricted keys: '%s'"
+      reason: "The post-registration metadata update may not change the keys that decide where the Gateway routes the service, how callers authenticate to it or which CORS origins it accepts; a service declares them in its registration."
+      action: "Declare these keys in the service registration rather than in a metadata update, and re-register the instance to change them."
+
+    - key: org.zowe.apiml.discovery.registry.peerReplicationDenied
+      number: ZWEAD710
+      type: WARNING
+      text: "The caller '%s' is not a configured registry peer and may not submit a replication batch"
+      reason: "A peer-replication batch applies registrations, cancellations and status overrides for any service with the peer semantics, so with apiml.registry.ownership.mode set to enforce and an ownership mapping configured only a principal listed in apiml.registry.ownership.peers may submit one."
+      action: "Add the peer's certificate subject (or its basic-auth user name when certificate verification is disabled) to apiml.registry.ownership.peers, or set apiml.registry.ownership.mode to off or warn."
+
     # Legacy messages

@@ -213,6 +213,32 @@
                         }
                     }
                 },
+                "registry": {
+                    "type": "object",
+                    "description": "Policy of the in-process service registry served on the internal discovery connector.",
+                    "properties": {
+                        "ownership": {
+                            "type": "object",
+                            "description": "Per-caller ownership policy for registry writes. The registry API authenticates a caller - with a trusted client certificate, or with HTTP Basic authentication when certificate verification is disabled - but does not authorise it: by default any authenticated caller may register, update, cancel or override any service. With a mapping configured the policy ties each principal to the serviceIds it may write; with no mapping configured it is a no-op in every mode.",
+                            "properties": {
+                                "mode": {
+                                    "type": "string",
+                                    "enum": ["off", "warn", "enforce"],
+                                    "description": "What happens when a caller writes the registration of a service its principal is not mapped to. 'off' does not check. 'warn' allows the write and logs it once per principal and serviceId (ZWEAD708W). 'enforce' refuses the write with HTTP 403 and changes nothing. With an empty mapping this setting has no effect.",
+                                    "default": "warn"
+                                },
+                                "mapping": {
+                                    "type": "string",
+                                    "description": "Which principal owns which serviceIds. Entries separated by ';', each '<principal>=><serviceId>[,<serviceId>...]'. The principal is the subject distinguished name of the client certificate (RFC 2253, e.g. 'CN=gateway,OU=api,O=Zowe'; a keytool-style spacing such as 'CN=gateway, OU=api, O=Zowe' is normalised), or the basic-auth user name when certificate verification is disabled. ServiceIds match the registration's application name case-insensitively. Example: 'CN=gateway,OU=api,O=Zowe=>gateway;CN=zosmf,OU=api,O=Zowe=>zosmf'."
+                                },
+                                "peers": {
+                                    "type": "string",
+                                    "description": "Principals allowed to submit peer-replication batches (POST /eureka/peerreplication/batch) when the policy is enforcing and a mapping is configured. A ';'-separated list in the same principal forms as the mapping - a certificate subject distinguished name or, when certificate verification is disabled, a basic-auth user name. With 'warn' an unlisted caller is logged once (ZWEAD710W) and allowed; with 'off' or an empty mapping the check does not apply. Example: 'CN=discovery-2,OU=api,O=Zowe'."
+                                }
+                            }
+                        }
+                    }
+                },
                 "security": {
                     "type": "object",
                     "description": "Security configuration of the Gateway",

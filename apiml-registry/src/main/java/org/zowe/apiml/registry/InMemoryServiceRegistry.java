@@ -18,9 +18,12 @@ import org.zowe.apiml.registry.model.Applications;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.policy.MetadataUpdatePolicy;
 import org.zowe.apiml.registry.policy.SelfPreservation;
 import org.zowe.apiml.registry.policy.StatusOverridePolicy;
 import org.zowe.apiml.registry.spi.RegistrationInterceptor;
+import org.zowe.apiml.registry.spi.RegistryCaller;
+import org.zowe.apiml.registry.spi.RegistryOperation;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -172,7 +175,18 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public void register(ServiceInstance instance, RegistrationKind kind) {
-        ServiceInstance intercepted = applyInterceptors(validateRegistration(instance), kind);
+        register(instance, kind, RegistryCaller.UNIDENTIFIED);
+    }
+
+    @Override
+    public void register(ServiceInstance instance, RegistrationKind kind, RegistryCaller caller) {
+        ServiceInstance validated = validateRegistration(instance);
+        // Only a client registration is subject to the per-caller ownership policy: static definitions, the
+        // node's own core/self entries and peer replication are not client writes.
+        if (kind == RegistrationKind.DYNAMIC) {
+            authorizeClientWrite(RegistryOperation.REGISTER, validated.appName(), validated.instanceId(), caller);
+        }
+        ServiceInstance intercepted = applyInterceptors(validated, kind);
 
         long now = clock.getAsLong();
         ServiceInstance incoming = withClampedDirtyTimestamp(intercepted, now);
@@ -261,6 +275,35 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             }
         }
         return result;
+    }
+
+    /**
+     * Runs the ownership hook of every interceptor before a client write is applied.
+     * <p>
+     * An interceptor refuses by throwing - {@link RegistryAccessDeniedException} for an ownership refusal - and
+     * the exception propagates before anything in the registry has been touched, so a refused write leaves the
+     * stored state exactly as it was.
+     */
+    private void authorizeClientWrite(RegistryOperation operation, String appName, String instanceId,
+                                      RegistryCaller caller) {
+        RegistryCaller effectiveCaller = caller == null ? RegistryCaller.UNIDENTIFIED : caller;
+        for (RegistrationInterceptor interceptor : interceptors) {
+            interceptor.authorize(operation, appName, instanceId, effectiveCaller);
+        }
+    }
+
+    /**
+     * Runs the replication hook of every interceptor before a peer-replication batch is applied.
+     * <p>
+     * A batch carries the peer semantics and skips the per-service ownership check, so the ownership policy
+     * stands on this hook to keep the replication endpoint to configured peers when it is enforcing.
+     */
+    @Override
+    public void authorizeReplication(RegistryCaller caller) {
+        RegistryCaller effectiveCaller = caller == null ? RegistryCaller.UNIDENTIFIED : caller;
+        for (RegistrationInterceptor interceptor : interceptors) {
+            interceptor.authorizeReplication(effectiveCaller);
+        }
     }
 
     /**
@@ -366,6 +409,14 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public boolean renew(String appName, String instanceId, boolean fromPeer) {
+        return renew(appName, instanceId, fromPeer, RegistryCaller.UNIDENTIFIED);
+    }
+
+    @Override
+    public boolean renew(String appName, String instanceId, boolean fromPeer, RegistryCaller caller) {
+        if (!fromPeer) {
+            authorizeClientWrite(RegistryOperation.RENEW, appName, instanceId, caller);
+        }
         long now = clock.getAsLong();
         String app = key(appName);
         synchronized (lock) {
@@ -403,6 +454,14 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public boolean cancel(String appName, String instanceId, boolean fromPeer) {
+        return cancel(appName, instanceId, fromPeer, RegistryCaller.UNIDENTIFIED);
+    }
+
+    @Override
+    public boolean cancel(String appName, String instanceId, boolean fromPeer, RegistryCaller caller) {
+        if (!fromPeer) {
+            authorizeClientWrite(RegistryOperation.CANCEL, appName, instanceId, caller);
+        }
         return internalCancel(appName, instanceId, fromPeer, null, false);
     }
 
@@ -449,6 +508,15 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     @Override
     public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
                                   boolean fromPeer) {
+        return overrideStatus(appName, instanceId, status, lastDirtyTimestamp, fromPeer, RegistryCaller.UNIDENTIFIED);
+    }
+
+    @Override
+    public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
+                                  boolean fromPeer, RegistryCaller caller) {
+        if (!fromPeer) {
+            authorizeClientWrite(RegistryOperation.OVERRIDE_STATUS, appName, instanceId, caller);
+        }
         long now = clock.getAsLong();
         String app = key(appName);
         synchronized (lock) {
@@ -494,6 +562,15 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer) {
+        return clearStatusOverride(appName, instanceId, revertTo, fromPeer, RegistryCaller.UNIDENTIFIED);
+    }
+
+    @Override
+    public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer,
+                                       RegistryCaller caller) {
+        if (!fromPeer) {
+            authorizeClientWrite(RegistryOperation.CLEAR_STATUS_OVERRIDE, appName, instanceId, caller);
+        }
         long now = clock.getAsLong();
         String app = key(appName);
         synchronized (lock) {
@@ -528,6 +605,13 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
 
     @Override
     public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata) {
+        return updateMetadata(appName, instanceId, metadata, RegistryCaller.UNIDENTIFIED);
+    }
+
+    @Override
+    public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata,
+                                  RegistryCaller caller) {
+        authorizeClientWrite(RegistryOperation.UPDATE_METADATA, appName, instanceId, caller);
         long now = clock.getAsLong();
         String app = key(appName);
         synchronized (lock) {
@@ -542,6 +626,13 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
                 log.debug("Ignoring a metadata update of an instance whose existing entry has a permanent lease");
                 return true;
             }
+            // The metadata update policy (R-2 / D6): a client may update what its service advertises, but not the
+            // keys that decide where the Gateway routes it, how callers authenticate to it and which CORS
+            // origins it accepts. Those are declared at registration; changing them after the fact through this
+            // endpoint would let any authenticated registry client rewrite another service's routing and auth.
+            // Checked before the merge, so a refused update leaves the registry exactly as it was.
+            MetadataUpdatePolicy.check(entry.instance().metadata(), metadata);
+
             Map<String, String> merged = new TreeMap<>(entry.instance().metadata());
             merged.putAll(metadata);
 

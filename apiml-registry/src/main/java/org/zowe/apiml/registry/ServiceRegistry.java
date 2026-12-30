@@ -14,6 +14,7 @@ import org.zowe.apiml.registry.model.Application;
 import org.zowe.apiml.registry.model.Applications;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 import java.util.Optional;
@@ -37,8 +38,21 @@ public interface ServiceRegistry extends RegistryView {
      */
     void register(ServiceInstance instance, RegistrationKind kind);
 
+    /**
+     * Add or replace an instance on behalf of an authenticated caller.
+     * <p>
+     * Every client-facing write goes through a caller-aware overload; the {@link RegistryCaller} is what the
+     * interceptors' {@link org.zowe.apiml.registry.spi.RegistrationInterceptor#authorize} hook decides ownership
+     * on. A client registration ({@link RegistrationKind#DYNAMIC}) from a caller the ownership policy refuses
+     * throws {@link RegistryAccessDeniedException} before anything is stored.
+     */
+    void register(ServiceInstance instance, RegistrationKind kind, RegistryCaller caller);
+
     /** Record a heartbeat. Missing instances and UNKNOWN status require the client to re-register. */
     boolean renew(String appName, String instanceId, boolean fromPeer);
+
+    /** Record a heartbeat on behalf of an authenticated caller; see {@link #register(ServiceInstance, RegistrationKind, RegistryCaller)}. */
+    boolean renew(String appName, String instanceId, boolean fromPeer, RegistryCaller caller);
 
     /**
      * Remove an instance. Returns false when it was not there.
@@ -48,6 +62,9 @@ public interface ServiceRegistry extends RegistryView {
      * The node that owns the definition removes it through {@link #removeOwned}.
      */
     boolean cancel(String appName, String instanceId, boolean fromPeer);
+
+    /** Remove an instance on behalf of an authenticated caller; see {@link #register(ServiceInstance, RegistrationKind, RegistryCaller)}. */
+    boolean cancel(String appName, String instanceId, boolean fromPeer, RegistryCaller caller);
 
     /**
      * Remove an instance regardless of its lease, for the node that owns the definition - the static
@@ -77,17 +94,42 @@ public interface ServiceRegistry extends RegistryView {
     boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
                            boolean fromPeer);
 
+    /** Set an operator status override on behalf of an authenticated caller; see {@link #register(ServiceInstance, RegistrationKind, RegistryCaller)}. */
+    boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
+                           boolean fromPeer, RegistryCaller caller);
+
     /**
      * Clear an override. A null replacement leaves the instance UNKNOWN until it reports again. A permanent
      * entry is acknowledged and left unchanged.
      */
     boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer);
 
+    /** Clear an operator status override on behalf of an authenticated caller; see {@link #register(ServiceInstance, RegistrationKind, RegistryCaller)}. */
+    boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer,
+                                RegistryCaller caller);
+
     /**
      * Merge metadata into a registered instance, as used by PUT /eureka/apps/{app}/{id}/metadata. A permanent
      * entry is acknowledged and left unchanged.
+     * <p>
+     * Unlike a registration, a metadata update is not allowed to set or change a security-relevant key - see
+     * {@link org.zowe.apiml.registry.policy.MetadataUpdatePolicy}. Such an update throws
+     * {@link RestrictedMetadataException} and leaves the registry unchanged, in every ownership mode.
      */
     boolean updateMetadata(String appName, String instanceId, java.util.Map<String, String> metadata);
+
+    /** Merge metadata into a registered instance on behalf of an authenticated caller; see {@link #updateMetadata(String, String, java.util.Map)}. */
+    boolean updateMetadata(String appName, String instanceId, java.util.Map<String, String> metadata,
+                           RegistryCaller caller);
+
+    /**
+     * Authorise a peer-replication batch before any item of it is applied.
+     * <p>
+     * A replication batch writes with the peer semantics (no per-service ownership check), so the ownership
+     * policy restricts who may submit one in {@code enforce} mode. Refusing throws
+     * {@link RegistryReplicationDeniedException} and leaves the registry untouched.
+     */
+    void authorizeReplication(RegistryCaller caller);
 
     /** The whole registry. */
     Applications applications();

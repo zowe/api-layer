@@ -19,6 +19,7 @@ import org.zowe.apiml.discovery.metadata.MetadataTranslationService;
 import org.zowe.apiml.discovery.registry.interceptor.ConformanceWarningInterceptor;
 import org.zowe.apiml.discovery.registry.interceptor.DomainAllowListInterceptor;
 import org.zowe.apiml.discovery.registry.interceptor.MetadataTranslationInterceptor;
+import org.zowe.apiml.discovery.registry.interceptor.OwnershipInterceptor;
 import org.zowe.apiml.product.eureka.web.MetadataFilterService;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
 import org.zowe.apiml.registry.RegistrySettings;
@@ -66,6 +67,15 @@ public class RegistryConfiguration {
     @Value("${apiml.registry.instance.leaseRenewalIntervalInSeconds:30}")
     private int defaultRenewalIntervalSecs;
 
+    @Value("${apiml.registry.ownership.mode:warn}")
+    private String ownershipMode;
+
+    @Value("${apiml.registry.ownership.mapping:}")
+    private String ownershipMapping;
+
+    @Value("${apiml.registry.ownership.peers:}")
+    private String ownershipPeers;
+
     /**
      * Named {@code registrySettings}, not {@code registryConfig}.
      * <p>
@@ -93,8 +103,8 @@ public class RegistryConfiguration {
 
     /**
      * The registration interceptor chain, in {@link RegistrationInterceptor#order()} order: translate metadata,
-     * then warn about non-conformance, then apply the allow list. Translation has to come first so the later two
-     * inspect current-version metadata rather than V1 keys.
+     * then warn about non-conformance, then apply the allow list, then the ownership policy. Translation has to
+     * come first so the later two inspect current-version metadata rather than V1 keys.
      */
     @Bean
     public List<RegistrationInterceptor> registrationInterceptors(
@@ -106,6 +116,8 @@ public class RegistryConfiguration {
         interceptors.add(new MetadataTranslationInterceptor(metadataTranslationService, metadataDefaultsService));
         interceptors.add(new ConformanceWarningInterceptor());
         interceptors.add(new DomainAllowListInterceptor(metadataFilterService));
+        interceptors.add(new OwnershipInterceptor(
+            OwnershipInterceptor.Mode.parse(ownershipMode), ownershipMapping, ownershipPeers));
         return interceptors;
     }
 

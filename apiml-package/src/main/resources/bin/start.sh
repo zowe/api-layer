@@ -92,6 +92,9 @@
 # - ZWE_configs_apiml_gateway_registry_metadataKeyAllowList
 # - ZWE_configs_apiml_gateway_registry_refreshIntervalMs
 # - ZWE_configs_apiml_health_protected
+# - ZWE_configs_apiml_registry_ownership_mode - registry ownership policy mode: off, warn or enforce (default: warn)
+# - ZWE_configs_apiml_registry_ownership_mapping - registry ownership mapping: '<subject>=><serviceId>[,<serviceId>...]' entries separated by ';'
+# - ZWE_configs_apiml_registry_ownership_peers - registry peers allowed to submit replication batches: '<subject>' entries separated by ';'
 # - ZWE_configs_apiml_security_auth_jwt_customAuthHeader
 # - ZWE_configs_apiml_security_auth_passticket_customUserHeader
 # - ZWE_configs_apiml_security_auth_tokenProperties_expirationInSeconds - JWT expiration in seconds when API ML generates the token (default: 28800)
@@ -652,6 +655,9 @@ _BPX_JOBNAME=${ZWE_zowe_job_prefix}${APIML_CODE} ${JAVA_BIN_DIR}java \
     -Dcaching.storage.infinispan.revocationStore.maxCount=${ZWE_configs_apiml_storage_infinispan_revocationStore_maxCount:-${ZWE_configs_storage_infinispan_revocationStore_maxCount:-${ZWE_components_caching_service_storage_infinispan_revocationStore_maxCount:-100000}}} \
     -Dcaching.storage.infinispan.revocationStore.sizeWarningThreshold=${ZWE_configs_apiml_storage_infinispan_revocationStore_sizeWarningThreshold:-${ZWE_configs_storage_infinispan_revocationStore_sizeWarningThreshold:-${ZWE_components_caching_service_storage_infinispan_revocationStore_sizeWarningThreshold:-50000}}} \
     -Dapiml.registry.client.serviceUrl.defaultZone=${ZWE_DISCOVERY_SERVICES_LIST} \
+    -Dapiml.registry.ownership.mapping="${ZWE_configs_apiml_registry_ownership_mapping:-}" \
+    -Dapiml.registry.ownership.mode=${ZWE_configs_apiml_registry_ownership_mode:-warn} \
+    -Dapiml.registry.ownership.peers="${ZWE_configs_apiml_registry_ownership_peers:-}" \
     -Dfile.encoding=UTF-8 \
     -Dibm.serversocket.recover=true \
     -Djava.io.tmpdir=${TMPDIR:-/tmp} \

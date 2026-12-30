@@ -15,6 +15,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.zowe.apiml.registry.ServiceRegistry;
 import org.zowe.apiml.registry.codec.RegistryCodec;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 import reactor.core.publisher.Mono;
 
 import java.util.Map;
@@ -63,6 +66,18 @@ public class ReactiveRegistryController {
             builder = builder.contentType(MediaType.parseMediaType(result.contentType()));
         }
         return Mono.just(result.body() == null ? builder.build() : builder.body(result.body()));
+    }
+
+    /**
+     * Who is calling, for the ownership policy. The reactive security context carries the authenticated caller -
+     * a trusted client certificate or, in the DISABLED certificate mode, the basic-auth user. A request without
+     * an authentication in its context (a direct controller call in a test) is unidentified, not trusted.
+     */
+    private static Mono<RegistryCaller> caller() {
+        return ReactiveSecurityContextHolder.getContext()
+            .map(SecurityContext::getAuthentication)
+            .map(RegistryCallers::fromAuthentication)
+            .defaultIfEmpty(RegistryCaller.UNIDENTIFIED);
     }
 
     @GetMapping({"/apps", "/apps/"})
@@ -134,7 +149,7 @@ public class ReactiveRegistryController {
         @PathVariable String appId,
         @RequestBody String payload
     ) {
-        return toResponse(endpoints.register(appId, payload));
+        return caller().flatMap(c -> toResponse(endpoints.register(appId, payload, c)));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}")
@@ -142,7 +157,7 @@ public class ReactiveRegistryController {
         @PathVariable String appId,
         @PathVariable String instanceId
     ) {
-        return toResponse(endpoints.renew(appId, instanceId));
+        return caller().flatMap(c -> toResponse(endpoints.renew(appId, instanceId, c)));
     }
 
     @DeleteMapping("/apps/{appId}/{instanceId}")
@@ -150,7 +165,7 @@ public class ReactiveRegistryController {
         @PathVariable String appId,
         @PathVariable String instanceId
     ) {
-        return toResponse(endpoints.cancel(appId, instanceId));
+        return caller().flatMap(c -> toResponse(endpoints.cancel(appId, instanceId, c)));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}/status")
@@ -160,7 +175,8 @@ public class ReactiveRegistryController {
         @RequestParam("value") String value,
         @Nullable @RequestParam(value = "lastDirtyTimestamp", required = false) Long lastDirtyTimestamp
     ) {
-        return toResponse(endpoints.overrideStatus(appId, instanceId, value, lastDirtyTimestamp));
+        return caller().flatMap(c ->
+            toResponse(endpoints.overrideStatus(appId, instanceId, value, lastDirtyTimestamp, c)));
     }
 
     @DeleteMapping("/apps/{appId}/{instanceId}/status")
@@ -169,7 +185,7 @@ public class ReactiveRegistryController {
         @PathVariable String instanceId,
         @Nullable @RequestParam(value = "value", required = false) String value
     ) {
-        return toResponse(endpoints.clearStatusOverride(appId, instanceId, value));
+        return caller().flatMap(c -> toResponse(endpoints.clearStatusOverride(appId, instanceId, value, c)));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}/metadata")
@@ -178,7 +194,7 @@ public class ReactiveRegistryController {
         @PathVariable String instanceId,
         @RequestParam Map<String, String> metadata
     ) {
-        return toResponse(endpoints.updateMetadata(appId, instanceId, metadata));
+        return caller().flatMap(c -> toResponse(endpoints.updateMetadata(appId, instanceId, metadata, c)));
     }
 
     @GetMapping({"/status", "/lastn"})
@@ -188,7 +204,7 @@ public class ReactiveRegistryController {
 
     @PostMapping({"/peerreplication/batch", "/peerreplication/batch/"})
     public Mono<ResponseEntity<String>> replicate(@RequestBody String payload) {
-        return toResponse(endpoints.replicate(payload));
+        return caller().flatMap(c -> toResponse(endpoints.replicate(payload, c)));
     }
 
 }

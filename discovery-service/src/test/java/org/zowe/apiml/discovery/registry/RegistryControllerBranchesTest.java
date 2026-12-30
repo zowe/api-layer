@@ -30,6 +30,7 @@ import org.zowe.apiml.registry.codec.RegistryCodec;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 
@@ -125,7 +126,7 @@ class RegistryControllerBranchesTest {
             "hostName":"localhost","ipAddr":"127.0.0.1","status":"UP",\
             "dataCenterInfo":{"name":"MyOwn"},"port":{"$":10093,"@enabled":"true"}}}""";
 
-        RegistryEndpoints.Result result = endpoints.register(null, payload);
+        RegistryEndpoints.Result result = endpoints.register(null, payload, RegistryCaller.UNIDENTIFIED);
 
         assertEquals(204, result.status());
         assertTrue(registry.instance("NOPATH", "localhost:nopath:10093").isPresent());
@@ -346,8 +347,8 @@ class RegistryControllerBranchesTest {
                 "hostName":"localhost","ipAddr":"127.0.0.1","status":"UP","dataCenterInfo":{"name":"MyOwn"},\
                 "port":{"$":10012,"@enabled":"true"}}}]}""";
 
-            endpoints.replicate(payload);
-            endpoints.replicate(payload);
+            endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
+            endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
 
             List<ILoggingEvent> warnings = appender.list.stream()
                 .filter(event -> event.getLevel() == Level.WARN)

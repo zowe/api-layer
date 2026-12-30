@@ -1006,6 +1006,30 @@ assert_deprecation_warning() {
     assert_mapping_argument apiml.service.ssl.trust-store-required false
 }
 
+@test "apiml-start: registry ownership mode is mapped and defaults to warn, the mapping to empty" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.registry.ownership.mode warn
+    assert_mapping_argument apiml.registry.ownership.mapping ""
+}
+
+@test "apiml-start: registry ownership properties use the schema variables" {
+    capture_mapping_arguments ZWE_configs_apiml_registry_ownership_mode=enforce \
+        'ZWE_configs_apiml_registry_ownership_mapping=CN=service-a,OU=api,O=Zowe=>servicea'
+    assert_mapping_argument apiml.registry.ownership.mode enforce
+    assert_mapping_argument apiml.registry.ownership.mapping 'CN=service-a,OU=api,O=Zowe=>servicea'
+}
+
+@test "apiml-start: registry ownership peers is mapped and defaults to empty" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.registry.ownership.peers ""
+}
+
+@test "apiml-start: registry ownership peers uses the schema variable" {
+    capture_mapping_arguments \
+        'ZWE_configs_apiml_registry_ownership_peers=CN=peer-a,OU=api,O=Zowe;CN=peer-b,OU=api,O=Zowe'
+    assert_mapping_argument apiml.registry.ownership.peers 'CN=peer-a,OU=api,O=Zowe;CN=peer-b,OU=api,O=Zowe'
+}
+
 @test "apiml-start: apiml.service.ssl.trust-store-required uses the schema variable" {
     capture_mapping_arguments ZWE_configs_apiml_service_ssl_trust_store_required=true
     assert_mapping_argument apiml.service.ssl.trust-store-required true

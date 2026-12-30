@@ -15,6 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.zowe.apiml.registry.ServiceRegistry;
 import org.zowe.apiml.registry.codec.RegistryCodec;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.Map;
 
@@ -56,6 +58,14 @@ public class RegistryController {
             builder = builder.contentType(MediaType.parseMediaType(result.contentType()));
         }
         return result.body() == null ? builder.build() : builder.body(result.body());
+    }
+
+    /**
+     * Who is calling, for the ownership policy. The servlet surface runs behind Spring Security, which puts the
+     * authenticated caller in the thread's security context before the controller is invoked.
+     */
+    private static RegistryCaller caller() {
+        return RegistryCallers.fromAuthentication(SecurityContextHolder.getContext().getAuthentication());
     }
 
     @GetMapping({"/apps", "/apps/"})
@@ -127,7 +137,7 @@ public class RegistryController {
         @PathVariable String appId,
         @RequestBody String payload
     ) {
-        return toResponse(endpoints.register(appId, payload));
+        return toResponse(endpoints.register(appId, payload, caller()));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}")
@@ -135,7 +145,7 @@ public class RegistryController {
         @PathVariable String appId,
         @PathVariable String instanceId
     ) {
-        return toResponse(endpoints.renew(appId, instanceId));
+        return toResponse(endpoints.renew(appId, instanceId, caller()));
     }
 
     @DeleteMapping("/apps/{appId}/{instanceId}")
@@ -143,7 +153,7 @@ public class RegistryController {
         @PathVariable String appId,
         @PathVariable String instanceId
     ) {
-        return toResponse(endpoints.cancel(appId, instanceId));
+        return toResponse(endpoints.cancel(appId, instanceId, caller()));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}/status")
@@ -153,7 +163,7 @@ public class RegistryController {
         @RequestParam("value") String value,
         @Nullable @RequestParam(value = "lastDirtyTimestamp", required = false) Long lastDirtyTimestamp
     ) {
-        return toResponse(endpoints.overrideStatus(appId, instanceId, value, lastDirtyTimestamp));
+        return toResponse(endpoints.overrideStatus(appId, instanceId, value, lastDirtyTimestamp, caller()));
     }
 
     @DeleteMapping("/apps/{appId}/{instanceId}/status")
@@ -162,7 +172,7 @@ public class RegistryController {
         @PathVariable String instanceId,
         @Nullable @RequestParam(value = "value", required = false) String value
     ) {
-        return toResponse(endpoints.clearStatusOverride(appId, instanceId, value));
+        return toResponse(endpoints.clearStatusOverride(appId, instanceId, value, caller()));
     }
 
     @PutMapping("/apps/{appId}/{instanceId}/metadata")
@@ -171,7 +181,7 @@ public class RegistryController {
         @PathVariable String instanceId,
         @RequestParam Map<String, String> metadata
     ) {
-        return toResponse(endpoints.updateMetadata(appId, instanceId, metadata));
+        return toResponse(endpoints.updateMetadata(appId, instanceId, metadata, caller()));
     }
 
     @GetMapping({"/status", "/lastn"})
@@ -181,7 +191,7 @@ public class RegistryController {
 
     @PostMapping({"/peerreplication/batch", "/peerreplication/batch/"})
     public ResponseEntity<String> replicate(@RequestBody String payload) {
-        return toResponse(endpoints.replicate(payload));
+        return toResponse(endpoints.replicate(payload, caller()));
     }
 
 }

@@ -16,11 +16,13 @@ import org.zowe.apiml.registry.model.Applications;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.ServiceInstance;
 import org.zowe.apiml.registry.spi.RegistrationInterceptor;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -69,12 +71,27 @@ class ServiceRegistryDefaultsTest {
         }
 
         @Override
+        public void register(ServiceInstance instance, RegistrationKind kind, RegistryCaller caller) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean renew(String appName, String instanceId, boolean fromPeer) {
             throw new UnsupportedOperationException();
         }
 
         @Override
+        public boolean renew(String appName, String instanceId, boolean fromPeer, RegistryCaller caller) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean cancel(String appName, String instanceId, boolean fromPeer) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean cancel(String appName, String instanceId, boolean fromPeer, RegistryCaller caller) {
             throw new UnsupportedOperationException();
         }
 
@@ -90,13 +107,36 @@ class ServiceRegistryDefaultsTest {
         }
 
         @Override
+        public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
+                                      boolean fromPeer, RegistryCaller caller) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo,
                                            boolean fromPeer) {
             throw new UnsupportedOperationException();
         }
 
         @Override
+        public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo,
+                                           boolean fromPeer, RegistryCaller caller) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata,
+                                      RegistryCaller caller) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void authorizeReplication(RegistryCaller caller) {
             throw new UnsupportedOperationException();
         }
 
@@ -186,6 +226,19 @@ class ServiceRegistryDefaultsTest {
 
         assertEquals(0, interceptor.order());
         assertSame(candidate, interceptor.intercept(candidate));
+        assertDoesNotThrow(() -> interceptor.authorize(
+            org.zowe.apiml.registry.spi.RegistryOperation.REGISTER, "gateway", "gateway:1",
+            RegistryCaller.UNIDENTIFIED));
+        assertDoesNotThrow(() -> interceptor.authorizeReplication(RegistryCaller.UNIDENTIFIED));
+    }
+
+    @Test
+    void replicationDeniedExceptionCarriesTheSanitizedPrincipal() {
+        RegistryReplicationDeniedException exception = new RegistryReplicationDeniedException("CN=caller");
+
+        assertEquals("CN=caller", exception.principal());
+        assertEquals("The caller is not a configured registry peer and may not submit a replication batch",
+            exception.getMessage());
     }
 
     @Test
