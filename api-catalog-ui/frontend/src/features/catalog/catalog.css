@@ -1,0 +1,174 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+.catalog-page {
+    padding-top: 1rem;
+}
+
+.catalog-heading {
+    font-size: 1.75rem;
+    font-weight: 600;
+    margin: 0 0 1rem;
+    color: var(--color-navy, #102f60);
+}
+
+.catalog-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 6px;
+}
+
+.catalog-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 12rem;
+}
+
+.catalog-field label {
+    font-size: 0.875rem;
+    color: var(--color-text-muted, #4b5563);
+}
+
+.catalog-field input[type='search'],
+.catalog-field select {
+    padding: 0.5rem 0.625rem;
+    font: inherit;
+    color: inherit;
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 4px;
+}
+
+.catalog-field input[type='search']:focus-visible,
+.catalog-field select:focus-visible,
+.catalog-field input[type='checkbox']:focus-visible,
+.catalog-clear:focus-visible,
+.catalog-table a:focus-visible,
+.catalog-error button:focus-visible {
+    outline: 2px solid var(--color-primary, #155bc7);
+    outline-offset: 2px;
+}
+
+.catalog-field-checkbox {
+    flex-direction: row;
+    align-items: center;
+    min-width: 0;
+    gap: 0.5rem;
+    padding-bottom: 0.5rem;
+}
+
+.catalog-clear,
+.catalog-error button {
+    padding: 0.5rem 0.875rem;
+    font: inherit;
+    color: var(--color-navy, #102f60);
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.catalog-refreshing {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted, #4b5563);
+}
+
+.catalog-status-message,
+.catalog-no-match,
+.catalog-empty {
+    padding: 1rem;
+    color: var(--color-text-muted, #4b5563);
+}
+
+.catalog-error {
+    padding: 1rem;
+    margin-bottom: 1rem;
+    background: #fff5f5;
+    border: 1px solid #f5c2c7;
+    border-radius: 6px;
+    color: #7a1e1e;
+}
+
+.catalog-count {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    color: var(--color-text-muted, #4b5563);
+}
+
+.catalog-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #ffffff;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 6px;
+}
+
+.catalog-table caption {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    font-weight: 600;
+    color: var(--color-navy, #102f60);
+    border-bottom: 1px solid var(--color-border, #dbe2ec);
+}
+
+.catalog-table thead th {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-muted, #4b5563);
+    border-bottom: 1px solid var(--color-border, #dbe2ec);
+}
+
+.catalog-table tbody th,
+.catalog-table tbody td {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    font-weight: 400;
+    border-bottom: 1px solid var(--color-border, #dbe2ec);
+    vertical-align: top;
+}
+
+.catalog-service-cell {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+}
+
+.catalog-service-link {
+    font-weight: 600;
+    color: var(--color-primary, #155bc7);
+    text-decoration: none;
+}
+
+.catalog-service-link:hover {
+    text-decoration: underline;
+}
+
+.catalog-service-id,
+.catalog-tile-title {
+    font-size: 0.8125rem;
+    color: var(--color-text-muted, #4b5563);
+}
+
+.catalog-tile-title {
+    padding: 0.0625rem 0.375rem;
+    border: 1px solid var(--color-border, #dbe2ec);
+    border-radius: 999px;
+}

@@ -7,14 +7,14 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { connect } from 'react-redux';
 import SwaggerUIApiml from './SwaggerUIApiml';
 
-const mapStateToProps = (state) => ({
-    service: state.tilesReducer.service,
-    tiles: state.tilesReducer.tiles,
-});
+/**
+ * Thin wrapper kept for the service page: the Query-owned service and catalog tiles are passed
+ * in as props. The Swagger component itself is migrated in the developer-tools milestone.
+ */
+function SwaggerContainer({ service, tiles, selectedVersion }) {
+    return <SwaggerUIApiml service={service} tiles={tiles} selectedVersion={selectedVersion} />;
+}
 
-const mapDispatchToProps = {};
-
-export default connect(mapStateToProps, mapDispatchToProps)(SwaggerUIApiml);
+export default SwaggerContainer;

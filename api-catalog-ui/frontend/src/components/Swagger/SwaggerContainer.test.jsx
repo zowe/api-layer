@@ -7,35 +7,36 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { Provider } from 'react-redux';
-import configureStore from 'redux-mock-store';
 import SwaggerContainer from './SwaggerContainer';
 
-const mockStore = configureStore();
+jest.mock('./SwaggerUIApiml', () => ({
+    __esModule: true,
+    default: ({ service, tiles, selectedVersion }) => (
+        <div
+            data-testid="swagger-ui"
+            data-service={service?.serviceId}
+            data-tiles={String(tiles?.length)}
+            data-version={String(selectedVersion)}
+        />
+    ),
+}));
 
 describe('Swagger Container', () => {
-    let store;
-    let container;
-    beforeEach(() => {
-        store = mockStore({
-            tilesReducer: {
-                tiles: [{}],
-                service: {
-                    apis: [],
-                    serviceId: 'service',
-                }
-            },
-        });
-        container = render(
-            <Provider store={store}>
-                <SwaggerContainer />
-            </Provider>
+    it('forwards the Query-owned service, catalog tiles and selected version to Swagger', () => {
+        const tiles = [{ id: 'static', services: [] }];
+        render(
+            <SwaggerContainer
+                service={{ serviceId: 'apicatalog', apis: [] }}
+                tiles={tiles}
+                selectedVersion="v1"
+            />
         );
-    });
 
-    it('should render the container', () => {
-        expect(container).not.toBeNull();
+        const ui = screen.getByTestId('swagger-ui');
+        expect(ui).toHaveAttribute('data-service', 'apicatalog');
+        expect(ui).toHaveAttribute('data-tiles', '1');
+        expect(ui).toHaveAttribute('data-version', 'v1');
     });
 });
