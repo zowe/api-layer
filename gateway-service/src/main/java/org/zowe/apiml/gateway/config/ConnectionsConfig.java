@@ -28,6 +28,7 @@ import org.springframework.cloud.gateway.filter.headers.HttpHeadersFilter;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.web.cors.reactive.CorsWebFilter;
 import org.springframework.web.server.WebFilter;
 import org.zowe.apiml.config.AdditionalRegistration;
@@ -149,8 +150,8 @@ public class ConnectionsConfig {
      * GatewayRegistrationConfig.additionalRegistrations - is a SmartLifecycle in the last startup phase.
      */
     @Bean
-    List<AdditionalRegistration> additionalRegistration() {
-        List<AdditionalRegistration> additionalRegistrations = new AdditionalRegistrationParser().extractAdditionalRegistrations(System.getenv());
+    List<AdditionalRegistration> additionalRegistration(Environment environment) {
+        List<AdditionalRegistration> additionalRegistrations = new AdditionalRegistrationParser().extractAdditionalRegistrations(environment, System.getenv());
         log.debug("Parsed {} additional registration: {}", additionalRegistrations.size(), additionalRegistrations);
         return additionalRegistrations;
     }
