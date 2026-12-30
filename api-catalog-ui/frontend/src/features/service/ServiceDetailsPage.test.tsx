@@ -126,7 +126,7 @@ function renderDetails(entry = '/service/apicatalog') {
         <AppProviders client={client}>
             <MemoryRouter initialEntries={[entry]}>
                 <Routes>
-                    <Route path="/service/*" element={<ServiceDetailsPage />} />
+                    <Route path="/service/:serviceId" element={<ServiceDetailsPage />} />
                     <Route path="/catalog" element={<div data-testid="catalog-route" />} />
                 </Routes>
                 <LocationProbe />
@@ -267,7 +267,7 @@ describe('Service details page', () => {
             <AppProviders client={createTestQueryClient()}>
                 <MemoryRouter initialEntries={['/service/apicatalog']}>
                     <Routes>
-                        <Route path="/service/*" element={<ServiceDetailsPage />} />
+                        <Route path="/service/:serviceId" element={<ServiceDetailsPage />} />
                     </Routes>
                 </MemoryRouter>
             </AppProviders>

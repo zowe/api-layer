@@ -32,6 +32,7 @@ import './app-shell.css';
 
 const AsyncCatalogPage = lazy(() => import('../features/catalog/CatalogPage'));
 const AsyncServiceDetailsPage = lazy(() => import('../features/service/ServiceDetailsPage'));
+const AsyncComparePage = lazy(() => import('../features/comparison/ComparePage'));
 
 interface RouteBoundaryProps {
     name: string;
@@ -233,7 +234,19 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
                     }
                 />
                 <Route
-                    path="service/*"
+                    path="service/:serviceId/compare"
+                    element={
+                        <RouteBoundary name="API version comparison">
+                            <RequireSession>
+                                <Suspense fallback={<RouteLoading label="Loading API version comparison…" />}>
+                                    <AsyncComparePage />
+                                </Suspense>
+                            </RequireSession>
+                        </RouteBoundary>
+                    }
+                />
+                <Route
+                    path="service/:serviceId"
                     element={
                         <RouteBoundary name="Service details">
                             <RequireSession>

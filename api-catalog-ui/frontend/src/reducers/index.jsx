@@ -12,14 +12,12 @@ import { combineReducers } from 'redux';
 import errorReducer from './error-reducer';
 import authenticationReducer from './authentication-reducer';
 import refreshStaticApisReducer from './refresh-static-apis-reducer';
-import serviceVersionDiff from './service-version-diff-reducer';
 import wizardReducer from './wizard-reducer';
 
 const reducers = {
     errorReducer,
     authenticationReducer,
     refreshStaticApisReducer,
-    serviceVersionDiff,
     wizardReducer,
 };
 

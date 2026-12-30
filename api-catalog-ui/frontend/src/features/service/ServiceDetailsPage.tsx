@@ -41,8 +41,8 @@ function detailName(title: string, serviceId: string): string {
  * details load. A 404 is a distinct state and its poll stops (the query treats 404 as terminal).
  */
 export default function ServiceDetailsPage() {
-    const params = useParams<{ '*': string }>();
-    const serviceId = params['*'] ?? '';
+    const params = useParams<{ serviceId: string }>();
+    const serviceId = params.serviceId ?? '';
     const session = useSession();
     const [sidebarQuery, setSidebarQuery] = useState('');
 

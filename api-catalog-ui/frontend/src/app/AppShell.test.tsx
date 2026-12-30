@@ -49,6 +49,14 @@ jest.mock('../features/service/ServiceDetailsPage', () => {
     };
 });
 
+jest.mock('../features/comparison/ComparePage', () => {
+    const React = jest.requireActual('react');
+    return {
+        __esModule: true,
+        default: () => React.createElement('div', { 'data-testid': 'compare-screen' }, 'Compare screen'),
+    };
+});
+
 const OVERVIEW = {
     authenticationReady: true,
     instanceCount: 2,
@@ -219,6 +227,25 @@ describe('application shell', () => {
 
         expect(await screen.findByTestId('service-screen')).toBeInTheDocument();
         expect(screen.getByTestId('location').textContent).toEqual('/service/discoverableclient');
+    });
+
+    it('restores a comparison deep link with its ordered pair after sign-in', async () => {
+        installFetch();
+        renderShell({ entries: ['/service/discoverableclient/compare?from=a&to=b'] });
+
+        await screen.findByTestId('login-form');
+        await signInThroughForm();
+
+        expect(await screen.findByTestId('compare-screen')).toBeInTheDocument();
+        expect(screen.getByTestId('location').textContent).toEqual('/service/discoverableclient/compare?from=a&to=b');
+    });
+
+    it('opens the comparison route directly for an authenticated visitor with its route title', async () => {
+        installFetch();
+        renderShell({ entries: ['/service/discoverableclient/compare?from=a&to=b'], authenticated: true });
+
+        expect(await screen.findByTestId('compare-screen')).toBeInTheDocument();
+        expect(document.title).toEqual('Compare API versions · API Catalog');
     });
 
     it('never restores a destination outside the application', async () => {

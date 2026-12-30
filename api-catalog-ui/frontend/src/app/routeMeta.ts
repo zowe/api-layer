@@ -23,7 +23,7 @@ export function routeTitle(pathname: string): string {
         return 'API Catalog';
     }
     if (pathname.startsWith('/service/')) {
-        return 'Service details';
+        return pathname.endsWith('/compare') ? 'Compare API versions' : 'Service details';
     }
     return 'Page not found';
 }
