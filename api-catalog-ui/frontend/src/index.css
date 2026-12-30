@@ -1,7 +1,6 @@
 @import "../src/app/tokens.css";
 @import "../src/components/App/App.css";
 @import "../src/webflow.css";
-@import "../src/components/Header/Header.css";
 @import "../src/components/Tile/Tile.css";
 @import "../src/components/Dashboard/Dashboard.css";
 @import "../src/components/Search/search.css";

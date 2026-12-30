@@ -13,7 +13,6 @@ import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import {HashRouter, Router} from 'react-router';
 import ServiceTabContainer from './ServiceTabContainer';
-import AppContainer from "../App/AppContainer";
 
 const mockStore = configureStore();
 

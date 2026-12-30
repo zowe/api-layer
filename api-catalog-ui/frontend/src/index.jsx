@@ -8,7 +8,6 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Provider } from 'react-redux';
 import { applyMiddleware, compose, createStore } from 'redux';
@@ -28,8 +27,8 @@ import { rootReducer } from './reducers/index';
 import { rootEpic } from './epics';
 import { sendError } from './actions/error-actions';
 import Spinner from './components/Spinner/Spinner';
-import { AsyncAppContainer } from './components/App/AsyncModules';
 import { AppProviders } from './app/AppProviders';
+import { AppShell } from './app/AppShell';
 
 import('./index.css');
 
@@ -71,9 +70,7 @@ createRoot(container).render(
         <HashRouter>
             <Provider store={store}>
                 <PersistGate loading={<Spinner isLoading />} persistor={persistor}>
-                    <Suspense fallback={null}>
-                        <AsyncAppContainer />
-                    </Suspense>
+                    <AppShell />
                 </PersistGate>
             </Provider>
         </HashRouter>
