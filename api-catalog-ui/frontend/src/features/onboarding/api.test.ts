@@ -40,6 +40,11 @@ describe('onboarding API', () => {
         expect(JSON.parse(String(init.body))).toEqual(AUTHORIZATION_BODY);
         expect(init.headers).toMatchObject({ 'Content-Type': 'application/json' });
 
+        installFetch(() => Promise.resolve(response(200, '<html>A sign-in page, not an authorization answer</html>')));
+        const otherSuccess = await onboardingApi.checkAuthorization();
+        expect(otherSuccess.granted).toBe(false);
+        expect(otherSuccess.reason).toContain('200');
+
         installFetch(() => Promise.resolve(response(403)));
         const denied = await onboardingApi.checkAuthorization();
         expect(denied.granted).toBe(false);

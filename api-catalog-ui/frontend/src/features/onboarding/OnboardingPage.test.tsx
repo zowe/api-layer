@@ -10,7 +10,7 @@
 
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import '@testing-library/jest-dom';
 import OnboardingPage from './OnboardingPage';
@@ -204,6 +204,48 @@ describe('Onboarding page', () => {
         expect(inputValue(screen.getByLabelText('A concise description of the service:'))).toBe('Edited description');
     });
 
+    it('moves focus to the new step heading on Continue, Back and the stepper', async () => {
+        renderPage();
+        chooseMethod('Static Onboarding');
+        await importFixture('testEnabler5.yaml');
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        expect(screen.getByRole('heading', { name: 'Basics', level: 2 })).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+        expect(screen.getByRole('heading', { name: 'Choose an integration method', level: 2 })).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        expect(screen.getByRole('heading', { name: 'Basics', level: 2 })).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        expect(screen.getByRole('heading', { name: 'URL', level: 2 })).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Basics' }));
+        expect(screen.getByRole('heading', { name: 'Basics', level: 2 })).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'URL' }));
+        expect(screen.getByRole('heading', { name: 'URL', level: 2 })).toHaveFocus();
+    });
+
+    it('moves focus to the review heading and to the target step from a correction jump', async () => {
+        const api = fakeApi();
+        await goToStaticReview(api);
+        expect(screen.getByRole('heading', { name: 'Review', level: 2 })).toHaveFocus();
+
+        await screen.findByRole('button', { name: 'Save definition' });
+        fireEvent.click(screen.getByRole('button', { name: 'Basics' }));
+        expect(screen.getByRole('heading', { name: 'Basics', level: 2 })).toHaveFocus();
+
+        fireEvent.change(screen.getByLabelText('A unique identifier for the API (service ID):'), {
+            target: { value: '' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+        expect(screen.getByRole('heading', { name: 'Review', level: 2 })).toHaveFocus();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Fix in Basics' }));
+        expect(screen.getByRole('heading', { name: 'Basics', level: 2 })).toHaveFocus();
+    });
+
     it('adds and removes a repeatable group through the form', async () => {
         renderPage();
         chooseMethod('Plain Java Enabler');
@@ -271,6 +313,7 @@ describe('Onboarding page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Save definition' }));
         const confirmation = await screen.findByTestId('override-confirmation');
         expect(confirmation).toHaveAttribute('role', 'alertdialog');
+        expect(screen.getByTestId('override-heading')).toHaveFocus();
         expect(confirmation.textContent).toContain('sampleservice');
         expect(screen.getByTestId('override-payload').textContent).toBe(reviewedYaml);
         expect(api.overrideStaticDefinition).not.toHaveBeenCalled();
@@ -294,8 +337,83 @@ describe('Onboarding page', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
         expect(screen.queryByTestId('override-confirmation')).toBeNull();
         expect(api.overrideStaticDefinition).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'Save definition' })).toHaveFocus();
         expect(screen.getByTestId('yaml-output').textContent).toContain('serviceId: sampleservice');
         expect(isDisabled(screen.getByRole('button', { name: 'Save definition' }))).toBe(false);
+    });
+
+    it('dismisses the overwrite confirmation on Escape and returns focus to Save definition', async () => {
+        const api = fakeApi({
+            generateStaticDefinition: jest.fn().mockResolvedValue({ status: 'conflict', statusCode: 409 }),
+        });
+        await goToStaticReview(api);
+        await screen.findByRole('button', { name: 'Save definition' });
+        fireEvent.click(screen.getByRole('button', { name: 'Save definition' }));
+        const confirmation = await screen.findByTestId('override-confirmation');
+        expect(screen.getByTestId('override-heading')).toHaveFocus();
+
+        fireEvent.keyDown(confirmation, { key: 'Escape' });
+        expect(screen.queryByTestId('override-confirmation')).toBeNull();
+        expect(api.overrideStaticDefinition).not.toHaveBeenCalled();
+        expect(screen.getByRole('button', { name: 'Save definition' })).toHaveFocus();
+        expect(screen.getByTestId('yaml-output').textContent).toContain('serviceId: sampleservice');
+    });
+
+    it('ignores a save response that arrives after the reviewed inputs changed', async () => {
+        let resolveGenerate: ((result: StaticSaveResult) => void) | undefined;
+        const generateStaticDefinition = jest.fn(
+            () =>
+                new Promise<StaticSaveResult>((resolve) => {
+                    resolveGenerate = resolve;
+                })
+        );
+        const api = fakeApi({ generateStaticDefinition });
+        await goToStaticReview(api);
+        await screen.findByRole('button', { name: 'Save definition' });
+        const reviewedYaml = screen.getByTestId('yaml-output').textContent ?? '';
+        fireEvent.click(screen.getByRole('button', { name: 'Save definition' }));
+        await waitFor(() => expect(generateStaticDefinition).toHaveBeenCalledWith(reviewedYaml, 'sampleservice'));
+        expect(screen.getByTestId('save-saving')).toBeInTheDocument();
+
+        // Go back, change the configuration, and return to review while the save is still in flight.
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+        fireEvent.change(screen.getByLabelText('A unique identifier to the API in the API ML:'), {
+            target: { value: 'zowe.apiml.changed' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Continue to review' }));
+        expect(screen.getByTestId('yaml-output').textContent).toContain('zowe.apiml.changed');
+
+        await act(async () => {
+            resolveGenerate?.({ status: 'created', statusCode: 201 });
+        });
+        expect(screen.queryByTestId('save-success')).toBeNull();
+        expect(isDisabled(screen.getByRole('button', { name: 'Save definition' }))).toBe(false);
+    });
+
+    it('does not open the override confirmation for a conflict from changed inputs', async () => {
+        let resolveGenerate: ((result: StaticSaveResult) => void) | undefined;
+        const generateStaticDefinition = jest.fn(
+            () =>
+                new Promise<StaticSaveResult>((resolve) => {
+                    resolveGenerate = resolve;
+                })
+        );
+        const api = fakeApi({ generateStaticDefinition });
+        await goToStaticReview(api);
+        await screen.findByRole('button', { name: 'Save definition' });
+        fireEvent.click(screen.getByRole('button', { name: 'Save definition' }));
+        await waitFor(() => expect(generateStaticDefinition).toHaveBeenCalled());
+        fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+        fireEvent.change(screen.getByLabelText('A unique identifier to the API in the API ML:'), {
+            target: { value: 'zowe.apiml.changed' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Continue to review' }));
+
+        await act(async () => {
+            resolveGenerate?.({ status: 'conflict', statusCode: 409 });
+        });
+        expect(screen.queryByTestId('override-confirmation')).toBeNull();
+        expect(api.overrideStaticDefinition).not.toHaveBeenCalled();
     });
 
     it('preserves the inputs and shows the server message when saving fails', async () => {

@@ -302,7 +302,9 @@ function MethodStep({ state, dispatch, onFile }: MethodStepProps) {
     const selected = state.methodId === null ? null : methodById(state.methodId);
     return (
         <section aria-labelledby="onboarding-method-heading">
-            <h2 id="onboarding-method-heading">Choose an integration method</h2>
+            <h2 id="onboarding-method-heading" tabIndex={-1} data-step-heading>
+                Choose an integration method
+            </h2>
             <fieldset className="onboarding-methods">
                 <legend>Integration method</legend>
                 {ONBOARDING_METHODS.map((method) => (
@@ -369,11 +371,13 @@ interface ReviewProps {
     method: OnboardingMethod;
     api: OnboardingApi;
     copied: boolean;
+    /** Latest committed wizard state, so an in-flight save can be matched against current inputs. */
+    latestState: { current: WizardState };
     onCopy: (text: string) => void;
     onLeave: () => void;
 }
 
-function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: ReviewProps) {
+function ReviewStep({ state, dispatch, method, api, copied, latestState, onCopy, onLeave }: ReviewProps) {
     const reviewIndex = reviewStepIndex(method);
     const isStatic = method.id === 'static-onboarding';
     const issues = validateAll(state);
@@ -384,13 +388,57 @@ function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: R
     const saving = state.saveOutcome.kind === 'saving';
     const canSave = isStatic && state.authorization === 'granted' && issues.length === 0 && serviceId !== '' && !saving;
     const conflictOutcome = state.saveOutcome.kind === 'conflict' ? state.saveOutcome : null;
+    const conflictVisible = conflictOutcome !== null;
+    const saveButtonRef = useRef<HTMLButtonElement>(null);
+    const conflictHeadingRef = useRef<HTMLHeadingElement>(null);
+    const hadConflictRef = useRef(false);
+
+    // Move focus into the overwrite confirmation when it appears, and back to Save when dismissed.
+    useEffect(() => {
+        if (conflictVisible) {
+            conflictHeadingRef.current?.focus();
+        } else if (hadConflictRef.current && state.saveOutcome.kind === 'idle') {
+            saveButtonRef.current?.focus();
+        }
+        hadConflictRef.current = conflictVisible;
+    }, [conflictVisible, state.saveOutcome.kind]);
+
+    // Escape closes the overwrite confirmation while it is open.
+    useEffect(() => {
+        if (!conflictVisible) {
+            return undefined;
+        }
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                dispatch({ type: 'dismiss-conflict' });
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    }, [conflictVisible, dispatch]);
+
+    /** True while the reviewed service ID and YAML still match the payload a request carried. */
+    const reviewStillMatches = (requestedServiceId: string, requestedYaml: string): boolean => {
+        const latest = latestState.current;
+        return (
+            latest.methodId === method.id &&
+            serviceIdFor(latest) === requestedServiceId &&
+            yamlTextFor(method, latest.sets) === requestedYaml
+        );
+    };
 
     const handleSave = async () => {
         if (!canSave) {
             return;
         }
+        const requestedServiceId = serviceId;
+        const requestedYaml = yamlText;
         dispatch({ type: 'save-outcome', outcome: { kind: 'saving' } });
         const auth = await api.checkAuthorization();
+        if (!reviewStillMatches(requestedServiceId, requestedYaml)) {
+            return;
+        }
         if (!auth.granted) {
             dispatch({ type: 'authorization', state: 'denied' });
             dispatch({
@@ -403,11 +451,17 @@ function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: R
             return;
         }
         dispatch({ type: 'authorization', state: 'granted' });
-        const result = await api.generateStaticDefinition(yamlText, serviceId);
+        const result = await api.generateStaticDefinition(requestedYaml, requestedServiceId);
+        if (!reviewStillMatches(requestedServiceId, requestedYaml)) {
+            return;
+        }
         if (result.status === 'created') {
-            dispatch({ type: 'save-outcome', outcome: { kind: 'saved', serviceId } });
+            dispatch({ type: 'save-outcome', outcome: { kind: 'saved', serviceId: requestedServiceId } });
         } else if (result.status === 'conflict') {
-            dispatch({ type: 'save-outcome', outcome: { kind: 'conflict', serviceId, yaml: yamlText } });
+            dispatch({
+                type: 'save-outcome',
+                outcome: { kind: 'conflict', serviceId: requestedServiceId, yaml: requestedYaml },
+            });
         } else if (result.statusCode === 401 || result.statusCode === 403) {
             dispatch({ type: 'authorization', state: 'denied' });
             dispatch({
@@ -431,6 +485,9 @@ function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: R
     const handleOverride = async (serviceIdToOverride: string, yamlToOverride: string) => {
         dispatch({ type: 'save-outcome', outcome: { kind: 'saving' } });
         const auth = await api.checkAuthorization();
+        if (!reviewStillMatches(serviceIdToOverride, yamlToOverride)) {
+            return;
+        }
         if (!auth.granted) {
             dispatch({ type: 'authorization', state: 'denied' });
             dispatch({
@@ -444,6 +501,9 @@ function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: R
         }
         dispatch({ type: 'authorization', state: 'granted' });
         const result = await api.overrideStaticDefinition(yamlToOverride, serviceIdToOverride);
+        if (!reviewStillMatches(serviceIdToOverride, yamlToOverride)) {
+            return;
+        }
         if (result.status === 'created') {
             dispatch({ type: 'save-outcome', outcome: { kind: 'saved', serviceId: serviceIdToOverride } });
         } else if (result.statusCode === 401 || result.statusCode === 403) {
@@ -468,7 +528,9 @@ function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: R
 
     return (
         <section aria-labelledby="onboarding-review-heading">
-            <h2 id="onboarding-review-heading">Review</h2>
+            <h2 id="onboarding-review-heading" tabIndex={-1} data-step-heading>
+                Review
+            </h2>
 
             {method.kind === 'direct-eureka' && (
                 <div className="onboarding-direct-eureka">
@@ -583,7 +645,7 @@ function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: R
                                         <code>{serviceId === '' ? '(missing)' : serviceId}</code>. The API Catalog
                                         reloads static definitions separately; saving does not refresh the Catalog list.
                                     </p>
-                                    <button type="button" onClick={handleSave} disabled={!canSave}>
+                                    <button type="button" onClick={handleSave} disabled={!canSave} ref={saveButtonRef}>
                                         Save definition
                                     </button>
                                     {issues.length > 0 && (
@@ -631,7 +693,12 @@ function ReviewStep({ state, dispatch, method, api, copied, onCopy, onLeave }: R
                                     className="onboarding-conflict"
                                     data-testid="override-confirmation"
                                 >
-                                    <h4 id="onboarding-override-heading">
+                                    <h4
+                                        id="onboarding-override-heading"
+                                        tabIndex={-1}
+                                        ref={conflictHeadingRef}
+                                        data-testid="override-heading"
+                                    >
                                         Overwrite the existing static definition for{' '}
                                         <code>{conflictOutcome.serviceId}</code>?
                                     </h4>
@@ -694,7 +761,24 @@ export default function OnboardingPage({ api = onboardingApi }: OnboardingPagePr
     const [copied, setCopied] = useState(false);
     const [maxReached, setMaxReached] = useState(0);
     const lastMethodRef = useRef<string | null>(null);
+    const pageRef = useRef<HTMLDivElement>(null);
+    const lastStepRef = useRef<number>(state.stepIndex);
+    const stateRef = useRef<WizardState>(state);
     const method = state.methodId === null ? null : methodById(state.methodId);
+
+    useEffect(() => {
+        stateRef.current = state;
+    }, [state]);
+
+    // Announce the new step: move focus to its heading whenever the step changes (brief §5).
+    useEffect(() => {
+        if (lastStepRef.current === state.stepIndex) {
+            return;
+        }
+        lastStepRef.current = state.stepIndex;
+        const heading = pageRef.current?.querySelector<HTMLElement>('[data-step-heading]');
+        heading?.focus();
+    }, [state.stepIndex]);
 
     useEffect(() => {
         if (state.methodId === lastMethodRef.current) {
@@ -778,7 +862,7 @@ export default function OnboardingPage({ api = onboardingApi }: OnboardingPagePr
 
     if (method === null) {
         return (
-            <div className="onboarding-page">
+            <div className="onboarding-page" ref={pageRef}>
                 <h1>Onboard a new API</h1>
                 <p>
                     Choose the integration method for your service and generate a valid configuration. Draft values stay
@@ -808,7 +892,7 @@ export default function OnboardingPage({ api = onboardingApi }: OnboardingPagePr
     const isLastFieldStep = step !== undefined && step.key !== 'review' && step.index === reviewStepIndex(method) - 1;
 
     return (
-        <div className="onboarding-page">
+        <div className="onboarding-page" ref={pageRef}>
             <h1>Onboard a new API</h1>
             <p>
                 Generate a configuration for <strong>{method.name}</strong>. Draft values stay on this page and are
@@ -827,13 +911,16 @@ export default function OnboardingPage({ api = onboardingApi }: OnboardingPagePr
                     method={method}
                     api={api}
                     copied={copied}
+                    latestState={stateRef}
                     onCopy={handleCopy}
                     onLeave={handleLeave}
                 />
             )}
             {step !== undefined && step.key !== 'review' && step.key !== 'method' && (
                 <section aria-labelledby="onboarding-step-heading">
-                    <h2 id="onboarding-step-heading">{step.label}</h2>
+                    <h2 id="onboarding-step-heading" tabIndex={-1} data-step-heading>
+                        {step.label}
+                    </h2>
                     {state.stepAttempted && stepIssues.length > 0 && (
                         <div role="alert" className="onboarding-error" data-testid="step-errors">
                             <p>Fix these problems before continuing:</p>

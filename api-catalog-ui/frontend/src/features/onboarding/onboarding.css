@@ -40,6 +40,12 @@
     margin: 0.75rem 0 0.5rem;
 }
 
+.onboarding-page [data-step-heading]:focus,
+.onboarding-conflict h4:focus {
+    outline: 2px solid var(--primary, #155bc7);
+    outline-offset: 2px;
+}
+
 .onboarding-stepper {
     list-style: none;
     display: flex;
