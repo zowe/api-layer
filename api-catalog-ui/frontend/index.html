@@ -12,9 +12,15 @@
   </head>
   <body>
     <noscript>
-      You need to enable JavaScript to run this app.
+      <p>The API Catalog needs JavaScript to run. Enable JavaScript in your browser, then reload this page.</p>
+      <p><a href="/apicatalog/ui/v1/">Reload the API Catalog</a></p>
     </noscript>
-    <div id="root"></div>
+    <div id="root">
+      <div id="app-startup" role="status" aria-live="polite">
+        <p>Loading the API Catalog…</p>
+        <p>If this page does not load, <a href="/apicatalog/ui/v1/">reload the API Catalog</a> or check your connection.</p>
+      </div>
+    </div>
     <script type="module" src="/src/index.jsx"></script>
   </body>
 </html>
