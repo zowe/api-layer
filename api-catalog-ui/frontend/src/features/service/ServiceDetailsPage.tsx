@@ -153,7 +153,7 @@ export default function ServiceDetailsPage() {
                         ) : (
                             <span
                                 className="service-homepage service-homepage-disabled"
-                                data-testid="service-homepage-disabled"
+                                data-testid="service-homepage"
                                 aria-disabled="true"
                                 title="The service homepage is unavailable while the service is not running."
                             >

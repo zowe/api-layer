@@ -237,14 +237,16 @@ describe('Service details page', () => {
         expect(screen.queryByTestId('service-loading')).not.toBeInTheDocument();
     });
 
-    it('disables the homepage and shows the status in text when the service is down', async () => {
+    it('keeps the homepage element addressable but disables the link when the service is down', async () => {
         installFetch(() => Promise.resolve(jsonResponse(service({ status: 'DOWN' }))));
         renderDetails();
 
         expect(await screen.findByTestId('service-status')).toHaveTextContent('Unavailable');
-        expect(screen.queryByTestId('service-homepage')).not.toBeInTheDocument();
-        const disabled = screen.getByTestId('service-homepage-disabled');
+        // The homepage control keeps its stable test id; only its behaviour changes with the status.
+        const disabled = screen.getByTestId('service-homepage');
         expect(disabled).toHaveAttribute('aria-disabled', 'true');
+        expect(disabled).toHaveTextContent('Service homepage');
+        expect(disabled).not.toHaveAttribute('href');
         expect(screen.queryByRole('link', { name: 'Service homepage' })).not.toBeInTheDocument();
     });
 
