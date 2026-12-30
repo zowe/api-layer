@@ -62,6 +62,8 @@ management:
             exposure:
                 include: "*"
     endpoint:
+        health:
+            showDetails: always
         shutdown:
             access: unrestricted
         loggers:
