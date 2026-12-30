@@ -1,0 +1,25 @@
+{
+    "$schema": "https://json-schema.org/draft/2019-09/schema",
+    "title": "Fixture schema with one leaf: apiml.security.auth.provider",
+    "type": "object",
+    "properties": {
+        "apiml": {
+            "type": "object",
+            "properties": {
+                "security": {
+                    "type": "object",
+                    "properties": {
+                        "auth": {
+                            "type": "object",
+                            "properties": {
+                                "provider": {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
