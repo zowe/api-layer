@@ -1,0 +1,170 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+.overview {
+    width: min(1140px, 91%);
+    margin: 0 auto;
+    padding: 42px 0;
+}
+
+.overview-hero {
+    background: linear-gradient(120deg, var(--apiml-color-navy) 0%, var(--apiml-color-navy-deep) 100%);
+    color: var(--apiml-color-text-on-dark);
+    border-radius: var(--apiml-radius-lg);
+    padding: 36px 32px;
+}
+
+.overview-hero h1 {
+    margin: 0 0 8px;
+    font-size: 36px;
+}
+
+.overview-hero p {
+    margin: 0 0 20px;
+    font-size: 16px;
+}
+
+.overview-cta {
+    display: inline-block;
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-primary-strong);
+    border-radius: var(--apiml-radius-md);
+    padding: 10px 18px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.overview-cta:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.overview-notice {
+    margin-top: 18px;
+    padding: 14px 18px;
+    border: 1px solid var(--apiml-color-warning);
+    border-radius: var(--apiml-radius-md);
+    color: var(--apiml-color-warning);
+    background: var(--apiml-color-surface);
+}
+
+.overview-heading {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 28px 0 14px;
+}
+
+.overview-heading h2 {
+    margin: 0;
+    font-size: 20px;
+    color: var(--apiml-color-text);
+}
+
+.overview-observed {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.overview-observed p {
+    margin: 0;
+    color: var(--apiml-color-text-muted);
+    font-size: 13px;
+}
+
+.overview-observed button,
+.overview-error button {
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-md);
+    padding: 8px 14px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    cursor: pointer;
+}
+
+.overview-observed button:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.overview-error {
+    border: 1px solid var(--apiml-color-danger);
+    border-radius: var(--apiml-radius-md);
+    padding: 16px 20px;
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-text);
+}
+
+.overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 18px;
+}
+
+.overview-panel {
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
+    padding: 20px 22px;
+}
+
+.overview-panel h2 {
+    margin: 0 0 10px;
+    font-size: 16px;
+    color: var(--apiml-color-text);
+}
+
+.overview-panel dl {
+    margin: 0;
+}
+
+.overview-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--apiml-color-border);
+}
+
+.overview-row dt {
+    color: var(--apiml-color-text-muted);
+}
+
+.overview-row dd {
+    margin: 0;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+}
+
+.status-badge {
+    display: inline-block;
+    border-radius: 999px;
+    padding: 2px 10px;
+    font-size: 13px;
+}
+
+.status-ready {
+    color: var(--apiml-color-success);
+    background: #e7f5ee;
+}
+
+.status-not-ready {
+    color: var(--apiml-color-danger);
+    background: #fbeae7;
+}
+
+.status-unknown {
+    color: var(--apiml-color-text-muted);
+    background: #eef2f8;
+}
