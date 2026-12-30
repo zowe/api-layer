@@ -48,7 +48,7 @@ spring:
         http:
             path:  "/api/v3/graphql"
 
-eureka:
+apiml.registry:
     client:
         instanceInfoReplicationIntervalSeconds: 30
         registryFetchIntervalSeconds: 30
@@ -235,7 +235,7 @@ server:
     attlsClient:
         enabled: true
 
-eureka:
+apiml.registry:
     instance:
         nonSecurePortEnabled: true
         securePortEnabled: false

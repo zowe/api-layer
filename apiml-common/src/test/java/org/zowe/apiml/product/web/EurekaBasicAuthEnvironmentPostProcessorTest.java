@@ -79,6 +79,37 @@ class EurekaBasicAuthEnvironmentPostProcessorTest {
             assertEquals("https://localhost:10011/eureka/",
                 noCreds.getProperty(EurekaBasicAuthEnvironmentPostProcessor.DEFAULT_ZONE_PROPERTY));
         }
+
+        @Test
+        void givenOnlyLegacyDefaultZone_thenNewPropertyGetsCredentials() {
+            MockEnvironment legacyOnly = new MockEnvironment();
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.VERIFY_CERTIFICATES_PROPERTY, "false");
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.LEGACY_DEFAULT_ZONE_PROPERTY,
+                "https://localhost:10011/eureka/");
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.EUREKA_USERID_PROPERTY, "eureka");
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.EUREKA_PASSWORD_PROPERTY, "password");
+
+            postProcessor.postProcessEnvironment(legacyOnly, null);
+
+            assertEquals("https://eureka:password@localhost:10011/eureka/",
+                legacyOnly.getProperty(EurekaBasicAuthEnvironmentPostProcessor.DEFAULT_ZONE_PROPERTY));
+        }
+
+        @Test
+        void givenLegacyDefaultZoneWithAliasPostProcessor_thenNewPropertyGetsCredentials() {
+            MockEnvironment legacyOnly = new MockEnvironment();
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.VERIFY_CERTIFICATES_PROPERTY, "false");
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.LEGACY_DEFAULT_ZONE_PROPERTY,
+                "https://localhost:10011/eureka/");
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.EUREKA_USERID_PROPERTY, "eureka");
+            legacyOnly.setProperty(EurekaBasicAuthEnvironmentPostProcessor.EUREKA_PASSWORD_PROPERTY, "password");
+
+            new RegistryPropertyAliasesEnvironmentPostProcessor().postProcessEnvironment(legacyOnly, null);
+            postProcessor.postProcessEnvironment(legacyOnly, null);
+
+            assertEquals("https://eureka:password@localhost:10011/eureka/",
+                legacyOnly.getProperty(EurekaBasicAuthEnvironmentPostProcessor.DEFAULT_ZONE_PROPERTY));
+        }
     }
 
     @Nested

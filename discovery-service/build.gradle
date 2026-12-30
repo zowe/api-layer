@@ -9,15 +9,18 @@ dependencies {
     api project(':apiml-tomcat-common')
     api project(':apiml-common')
     api project(':security-service-client-spring')
+    api project(':apiml-registry')
 
     implementation libs.spring.boot.starter.security
     implementation libs.spring.boot.starter.webmvc
     implementation libs.spring.boot.jackson2
-    implementation libs.spring.cloud.starter.eureka.server
-    // Spring Cloud Netflix 5.0.x excludes archaius-core; eureka-core still needs it.
-    implementation libs.archaius.core
+    // Previously arrived transitively through spring-cloud-starter-netflix-eureka-server. Declared explicitly
+    // now that the starter is gone, so the module states what it actually uses.
+    implementation libs.spring.boot.starter.actuator
+    implementation libs.spring.cloud.commons
 
     implementation libs.apache.commons.lang3
+    implementation libs.http.client5
     implementation libs.jackson.dataformat.yaml
     implementation libs.caffeine
 
@@ -25,6 +28,11 @@ dependencies {
 
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.rest.assured
+    // Test scope only: the Phase 0 wire-contract capture tests drive Eureka's own codecs to prove our
+    // encoder still matches. Deliberately not on the runtime classpath - that is the point of this work.
+    testImplementation libs.eureka.core
+    testImplementation libs.eureka.jersey.client
+    testImplementation libs.archaius.core
     testImplementation libs.netflix.servo
 
     compileOnly libs.lombok
@@ -32,6 +40,12 @@ dependencies {
 
     testCompileOnly libs.lombok
     testAnnotationProcessor libs.lombok
+}
+
+test {
+    // Phase 0 wire-contract capture: forwarded so `-Dwire.contract.regenerate=true` on the Gradle
+    // command line reaches the forked test JVM, where EurekaWireContractCaptureTest reads it.
+    systemProperty 'wire.contract.regenerate', System.getProperty('wire.contract.regenerate', 'false')
 }
 
 tasks.withType(JavaCompile).configureEach {

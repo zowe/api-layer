@@ -123,9 +123,6 @@ public class WebSecurityConfig {
     @Value("${apiml.discovery.password:#{null}}")
     private char[] discoveryPassword;
 
-    @Value("${apiml.service.port}")
-    private int gatewayPort;
-
     @Value("${apiml.internal-discovery.port:10011}")
     private int internalDiscoveryPort;
 
@@ -140,7 +137,11 @@ public class WebSecurityConfig {
         "/favicon.ico"
     );
 
-    private final ServerWebExchangeMatcher discoveryPortMatcher = exchange -> exchange.getRequest().getURI().getPort() == internalDiscoveryPort ? MatchResult.match() : MatchResult.notMatch();
+    private final ServerWebExchangeMatcher discoveryPortMatcher = exchange -> {
+        var localAddress = exchange.getRequest().getLocalAddress();
+        return localAddress != null && localAddress.getPort() == internalDiscoveryPort
+            ? MatchResult.match() : MatchResult.notMatch();
+    };
     private final ServerWebExchangeMatcher isInUnauthenticatedPaths = pathMatchers(UNAUTHENTICATED_PATTERNS.toArray(new String[]{}));
     private final ServerWebExchangeMatcher notInUnauthenticatedPaths = new NegatedServerWebExchangeMatcher(isInUnauthenticatedPaths);
 
@@ -153,23 +154,21 @@ public class WebSecurityConfig {
     }
 
     /**
-     * Applies only to the Discovery Service connector.
-     * Secures the /eureka/** API endpoints with an explicit exclusion for /eureka (homepage)
-     *
-     * @param http
-     * @return
+     * Match the registry API on every connector. Only authenticated requests on the Discovery
+     * connector may reach it. The dashboard and its static resources have separate rules.
      */
     @Bean
     @Order(0)
     SecurityWebFilterChain discoveryServiceClientCertificateFilterChain(ServerHttpSecurity http) {
         http.csrf(ServerHttpSecurity.CsrfSpec::disable)
             .securityMatcher(new AndServerWebExchangeMatcher(
-                discoveryPortMatcher,
                 pathMatchers("/eureka/**"),
                 notInUnauthenticatedPaths,
-                exchange -> exchange.getRequest().getURI().getPath().startsWith("/eureka/") ? MatchResult.match() : MatchResult.notMatch() // Prevents matching /eureka (mapping for homepage in API ML)
+                new NegatedServerWebExchangeMatcher(pathMatchers("/eureka"))
             ))
-            .authorizeExchange(authorizeExchangeSpec -> authorizeExchangeSpec.anyExchange().authenticated())
+            .authorizeExchange(exchanges -> exchanges
+                .matchers(discoveryPortMatcher).authenticated()
+                .anyExchange().denyAll())
             .formLogin(ServerHttpSecurity.FormLoginSpec::disable);
 
         if (verifySslCertificatesOfServices) {

@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @Component
-@ConfigurationProperties("apiml.catalog.eureka.instance")
+@ConfigurationProperties("apiml.catalog.registry.instance")
 @Data
 public class CatalogEurekaInstanceConfigBean {
 
