@@ -133,6 +133,78 @@ class AdditionalRegistrationParserTest {
                 .build());
         }
 
+        private List<AdditionalRegistration> extractCapturingWarnings(Map<String, String> allProperties, ListAppender<ILoggingEvent> appender) {
+            Logger logger = (Logger) LoggerFactory.getLogger(AdditionalRegistrationParser.class);
+            appender.start();
+            logger.addAppender(appender);
+            try {
+                return parser.extractAdditionalRegistrations(allProperties);
+            } finally {
+                logger.detachAppender(appender);
+            }
+        }
+
+        @Test
+        void shouldIgnoreARouteIndexBeyondTheLongRangeWithAWarning() {
+            Map<String, String> allProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_99999999999999999999_SERVICEURL", "/overflow",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_0_GATEWAYURL", "/api/v1");
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+
+            List<AdditionalRegistration> registrations = extractCapturingWarnings(allProperties, appender);
+
+            assertThat(registrations).containsExactly(AdditionalRegistration.builder()
+                .discoveryServiceUrls("https://eureka")
+                .routes(singletonList(new AdditionalRegistration.Route("/api/v1", null)))
+                .build());
+            assertThat(appender.list)
+                .extracting(ILoggingEvent::getLevel, ILoggingEvent::getFormattedMessage)
+                .containsExactly(tuple(Level.WARN,
+                    "Ignoring route of additional registration 0: the route index 99999999999999999999 is outside 0..100"));
+        }
+
+        @Test
+        void shouldParseLeadingZeroIndexesAsDecimal() {
+            Map<String, String> allProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_08_SERVICEURL", "/eight",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_ROUTES_010_GATEWAYURL", "/ten",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_09_DISCOVERYSERVICEURLS", "https://eureka-9");
+
+            List<AdditionalRegistration> registrations = parser.extractAdditionalRegistrations(allProperties);
+
+            assertThat(registrations).hasSize(2);
+            AdditionalRegistration first = registrations.get(0);
+            assertThat(first.getDiscoveryServiceUrls()).isEqualTo("https://eureka");
+            // 08 is route 8 and 010 is route 10 (decimal, not octal): two distinct routes in index order
+            assertThat(first.getRoutes()).containsExactly(
+                new AdditionalRegistration.Route(null, "/eight"),
+                new AdditionalRegistration.Route("/ten", null));
+            assertThat(registrations.get(1)).isEqualTo(new AdditionalRegistration("https://eureka-9", emptyList()));
+        }
+
+        @Test
+        void shouldIgnoreARegistrationIndexOutOfTheIntegerRangeWithAWarning() {
+            Map<String, String> allProperties = ImmutableMap.of(
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_0_DISCOVERYSERVICEURLS", "https://eureka",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_2147483648_DISCOVERYSERVICEURLS", "https://ignored",
+                "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_2147483648_ROUTES_0_SERVICEURL", "/ignored");
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+
+            List<AdditionalRegistration> registrations = extractCapturingWarnings(allProperties, appender);
+
+            assertThat(registrations).containsExactly(AdditionalRegistration.builder()
+                .discoveryServiceUrls("https://eureka")
+                .routes(emptyList())
+                .build());
+            assertThat(appender.list)
+                .hasSize(2)
+                .allMatch(event -> event.getLevel() == Level.WARN)
+                .extracting(ILoggingEvent::getFormattedMessage)
+                .allMatch(message -> message.contains("2147483648"));
+        }
+
         @Test
         void shouldParseBadIndexToEmptyRegistrations() {
             Map<String, String> allProperties = ImmutableMap.of(

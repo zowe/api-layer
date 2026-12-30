@@ -177,31 +177,69 @@ public class AdditionalRegistrationParser {
     public static Optional<Integer> matchDiscoveryUrl(String line) {
         Matcher matcher = DISCOVERYSERVICEURLS_PATTERN.matcher(line);
         if (matcher.matches()) {
-            String index = matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME);
-            return Optional.ofNullable(index).map(Integer::parseInt);
+            return parseRegistrationIndex(line, matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME));
         }
         return Optional.empty();
     }
 
     public static Optional<Pair<Integer, Long>> parseServiceUrl(String line) {
-        Matcher matcher = ROUTE_SERVICEURL_PATTERN.matcher(line);
-        if (matcher.matches()) {
-
-            String index = matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME);
-            String routeIndex = matcher.group("routeIndex");
-            return Optional.of(Pair.of(Integer.decode(index), Long.decode(routeIndex)));
-        }
-        return Optional.empty();
+        return parseRouteUrl(ROUTE_SERVICEURL_PATTERN, line);
     }
 
     public static Optional<Pair<Integer, Long>> parseGatewayUrl(String line) {
-        Matcher matcher = ROUTE_GATEWAYURL_PATTERN.matcher(line);
-        if (matcher.matches()) {
-            String index = matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME);
-            String routeIndex = matcher.group("routeIndex");
-            return Optional.of(Pair.of(Integer.decode(index), Long.decode(routeIndex)));
+        return parseRouteUrl(ROUTE_GATEWAYURL_PATTERN, line);
+    }
+
+    private static Optional<Pair<Integer, Long>> parseRouteUrl(Pattern pattern, String line) {
+        Matcher matcher = pattern.matcher(line);
+        if (!matcher.matches()) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        Optional<Integer> registrationIndex = parseRegistrationIndex(line, matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME));
+        if (registrationIndex.isEmpty()) {
+            return Optional.empty();
+        }
+        Long routeIndex = parseRouteIndex(registrationIndex.get(), matcher.group("routeIndex"));
+        if (routeIndex == null) {
+            return Optional.empty();
+        }
+        return Optional.of(Pair.of(registrationIndex.get(), routeIndex));
+    }
+
+    /**
+     * Parses an index from an environment variable name as a decimal number. The name is operator supplied, so an
+     * index that does not fit an int is refused with a warning instead of failing the startup.
+     *
+     * @param propertyName the environment variable name
+     * @param value        the digits captured from the name
+     * @return the index, or an empty optional when the digits do not fit an int
+     */
+    private static Optional<Integer> parseRegistrationIndex(String propertyName, String value) {
+        try {
+            return Optional.of(Integer.parseInt(value));
+        } catch (NumberFormatException e) {
+            log.warn("Ignoring additional registration property {}: the registration index {} is outside the range of an integer",
+                propertyName, value);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Parses a route index from an environment variable name as a decimal number. A value that does not fit a long
+     * would be refused by {@link #routeIndex(Integer, long)} anyway, so it is reported with the same warning.
+     *
+     * @param registrationIndex index of the additional registration the route belongs to
+     * @param value             the digits captured from the name
+     * @return the route index, or null when the digits do not fit a long
+     */
+    private static Long parseRouteIndex(Integer registrationIndex, String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            log.warn("Ignoring route of additional registration {}: the route index {} is outside 0..{}",
+                registrationIndex, value, MAX_ROUTE_INDEX);
+            return null;
+        }
     }
 
     private static boolean isRouteDefined(AdditionalRegistration.Route route) {
