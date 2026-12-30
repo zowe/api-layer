@@ -78,12 +78,12 @@
     "@zowe/imperative": "5.9.1"
   },
   "overrides": {
-    "glob": "15.0.18",
+    "glob": "15.0.20",
     "test-exclude": {
-      "minimatch": "11.0.30"
+      "minimatch": "11.0.31"
     },
     "typedoc": {
-      "minimatch": "11.0.30"
+      "minimatch": "11.0.31"
     }
   },
   "jest": {

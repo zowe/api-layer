@@ -35,8 +35,8 @@
     "sinon-chai": "4.0.1"
   },
   "overrides": {
-    "minimatch": "11.0.30",
-    "glob": "15.0.18"
+    "minimatch": "11.0.31",
+    "glob": "15.0.20"
   },
   "engines": {
     "npm": "=10.9.11",
