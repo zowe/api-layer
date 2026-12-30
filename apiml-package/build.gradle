@@ -34,6 +34,7 @@ task packageApiml(type: Zip) {
         from "$resourceDir/bin/jvm.security.override.properties"
         from "../scripts/parse_jvm_args.sh"
         from "../scripts/apiml-common-scripts.sh"
+        from "../scripts/apiml-deprecated-configuration-keys.sh"
     }
 }
 
