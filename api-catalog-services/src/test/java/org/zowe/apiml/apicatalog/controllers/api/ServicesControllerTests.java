@@ -30,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.zowe.apiml.apicatalog.config.BeanConfig;
+import org.zowe.apiml.apicatalog.config.ExternalGatewayAddress;
 import org.zowe.apiml.apicatalog.controllers.handlers.DefaultExceptionHandler;
 import org.zowe.apiml.apicatalog.controllers.handlers.ApiCatalogControllerExceptionHandler;
 import org.zowe.apiml.apicatalog.exceptions.ContainerStatusRetrievalException;
@@ -74,7 +75,8 @@ import static org.zowe.apiml.constants.EurekaMetadataDefinition.CATALOG_ID;
     DefaultExceptionHandler.class,
     AuthExceptionHandler.class,
     ServicesControllerTests.Context.class,
-    BeanConfig.class
+    BeanConfig.class,
+    ExternalGatewayAddress.class
 })
 class ServicesControllerTests {
 
