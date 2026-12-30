@@ -176,13 +176,15 @@ Default timings can require up to 3 minutes for service startup, discovery, and 
 To change settings so services register/de-register quicker, then append the following to the existing arguments:
 
 ```
--Deureka.instance.leaseExpirationDurationInSeconds=6 
--Deureka.instance.leaseRenewalIntervalInSeconds=5 
--Deureka.client.registryFetchIntervalSeconds=5 
--Deureka.client.initialInstanceInfoReplicationIntervalSeconds=5
+-Dapiml.registry.instance.leaseExpirationDurationInSeconds=6
+-Dapiml.registry.instance.leaseRenewalIntervalInSeconds=5
+-Dapiml.registry.client.registryFetchIntervalSeconds=5
+-Dapiml.registry.client.initialInstanceInfoReplicationIntervalSeconds=5
 ```
 
 These settings are for development purposes only, it may result in false positive or unexpected behaviour.
+
+Legacy `eureka.instance.*` and `eureka.client.*` property names are accepted as deprecated aliases for at least one release.
 
 ### Default API Catalog Refresh/Cache update Timing Settings (UI only)
 

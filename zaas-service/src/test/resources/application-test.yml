@@ -3,6 +3,17 @@ logging:
         ROOT: INFO
 
 apiml:
+    registry:
+        instance:
+            metadata-map:
+                apiml:
+                    apiInfo:
+                        - apiId: zowe.apiml.zaas
+                          gatewayUrl: api/v1
+                          swaggerUrl: https://${apiml.service.hostname}:${apiml.service.port}/api-doc
+        client:
+            fetchRegistry: false
+            registerWithEureka: false
     service:
         # Default is valid only for localhost
         port: 10023  # Default port name for zaas service
@@ -44,7 +55,7 @@ server:
     ssl:
         protocol: TLSv1.2
         enabled-protocols: TLSv1.2
-        ciphers: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384
+        ciphers: TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384
         keyStore: ../keystore/service/service.keystore.p12
         keyStorePassword: password
         keyPassword: password
@@ -52,15 +63,3 @@ server:
         trustStore: ../keystore/service/service.truststore.p12
         trustStorePassword: password
     max-http-request-header-size: 40000
-
-eureka:
-    instance:
-        metadata-map:
-            apiml:
-                apiInfo:
-                    - apiId: zowe.apiml.zaas
-                      gatewayUrl: api/v1
-                      swaggerUrl: https://${apiml.service.hostname}:${apiml.service.port}/api-doc
-    client:
-        fetchRegistry: false
-        registerWithEureka: false

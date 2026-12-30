@@ -12,7 +12,7 @@ server:
     webSocket:
         requestBufferSize: 16348
 
-eureka:
+apiml.registry:
     server:
         myUrl: https://localhost:10021/eureka/
     instance:
