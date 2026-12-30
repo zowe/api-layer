@@ -9,13 +9,23 @@
  */
 
 /**
- * Message type block carried by an APIML error message (messageType in the Java DTO).
+ * Verbose message level block some client-side message constants carry
+ * (`levelInt`, `levelStr`, `levelChar`). It is never what the server sends:
+ * `org.zowe.apiml.message.core.MessageType` is a plain enum with no `@JsonValue`,
+ * so Jackson writes the enum name as a plain string.
  */
-export interface ApiMessageType {
+export interface ApiMessageLevel {
     levelInt?: number;
     levelStr?: string;
     levelChar?: string;
 }
+
+/**
+ * Message type of an APIML message. The wire form is the severity name
+ * ("ERROR", "WARNING", "INFO", ...); the verbose object form is accepted as well
+ * for client-side messages that carry the Java enum fields.
+ */
+export type ApiMessageType = string | ApiMessageLevel;
 
 /**
  * One entry of the `messages` array returned by APIML error responses.
@@ -65,7 +75,7 @@ function isApiMessage(value: unknown): value is ApiMessage {
         typeof value.messageNumber === 'string' &&
         typeof value.messageContent === 'string' &&
         (value.messageKey === undefined || typeof value.messageKey === 'string') &&
-        (value.messageType === undefined || isRecord(value.messageType))
+        (value.messageType === undefined || typeof value.messageType === 'string' || isRecord(value.messageType))
     );
 }
 

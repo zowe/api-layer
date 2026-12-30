@@ -197,13 +197,52 @@ describe('ApiClient', () => {
         });
     });
 
-    it('preserves the APIML message number, content and type on an error response', async () => {
+    it('preserves the APIML message number, content and string message type from the server wire format', async () => {
+        // Exact shape the server sends (`MessageType` has no @JsonValue, so Jackson writes the enum
+        // name); identical to mocked-backend/assets/services/password-expired.json.
+        const body = JSON.stringify({
+            messages: [
+                {
+                    messageType: 'ERROR',
+                    messageNumber: 'ZWEAT412E',
+                    messageContent: 'The password for the specified identity has expired',
+                    messageKey: 'org.zowe.apiml.security.platform.errno.EMVSEXPIRE',
+                },
+            ],
+        });
+        const fetchMock = createFetchMock(fakeResponse(body, { status: 401, statusText: 'Unauthorized' }));
+        const client = createClient(fetchMock);
+
+        const error = await client.getJson('/containers').catch((caught: unknown) => caught);
+
+        expect(isApiError(error)).toBe(true);
+        const apiError = error as ApiError;
+        expect(apiError.status).toEqual(401);
+        expect(apiError.messageNumber).toEqual('ZWEAT412E');
+        expect(apiError.messageType).toEqual('ERROR');
+        expect(apiError.messageContent).toEqual('The password for the specified identity has expired');
+        expect(apiError.messages).toHaveLength(1);
+        expect(apiError.messages[0].messageContent).toEqual('The password for the specified identity has expired');
+        expect(apiError.messages[0].messageKey).toEqual('org.zowe.apiml.security.platform.errno.EMVSEXPIRE');
+        // Gate read by Login.jsx:84 and ErrorDialog.jsx:28.
+        expect(apiError.messageNumber && apiError.messageType && apiError.messageContent).toBeTruthy();
+        // The summary names the code and content; the raw JSON body must not be echoed as the message.
+        expect(apiError.message).toEqual('401 ZWEAT412E: The password for the specified identity has expired');
+        // Shape read by the existing error renderer (ErrorFormatter.extractAjaxError) and the login form.
+        expect(apiError.response.messages[0].messageNumber).toEqual('ZWEAT412E');
+        expect(apiError.response.messages[0].messageContent).toEqual(
+            'The password for the specified identity has expired'
+        );
+    });
+
+    it('keeps accepting the legacy object message type of client-side messages verbatim', async () => {
         const body = JSON.stringify({
             messages: [
                 {
                     messageKey: 'org.zowe.apiml.gateway.login.tokenExpired',
                     messageNumber: 'ZWEAT412E',
-                    messageType: { levelInt: 1, levelStr: 'ERROR', levelChar: 'E' },
+                    // Client-side constant shape (constants/error-constants.jsx), never sent by the server.
+                    messageType: { levelInt: 40, levelStr: 'ERROR', levelChar: 'E' },
                     messageContent: 'The password for the specified identity has expired',
                 },
             ],
@@ -217,14 +256,23 @@ describe('ApiClient', () => {
         const apiError = error as ApiError;
         expect(apiError.status).toEqual(401);
         expect(apiError.messageNumber).toEqual('ZWEAT412E');
-        expect(apiError.messageType?.levelStr).toEqual('ERROR');
+        expect(apiError.messageType).toEqual({ levelInt: 40, levelStr: 'ERROR', levelChar: 'E' });
         expect(apiError.messageContent).toEqual('The password for the specified identity has expired');
-        expect(apiError.messages[0].messageContent).toEqual('The password for the specified identity has expired');
-        // Shape read by the existing error renderer (ErrorFormatter.extractAjaxError) and the login form.
-        expect(apiError.response.messages[0].messageNumber).toEqual('ZWEAT412E');
-        expect(apiError.response.messages[0].messageContent).toEqual(
-            'The password for the specified identity has expired'
-        );
+        expect(apiError.message).toEqual('401 ZWEAT412E: The password for the specified identity has expired');
+    });
+
+    it('rejects a message whose messageType is neither a string nor an object', async () => {
+        const body = JSON.stringify({
+            messages: [{ messageNumber: 'ZWEAT412E', messageContent: 'expired', messageType: 42 }],
+        });
+        const fetchMock = createFetchMock(fakeResponse(body, { status: 401 }));
+        const client = createClient(fetchMock);
+
+        const error = (await client.getJson('/containers').catch((caught: unknown) => caught)) as ApiError;
+
+        expect(error.status).toEqual(401);
+        expect(error.messages).toEqual([]);
+        expect(error.messageNumber).toBeUndefined();
     });
 
     it('keeps plain-text error bodies as the fallback message', async () => {
