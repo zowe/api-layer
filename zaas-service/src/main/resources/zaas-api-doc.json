@@ -195,7 +195,7 @@
             "post": {
                 "tags": ["Security"],
                 "summary": "Authenticate mainframe user credentials and return personal access token.",
-                "description": "Use the `/access-token/generate` API to authenticate mainframe user credentials and return personal access token. It is also possible to authenticate using the x509 client certificate authentication, if enabled.\n\n**Request:**\n\nThe generate request requires the user credentials in one of the following formats:\n  * Basic access authentication\n  * HTTP header containing the client certificate\n\n**Response:**\n\nThe response contains a personal access token in the plain text.\n",
+                "description": "Use the `/access-token/generate` API to authenticate mainframe user credentials and return personal access token. It is also possible to authenticate using the x509 client certificate authentication, if enabled.\n\n**Request:**\n\nThe generate request requires the user credentials in one of the following formats:\n  * Basic access authentication\n  * HTTP header containing the client certificate\n\nThe JSON request body contains:\n  * `scopes` - required, the list of service IDs the token is valid for\n  * `validity` - required, the number of days from 1 to 90; values above 90 are capped at 90, a missing, null, zero or negative value is rejected with HTTP 400\n\n**Response:**\n\nThe response contains a personal access token in the plain text.\n",
                 "operationId": "access-token-generate-POST",
                 "requestBody": {
                     "content": {
@@ -220,6 +220,12 @@
                                 "example": "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJVU0VSIiwiaWF0IjoxNzIzNDYyMTY1LCJleHAiOjE3Mjg2NDYxNjUsImlzcyI6IkFQSU1MX1BBVCIsImp0aSI6IjE5Y2E3NGQ4LWNlZDktNGEwZi1hOTRkLWI5ZDE3NmQzM2YxNCIsImF1dGgucHJvdiI6IkFQSU1MIiwic2NvcGVzIjpbImEiLCJiIl19.gcldqnlRDn8cZzdI1ZQJyQKYFrCgIp_BoN01kUDdqiBFSnIDX__Ym8PTQjX5gPgdkoRrLYZaQRHoKKCVur3us-zlQKALV9dP0c1e7DF_mXNq7Cu8vlTF2_ILgs4QTU9OLh0WBODSNOuTXoTz71trA7LrFIWsPr9p7G8gkafb1iGpyPSHw07usMGorHtJ3zU3V2t5F3Kdc-gEKjpekvO2zv_c6Lxx0aUDzDqXH1POhR-bXC1abtzGMM7xf65cutkP2l793w1ajPVrDlSjY-SR-882t-7-Nhjq6OFM1Zm18Yu2-VYil4Wo-pMiFnSnS4n26w_e9dfy9sGMHtgfo98wkg"
                             }
                         }
+                    },
+                    "400": {
+                        "description": "Invalid request body: scopes missing or too many, or validity missing or outside 1-90 days."
+                    },
+                    "401": {
+                        "description": "Invalid credentials."
                     }
                 }
             }
@@ -277,7 +283,8 @@
                 "properties": {
                     "validity": {
                         "type": "integer",
-                        "description": "Days to expiration"
+                        "description": "Days to expiration, 1-90. Values above 90 are capped at 90; 0, negative, null or missing values are rejected with HTTP 400.",
+                        "minimum": 1
                     },
                     "scopes": {
                         "type": "array",

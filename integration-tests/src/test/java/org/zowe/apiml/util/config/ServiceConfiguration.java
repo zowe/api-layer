@@ -66,7 +66,7 @@ public abstract class ServiceConfiguration {
 
     /**
      * Resolve the port for a specific hostname taken from host's comma-separated list,
-     * pairing it positionally with ports defined.
+     * pairing it positionally with ports defined. A single port is shared by all hosts.
      */
     public int getPortForHost(String hostToMatch) {
         var hosts = getHosts();
@@ -79,6 +79,11 @@ public abstract class ServiceConfiguration {
                 "No port configured for service %s, cannot resolve a port for %s".formatted(getServiceId(), hostToMatch));
         }
         var ports = Arrays.asList(this.port.split(","));
+
+        if (ports.size() == 1) {
+            // a single port is shared by all hosts (e.g. the same port on every LPAR)
+            return Integer.parseInt(ports.get(0).trim());
+        }
 
         if (hosts.size() != ports.size()) {
             throw new IllegalArgumentException(
