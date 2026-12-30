@@ -8,58 +8,68 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { useState } from 'react';
-import type { ComponentType } from 'react';
-import { Button, MenuItem, Select, Typography } from '@material-ui/core';
-import Shield from '../../components/ErrorBoundary/Shield/Shield';
-import SwaggerContainer from '../../components/Swagger/SwaggerContainer';
-import ServiceVersionDiffContainer from '../../components/ServiceVersionDiff/ServiceVersionDiffContainer';
+import { lazy, Suspense, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
 import GraphQLUIApiml from '../../components/GraphQL/GraphQLUIApiml';
+import Shield from '../../components/ErrorBoundary/Shield/Shield';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
+import { comparePath, servicePath } from '../../app/routes';
+import { useSession } from '../auth/session';
 import { graphqlUrl } from '../catalog/catalogFilters';
+import { defaultComparePair, resolveApiVersion } from './apiVersions';
+import './service.css';
 
-/**
- * The version comparison component is still a Redux-connected JavaScript component whose legacy
- * `versions` propTypes declare an object; this alias types the props the panel really passes.
- */
-const VersionDiff = ServiceVersionDiffContainer as unknown as ComponentType<{
-    selectedVersion: string | null;
-    handleDialog: () => void;
-    serviceId: string;
-    versions: string[];
-    isDialogOpen: boolean;
-}>;
+/** Swagger UI is a large bundle; it loads only when a service page shows an OpenAPI document. */
+const AsyncSwaggerView = lazy(() => import('./SwaggerView'));
 
 export interface ServiceDocsPanelProps {
     service: CatalogService;
     tiles: CatalogContainer[];
 }
 
+function SwaggerPending() {
+    return (
+        <p role="status" className="swagger-pending" data-testid="swagger-pending">
+            Loading API documentation…
+        </p>
+    );
+}
+
 /**
- * The developer-tools area of the service page: Swagger or GraphiQL for the selected API version
- * and the version comparison dialog. The Swagger, version and comparison behaviour is migrated in
- * the developer-tools milestone; for now the existing components are reused unchanged and fed from
- * the Query-owned service.
+ * Developer tools of the service page: Swagger or GraphiQL for the selected API version and the
+ * link to the comparison route. The version lives in the URL (`?version=`), so a selection is
+ * shareable and survives coming back from the comparison page. Version controls appear only when
+ * the service offers a choice.
  */
 export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelProps) {
-    const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
-    const [previousVersion, setPreviousVersion] = useState<string | null>(null);
-    const [isDialogOpen, setIsDialogOpen] = useState(false);
-
-    const { apiVersions } = service;
-    const hasVersions = apiVersions.length > 0;
+    const session = useSession();
+    const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const selection = resolveApiVersion(service, searchParams.get('version'));
     const graphql = graphqlUrl(service);
+    const comparePair = defaultComparePair(service);
+    const hasVersions = selection.versions.length > 0;
+    const multipleVersions = selection.versions.length > 1;
     const title = graphql === null ? 'Swagger' : 'GraphQL';
 
-    const openCompare = () => {
-        setPreviousVersion(selectedVersion ?? service.defaultApiVersion);
-        setSelectedVersion('diff');
-        setIsDialogOpen(true);
+    useEffect(() => {
+        if (selection.shouldNormalize) {
+            navigate(servicePath(service.serviceId), { replace: true });
+        }
+    }, [selection.shouldNormalize, service.serviceId, navigate]);
+
+    const selectVersion = (nextKey: string) => {
+        const nextPath = servicePath(service.serviceId, nextKey === selection.defaultKey ? {} : { version: nextKey });
+        navigate(nextPath, { replace: true });
     };
 
-    const closeCompare = () => {
-        setIsDialogOpen(false);
-        setSelectedVersion(null);
+    const openCompare = () => {
+        if (comparePair === null) {
+            return;
+        }
+        navigate(comparePath(service.serviceId, comparePair), {
+            state: { returnVersion: selection.explicit ? selection.key : null },
+        });
     };
 
     return (
@@ -69,57 +79,68 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
                     {title}
                 </h2>
                 {graphql === null && (
-                    <div className="service-docs-toolbar">
-                        {hasVersions && (
-                            <Typography id="version-label" variant="subtitle2">
-                                Service ID and Version:
-                            </Typography>
-                        )}
-                        {hasVersions && apiVersions.length === 1 && (
-                            <Typography variant="subtitle2" data-testid="single-api-version">
-                                {apiVersions[0]}
-                            </Typography>
-                        )}
-                    </div>
-                )}
-                {graphql === null && apiVersions.length > 1 && (
-                    <div id="version-div">
-                        <Select
-                            displayEmpty
-                            id="version-menu"
-                            data-testid="version-menu"
-                            value={selectedVersion ?? service.defaultApiVersion ?? ''}
-                            onChange={(event) => setSelectedVersion(event.target.value as string)}
-                        >
-                            {apiVersions.map((version) => (
-                                <MenuItem key={version} value={version} data-testid="version">
-                                    {version}
-                                </MenuItem>
-                            ))}
-                        </Select>
-                        <Button
-                            id="compare-button"
-                            data-testid="diff-button"
-                            style={{ backgroundColor: '#fff', color: '#0056B3' }}
-                            onClick={openCompare}
-                        >
-                            <Typography className="version-text">Compare API Versions</Typography>
-                        </Button>
-                    </div>
+                    <>
+                        <div className="service-docs-toolbar">
+                            {hasVersions && multipleVersions && (
+                                <label id="version-label" className="version-label" htmlFor="version-menu">
+                                    Service ID and Version:
+                                </label>
+                            )}
+                            {hasVersions && !multipleVersions && (
+                                <>
+                                    <span id="version-label" className="version-label">
+                                        Service ID and Version:
+                                    </span>
+                                    <span className="version-text" data-testid="single-api-version">
+                                        {selection.key ?? ''}
+                                    </span>
+                                </>
+                            )}
+                            {multipleVersions && (
+                                <select
+                                    id="version-menu"
+                                    data-testid="version-menu"
+                                    className="version-select"
+                                    value={selection.key ?? ''}
+                                    onChange={(event) => selectVersion(event.target.value)}
+                                >
+                                    {selection.versions.map((version) => (
+                                        <option key={version} value={version}>
+                                            {version}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                            {multipleVersions && (
+                                <button
+                                    type="button"
+                                    id="compare-button"
+                                    data-testid="diff-button"
+                                    className="compare-button"
+                                    onClick={openCompare}
+                                >
+                                    <span className="version-text">Compare API Versions</span>
+                                </button>
+                            )}
+                        </div>
+                        <p className="service-docs-credentials-note" data-testid="swagger-credentials-note">
+                            Try it out sends requests to the service endpoint with the credentials you authorize here.
+                            Those credentials are separate from your API Catalog session, so a 401 from Try it out does
+                            not sign you out of the Catalog.
+                        </p>
+                        <Suspense fallback={<SwaggerPending />}>
+                            <AsyncSwaggerView
+                                service={service}
+                                tiles={tiles}
+                                apiKey={selection.key}
+                                documentKey={selection.documentKey}
+                                generation={session.generation}
+                                onUnauthorized={session.markSessionExpired}
+                            />
+                        </Suspense>
+                    </>
                 )}
                 {graphql !== null && <GraphQLUIApiml graphqlUrl={graphql} />}
-                {graphql === null && selectedVersion !== 'diff' && (
-                    <SwaggerContainer service={service} tiles={tiles} selectedVersion={selectedVersion} />
-                )}
-                {graphql === null && selectedVersion === 'diff' && isDialogOpen && hasVersions && (
-                    <VersionDiff
-                        selectedVersion={previousVersion}
-                        handleDialog={closeCompare}
-                        serviceId={service.serviceId}
-                        versions={apiVersions}
-                        isDialogOpen={isDialogOpen}
-                    />
-                )}
             </div>
         </Shield>
     );

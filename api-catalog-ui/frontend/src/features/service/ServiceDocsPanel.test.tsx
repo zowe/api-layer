@@ -8,72 +8,63 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import '@testing-library/jest-dom';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
+import { useSession } from '../auth/session';
 import ServiceDocsPanel from './ServiceDocsPanel';
 
-jest.mock('../../components/Swagger/SwaggerContainer', () => ({
+jest.mock('../auth/session', () => ({ useSession: jest.fn() }));
+
+jest.mock('./SwaggerView', () => ({
     __esModule: true,
     default: ({
-        service: swaggerService,
+        service: viewService,
         tiles,
-        selectedVersion,
+        apiKey,
+        documentKey,
+        generation,
     }: {
         service: { serviceId: string };
         tiles: unknown[];
-        selectedVersion: string | null;
+        apiKey: string | null;
+        documentKey: string | null;
+        generation: number;
     }) => (
         <div
-            data-testid="swagger-area"
-            data-service={swaggerService.serviceId}
+            data-testid="swagger-view"
+            data-service={viewService.serviceId}
             data-tiles={String(tiles.length)}
-            data-version={String(selectedVersion)}
+            data-key={String(apiKey)}
+            data-document-key={String(documentKey)}
+            data-generation={String(generation)}
         />
     ),
 }));
 
 jest.mock('../../components/GraphQL/GraphQLUIApiml', () => ({
     __esModule: true,
-    default: ({ graphqlUrl: url }: { graphqlUrl: string }) => <div data-testid="graphql-area" data-url={url} />,
-}));
-
-jest.mock('../../components/ServiceVersionDiff/ServiceVersionDiffContainer', () => ({
-    __esModule: true,
-    default: ({
-        serviceId,
-        versions,
-        selectedVersion,
-        isDialogOpen,
-    }: {
-        serviceId: string;
-        versions: string[];
-        selectedVersion: string | null;
-        isDialogOpen: boolean;
-    }) => (
-        <div
-            data-testid="diff-dialog"
-            data-service={serviceId}
-            data-versions={versions.join(',')}
-            data-selected={selectedVersion}
-            data-open={String(isDialogOpen)}
-        />
-    ),
+    default: ({ graphqlUrl }: { graphqlUrl: string }) => <div data-testid="graphql-area" data-url={graphqlUrl} />,
 }));
 
 function api(overrides: Partial<CatalogService['apis'][string] & object> = {}) {
     return {
-        apiId: 'zowe.apiml.gateway',
-        gatewayUrl: 'gateway/api/v1',
+        apiId: 'zowe.apiml.rest',
+        gatewayUrl: 'api/v1',
         version: '1.0.0',
         swaggerUrl: null,
         graphqlUrl: null,
         documentationUrl: null,
         codeSnippet: [],
-        defaultApi: true,
+        defaultApi: false,
         ...overrides,
     };
 }
+
+const V1 = 'zowe.apiml.rest v1.0.0';
+const V2 = 'zowe.apiml.rest v2.0.0';
+const V3 = 'zowe.apiml.ws v1.0.0';
 
 function service(overrides: Partial<CatalogService> = {}): CatalogService {
     return {
@@ -87,12 +78,15 @@ function service(overrides: Partial<CatalogService> = {}): CatalogService {
         homePageUrl: '',
         basePath: '/gateway/api/v1',
         apiDoc: '{}',
-        defaultApiVersion: 'v1',
+        defaultApiVersion: V1,
         apiDocErrorMessage: null,
-        apiVersions: ['v1'],
+        apiVersions: [V1, V2],
         sso: false,
         ssoAllInstances: false,
-        apis: { v1: api() },
+        apis: {
+            [V1]: api({ defaultApi: true }),
+            [V2]: api({ version: '2.0.0' }),
+        },
         instances: [],
         ...overrides,
     };
@@ -114,66 +108,149 @@ const TILES: CatalogContainer[] = [
     },
 ];
 
+function LocationProbe() {
+    const location = useLocation();
+    return (
+        <>
+            <div data-testid="location">{`${location.pathname}${location.search}`}</div>
+            <div data-testid="location-state">{JSON.stringify(location.state ?? null)}</div>
+        </>
+    );
+}
+
+function renderPanel(panelService: CatalogService, entry = '/service/gateway') {
+    return render(
+        <MemoryRouter initialEntries={[entry]}>
+            <Routes>
+                <Route path="/service/:serviceId" element={<ServiceDocsPanel service={panelService} tiles={TILES} />} />
+                <Route path="/service/:serviceId/compare" element={<div data-testid="compare-route" />} />
+            </Routes>
+            <LocationProbe />
+        </MemoryRouter>
+    );
+}
+
+const sessionMock = useSession as jest.Mock;
+
 describe('Service API documentation panel', () => {
-    it('renders the single API version label and the Swagger area with the default version', () => {
-        render(<ServiceDocsPanel service={service()} tiles={TILES} />);
+    beforeEach(() => {
+        sessionMock.mockReset();
+        sessionMock.mockReturnValue({
+            generation: 5,
+            markSessionExpired: jest.fn(),
+            status: 'authenticated',
+        });
+    });
+
+    it('shows the single API version without a selector and renders Swagger lazily after the fallback', async () => {
+        renderPanel(service({ apiVersions: [V1], defaultApiVersion: V1, apis: { [V1]: api({ defaultApi: true }) } }));
 
         expect(screen.getByRole('heading', { name: 'Swagger' })).toBeInTheDocument();
         expect(screen.getByText('Service ID and Version:')).toBeInTheDocument();
-        expect(screen.getByTestId('single-api-version')).toHaveTextContent('v1');
+        expect(screen.getByTestId('single-api-version')).toHaveTextContent(V1);
         expect(screen.queryByTestId('version-menu')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('diff-button')).not.toBeInTheDocument();
+        expect(screen.getByTestId('swagger-pending')).toBeInTheDocument();
 
-        const swagger = screen.getByTestId('swagger-area');
+        const swagger = await screen.findByTestId('swagger-view');
         expect(swagger).toHaveAttribute('data-service', 'gateway');
         expect(swagger).toHaveAttribute('data-tiles', '1');
-        expect(swagger).toHaveAttribute('data-version', 'null');
+        expect(swagger).toHaveAttribute('data-key', V1);
+        expect(swagger).toHaveAttribute('data-document-key', 'null');
+        expect(swagger).toHaveAttribute('data-generation', '5');
     });
 
-    it('switches the Swagger area to the selected API version', () => {
-        render(<ServiceDocsPanel service={service({ apiVersions: ['v1', 'v2'] })} tiles={TILES} />);
+    it('switches the selected version through the URL and requests the real API key document', async () => {
+        renderPanel(service());
 
-        expect(screen.getByTestId('swagger-area')).toHaveAttribute('data-version', 'null');
-        expect(screen.getByTestId('version-menu')).toBeInTheDocument();
+        expect((screen.getByTestId('version-menu') as HTMLSelectElement).value).toEqual(V1);
+        expect(screen.getByTestId('swagger-view')).toHaveAttribute('data-document-key', 'null');
 
-        fireEvent.mouseDown(screen.getAllByRole('button')[0]);
-        fireEvent.click(within(screen.getByRole('listbox')).getByText('v2'));
+        fireEvent.change(screen.getByTestId('version-menu'), { target: { value: V2 } });
 
-        expect(screen.getByTestId('swagger-area')).toHaveAttribute('data-version', 'v2');
+        expect(screen.getByTestId('location')).toHaveTextContent(`/service/gateway?version=${encodeURIComponent(V2)}`);
+        const selected = await screen.findByTestId('swagger-view');
+        expect(selected).toHaveAttribute('data-key', V2);
+        expect(selected).toHaveAttribute('data-document-key', V2);
+
+        fireEvent.change(screen.getByTestId('version-menu'), { target: { value: V1 } });
+        expect(screen.getByTestId('location')).toHaveTextContent('/service/gateway');
+        expect(await screen.findByTestId('swagger-view')).toHaveAttribute('data-document-key', 'null');
     });
 
-    it('opens the comparison dialog with the previously shown version and restores Swagger on close', () => {
-        render(<ServiceDocsPanel service={service({ apiVersions: ['v1', 'v2'] })} tiles={TILES} />);
+    it('keeps a valid version query value selected on load', () => {
+        renderPanel(service(), `/service/gateway?version=${encodeURIComponent(V2)}`);
 
-        expect(screen.queryByTestId('diff-dialog')).not.toBeInTheDocument();
+        expect((screen.getByTestId('version-menu') as HTMLSelectElement).value).toEqual(V2);
+        expect(screen.getByTestId('swagger-view')).toHaveAttribute('data-key', V2);
+        expect(screen.getByTestId('swagger-view')).toHaveAttribute('data-document-key', V2);
+        expect(screen.getByTestId('location')).toHaveTextContent(`/service/gateway?version=${encodeURIComponent(V2)}`);
+    });
+
+    it('falls back to the default and normalizes the URL when the version query value is unknown', async () => {
+        renderPanel(service(), '/service/gateway?version=missing%20v9');
+
+        expect((screen.getByTestId('version-menu') as HTMLSelectElement).value).toEqual(V1);
+        expect(screen.getByTestId('swagger-view')).toHaveAttribute('data-document-key', 'null');
+        await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/service/gateway'));
+        expect(screen.getByTestId('location')).not.toHaveTextContent('version=');
+    });
+
+    it('opens the comparison route for the default pair and remembers the prior explicit selection', async () => {
+        renderPanel(service({ apiVersions: [V1, V2, V3] }), `/service/gateway?version=${encodeURIComponent(V2)}`);
+
         fireEvent.click(screen.getByTestId('diff-button'));
 
-        const dialog = screen.getByTestId('diff-dialog');
-        expect(dialog).toHaveAttribute('data-service', 'gateway');
-        expect(dialog).toHaveAttribute('data-versions', 'v1,v2');
-        expect(dialog).toHaveAttribute('data-selected', 'v1');
-        expect(dialog).toHaveAttribute('data-open', 'true');
-        expect(screen.queryByTestId('swagger-area')).not.toBeInTheDocument();
+        const location = screen.getByTestId('location');
+        expect(location).toHaveTextContent(
+            `/service/gateway/compare?from=${encodeURIComponent(V2)}&to=${encodeURIComponent(V3)}`
+        );
+        expect(screen.getByTestId('location-state')).toHaveTextContent(JSON.stringify({ returnVersion: V2 }));
     });
 
-    it('renders the GraphQL editor when an API advertises a GraphQL endpoint', () => {
+    it('remembers that no explicit version was selected when comparing the default document', () => {
+        renderPanel(service());
+
+        fireEvent.click(screen.getByTestId('diff-button'));
+
+        expect(screen.getByTestId('location')).toHaveTextContent(
+            `/service/gateway/compare?from=${encodeURIComponent(V1)}&to=${encodeURIComponent(V2)}`
+        );
+        expect(screen.getByTestId('location-state')).toHaveTextContent(JSON.stringify({ returnVersion: null }));
+    });
+
+    it('explains that Try it out uses separate endpoint credentials from the Catalog session', async () => {
+        renderPanel(service());
+        await screen.findByTestId('swagger-view');
+
+        const note = screen.getByTestId('swagger-credentials-note');
+        expect(note).toHaveTextContent('separate from your API Catalog session');
+        expect(note).toHaveTextContent('a 401 from Try it out does not sign you out of the Catalog');
+    });
+
+    it('shows the GraphQL editor instead of Swagger and offers no version controls for it', () => {
         const graphql = service({
             serviceId: 'graphql',
-            apis: { default: api({ graphqlUrl: 'graphql' }) },
+            apis: { default: api({ graphqlUrl: 'graphql' }), [V1]: api({ graphqlUrl: 'graphql' }) },
         });
-        render(<ServiceDocsPanel service={graphql} tiles={TILES} />);
+        renderPanel(graphql, '/service/graphql');
 
         expect(screen.getByRole('heading', { name: 'GraphQL' })).toBeInTheDocument();
         expect(screen.getByTestId('graphql-area')).toHaveAttribute('data-url', 'graphql');
-        expect(screen.queryByTestId('swagger-area')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('swagger-view')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('version-menu')).not.toBeInTheDocument();
         expect(screen.queryByTestId('diff-button')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('swagger-credentials-note')).not.toBeInTheDocument();
     });
 
-    it('shows no version controls when the service advertises no API version', () => {
-        render(<ServiceDocsPanel service={service({ apiVersions: [], defaultApiVersion: null })} tiles={TILES} />);
+    it('shows no version controls when the service advertises no API version', async () => {
+        renderPanel(service({ apiVersions: [], defaultApiVersion: null, apis: { default: api() } }));
 
         expect(screen.queryByText('Service ID and Version:')).not.toBeInTheDocument();
         expect(screen.queryByTestId('version-menu')).not.toBeInTheDocument();
         expect(screen.queryByTestId('diff-button')).not.toBeInTheDocument();
-        expect(screen.getByTestId('swagger-area')).toBeInTheDocument();
+        const swagger = await screen.findByTestId('swagger-view');
+        expect(swagger).toHaveAttribute('data-key', 'null');
+        expect(swagger).toHaveAttribute('data-document-key', 'null');
     });
 });
