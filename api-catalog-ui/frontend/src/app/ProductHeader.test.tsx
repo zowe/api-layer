@@ -84,6 +84,17 @@ describe('product header', () => {
         await waitFor(() => expect(screen.getByTestId('location').textContent).toEqual('/login'));
     });
 
+    it('goes to the login page without waiting for the logout request', async () => {
+        const service = renderHeader({ authenticated: true, initialEntry: '/catalog' });
+        (service.logout as jest.Mock).mockImplementation(() => new Promise(() => {}));
+        const account = await screen.findByTestId('logout-menu');
+        fireEvent.click(account);
+        fireEvent.click(screen.getByTestId('logout'));
+
+        await waitFor(() => expect(service.logout).toHaveBeenCalledTimes(1));
+        expect(screen.getByTestId('location').textContent).toEqual('/login');
+    });
+
     it('closes the account menu with Escape', async () => {
         renderHeader({ authenticated: true, initialEntry: '/catalog' });
         const account = await screen.findByTestId('logout-menu');

@@ -478,6 +478,23 @@ describe('application shell', () => {
         await waitFor(() => expect(catalogReturnPath()).toEqual('/catalog'));
     });
 
+    it('signs out to the login page while the logout request is still pending', async () => {
+        installFetch();
+        const logout = logoutMock();
+        logout.mockImplementation(() => new Promise(() => {}));
+        renderShell({ entries: ['/catalog'], authenticated: true });
+        expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
+
+        const header = document.querySelector('.header') as HTMLElement;
+        fireEvent.click(within(header).getByTestId('logout-menu'));
+        fireEvent.click(within(header).getByTestId('logout'));
+
+        expect(await screen.findByTestId('login-form')).toBeInTheDocument();
+        expect(screen.getByTestId('location').textContent).toEqual('/login');
+        expect(document.querySelector('.header')).toBeNull();
+        expect(logout).toHaveBeenCalledTimes(1);
+    });
+
     it('shows the configured custom documentation link from the catalog configuration in the header', async () => {
         const client = createQueryClient();
         client.setQueryData(

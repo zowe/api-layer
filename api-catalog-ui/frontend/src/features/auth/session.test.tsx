@@ -281,6 +281,60 @@ describe('session context', () => {
         expect(onUserChange).toHaveBeenLastCalledWith(null);
     });
 
+    it('signs out locally before the logout request settles', async () => {
+        let settleLogout: (value: unknown) => void = () => {};
+        const service = createService({
+            query: jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' }),
+            logout: jest.fn(
+                () =>
+                    new Promise((resolve) => {
+                        settleLogout = resolve;
+                    })
+            ),
+        });
+        const onUserChange = renderSession(service);
+        await screen.findByText('authenticated');
+        const generationBefore = Number(screen.getByTestId('generation').textContent);
+
+        fireEvent.click(screen.getByTestId('logout'));
+
+        expect(service.logout).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        expect(screen.getByTestId('user').textContent).toEqual('none');
+        expect(Number(screen.getByTestId('generation').textContent)).toEqual(generationBefore + 1);
+        expect(channels[0].postMessage).toHaveBeenCalledWith('logout');
+        expect(onUserChange).toHaveBeenLastCalledWith(null);
+
+        await act(async () => {
+            settleLogout({});
+        });
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+    });
+
+    it('keeps the local session signed out when the logout request fails', async () => {
+        let rejectLogout: (reason: unknown) => void = () => {};
+        const service = createService({
+            query: jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' }),
+            logout: jest.fn(
+                () =>
+                    new Promise((_resolve, reject) => {
+                        rejectLogout = reject;
+                    })
+            ),
+        });
+        renderSession(service);
+        await screen.findByText('authenticated');
+
+        fireEvent.click(screen.getByTestId('logout'));
+
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        await act(async () => {
+            rejectLogout(new Error('gateway is down'));
+        });
+        expect(screen.getByTestId('status').textContent).toEqual('anonymous');
+        expect(screen.getByTestId('user').textContent).toEqual('none');
+    });
+
     it('drops the local session when another tab logs out, without calling the service', async () => {
         const service = createService({ query: jest.fn().mockResolvedValue({ status: 200, userId: 'jdoe' }) });
         renderSession(service);
