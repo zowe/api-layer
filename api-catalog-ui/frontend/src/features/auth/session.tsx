@@ -342,7 +342,11 @@ export function SessionProvider({ children, service = userService, onUserChange 
     }, []);
 
     const onCompleteHandling = useCallback(() => {
-        setState((prev) => ({ ...prev, sessionOn: false }));
+        // The login page calls this while rendering the expired-session message; defer the state
+        // update so it never updates the provider during another component's render.
+        Promise.resolve().then(() => {
+            setState((prev) => (prev.sessionOn ? { ...prev, sessionOn: false } : prev));
+        });
     }, []);
 
     useEffect(() => {

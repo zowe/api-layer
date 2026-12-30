@@ -90,3 +90,22 @@ export function useLegacyDocLink(): [string, string] | null {
     const [label, url] = snapshot.split('|');
     return [label, url];
 }
+
+/**
+ * True once the Redux-owned catalog requests reported a refused (401) session. The tile polling epic
+ * still dispatches `AUTHENTICATION_FAILURE`; the shell reads that flag so the session context expires
+ * once for those requests too, until the polling moves to Query in M3.
+ */
+export function useLegacySessionExpired(): boolean {
+    const redux = useContext(ReactReduxContext);
+    const store = redux?.store;
+    const getSnapshot = useCallback(
+        () =>
+            Boolean(
+                (store?.getState() as { authenticationReducer?: { authenticationFailed?: boolean } } | undefined)
+                    ?.authenticationReducer?.authenticationFailed
+            ),
+        [store]
+    );
+    return useSyncExternalStore(store ? store.subscribe : noopSubscribe, getSnapshot, getSnapshot);
+}

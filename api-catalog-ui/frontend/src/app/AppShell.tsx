@@ -24,7 +24,7 @@ import { catalogPath, loginPath, overviewPath } from './routes';
 import { legacyEntryRedirect } from './entry';
 import { documentTitle } from './routeMeta';
 import { ProductHeader } from './ProductHeader';
-import { useLegacyAuthSync, useLegacyDocLink } from './legacyRedux';
+import { useLegacyAuthSync, useLegacyDocLink, useLegacySessionExpired } from './legacyRedux';
 import './app-shell.css';
 
 const AsyncDashboardContainer = lazy(() => import('../components/Dashboard/DashboardContainer'));
@@ -236,6 +236,20 @@ function ShellRoutes({ docLink }: { docLink: [string, string] | null }) {
  * route-level error boundaries. The Catalog and service screens are still the existing Redux-owned
  * components mounted under the new routes (coexistence); their data owner does not change here.
  */
+/** Expires the session context once when a Redux-owned catalog request is refused with 401. */
+function LegacyExpiryBridge() {
+    const legacyExpired = useLegacySessionExpired();
+    const session = useSession();
+
+    useEffect(() => {
+        if (legacyExpired) {
+            session.markSessionExpired();
+        }
+    }, [legacyExpired, session]);
+
+    return null;
+}
+
 export function AppShell() {
     const syncLegacyUser = useLegacyAuthSync();
     const docLink = useLegacyDocLink();
@@ -245,6 +259,7 @@ export function AppShell() {
             <div className="App app-shell">
                 <ToastContainer />
                 <ErrorContainer />
+                <LegacyExpiryBridge />
                 <ShellRoutes docLink={docLink} />
             </div>
         </SessionProvider>

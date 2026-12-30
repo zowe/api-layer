@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
@@ -100,8 +100,15 @@ function LocationProbe({ withBack = false }: { withBack?: boolean }) {
     );
 }
 
+// The legacy authentication reducer mutates its module-level initial state (`initialState.sessionOn = true`),
+// which RTK's dev immutable check reports as an error during dispatch. The application store (plain redux
+// createStore) has no such middleware, so the test store disables the check while the Redux screens coexist.
 function createTestStore(preloadedState: Record<string, unknown> = {}) {
-    return configureStore({ reducer: rootReducer, preloadedState });
+    return configureStore({
+        reducer: rootReducer,
+        preloadedState,
+        middleware: (getDefaultMiddleware) => getDefaultMiddleware({ immutableCheck: false, serializableCheck: false }),
+    });
 }
 
 function renderShell({
@@ -381,6 +388,27 @@ describe('application shell', () => {
         fireEvent.click(within(header).getByTestId('logout'));
 
         await waitFor(() => expect(store.getState().authenticationReducer.user).toBeNull());
+    });
+
+    it('expires the session context once when a Redux-owned catalog request is refused with 401', async () => {
+        const store = createTestStore();
+        installFetch();
+        renderShell({ entries: ['/catalog'], authenticated: true, store });
+        await screen.findByTestId('catalog-screen');
+        await waitFor(() => expect(store.getState().authenticationReducer.user).toEqual('jdoe'));
+
+        act(() => {
+            store.dispatch({ type: 'AUTHENTICATION_FAILURE', error: { status: 401 } });
+        });
+
+        await screen.findByTestId('login-form');
+        expect(screen.getByTestId('location').textContent).toEqual('/login');
+        expect(store.getState().authenticationReducer.user).toBeNull();
+        // The refused session is expired once: a second refusal does not bounce the login page.
+        act(() => {
+            store.dispatch({ type: 'AUTHENTICATION_FAILURE', error: { status: 401 } });
+        });
+        expect(screen.getByTestId('location').textContent).toEqual('/login');
     });
 
     it('shows the configured custom documentation link from the catalog configuration in the header', async () => {

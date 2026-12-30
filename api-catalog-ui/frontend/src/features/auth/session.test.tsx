@@ -333,7 +333,7 @@ describe('session context', () => {
         expect(Number(screen.getByTestId('generation').textContent)).toEqual(generationBefore + 1);
 
         fireEvent.click(screen.getByTestId('complete-handling'));
-        expect(screen.getByTestId('session-on').textContent).toEqual('false');
+        await waitFor(() => expect(screen.getByTestId('session-on').textContent).toEqual('false'));
 
         fireEvent.click(screen.getByTestId('expire'));
         expect(Number(screen.getByTestId('generation').textContent)).toEqual(generationBefore + 1);
