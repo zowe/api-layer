@@ -182,13 +182,16 @@ describe('ApiClient', () => {
         expect(text).not.toHaveBeenCalled();
     });
 
-    it('rejects an unparsable non-empty JSON body as an ApiError', async () => {
+    it('rejects an unparsable non-empty JSON body as an ApiError carrying the response status', async () => {
         const body = '{not json';
-        const fetchMock = createFetchMock(fakeResponse(body, { contentType: 'application/json' }));
+        const fetchMock = createFetchMock(fakeResponse(body, { status: 201, contentType: 'application/json' }));
         const client = createClient(fetchMock);
 
-        await expect(client.getJson('/containers')).rejects.toMatchObject({
+        await expect(
+            client.postRaw('/static-api/generate', { body: 'serviceId: s', contentType: 'application/yaml' })
+        ).rejects.toMatchObject({
             name: 'ApiError',
+            status: 201,
             message: 'Invalid JSON response body',
             bodyText: body,
         });
@@ -215,9 +218,13 @@ describe('ApiClient', () => {
         expect(apiError.status).toEqual(401);
         expect(apiError.messageNumber).toEqual('ZWEAT412E');
         expect(apiError.messageType?.levelStr).toEqual('ERROR');
+        expect(apiError.messageContent).toEqual('The password for the specified identity has expired');
         expect(apiError.messages[0].messageContent).toEqual('The password for the specified identity has expired');
-        // Shape read by the existing error renderer (ErrorFormatter.extractAjaxError).
+        // Shape read by the existing error renderer (ErrorFormatter.extractAjaxError) and the login form.
         expect(apiError.response.messages[0].messageNumber).toEqual('ZWEAT412E');
+        expect(apiError.response.messages[0].messageContent).toEqual(
+            'The password for the specified identity has expired'
+        );
     });
 
     it('keeps plain-text error bodies as the fallback message', async () => {
@@ -230,6 +237,7 @@ describe('ApiClient', () => {
         expect(error.status).toEqual(502);
         expect(error.messages).toEqual([]);
         expect(error.messageNumber).toBeUndefined();
+        expect(error.messageContent).toBeUndefined();
         expect(error.response.message).toEqual(body);
         expect(error.message).toEqual(`502 ${body}`);
     });
@@ -255,6 +263,30 @@ describe('ApiClient', () => {
         expect(error.status).toEqual(503);
         expect(error.response.message).toBeUndefined();
         expect(error.message).toEqual('503 Service Unavailable');
+    });
+
+    it('falls back to the generic status message when the status text is blank', async () => {
+        const fetchMock = createFetchMock(fakeResponse('', { status: 503, statusText: '' }));
+        const client = createClient(fetchMock);
+
+        const error = (await client.getJson('/containers').catch((caught: unknown) => caught)) as ApiError;
+
+        expect(error.status).toEqual(503);
+        expect(error.response.message).toBeUndefined();
+        expect(error.message).toEqual('503 Request failed with status 503');
+    });
+
+    it('treats a blank JSON message field as absent instead of using it', async () => {
+        const fetchMock = createFetchMock(
+            fakeResponse(JSON.stringify({ message: '   ' }), { status: 503, statusText: '' })
+        );
+        const client = createClient(fetchMock);
+
+        const error = (await client.getJson('/containers').catch((caught: unknown) => caught)) as ApiError;
+
+        expect(error.status).toEqual(503);
+        expect(error.response.message).toBeUndefined();
+        expect(error.message).toEqual('503 Request failed with status 503');
     });
 
     it('ignores JSON error bodies whose messages do not follow the APIML contract', async () => {

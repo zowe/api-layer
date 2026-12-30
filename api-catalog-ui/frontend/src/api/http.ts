@@ -68,7 +68,7 @@ function joinUrl(base: string, path: string): string {
     return `${trimmedBase}${trimmedPath}`;
 }
 
-function decodeBody<T>(decoder: BodyDecoder, responseText: string): T {
+function decodeBody<T>(decoder: BodyDecoder, responseText: string, status: number): T {
     if (decoder !== 'json') {
         return responseText as unknown as T;
     }
@@ -78,7 +78,7 @@ function decodeBody<T>(decoder: BodyDecoder, responseText: string): T {
     try {
         return JSON.parse(responseText) as T;
     } catch (error) {
-        throw new ApiError('Invalid JSON response body', { status: 200, bodyText: responseText, cause: error });
+        throw new ApiError('Invalid JSON response body', { status, bodyText: responseText, cause: error });
     }
 }
 
@@ -177,7 +177,7 @@ export class ApiClient {
             );
         }
 
-        return { kind: 'data', status: response.status, data: decodeBody<T>(decoder, responseText) };
+        return { kind: 'data', status: response.status, data: decodeBody<T>(decoder, responseText, response.status) };
     }
 }
 

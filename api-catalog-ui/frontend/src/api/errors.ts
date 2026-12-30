@@ -50,6 +50,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null;
 }
 
+/**
+ * A blank string is not a message: HTTP/2 responses carry no status text and
+ * servers sometimes answer with an empty message field, both of which must fall
+ * through to the next fallback instead of rendering as an empty message.
+ */
+function nonBlank(value: string | undefined): string | undefined {
+    return value === undefined || value.trim() === '' ? undefined : value;
+}
+
 function isApiMessage(value: unknown): value is ApiMessage {
     return (
         isRecord(value) &&
@@ -98,6 +107,11 @@ export class ApiError extends Error {
     get messageType(): ApiMessageType | undefined {
         return this.messages[0]?.messageType;
     }
+
+    /** Message content of the first APIML message, as existing renderers read it. */
+    get messageContent(): string | undefined {
+        return this.messages[0]?.messageContent;
+    }
 }
 
 export function isApiError(value: unknown): value is ApiError {
@@ -119,12 +133,16 @@ export function parseApiErrorBody(bodyText: string, contentType: string | null):
             const parsed: unknown = JSON.parse(trimmed);
             if (isRecord(parsed)) {
                 const messages = Array.isArray(parsed.messages) ? parsed.messages.filter(isApiMessage) : [];
-                const fallback = typeof parsed.message === 'string' ? parsed.message : undefined;
+                const fallback = nonBlank(typeof parsed.message === 'string' ? parsed.message : undefined);
                 if (messages.length > 0 || fallback !== undefined) {
                     return {
                         messages,
                         ...(fallback === undefined ? {} : { message: fallback }),
                     };
+                }
+                if (typeof parsed.message === 'string') {
+                    // A blank `message` field is absent, not a reason to echo the raw JSON as the message.
+                    return { messages };
                 }
             }
         } catch {
@@ -149,7 +167,7 @@ export function createApiError(
     const first = parsed.messages[0];
     const summary = first
         ? `${first.messageNumber}: ${first.messageContent}`
-        : (parsed.message ?? statusText ?? `Request failed with status ${status}`);
+        : (parsed.message ?? nonBlank(statusText) ?? `Request failed with status ${status}`);
     return new ApiError(`${status} ${summary}`.trim(), {
         status,
         messages: parsed.messages,
