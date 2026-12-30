@@ -58,8 +58,11 @@ public class ApimlHomepageController {
      * loader. Reading it through the calling thread's context class loader is not safe: a worker thread
      * created while an earlier web application was running still carries that stopped application's class
      * loader.
+     *
+     * <p>Package-private so that a test can drive the resolution on a thread whose context class loader is
+     * a stopped one.
      */
-    private ResponseEntity<byte[]> catalogIndex() {
+    ResponseEntity<byte[]> catalogIndex() {
         Resource index = applicationContext.getResource(CATALOG_INDEX);
         if (!index.exists()) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "The API Catalog index is not available");

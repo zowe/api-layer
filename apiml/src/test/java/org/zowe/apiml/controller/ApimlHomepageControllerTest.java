@@ -73,13 +73,13 @@ class ApimlHomepageControllerTest {
     }
 
     @Test
-    void whenTheCallingThreadCarriesAStoppedClassLoader_thenTheIndexIsStillServed() {
+    void whenTheCallingThreadCarriesAStoppedClassLoader_thenTheIndexIsStillResolved() {
         ClassLoader original = Thread.currentThread().getContextClassLoader();
         Thread.currentThread().setContextClassLoader(new StoppedClassLoader(original));
         try {
-            ApimlHomepageController controller = new ApimlHomepageController(applicationContext());
-
-            ResponseEntity<byte[]> response = controller.home().block();
+            // Driven on this thread on purpose: a worker thread's context class loader is fixed when its
+            // pool creates it, so this is the only way to put a stopped loader behind the resolution.
+            ResponseEntity<byte[]> response = new ApimlHomepageController(applicationContext()).catalogIndex();
 
             assertNotNull(response);
             assertEquals(HttpStatus.OK, response.getStatusCode());

@@ -192,6 +192,8 @@ class ApiCatalogSecurityAcceptanceTest extends AcceptanceTestWithMockServices {
             .contentType(containsString("application/json"))
             .header(WWW_AUTHENTICATE, nullValue())
             .header("Strict-Transport-Security", is(HSTS))
+            .header("Content-Security-Policy", containsString("default-src 'self'"))
+            .header("X-Frame-Options", is("SAMEORIGIN"))
             .header("Cache-Control", containsString("no-store"))
             .body("$", hasKey("authenticationReady"))
             .body("$", hasKey("instanceCount"))

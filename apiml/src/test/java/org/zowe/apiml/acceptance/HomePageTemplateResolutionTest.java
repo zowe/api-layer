@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -77,6 +78,14 @@ class HomePageTemplateResolutionTest extends AcceptanceTestWithBasePath {
             .then()
                 .statusCode(200)
                 .contentType(containsString("javascript"));
+        }
+
+        @Test
+        void thenOnlyOneIndexIsPackaged() throws IOException {
+            Resource[] indexes = new PathMatchingResourcePatternResolver(applicationContext.getClassLoader())
+                .getResources("classpath*:static/index.html");
+
+            assertEquals(1, indexes.length, "The application class path has to carry exactly one API Catalog index");
         }
 
         private String index() {
