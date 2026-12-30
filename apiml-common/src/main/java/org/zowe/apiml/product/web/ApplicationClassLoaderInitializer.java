@@ -20,18 +20,18 @@ import org.springframework.context.ConfigurableApplicationContext;
  * loader; {@code DefaultResourceLoader} falls back to the context class loader of whichever thread
  * happens to ask. Usually those are the same, but not always. Reactor's
  * {@code Schedulers.boundedElastic()} is a JVM-wide pool whose worker threads are created on first
- * use and inherit the context class loader of the thread that created them. Thymeleaf's reactive
- * template engine processes templates on that pool, so in a JVM that hosts more than one Spring
+ * use and inherit the context class loader of the thread that created them. The root URL resolves
+ * the packaged API Catalog index from that pool, so in a JVM that hosts more than one Spring
  * context - the unit-test suite, or any container that stops and restarts the web application - a
  * worker created while an earlier Tomcat web application was running keeps that web application's
- * (by then stopped) class loader, and template resolution fails with:
+ * (by then stopped) class loader, and the resource resolution fails with:
  *
  * <pre>
  * IllegalStateException: Illegal access: this web application instance has been stopped already.
- *     Could not load [templates/home.html].
+ *     Could not load [static/index.html].
  * </pre>
  *
- * <p>Setting the class loader explicitly removes the dependency on the calling thread, so template
+ * <p>Setting the class loader explicitly removes the dependency on the calling thread, so resource
  * and message resolution keep working no matter which thread performs them. The class loader used is
  * the one that loaded this class, which is the application's own class loader - the same one the
  * context class loader is set to under normal circumstances.
