@@ -81,8 +81,9 @@ export interface SessionProviderProps {
     children: ReactNode;
     service?: SessionService;
     /**
-     * Called when the signed-in user changes. The shell uses it to keep the legacy Redux
-     * authentication state readable for the Redux-owned screens until they are migrated.
+     * Called when the signed-in user changes, with the new user id (null when signed out) and whether
+     * a password update succeeded. Optional: the session context is the only owner of the state, the
+     * shell passes no observer.
      */
     onUserChange?: (userId: string | null, options?: { showUpdatePassSuccess?: boolean }) => void;
 }

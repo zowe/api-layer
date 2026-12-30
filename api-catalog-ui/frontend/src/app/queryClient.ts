@@ -13,7 +13,7 @@ import { QueryClient } from '@tanstack/react-query';
 /**
  * Create the application query client (TanStack Query, brief §4 "State and lifecycle").
  *
- * Defaults are deliberately conservative while Redux still owns the existing screens:
+ * Defaults are deliberately conservative:
  * - no automatic retry: the polling rules (30 s, retry ceiling, 401/403/500 stop rules,
  *   ZWEAM104 exception) belong to each query's explicit options, not to a global guess;
  * - no refetch on window focus or reconnect: no duplicate background refetches;
