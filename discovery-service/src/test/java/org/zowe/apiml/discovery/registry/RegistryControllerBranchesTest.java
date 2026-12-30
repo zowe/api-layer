@@ -359,7 +359,7 @@ class RegistryControllerBranchesTest {
             assertEquals(RegistryEndpoints.class.getName(), warnings.get(0).getLoggerName(),
                 "the endpoint knows the item's identifiers, so it owns the WARN");
             String message = warnings.get(0).getFormattedMessage();
-            assertTrue(message.contains("DISCOVERABLECLIENT_forged"), "the identifier is still there to correlate");
+            assertTrue(message.contains("DISCOVERABLECLIENT forged"), "the identifier is still there to correlate");
             assertFalse(message.contains("\n"), "a line break from the request must not reach the log");
         } finally {
             root.detachAppender(appender);

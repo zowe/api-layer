@@ -10,6 +10,9 @@
 
 package org.zowe.apiml.product.logging;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.LoggingEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -63,6 +66,55 @@ public class MaskingLogPatternLayoutTest {
         void givenSensitiveData_thenMaskData() {
             String actual = underTest.maskMessage("\"password\":\"mypassword\"");
             assertEquals("\"password\":***", actual);
+        }
+    }
+
+    @Nested
+    class WhenKeepSingleLine {
+        private MaskingLogPatternLayout underTest;
+
+        @BeforeEach
+        void setup() {
+            underTest = new MaskingLogPatternLayout();
+        }
+
+        @Test
+        void givenLineBreaksInside_thenTheyBecomeSpaces() {
+            assertEquals("before after next end", underTest.keepSingleLine("before\nafter\r\nnext\rend"));
+        }
+
+        @Test
+        void givenLineTerminatorAtTheEnd_thenItIsKept() {
+            assertEquals("log entry\n", underTest.keepSingleLine("log entry\n"));
+            assertEquals("log entry\r\n", underTest.keepSingleLine("log entry\r\n"));
+        }
+
+        @Test
+        void givenLineBreaksAndATerminator_thenTheLineIsSingleAndTerminated() {
+            assertEquals("user text forged line\n", underTest.keepSingleLine("user\ntext\r\nforged line\n"));
+        }
+    }
+
+    @Nested
+    class WhenLayoutAnEvent {
+        private LoggerContext context;
+        private MaskingLogPatternLayout underTest;
+
+        @BeforeEach
+        void setup() {
+            context = new LoggerContext();
+            underTest = new MaskingLogPatternLayout();
+            underTest.setContext(context);
+            underTest.setPattern("%msg%n");
+            underTest.start();
+        }
+
+        @Test
+        void givenAnEventWithLineBreaksInTheMessage_thenOneTerminatedLineIsWritten() {
+            var event = new LoggingEvent(MaskingLogPatternLayoutTest.class.getName(), context.getLogger("test"),
+                Level.WARN, "user\ntext\r\nforged line", null, null);
+
+            assertEquals("user text forged line" + System.lineSeparator(), underTest.doLayout(event));
         }
     }
 }

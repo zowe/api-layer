@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.zowe.apiml.product.logging.LogSanitizer;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.registry.RegistrationKind;
 import org.zowe.apiml.registry.RegistrationRejectedException;
@@ -328,20 +329,15 @@ public class RegistryEndpoints {
                 if (implausibleVersionLogged.compareAndSet(false, true)) {
                     log.warn("Ignoring a replicated version {} for {}/{}: further ahead of the local version {} "
                             + "than the accepted window",
-                        item.version(), sanitize(item.appName()), sanitize(item.id()), registry.version());
+                        item.version(), LogSanitizer.of(item.appName()), LogSanitizer.of(item.id()), registry.version());
                 }
             }
             return result;
         } catch (RuntimeException e) {
-            log.warn("Refused replicated {} for {}/{}: {}", item.action(), item.appName(), item.id(),
-                e.getMessage());
+            log.warn("Refused replicated {} for {}/{}: {}", item.action(), LogSanitizer.of(item.appName()),
+                LogSanitizer.of(item.id()), LogSanitizer.of(e.getMessage()));
             return new ReplicationResponse.Item(400, null);
         }
-    }
-
-    /** Strips line breaks from a caller-supplied identifier before it reaches a log line (CWE-117). */
-    private static String sanitize(String value) {
-        return value == null ? "" : value.replace('\r', '_').replace('\n', '_');
     }
 
     /**

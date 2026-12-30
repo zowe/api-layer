@@ -12,6 +12,7 @@ package org.zowe.apiml.discovery.registry.interceptor;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.zowe.apiml.product.logging.LogSanitizer;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.message.log.ApimlLogger;
@@ -51,7 +52,7 @@ public class ConformanceWarningInterceptor implements RegistrationInterceptor {
             EurekaUtils.validateServiceId(appName);
         } catch (MetadataValidationException e) {
             log.warn("Conformance criteria violation in serviceId or app in instanceId for: '{}'. Cause: {}",
-                instanceId, e.getMessage());
+                LogSanitizer.of(instanceId), LogSanitizer.of(e.getMessage()));
         }
 
         String serviceId = EurekaUtils.getServiceIdFromInstanceId(instanceId);
@@ -59,14 +60,14 @@ public class ConformanceWarningInterceptor implements RegistrationInterceptor {
             EurekaUtils.validateServiceId(serviceId);
         } catch (MetadataValidationException e) {
             log.warn("Conformance criteria violation in serviceId or instanceId for '{}'. Cause: {}",
-                instanceId, e.getMessage());
+                LogSanitizer.of(instanceId), LogSanitizer.of(e.getMessage()));
         }
 
         // Case-insensitive: the Java enabler upper-cases appName on the wire while the instanceId keeps the
         // configured casing, so a strict comparison would warn about every conformant service.
         if (!Objects.equals(appName, StringUtils.lowerCase(serviceId))) {
             log.warn("Inconsistent service identity: instanceId contains serviceId '{}' but appName='{}'",
-                serviceId, appName);
+                LogSanitizer.of(serviceId), LogSanitizer.of(appName));
         }
 
         verifyAuthenticationScheme(instance, appName);

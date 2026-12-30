@@ -28,7 +28,25 @@ public class MaskingLogPatternLayout extends PatternLayout {
 
     @Override
     public String doLayout(ILoggingEvent event) {
-        return maskMessage(super.doLayout(event));
+        return keepSingleLine(maskMessage(super.doLayout(event)));
+    }
+
+    /**
+     * Keeps the formatted event on one line so a value supplied by a client cannot start a new log entry
+     * (CWE-117). The line terminator the pattern ends the event with is kept; every other line break and control
+     * character becomes a space.
+     *
+     * @param message the formatted and masked event
+     * @return the event without line breaks inside the line
+     */
+    protected String keepSingleLine(String message) {
+        if (message.endsWith("\r\n")) {
+            return LogSanitizer.of(message.substring(0, message.length() - 2)) + "\r\n";
+        }
+        if (message.endsWith("\n") || message.endsWith("\r")) {
+            return LogSanitizer.of(message.substring(0, message.length() - 1)) + message.charAt(message.length() - 1);
+        }
+        return LogSanitizer.of(message);
     }
 
     protected String maskMessage(String message) {
