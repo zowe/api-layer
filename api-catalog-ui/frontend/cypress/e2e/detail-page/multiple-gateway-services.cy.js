@@ -27,6 +27,13 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         cy.get('#go-back-button').should('exist');
 
+        cy.get('[data-testid="service-status"]').should('have.text', 'Running');
+
+        cy.get('[data-testid="service-homepage"]').as('serviceHomepage').should('contain', 'Service homepage');
+        cy.get('@serviceHomepage').should('have.prop', 'tagName', 'A');
+        cy.get('@serviceHomepage').invoke('attr', 'href').should('include', 'gateway-service-2:20010');
+        cy.get('@serviceHomepage').should('have.attr', 'target', '_blank');
+
         cy.get('[data-testid="service-description"]').should('exist').should('contain', API_GATEWAY_DESCRIPTION);
 
         // ContainerService registers basePath "/<apimlId>" for an additional gateway.
@@ -55,7 +62,12 @@ describe('>>> Multi-tenancy deployment test', () => {
         cy.get('.serviceTab').should('exist');
         cy.get('[data-testid="service-title"]').should('contain', 'API Gateway');
 
-        cy.get('[data-testid="service-homepage"]').should('exist');
+        cy.get('[data-testid="service-status"]').should('have.text', 'Running');
+
+        cy.get('[data-testid="service-homepage"]').as('serviceHomepage').should('contain', 'Service homepage');
+        cy.get('@serviceHomepage').should('have.prop', 'tagName', 'A');
+        cy.get('@serviceHomepage').invoke('attr', 'href').should('include', 'gateway-service-2:20010');
+        cy.get('@serviceHomepage').should('have.attr', 'target', '_blank');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
