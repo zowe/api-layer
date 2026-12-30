@@ -274,6 +274,42 @@ describe('application shell', () => {
         expect(within(header).queryByTestId('sign-in-link')).not.toBeInTheDocument();
     });
 
+    it('keeps the product header mounted and the account action usable while catalog data refetches', async () => {
+        installFetch();
+        const client = createQueryClient();
+        const key = [1, effectiveGateway(), 'containers'];
+        const tiles = (docLink: string) => [
+            {
+                id: 'static',
+                title: 'Static API Services',
+                description: '',
+                version: '1.0.0',
+                services: [],
+                customStyleConfig: { docLink },
+            },
+        ];
+        client.setQueryData(key, tiles('Docs|https://example.com/first'));
+
+        renderShell({ entries: ['/catalog'], authenticated: true, client });
+
+        expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
+        const header = document.querySelector('.header') as HTMLElement;
+        const accountButton = within(header).getByTestId('logout-menu');
+        expect(within(header).getByTestId('internal-link')).toHaveAttribute('href', 'https://example.com/first');
+
+        // The 30 s poll replaces the cached tiles; the doc link in the header follows them.
+        client.setQueryData(key, tiles('Docs|https://example.com/second'));
+
+        await waitFor(() =>
+            expect(within(header).getByTestId('internal-link')).toHaveAttribute('href', 'https://example.com/second')
+        );
+        expect(document.querySelector('.header')).toBe(header);
+        expect(within(header).getByTestId('logout-menu')).toBe(accountButton);
+
+        fireEvent.click(accountButton);
+        expect(screen.getByText(/Signed in as/)).toBeInTheDocument();
+    });
+
     it('resumes a validated session from /login and sends it to the catalog', async () => {
         installFetch();
         renderShell({ entries: ['/login'], authenticated: true });
