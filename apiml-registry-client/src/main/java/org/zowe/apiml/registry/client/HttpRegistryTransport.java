@@ -141,12 +141,14 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
             .toList();
         this.codec = codec;
 
-        // Non-strict mode skips hostname matching only; the certificate chain is still checked by the trust
-        // store in the SSLContext, exactly as HttpsFactory.getHostnameVerifier() decides it for the rest of
-        // APIML. // NOSONAR - the no-op verifier is the non-strict mode, never a trust-all context.
+        // Host name verification follows the zowe.verifyCertificates mode the way HttpsFactory.getHostnameVerifier()
+        // decides it for the rest of APIML: STRICT verifies the certificate chain and the host name; NONSTRICT
+        // still verifies the chain with the trust store of the SSLContext but not the host name; DISABLED also
+        // skips the chain, because HttpsFactory.getSslContext() then hands out a trust-all context. The transport
+        // makes no verification decision of its own.
         var hostnameVerifier = strictHostnameVerification
             ? new DefaultHostnameVerifier()
-            : NoopHostnameVerifier.INSTANCE; // NOSONAR
+            : NoopHostnameVerifier.INSTANCE; // NOSONAR: no host name check only with verifyCertificates NONSTRICT or DISABLED
         var socketFactory = SSLConnectionSocketFactoryBuilder.create()
             .setSslContext(sslContext)
             .setHostnameVerifier(hostnameVerifier)
