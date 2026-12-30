@@ -56,11 +56,17 @@ describe('>>> Dashboard test', () => {
         cy.get('@search').should('have.value', '');
 
         // The "API Catalog" link in the product header navigation keeps the Catalog open (the brand
-        // link next to it opens the Overview), then the account menu logs out.
+        // link next to it opens the Overview), then the account menu logs out. Logging out opens the
+        // login page without the product header; waiting on the logout call ends the server session
+        // before this spec finishes.
         cy.get('nav[aria-label="Primary"]').contains('a', 'API Catalog').click();
         cy.url().should('contain', '/catalog');
+        cy.intercept('POST', '**/auth/logout').as('logout');
         cy.logoutFromHeader();
-        cy.get('[data-testid="sign-in-link"]').should('exist').should('contain', 'Sign in');
+        cy.wait('@logout');
+        cy.url().should('contain', '/login');
+        cy.get('.header').should('not.exist');
+        cy.get('#login-form').should('exist');
     });
 
     it('should keep session persistent by navigating to dashboard if valid token is provided', () => {
