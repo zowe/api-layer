@@ -26,6 +26,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -59,6 +60,11 @@ class HomePageTemplateResolutionTest extends AcceptanceTestWithBasePath {
             .then()
                 .statusCode(200)
                 .contentType(containsString("text/html"))
+                // Only the explicit controller mapping sets this header on the index. Spring Boot's own
+                // welcome-page fallback serves the same packaged index at / with Spring Security's
+                // "no-cache, no-store, max-age=0, must-revalidate", so without this assertion removing the
+                // mapping would leave every test green while the framework took over the root URL.
+                .header("Cache-Control", equalTo("no-store, must-revalidate, private"))
                 .body(containsString("<div id=\"root\">"));
 
             Resource packaged = applicationContext.getResource(CATALOG_INDEX);
