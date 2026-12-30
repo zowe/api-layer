@@ -20,6 +20,11 @@ import { AppProviders } from './AppProviders';
 import { createQueryClient } from './queryClient';
 import { effectiveGateway } from '../features/catalog/catalogQueries';
 import { catalogReturnPath, rememberCatalogSearch, resetCatalogMemory } from '../features/catalog/catalogMemory';
+import {
+    clearPendingStaticChanges,
+    getPendingStaticChanges,
+    markPendingStaticChanges,
+} from '../features/catalog/manageApis';
 import { userService } from '../services';
 import { DESTINATION_STORAGE_KEY } from '../features/auth/destination';
 import { AppShell } from './AppShell';
@@ -534,7 +539,9 @@ describe('application shell', () => {
 
         expect(await screen.findByTestId('catalog-screen')).toBeInTheDocument();
         rememberCatalogSearch('?q=cache&status=UP');
+        markPendingStaticChanges('sampleservice');
         expect(catalogReturnPath()).toEqual('/catalog?q=cache&status=UP');
+        expect(getPendingStaticChanges()).toEqual({ serviceId: 'sampleservice' });
 
         const header = document.querySelector('.header') as HTMLElement;
         fireEvent.click(within(header).getByTestId('logout-menu'));
@@ -542,6 +549,8 @@ describe('application shell', () => {
         fireEvent.click(within(header).getByTestId('logout'));
 
         await waitFor(() => expect(catalogReturnPath()).toEqual('/catalog'));
+        await waitFor(() => expect(getPendingStaticChanges()).toBeNull());
+        clearPendingStaticChanges();
     });
 
     it('signs out to the login page while the logout request is still pending', async () => {

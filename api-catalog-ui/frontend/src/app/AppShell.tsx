@@ -24,6 +24,7 @@ import { consumeDestination } from '../features/auth/destination';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { useCatalogDocLink } from '../features/catalog/catalogQueries';
 import { resetCatalogMemory } from '../features/catalog/catalogMemory';
+import { clearPendingStaticChanges } from '../features/catalog/manageApis';
 import { catalogPath, loginPath, overviewPath } from './routes';
 import { legacyEntryRedirect } from './entry';
 import { documentTitle } from './routeMeta';
@@ -308,6 +309,7 @@ function PrivateCacheBoundary() {
         }
         seenGeneration.current = session.generation;
         resetCatalogMemory();
+        clearPendingStaticChanges();
         queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== session.generation });
     }, [session.generation, queryClient]);
 
