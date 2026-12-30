@@ -2,5 +2,12 @@
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
     "constraints": {
         "npm": "10.9.11"
-    }
+    },
+    "packageRules": [
+        {
+            "description": "springdoc 3.2.1+ moves to swagger-core 3.0 / Jackson 3 (tools.jackson). swagger-parser-v3 is still built against swagger-core 2.2.x / Jackson 2, so stay on 3.2.0 until swagger3Parser is on swagger-core 3.0 - see the comment in gradle/versions.gradle.",
+            "matchPackageNames": ["org.springdoc:*"],
+            "allowedVersions": "<=3.2.0"
+        }
+    ]
 }
