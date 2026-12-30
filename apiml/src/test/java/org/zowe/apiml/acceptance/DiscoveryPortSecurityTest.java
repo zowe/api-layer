@@ -16,6 +16,18 @@ import io.restassured.config.SSLConfig;
 import org.apache.http.conn.ssl.SSLSocketFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.core.context.ReactiveSecurityContextHolder;
+import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.WebFilterChainProxy;
+import reactor.core.publisher.Mono;
+
+import java.net.InetSocketAddress;
 
 import static io.restassured.RestAssured.given;
 import static org.apache.http.HttpStatus.SC_FORBIDDEN;
@@ -27,6 +39,7 @@ import static org.hamcrest.Matchers.emptyString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * {@code EurekaAuthTest} and {@code EurekaEndpointsTests} cover the basic-auth mode on the discovery connector, the
@@ -46,6 +59,10 @@ class DiscoveryPortSecurityTest extends AcceptanceTestWithBasePath {
 
     private static final String DISCOVERY_BASE_PATH = "https://localhost:" + DISCOVERY_PORT;
 
+    @Autowired
+    @Qualifier("discoveryServiceClientCertificateFilterChain")
+    private SecurityWebFilterChain registrySecurity;
+
     @BeforeEach
     void setUp() {
         RestAssured.useRelaxedHTTPSValidation();
@@ -55,6 +72,31 @@ class DiscoveryPortSecurityTest extends AcceptanceTestWithBasePath {
         return RestAssuredConfig.newConfig().sslConfig(new SSLConfig().sslSocketFactory(
             new SSLSocketFactory(httpConfig.secureSslContext(), SSLSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER)
         ));
+    }
+
+    @Test
+    void gatewayHidesRegistryEvenWithATrustedCertificate() {
+        given()
+            .config(clientCertificate())
+        .when()
+            .get(basePath + "/eureka/apps")
+        .then()
+            .statusCode(SC_NOT_FOUND);
+    }
+
+    @Test
+    void securityDeniesAuthenticatedRegistryRequestsOutsideDiscoveryWithoutTheServletFilter() {
+        var request = MockServerHttpRequest.get("/eureka/apps")
+            .localAddress(new InetSocketAddress("localhost", port)).build();
+        var exchange = MockServerWebExchange.from(request);
+        var authentication = new TestingAuthenticationToken("service", null, "ROLE_USER");
+
+        new WebFilterChainProxy(registrySecurity)
+            .filter(exchange, ignored -> Mono.error(new AssertionError("Registry handler reached")))
+            .contextWrite(ReactiveSecurityContextHolder.withAuthentication(authentication))
+            .block();
+
+        assertEquals(HttpStatus.FORBIDDEN, exchange.getResponse().getStatusCode());
     }
 
     @Test

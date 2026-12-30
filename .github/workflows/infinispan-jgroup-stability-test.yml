@@ -18,7 +18,7 @@ jobs:
         # right at that worst case, so a slow run was cancelled without any test signal.
         timeout-minutes: 45
         env:
-            EUREKA_INSTANCE_IPADDRESS: 127.0.0.1
+            APIML_REGISTRY_INSTANCE_IPADDRESS: 127.0.0.1
 
         steps:
             -   uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -29,7 +29,7 @@ jobs:
 
             -   name: Build with Gradle
                 run: >
-                    ./gradlew clean :apiml:build :liteLibJarAllJar :integration-tests:testClasses
+                    ./gradlew clean :apiml:build :integration-tests:testClasses
                     -x test -x check -x npmTest -x npmInstall -x npmBuild
 
             -   name: Run Infinispan JGroup Stability Tests

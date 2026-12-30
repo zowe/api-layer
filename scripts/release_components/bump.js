@@ -25,8 +25,6 @@
 
 const APIML_BINARY_COMPONENTS = [
     'org.zowe.apiml.apiml-package',
-    'org.zowe.apiml.apiml-common-lib-package',
-    'org.zowe.apiml.sdk.apiml-sample-extension-package',
 ];
 
 const APIML_IMAGES = [

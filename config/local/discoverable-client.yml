@@ -14,7 +14,7 @@ apiml:
           # IP address that is advertised in Eureka. Default is valid only for localhost
         discoveryServiceUrls: https://localhost:10011/eureka/
 
-eureka:
+apiml.registry:
     client:
         instanceInfoReplicationIntervalSeconds: 30
         registryFetchIntervalSeconds: 30
