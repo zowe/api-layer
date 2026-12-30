@@ -12,10 +12,11 @@ package org.zowe.apiml.config;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ConditionContext;
+import org.springframework.core.env.Environment;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.StandardEnvironment;
-import org.springframework.web.context.support.StandardServletEnvironment;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -26,57 +27,82 @@ import static org.mockito.Mockito.when;
 
 class AdditionalRegistrationConditionTest {
 
+    private final AdditionalRegistrationCondition condition = new AdditionalRegistrationCondition();
+
+    private ConditionContext contextWith(Environment environment) {
+        ConditionContext context = mock(ConditionContext.class);
+        when(context.getEnvironment()).thenReturn(environment);
+        return context;
+    }
+
+    private StandardEnvironment environmentWithSystemVariables(Map<String, Object> systemEnvironment) {
+        return new StandardEnvironment() {
+            @Override
+            public Map<String, Object> getSystemEnvironment() {
+                return systemEnvironment;
+            }
+        };
+    }
+
+    private StandardEnvironment environmentWithProperties(Map<String, Object> properties) {
+        StandardEnvironment environment = new StandardEnvironment();
+        environment.getPropertySources().addFirst(new MapPropertySource("test", properties));
+        return environment;
+    }
+
     @Test
     void givenEnvironmentVariables_thenReturnTrue() {
-        AdditionalRegistrationCondition crc = new AdditionalRegistrationCondition();
-        ConditionContext context = mock(ConditionContext.class);
-        StandardServletEnvironment env = mock(StandardServletEnvironment.class);
-        Map<String, Object> systemEnv = new HashMap<>();
-        systemEnv.put("ZWE_configs_apiml_service_additionalRegistration_0_DISCOVERYSERVICEURLS", "https://localhost:123,https://localhostr:345");
-        systemEnv.put("ZWE_configs_apiml_service_additionalRegistration_1_DISCOVERYSERVICEURLS", "https://localhost:555,https://localhostr:666");
-        when(env.getSystemEnvironment()).thenReturn(systemEnv);
-        when(context.getEnvironment()).thenReturn(env);
-        assertTrue(crc.matches(context, null));
+        Map<String, Object> systemEnvironment = new HashMap<>();
+        systemEnvironment.put("ZWE_configs_apiml_service_additionalRegistration_0_DISCOVERYSERVICEURLS", "https://localhost:123,https://localhostr:345");
+        systemEnvironment.put("ZWE_configs_apiml_service_additionalRegistration_1_DISCOVERYSERVICEURLS", "https://localhost:555,https://localhostr:666");
+
+        assertTrue(condition.matches(contextWith(environmentWithSystemVariables(systemEnvironment)), null));
+    }
+
+    @Test
+    void givenEnvironmentVariablesWithBlankDiscoveryServiceUrls_thenReturnFalse() {
+        Map<String, Object> systemEnvironment = new HashMap<>();
+        systemEnvironment.put("ZWE_configs_apiml_service_additionalRegistration_0_DISCOVERYSERVICEURLS", "");
+
+        assertFalse(condition.matches(contextWith(environmentWithSystemVariables(systemEnvironment)), null));
     }
 
     @Test
     void givenPropertyVariables_thenReturnTrue() {
-        AdditionalRegistrationCondition crc = new AdditionalRegistrationCondition();
-        ConditionContext context = mock(ConditionContext.class);
-        StandardServletEnvironment env = mock(StandardServletEnvironment.class);
-        when(env.getProperty("apiml.service.additionalRegistration[0].discoveryServiceUrls")).thenReturn("https://localhost:123,https://localhostr:345");
-        when(context.getEnvironment()).thenReturn(env);
-        assertTrue(crc.matches(context, null));
+        StandardEnvironment environment = environmentWithProperties(Map.of(
+            "apiml.service.additionalRegistration[0].discoveryServiceUrls", "https://localhost:123,https://localhostr:345"));
+
+        assertTrue(condition.matches(contextWith(environment), null));
     }
 
     @Test
     void givenSpringListPropertyInEnvironment_thenReturnTrue() {
-        AdditionalRegistrationCondition crc = new AdditionalRegistrationCondition();
-        ConditionContext context = mock(ConditionContext.class);
-        StandardEnvironment env = new StandardEnvironment();
-        env.getPropertySources().addFirst(new MapPropertySource("test", Map.of(
-            "apiml.service.additionalRegistration[0].discoveryServiceUrls", "https://localhost:123,https://localhostr:345")));
-        when(context.getEnvironment()).thenReturn(env);
-        assertTrue(crc.matches(context, null));
+        StandardEnvironment environment = environmentWithProperties(Map.of(
+            "apiml.service.additionalRegistration[0].discoveryServiceUrls", "https://localhost:123,https://localhostr:345"));
+
+        assertTrue(condition.matches(contextWith(environment), null));
+    }
+
+    @Test
+    void givenSpringListWithBlankFirstEntryAndValidLaterEntry_thenReturnTrue() {
+        StandardEnvironment environment = environmentWithProperties(Map.of(
+            "apiml.service.additionalRegistration[0].discoveryServiceUrls", "",
+            "apiml.service.additionalRegistration[1].discoveryServiceUrls", "https://localhost:123,https://localhostr:345"));
+
+        assertTrue(condition.matches(contextWith(environment), null));
     }
 
     @Test
     void givenEmptyPropertyValue_thenReturnFalse() {
-        AdditionalRegistrationCondition crc = new AdditionalRegistrationCondition();
-        ConditionContext context = mock(ConditionContext.class);
-        StandardServletEnvironment env = mock(StandardServletEnvironment.class);
-        when(env.getProperty("apiml.service.additionalRegistration[0].discoveryServiceUrls")).thenReturn("");
-        when(context.getEnvironment()).thenReturn(env);
-        assertFalse(crc.matches(context, null));
+        StandardEnvironment environment = environmentWithProperties(Map.of(
+            "apiml.service.additionalRegistration[0].discoveryServiceUrls", ""));
+
+        assertFalse(condition.matches(contextWith(environment), null));
     }
 
     @Test
     void givenMissingConfiguration_thenReturnFalse() {
-        AdditionalRegistrationCondition crc = new AdditionalRegistrationCondition();
-        ConditionContext context = mock(ConditionContext.class);
-        StandardServletEnvironment env = mock(StandardServletEnvironment.class);
-        when(context.getEnvironment()).thenReturn(env);
-        assertFalse(crc.matches(context, null));
+        assertFalse(condition.matches(contextWith(environmentWithSystemVariables(Collections.emptyMap())), null));
     }
 
 }

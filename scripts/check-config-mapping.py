@@ -42,6 +42,29 @@ TOKEN_RE = re.compile(r"ZWE_[A-Za-z0-9_]+")
 HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 
 
+def mask_arithmetic(line):
+    """Blank out '$(( ... ))' arithmetic expansions so a '<<' shift is not read as a heredoc."""
+    masked = []
+    index = 0
+    while index < len(line):
+        if line.startswith("$((", index):
+            end = index + 3
+            # The two opening parentheses of the expansion count towards the depth.
+            depth = 2
+            while end < len(line) and depth > 0:
+                if line[end] == "(":
+                    depth += 1
+                elif line[end] == ")":
+                    depth -= 1
+                end += 1
+            masked.append(" " * (end - index))
+            index = end
+            continue
+        masked.append(line[index])
+        index += 1
+    return "".join(masked)
+
+
 class CheckerError(Exception):
     pass
 
@@ -110,7 +133,7 @@ def read_shell_code(path):
             if line.strip() == heredoc_end:
                 heredoc_end = None
             continue
-        match = HEREDOC_RE.search(line)
+        match = HEREDOC_RE.search(mask_arithmetic(line))
         if match:
             heredoc_end = match.group(2)
             # Drop the heredoc marker (and its delimiter name) from the code.

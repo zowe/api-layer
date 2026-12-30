@@ -12,9 +12,12 @@ package org.zowe.apiml.config;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.bind.Bindable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.ConfigurationPropertyName;
+import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.Environment;
 
 import java.util.*;
@@ -25,6 +28,7 @@ import static org.apache.commons.lang3.StringUtils.isNotBlank;
 
 public class AdditionalRegistrationParser {
 
+    private static final Logger log = LoggerFactory.getLogger(AdditionalRegistrationParser.class);
 
     public static final String ADDITIONAL_REGISTRATION_PROPERTY = "apiml.service.additionalRegistration";
     private static final ConfigurationPropertyName ADDITIONAL_REGISTRATION_CONFIGURATION_PROPERTY =
@@ -38,17 +42,54 @@ public class AdditionalRegistrationParser {
      * Extracts additional registrations from the bound Spring property {@code apiml.service.additionalRegistration}
      * (a YAML list of registrations) or, when that list is empty or missing, from the indexed environment variables
      * parsed by {@link #extractAdditionalRegistrations(Map)}. The bound Spring list takes precedence when both forms
-     * are present, and exact duplicate entries are removed from the result.
+     * are present, and exact duplicate entries are removed from the result. Environment registrations that the bound
+     * list does not already contain are reported once at WARN because they are not used.
      */
     public List<AdditionalRegistration> extractAdditionalRegistrations(Environment environment, Map<String, String> allProperties) {
         List<AdditionalRegistration> springRegistrations = extractSpringAdditionalRegistrations(environment);
-        if (!springRegistrations.isEmpty()) {
-            return springRegistrations;
+        List<AdditionalRegistration> environmentRegistrations = deduplicate(extractAdditionalRegistrations(allProperties));
+        if (springRegistrations.isEmpty()) {
+            return environmentRegistrations;
         }
-        return deduplicate(extractAdditionalRegistrations(allProperties));
+        long ignoredRegistrations = environmentRegistrations.stream()
+            .filter(registration -> !springRegistrations.contains(registration))
+            .count();
+        if (ignoredRegistrations > 0) {
+            log.warn("apiml.service.additionalRegistration is defined as a Spring list; {} registration(s) from the "
+                + "ZWE_CONFIGS_APIML_SERVICE_ADDITIONALREGISTRATION_* environment variables are ignored", ignoredRegistrations);
+        }
+        return springRegistrations;
     }
 
-    private List<AdditionalRegistration> extractSpringAdditionalRegistrations(Environment environment) {
+    /**
+     * Returns whether at least one usable additional registration is configured, in either the bound Spring form
+     * or the indexed environment form. Uses the same binding and filtering as
+     * {@link #extractAdditionalRegistrations(Environment, Map)}, so a bean condition and the bean agree.
+     */
+    public static boolean isAdditionalRegistrationConfigured(Environment environment) {
+        if (environment == null) {
+            return false;
+        }
+        if (!extractSpringAdditionalRegistrations(environment).isEmpty()) {
+            return true;
+        }
+        return !new AdditionalRegistrationParser().extractAdditionalRegistrations(systemEnvironment(environment)).isEmpty();
+    }
+
+    private static Map<String, String> systemEnvironment(Environment environment) {
+        if (!(environment instanceof ConfigurableEnvironment configurableEnvironment)) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> systemEnvironment = new HashMap<>();
+        configurableEnvironment.getSystemEnvironment().forEach((key, value) -> {
+            if (value != null) {
+                systemEnvironment.put(key, String.valueOf(value));
+            }
+        });
+        return systemEnvironment;
+    }
+
+    private static List<AdditionalRegistration> extractSpringAdditionalRegistrations(Environment environment) {
         if (environment == null) {
             return new ArrayList<>();
         }

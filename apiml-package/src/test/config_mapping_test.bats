@@ -87,6 +87,12 @@ teardown() {
     [[ "${output}" == OK:* ]]
 }
 
+@test "config-mapping: a << arithmetic shift does not hide the mappings that follow it" {
+    run python3 "${CHECKER}" "${FIXTURES}/schema-provider.json" "${FIXTURES}/start-arithmetic-shift.sh" "${ALLOWLIST}"
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == OK:* ]]
+}
+
 @test "config-mapping: allowlist rejects an unknown category" {
     printf 'SOME_variable made-up-category reason here\n' > "${TEST_TEMP_DIR}/allowlist.txt"
     run python3 "${CHECKER}" "${FIXTURES}/schema-empty.json" "${FIXTURES}/start-missing-provider.sh" "${TEST_TEMP_DIR}/allowlist.txt"

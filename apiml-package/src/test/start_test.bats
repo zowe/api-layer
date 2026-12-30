@@ -71,6 +71,9 @@ teardown() {
     unset ZWE_GATEWAY_SHARED_LIBS
     unset ZWE_components_discovery_port
     unset ZWE_components_gateway_debug
+    unset ZWE_components_gateway_port
+    unset ZWE_components_discovery_server_ssl_enabled
+    unset ZWE_configs_port
     unset ZWE_configs_certificate_keystore_file
     unset ZWE_configs_certificate_keystore_type
     unset ZWE_configs_certificate_truststore_file
@@ -835,6 +838,52 @@ assert_deprecation_warning() {
     capture_mapping_arguments
     assert_mapping_argument apiml.internal-discovery.port 7553
     assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: the default zss URLs use components.apiml.port" {
+    capture_mapping_arguments ZWE_configs_port=8000
+    assert_mapping_argument apiml.service.port 8000
+    assert_mapping_argument apiml.security.authorization.endpoint.url https://localhost:8000/zss/api/v1/saf-auth
+    assert_mapping_argument apiml.security.oidc.identityMapperUrl https://localhost:8000/zss/api/v1/certificate/dn
+    assert_mapping_argument apiml.security.saf.urls.authenticate https://localhost:8000/zss/api/v1/saf/authenticate
+    assert_mapping_argument apiml.security.saf.urls.verify https://localhost:8000/zss/api/v1/saf/verify
+    assert_mapping_argument apiml.security.x509.externalMapperUrl https://localhost:8000/zss/api/v1/certificate/x509/map
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: the default zss URLs follow the deprecated gateway port with one warning" {
+    capture_mapping_arguments ZWE_components_gateway_port=9000
+    assert_mapping_argument apiml.service.port 9000
+    assert_mapping_argument apiml.security.authorization.endpoint.url https://localhost:9000/zss/api/v1/saf-auth
+    assert_mapping_argument apiml.security.x509.externalMapperUrl https://localhost:9000/zss/api/v1/certificate/x509/map
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_gateway_port \
+        ZWE_configs_port \
+        components.apiml.port
+}
+
+@test "apiml-start: components.apiml.port wins over the deprecated gateway port for the default zss URLs" {
+    capture_mapping_arguments ZWE_components_gateway_port=9000 ZWE_configs_port=8000
+    assert_mapping_argument apiml.service.port 8000
+    assert_mapping_argument apiml.security.saf.urls.verify https://localhost:8000/zss/api/v1/saf/verify
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: the default zss URLs keep port 7554 when no port is set" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.service.port 7554
+    assert_mapping_argument apiml.security.authorization.endpoint.url https://localhost:7554/zss/api/v1/saf-auth
+}
+
+@test "apiml-start: server.ssl.enabled falls back to the deprecated discovery setting with one warning" {
+    capture_mapping_arguments ZWE_components_discovery_server_ssl_enabled=false
+    assert_mapping_argument server.ssl.enabled false
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_discovery_server_ssl_enabled \
+        ZWE_configs_server_ssl_enabled \
+        components.apiml.server.ssl.enabled
 }
 
 @test "apiml-start: no deprecated key set prints no WARN line at all" {
