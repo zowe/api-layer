@@ -16,6 +16,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.SslInfo;
@@ -210,12 +212,30 @@ class X509AndGwAwareXForwardedHeadersFilterTest {
 
     @Test
     void whenTrustedProxiesPatternAcceptsEveryClient_thenStartupWarnsAboutIt() throws Exception {
-        List<ILoggingEvent> warnings = filterLoggingWarnings(".*");
+        assertEveryClientWarning(".*");
+    }
 
-        assertEquals(1, warnings.size());
+    @ParameterizedTest
+    @ValueSource(strings = {".+", "\\S+", ".{1,}"})
+    void whenTrustedProxiesPatternAcceptsEveryNonEmptyClientAddress_thenStartupWarnsAboutIt(String trustedProxies)
+        throws Exception {
+        assertEveryClientWarning(trustedProxies);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"6\\.6\\.6\\.6", "10\\.0\\.0\\.1|10\\.0\\.0\\.2", "10\\..*"})
+    void whenTrustedProxiesPatternDoesNotAcceptEveryClient_thenNoEveryClientWarning(String trustedProxies)
+        throws Exception {
+        assertTrue(filterLoggingWarnings(trustedProxies).isEmpty(), trustedProxies);
+    }
+
+    private static void assertEveryClientWarning(String trustedProxies) throws Exception {
+        List<ILoggingEvent> warnings = filterLoggingWarnings(trustedProxies);
+
+        assertEquals(1, warnings.size(), trustedProxies);
         String text = warnings.get(0).getFormattedMessage();
         assertTrue(text.startsWith(TRUSTED_PROXIES_WARNING_NUMBER), text);
-        assertTrue(text.contains("pattern '.*'"), text);
+        assertTrue(text.contains("pattern '" + trustedProxies + "'"), text);
         assertTrue(text.contains("matches every client address"), text);
     }
 

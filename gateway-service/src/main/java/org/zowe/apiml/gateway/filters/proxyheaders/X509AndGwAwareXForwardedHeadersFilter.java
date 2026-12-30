@@ -76,9 +76,11 @@ public class X509AndGwAwareXForwardedHeadersFilter extends XForwardedHeadersFilt
     /** Name of the configuration property the trusted proxies pattern comes from, used in error messages. */
     public static final String TRUSTED_PROXIES_PROPERTY = "apiml.security.forwardHeader.trustedProxies";
 
-    // Client addresses no single-proxy allow-list pattern should match. A pattern that matches all of
-    // them (".*" for example) accepts every client as a trusted proxy.
-    private static final List<String> EVERY_CLIENT_PROBES = List.of("", "203.0.113.9", "::1", "10.0.0.1");
+    // Client addresses an allow-list pattern for a few proxies cannot all match: a documentation IPv4
+    // address, a compressed IPv6 address and a private IPv4 address. The filter matches the pattern
+    // against the remote address (getHostString()), which is never empty, so "" is not a probe: a
+    // pattern such as ".+" or "\S+" accepts every client and would otherwise pass unmentioned.
+    private static final List<String> EVERY_CLIENT_PROBES = List.of("203.0.113.9", "::1", "10.0.0.1");
 
     private static final ApimlLogger apimlLog =
         ApimlLogger.of(X509AndGwAwareXForwardedHeadersFilter.class, YamlMessageServiceInstance.getInstance());
@@ -133,9 +135,10 @@ public class X509AndGwAwareXForwardedHeadersFilter extends XForwardedHeadersFilt
     }
 
     /**
-     * The pattern is an allow-list of trusted proxies. One that matches every client address (".*", for
-     * example) trusts every client, and the filter then forwards the X-Forwarded-* headers the client sent.
-     * The configuration stays valid, so the operator is warned at startup rather than refused.
+     * The pattern is an allow-list of trusted proxies. One that matches every probed client address (IPv4
+     * and IPv6 alike, ".*" or ".+" for example) trusts every client, and the filter then forwards the
+     * X-Forwarded-* headers the client sent. The configuration stays valid, so the operator is warned at
+     * startup rather than refused.
      */
     private static void warnWhenEveryClientIsTrusted(Pattern pattern, String trustedProxiesPattern) {
         boolean matchesEveryClient = EVERY_CLIENT_PROBES.stream()
