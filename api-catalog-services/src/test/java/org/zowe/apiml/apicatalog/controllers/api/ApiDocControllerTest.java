@@ -13,6 +13,8 @@ package org.zowe.apiml.apicatalog.controllers.api;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.openapitools.openapidiff.core.OpenApiCompare;
@@ -33,6 +35,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -104,6 +107,22 @@ class ApiDocControllerTest {
                     })
                     .verifyComplete();
                 assertEquals(0L, elapsed.toSeconds());
+            }
+
+            @ParameterizedTest
+            @ValueSource(strings = {"ibm.zosmf", "ibm.zosmf null", "ibm.zosmf vnull"})
+            void givenApiWithoutVersion_thenReturnApiDoc(String requested) {
+                when(mockApiDocService.retrieveApiVersions("ibmzosmf")).thenReturn(List.of("ibm.zosmf vnull"));
+                when(mockApiDocService.retrieveApiDoc("ibmzosmf", "ibm.zosmf vnull")).thenReturn(Mono.just(API_DOC));
+
+                StepVerifier.create(underTest.getApiDocInfo("ibmzosmf", requested))
+                    .assertNext(res -> assertEquals(API_DOC, res.getBody()))
+                    .verifyComplete();
+            }
+
+            @Test
+            void givenApiWithVersion_whenRequestedWithoutVersion_thenNotFound() {
+                assertThrows(ApiDocNotFoundException.class, () -> underTest.getApiDocInfo("service", "zowe.apiml.service"));
             }
 
         }

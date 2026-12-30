@@ -311,7 +311,7 @@ public class ApiDocService {
 
         return apiInfos.stream()
             .filter(
-                f -> apiId.equals(f.getApiId()) && (version.equals(f.getVersion()))
+                f -> apiId.equals(f.getApiId()) && isSameVersion(version, f.getVersion())
             )
             .findFirst()
             .orElseThrow(() -> {
@@ -319,6 +319,18 @@ public class ApiDocService {
                 log.error(errMessage);
                 return new ApiDocNotFoundException(errMessage);
             });
+    }
+
+    /**
+     * Whether a requested version names the registered one. An API registered without a version is listed by
+     * {@link #retrieveApiVersions(String)} as '{@code <apiId> vnull}' and linked from its document by the API id
+     * alone, so both an empty version and 'null' name it.
+     */
+    private boolean isSameVersion(String requested, String registered) {
+        if (registered == null) {
+            return requested.isEmpty() || "null".equals(requested);
+        }
+        return requested.equals(registered);
     }
 
     /**

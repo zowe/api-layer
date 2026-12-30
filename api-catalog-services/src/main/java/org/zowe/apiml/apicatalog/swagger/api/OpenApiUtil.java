@@ -29,7 +29,10 @@ public class OpenApiUtil {
             + SEPARATOR + CoreService.API_CATALOG.getServiceId() + CATALOG_VERSION
             + CATALOG_APIDOC_ENDPOINT + SEPARATOR + serviceId;
         if (apiInfo != null) {
-            link = link + SEPARATOR + apiInfo.getApiId() + URL_ENCODED_SPACE + apiInfo.getVersion();
+            link = link + SEPARATOR + apiInfo.getApiId();
+            if (apiInfo.getVersion() != null) {
+                link = link + URL_ENCODED_SPACE + apiInfo.getVersion();
+            }
         }
         return "\n\n" + SWAGGER_LOCATION_LINK + "(" + link + ")";
     }
