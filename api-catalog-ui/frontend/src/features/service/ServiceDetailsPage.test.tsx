@@ -176,6 +176,15 @@ describe('Service details page', () => {
         expect(screen.getByTestId('go-back-button')).toHaveTextContent('Back to catalog');
     });
 
+    it('falls back to the container tile description when the service registers no description', async () => {
+        installFetch(() =>
+            Promise.resolve(jsonResponse(service({ description: '', tileDescription: 'Catalog tile' })))
+        );
+        renderDetails();
+
+        expect(await screen.findByTestId('service-description')).toHaveTextContent('Catalog tile');
+    });
+
     it('links back to the catalog and restores the last catalog filters', async () => {
         rememberCatalogSearch('?q=cache&status=UP');
         renderDetails();
