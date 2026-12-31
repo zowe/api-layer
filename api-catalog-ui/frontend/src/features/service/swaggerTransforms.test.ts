@@ -74,6 +74,88 @@ describe('Swagger host transform', () => {
     });
 });
 
+describe('Swagger document download link', () => {
+    const EXTERNAL_ORIGIN = 'https://dvipa.example.com:10010';
+    const documentPath = (version: string) => `/apicatalog/api/v1/apidoc/apicatalog/zowe.apiml.apicatalog%20${version}`;
+    const description = (version: string) =>
+        `[Other documentation](${EXTERNAL_ORIGIN}/docs)\n\n[Swagger/OpenAPI JSON Document](${EXTERNAL_ORIGIN}${documentPath(
+            version
+        )})`;
+
+    it('points the appended Swagger/OpenAPI JSON Document link at the current origin and keeps the encoded path', () => {
+        const document = {
+            openapi: '3.1.0',
+            info: { title: 'API Catalog', description: description('1.0.0') },
+        };
+
+        const result = transformSwaggerToCurrentHost<Record<string, unknown>>(
+            document,
+            { basePath: '/svc' },
+            LOCALHOST
+        );
+        const info = result.info as { description: string };
+
+        expect(info.description).toEqual(
+            `[Other documentation](${EXTERNAL_ORIGIN}/docs)\n\n[Swagger/OpenAPI JSON Document](http://localhost${documentPath(
+                '1.0.0'
+            )})`
+        );
+    });
+
+    it('leaves every other description link, and the link outside the end of the description, untouched', () => {
+        const otherLinks = `[Other documentation](${EXTERNAL_ORIGIN}/docs) [Gateway](https://dvipa.example.com:10010/gateway/api/v1)`;
+        const notAtTheEnd = `[Swagger/OpenAPI JSON Document](${EXTERNAL_ORIGIN}${documentPath(
+            '1.0.0'
+        )})\n\nMore text after the download link`;
+
+        [otherLinks, notAtTheEnd, `[Swagger/OpenAPI JSON Document](${EXTERNAL_ORIGIN}/docs)`].forEach(
+            (descriptionText) => {
+                const document = { openapi: '3.1.0', info: { title: 'API Catalog', description: descriptionText } };
+
+                const result = transformSwaggerToCurrentHost<Record<string, unknown>>(
+                    document,
+                    { basePath: '/svc' },
+                    LOCALHOST
+                );
+
+                expect((result.info as { description: string }).description).toEqual(descriptionText);
+            }
+        );
+    });
+
+    it('leaves a missing info, a non-string description and a description without the link alone', () => {
+        [
+            { openapi: '3.0.0' },
+            { openapi: '3.0.0', info: { title: 'API Catalog' } },
+            { openapi: '3.0.0', info: { title: 'API Catalog', description: 42 } },
+            { openapi: '3.0.0', info: null },
+        ].forEach((document) => {
+            expect(
+                transformSwaggerToCurrentHost<Record<string, unknown>>(document, { basePath: '/svc' }, LOCALHOST)
+            ).toEqual({ ...document, host: 'localhost' });
+        });
+    });
+
+    it('does not mutate the input document, including its nested info and servers', () => {
+        const document = {
+            openapi: '3.1.0',
+            info: { title: 'API Catalog', description: description('1.0.0') },
+            servers: [{ url: 'https://bad.com/enabler/api/v1' }],
+        };
+        const snapshot = JSON.stringify(document);
+
+        const result = transformSwaggerToCurrentHost<Record<string, unknown>>(
+            document,
+            { basePath: '/svc' },
+            LOCALHOST
+        );
+
+        expect(JSON.stringify(document)).toEqual(snapshot);
+        expect(result.info).not.toBe(document.info);
+        expect(result.servers).not.toBe(document.servers);
+    });
+});
+
 describe('Swagger XSRF request interceptor', () => {
     beforeEach(() => {
         Object.defineProperty(document, 'cookie', {

@@ -41,11 +41,19 @@ export function updateCsrfHeader<T extends SwaggerRequest>(request: T): T {
     return request;
 }
 
+// OpenApiUtil appends this Markdown link to the description. Keep the download on the origin
+// where the user signed in, even when the document advertises a different gateway address.
+const catalogDocumentLink =
+    /(\[Swagger\/OpenAPI JSON Document\]\()https?:\/\/[^/\s)]+(\/apicatalog\/api\/v1\/apidoc\/\S+\))$/;
+
 /**
  * Point the document's host and servers at the current page. Gateway server paths keep the
  * service base path in front so a call from the browser stays on the Gateway route; any other
  * server keeps its path, and an entry that is not a URL is treated as a path below the origin.
- * The input document is not mutated: the returned copy belongs to the query cache.
+ * The Markdown download link `OpenApiUtil` appends to the description is moved to the current
+ * origin as well, so the document opens on the host the user signed in on; every other link in
+ * the description stays as the service published it. The input document is not mutated: the
+ * returned copy (including its `info`) belongs to the query cache.
  */
 export function transformSwaggerToCurrentHost<T extends Record<string, unknown>>(
     swagger: T,
@@ -55,6 +63,16 @@ export function transformSwaggerToCurrentHost<T extends Record<string, unknown>>
     const origin = `${location.protocol}//${location.host}`;
     const basePath = service?.basePath === '/' ? '' : service?.basePath || '';
     const result: Record<string, unknown> = { ...swagger, host: location.host };
+
+    const { info } = swagger;
+    if (typeof info === 'object' && info !== null && !Array.isArray(info)) {
+        const entry = info as Record<string, unknown>;
+        const { description } = entry;
+        result.info =
+            typeof description === 'string'
+                ? { ...entry, description: description.replace(catalogDocumentLink, `$1${origin}$2`) }
+                : { ...entry };
+    }
 
     if (Array.isArray(swagger.servers)) {
         result.servers = swagger.servers.map((server) => {

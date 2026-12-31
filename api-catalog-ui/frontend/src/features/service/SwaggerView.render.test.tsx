@@ -8,11 +8,38 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { CatalogService } from '../../api/catalog';
 import { renderWithQueryClient } from '../../app/test-utils';
 import SwaggerView from './SwaggerView';
+
+const EXTERNAL_ORIGIN = 'https://dvipa.example.com:10010';
+const DEFAULT_KEY = 'zowe.apiml.apicatalog v1.0.0';
+const SELECTED_KEY = 'zowe.apiml.apicatalog v2.0.0';
+
+function documentPath(version: string): string {
+    return `/apicatalog/api/v1/apidoc/apicatalog/zowe.apiml.apicatalog%20${version}`;
+}
+
+function description(version: string): string {
+    return `[Other documentation](${EXTERNAL_ORIGIN}/docs)\n\n[Swagger/OpenAPI JSON Document](${EXTERNAL_ORIGIN}${documentPath(
+        version
+    )})`;
+}
+
+function tryItOutDocument(): Record<string, unknown> {
+    return {
+        openapi: '3.0.3',
+        info: { title: 'API Catalog', version: '2.0.0', description: description('2.0.0') },
+        servers: [{ url: `${EXTERNAL_ORIGIN}/apicatalog/api/v1` }],
+        paths: {
+            '/apidoc/apicatalog': {
+                get: { summary: 'Get document', responses: { 200: { description: 'OK' } } },
+            },
+        },
+    };
+}
 
 function jsonResponse(body: unknown): Response {
     return {
@@ -55,6 +82,38 @@ const service: CatalogService = {
     instances: [],
 };
 
+const catalogService = (): CatalogService => ({
+    ...service,
+    serviceId: 'apicatalog',
+    title: 'API Catalog',
+    basePath: '/',
+    apiDoc: null,
+    defaultApiVersion: DEFAULT_KEY,
+    apiVersions: [DEFAULT_KEY, SELECTED_KEY],
+    apis: {
+        [DEFAULT_KEY]: {
+            apiId: 'zowe.apiml.apicatalog',
+            gatewayUrl: 'apicatalog/api/v1',
+            version: '1.0.0',
+            swaggerUrl: null,
+            graphqlUrl: null,
+            documentationUrl: null,
+            codeSnippet: [],
+            defaultApi: true,
+        },
+        [SELECTED_KEY]: {
+            apiId: 'zowe.apiml.apicatalog',
+            gatewayUrl: 'apicatalog/api/v1',
+            version: '2.0.0',
+            swaggerUrl: null,
+            graphqlUrl: null,
+            documentationUrl: null,
+            codeSnippet: [],
+            defaultApi: false,
+        },
+    },
+});
+
 describe('SwaggerView with the real Swagger UI', () => {
     it('renders the transformed document in Swagger UI', async () => {
         global.fetch = jest.fn(() =>
@@ -82,5 +141,97 @@ describe('SwaggerView with the real Swagger UI', () => {
         expect(
             await screen.findByText(/http:\/\/localhost\/gateway\/api\/v1/, {}, { timeout: 5000 })
         ).toBeInTheDocument();
+    });
+
+    it.each([{ swagger: '2.0' }, { openapi: '3.1.0' }])(
+        'renders the download link on the signed-in origin for the default %j document',
+        async (format) => {
+            global.fetch = jest.fn(() =>
+                Promise.resolve(
+                    jsonResponse({
+                        ...format,
+                        info: { title: 'API Catalog', version: '1.0.0', description: description('1.0.0') },
+                        paths: {},
+                    })
+                )
+            ) as unknown as typeof fetch;
+
+            renderWithQueryClient(
+                <SwaggerView
+                    service={catalogService()}
+                    tiles={[]}
+                    apiKey={DEFAULT_KEY}
+                    documentKey={null}
+                    generation={1}
+                />
+            );
+
+            const link = await screen.findByRole('link', { name: 'Swagger/OpenAPI JSON Document' }, { timeout: 5000 });
+            expect(link).toHaveAttribute('href', window.location.origin + documentPath('1.0.0'));
+            expect(screen.getByRole('link', { name: 'Other documentation' })).toHaveAttribute(
+                'href',
+                `${EXTERNAL_ORIGIN}/docs`
+            );
+        }
+    );
+
+    it.each([{ swagger: '2.0' }, { openapi: '3.1.0' }])(
+        'renders the download link on the signed-in origin for a selected %j version',
+        async (format) => {
+            const fetchMock: jest.Mock = jest.fn(() =>
+                Promise.resolve(
+                    jsonResponse({
+                        ...format,
+                        info: { title: 'Selected API', version: '2.0.0', description: description('2.0.0') },
+                        paths: {},
+                    })
+                )
+            );
+            global.fetch = fetchMock as unknown as typeof fetch;
+
+            renderWithQueryClient(
+                <SwaggerView
+                    service={catalogService()}
+                    tiles={[]}
+                    apiKey={SELECTED_KEY}
+                    documentKey={SELECTED_KEY}
+                    generation={1}
+                />
+            );
+
+            const link = await screen.findByRole('link', { name: 'Swagger/OpenAPI JSON Document' }, { timeout: 5000 });
+            expect(link).toHaveAttribute('href', window.location.origin + documentPath('2.0.0'));
+            expect(String(fetchMock.mock.calls[0][0])).toContain('/apidoc/apicatalog/zowe.apiml.apicatalog%20v2.0.0');
+        }
+    );
+
+    it.each([
+        ['application/json', JSON.stringify(tryItOutDocument()), `${EXTERNAL_ORIGIN}${documentPath('2.0.0')}`],
+        ['text/plain', 'Service is up', 'Service is up'],
+    ])('keeps a Try it out %s response exactly as the service returned it', async (contentType, body, expected) => {
+        const fetchMock: jest.Mock = jest
+            .fn()
+            .mockResolvedValueOnce(jsonResponse(tryItOutDocument()))
+            .mockResolvedValueOnce(new Response(body, { headers: { 'Content-Type': contentType } }));
+        global.fetch = fetchMock as unknown as typeof fetch;
+
+        const { container } = renderWithQueryClient(
+            <SwaggerView
+                service={catalogService()}
+                tiles={[]}
+                apiKey={SELECTED_KEY}
+                documentKey={SELECTED_KEY}
+                generation={1}
+            />
+        );
+
+        fireEvent.click(await screen.findByText('Get document'));
+        fireEvent.click(await screen.findByText('Try it out'));
+        fireEvent.click(await screen.findByText('Execute'));
+
+        await screen.findByText('Response body');
+        const lastCall = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
+        expect(String(lastCall[0])).toEqual(`${window.location.origin}/apicatalog/api/v1/apidoc/apicatalog`);
+        expect(container.querySelector('.live-responses-table')).toHaveTextContent(expected);
     });
 });
