@@ -28,8 +28,11 @@ spring:
     # framework default of 256 KB rejects a full batch, so the limit is raised to 4 MB: enough for the largest
     # legitimate registry request, about the ceiling the HTTP clients use elsewhere (WebClientConfig, 2 MB) and
     # still a bound on any single request. Applies to every reactive codec in the modulith, not only /eureka.
-    codec:
-        max-in-memory-size: 4MB
+    # Spring Boot 4 binds the reactive codec limits under spring.http.codecs - the former spring.codec.*
+    # properties were removed in 4.0, so a limit written there is silently ignored.
+    http:
+        codecs:
+            max-in-memory-size: 4MB
     profiles:
         group:
             attls: attlsServer,attlsClient
