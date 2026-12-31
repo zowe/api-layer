@@ -16,6 +16,7 @@ import io.restassured.RestAssured;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import net.minidev.json.JSONArray;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.http.HttpResponse;
 import org.apache.http.HttpStatus;
 import org.apache.http.client.methods.HttpGet;
@@ -34,7 +35,6 @@ import org.zowe.apiml.util.http.HttpSecurityUtils;
 
 import java.io.IOException;
 import java.net.URI;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
@@ -42,7 +42,7 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.in;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
 import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
@@ -66,7 +66,7 @@ class ApiCatalogEndpointIntegrationTest implements TestWithStartedInstances {
     private static final String USERNAME = ConfigReader.environmentConfiguration().getAuxiliaryUserList().getCredentials("servicesinfo-authorized").get(0).getUser();
     private static final String PASSWORD = ConfigReader.environmentConfiguration().getAuxiliaryUserList().getCredentials("servicesinfo-authorized").get(0).getPassword();
 
-    private final List<String> baseHosts = new ArrayList<>();
+    private List<String> expectedCatalogServers;
     private String validGatewayToken;
     private String unauthorizedGatewayToken;
 
@@ -75,9 +75,11 @@ class ApiCatalogEndpointIntegrationTest implements TestWithStartedInstances {
         validGatewayToken = gatewayToken(USERNAME, PASSWORD);
         unauthorizedGatewayToken = gatewayToken(UNAUTHORIZED_USERNAME, UNAUTHORIZED_PASSWORD);
 
-        GatewayServiceConfiguration gatewayServiceConfiguration = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration();
-        gatewayServiceConfiguration.getHosts()
-            .forEach(host -> baseHosts.add(host + ":" + gatewayServiceConfiguration.getPortForHost(host)));
+        GatewayServiceConfiguration gateway = ConfigReader.environmentConfiguration().getGatewayServiceConfiguration();
+        List<String> hosts = StringUtils.isBlank(gateway.getDvipaHost()) ? gateway.getHosts() : List.of(gateway.getDvipaHost());
+        expectedCatalogServers = hosts.stream()
+            .map(host -> "https://" + host.trim() + ":" + gateway.getPortForHost(host) + "/apicatalog/api/v1")
+            .toList();
     }
 
     @Nested
@@ -151,9 +153,7 @@ class ApiCatalogEndpointIntegrationTest implements TestWithStartedInstances {
                 // Then
                 assertFalse(paths.isEmpty(), apiCatalogSwagger);
                 assertFalse(componentSchemas.isEmpty(), apiCatalogSwagger);
-                assertThat(apiCatalogSwagger, baseHosts.stream()
-                    .map(host -> "https://" + host + "/apicatalog/api/v1")
-                    .toList(), hasItem(equalTo(swaggerServer)));
+                assertThat(apiCatalogSwagger, swaggerServer, in(expectedCatalogServers));
                 assertNull(paths.get("/status/updates"), apiCatalogSwagger);
                 assertNotNull(paths.get("/containers/{id}"), apiCatalogSwagger);
                 assertNotNull(paths.get("/containers"), apiCatalogSwagger);
@@ -185,9 +185,7 @@ class ApiCatalogEndpointIntegrationTest implements TestWithStartedInstances {
                 // Then
                 assertFalse(paths.isEmpty(), apiCatalogSwagger);
                 assertFalse(componentSchemas.isEmpty(), apiCatalogSwagger);
-                assertThat(apiCatalogSwagger, baseHosts.stream()
-                    .map(host -> "https://" + host + "/apicatalog/api/v1")
-                    .toList(), hasItem(equalTo(swaggerServer)));
+                assertThat(apiCatalogSwagger, swaggerServer, in(expectedCatalogServers));
                 assertNull(paths.get("/status/updates"), apiCatalogSwagger);
                 assertNotNull(paths.get("/containers/{id}"), apiCatalogSwagger);
                 assertNotNull(paths.get("/containers"), apiCatalogSwagger);

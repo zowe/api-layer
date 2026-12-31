@@ -11,11 +11,48 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { shallow } from 'enzyme';
 import { describe, expect, it, jest } from '@jest/globals';
+import { render, screen } from '@testing-library/react';
 import SwaggerUIApiml from "./SwaggerUIApiml";
 
 describe('>>> Swagger component tests', () => {
     afterEach(() => {
         document.body.innerHTML = '';
+    });
+
+    describe('Swagger/OpenAPI JSON Document link', () => {
+        const documentPath = (version) => `/apicatalog/api/v1/apidoc/apicatalog/zowe.apiml.apicatalog%20${version}`;
+        const externalOrigin = 'https://dvipa.example.com:10010';
+        const description = (version) =>
+            `[Other documentation](${externalOrigin}/docs)\n\n[Swagger/OpenAPI JSON Document](${externalOrigin}${documentPath(version)})`;
+        const service = {
+            serviceId: 'apicatalog',
+            apis: { default: { apiId: 'zowe.apiml.apicatalog' } },
+            apiDoc: JSON.stringify({
+                openapi: '3.1.0',
+                info: { title: 'API Catalog', version: '1.0.0', description: description('1.0.0') },
+                paths: {},
+            }),
+        };
+
+        it('opens the default document on the catalog origin and leaves other links alone', async () => {
+            render(<SwaggerUIApiml service={service} />);
+
+            const link = await screen.findByRole('link', { name: 'Swagger/OpenAPI JSON Document' });
+            expect(link.href).toBe(window.location.origin + documentPath('1.0.0'));
+            expect(screen.getByRole('link', { name: 'Other documentation' }).href).toBe(`${externalOrigin}/docs`);
+        });
+
+        it('keeps the selected Swagger version on the catalog origin', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={service} selectedVersion="zowe.apiml.apicatalog 2.0.0" />);
+            const response = wrapper.state('swaggerProps').responseInterceptor({
+                ok: true,
+                text: JSON.stringify({ swagger: '2.0', info: { description: description('2.0.0') } }),
+            });
+
+            expect(JSON.parse(response.text).info.description).toContain(
+                `[Swagger/OpenAPI JSON Document](${window.location.origin}${documentPath('2.0.0')})`
+            );
+        });
     });
 
     it('should not render swagger if apiDoc is null', () => {
