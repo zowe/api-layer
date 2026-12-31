@@ -18,8 +18,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.bouncycastle.util.io.pem.PemObject;
-import org.bouncycastle.util.io.pem.PemWriter;
 import org.jose4j.jwk.JsonWebKey;
 import org.jose4j.jwk.JsonWebKeySet;
 import org.jose4j.jwk.RsaJsonWebKey;
@@ -32,14 +30,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.zowe.apiml.message.core.MessageService;
+import org.zowe.apiml.security.SecurityUtils;
 import org.zowe.apiml.security.common.token.OIDCProvider;
 import org.zowe.apiml.zaas.security.service.JwtSecurity;
 import org.zowe.apiml.zaas.security.service.token.OIDCTokenProvider;
 import org.zowe.apiml.zaas.security.service.zosmf.ZosmfService;
 import reactor.core.publisher.Mono;
 
-import java.io.IOException;
-import java.io.StringWriter;
 import java.security.PublicKey;
 import java.util.Collections;
 import java.util.LinkedList;
@@ -165,20 +162,15 @@ public class ReactivePublicJWKController {
                 RsaJsonWebKey jwk = (RsaJsonWebKey) JsonWebKey.Factory.newJwk(publicKeys.get(0).toJson());
                 PublicKey key = jwk.getPublicKey();
                 return new ResponseEntity<>(getPublicKeyAsPem(key), HttpStatus.OK);
-            } catch (IOException | JoseException ex) {
+            } catch (JoseException ex) {
                 log.error("It was not possible to get public key for JWK, exception message: {}", ex.getMessage());
                 return new ResponseEntity<>(messageService.createMessage("org.zowe.apiml.zaas.keys.unknown").mapToApiMessage(), HttpStatus.INTERNAL_SERVER_ERROR);
             }
         });
 
     }
-    private String getPublicKeyAsPem(PublicKey publicKey) throws IOException {
-        StringWriter stringWriter = new StringWriter();
-        PemWriter pemWriter = new PemWriter(stringWriter);
-        pemWriter.writeObject(new PemObject("PUBLIC KEY", publicKey.getEncoded()));
-        pemWriter.flush();
-        pemWriter.close();
-        return stringWriter.toString();
+    private String getPublicKeyAsPem(PublicKey publicKey) {
+        return SecurityUtils.toPem("PUBLIC KEY", publicKey.getEncoded());
     }
 
     private List<JsonWebKey> getCurrentKey() {

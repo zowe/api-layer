@@ -10,21 +10,30 @@
 
 package org.zowe.apiml.gateway.service;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import lombok.NonNull;
 import org.apache.commons.lang3.StringUtils;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.security.HttpsConfigError;
 import org.zowe.apiml.security.SecurityUtils;
 
+import javax.security.auth.x500.X500Principal;
 import java.io.ByteArrayInputStream;
 import java.security.KeyStoreException;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -152,6 +161,96 @@ class CertificateChainServiceTest {
         void whenGetCertificates_thenNullReturned() {
             String result = certificateChainService.getCertificatesInPEMFormat();
             assertNull(result);
+        }
+    }
+
+    @Nested
+    class GivenCertificateThatCannotBeEncoded {
+        @BeforeEach
+        void setup() throws CertificateException {
+            certificates[0] = generateCert(CERTIFICATE_1);
+            certificates[1] = mock(X509Certificate.class);
+            when(certificates[1].getEncoded()).thenThrow(new CertificateEncodingException("cannot encode"));
+            certificateChainService = new CertificateChainService(null);
+            ReflectionTestUtils.setField(certificateChainService, "certificates", certificates, Certificate[].class);
+        }
+
+        @Test
+        void whenGetCertificates_thenNullReturned() {
+            assertNull(certificateChainService.getCertificatesInPEMFormat());
+        }
+    }
+
+    @Nested
+    class GivenNullCertificateInChain {
+        @BeforeEach
+        void setup() throws CertificateException {
+            certificates[0] = generateCert(CERTIFICATE_1);
+            certificates[1] = null;
+            certificateChainService = new CertificateChainService(null);
+            ReflectionTestUtils.setField(certificateChainService, "certificates", certificates, Certificate[].class);
+        }
+
+        @Test
+        void whenGetCertificates_thenNullReturned() {
+            assertNull(certificateChainService.getCertificatesInPEMFormat());
+        }
+    }
+
+    @Nested
+    class GivenAnEntryThatCannotBeConverted {
+
+        private ListAppender<ILoggingEvent> logAppender;
+        private Level previousLevel;
+        private Logger serviceLogger;
+
+        @BeforeEach
+        void attachLogCapture() {
+            serviceLogger = (Logger) LoggerFactory.getLogger(CertificateChainService.class);
+            previousLevel = serviceLogger.getLevel();
+            serviceLogger.setLevel(Level.ERROR);
+            logAppender = new ListAppender<>();
+            logAppender.start();
+            serviceLogger.addAppender(logAppender);
+            certificateChainService = new CertificateChainService(null);
+        }
+
+        @AfterEach
+        void detachLogCapture() {
+            serviceLogger.detachAppender(logAppender);
+            serviceLogger.setLevel(previousLevel);
+        }
+
+        @Test
+        void givenNullEntry_thenTheErrorNamesItsPosition() throws CertificateException {
+            certificates[0] = generateCert(CERTIFICATE_1);
+            certificates[1] = null;
+            ReflectionTestUtils.setField(certificateChainService, "certificates", certificates, Certificate[].class);
+
+            assertNull(certificateChainService.getCertificatesInPEMFormat());
+
+            assertEquals(1, logAppender.list.size());
+            String message = logAppender.list.get(0).getFormattedMessage();
+            assertTrue(message.contains("at position 1"));
+            assertTrue(message.contains("is null"));
+        }
+
+        @Test
+        void givenCertificateThatCannotBeEncoded_thenTheErrorNamesItsPositionAndSubject() throws CertificateException {
+            certificates[0] = generateCert(CERTIFICATE_1);
+            X509Certificate failing = mock(X509Certificate.class);
+            when(failing.getEncoded()).thenThrow(new CertificateEncodingException("cannot encode"));
+            when(failing.getSubjectX500Principal()).thenReturn(new X500Principal("CN=unencodable"));
+            certificates[1] = failing;
+            ReflectionTestUtils.setField(certificateChainService, "certificates", certificates, Certificate[].class);
+
+            assertNull(certificateChainService.getCertificatesInPEMFormat());
+
+            assertEquals(1, logAppender.list.size());
+            String message = logAppender.list.get(0).getFormattedMessage();
+            assertTrue(message.contains("at position 1"));
+            assertTrue(message.contains("CN=unencodable"));
+            assertTrue(message.contains("cannot encode"));
         }
     }
 

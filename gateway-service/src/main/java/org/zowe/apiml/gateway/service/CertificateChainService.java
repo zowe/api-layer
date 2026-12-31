@@ -12,7 +12,6 @@ package org.zowe.apiml.gateway.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
@@ -21,9 +20,10 @@ import org.zowe.apiml.security.HttpsConfigError;
 import org.zowe.apiml.security.SecurityUtils;
 
 import jakarta.annotation.PostConstruct;
-import java.io.IOException;
-import java.io.StringWriter;
+import javax.security.auth.x500.X500Principal;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
+import java.security.cert.X509Certificate;
 
 /**
  * This service provides gateway's certificate chain which is used for the southbound communication
@@ -38,19 +38,32 @@ public class CertificateChainService {
     private final HttpsConfig config;
 
     public String getCertificatesInPEMFormat() {
-        StringWriter stringWriter = new StringWriter();
-        if (certificates != null && certificates.length > 0) {
-            try (JcaPEMWriter jcaPEMWriter = new JcaPEMWriter(stringWriter)) {
-                for (Certificate cert : certificates) {
-                    jcaPEMWriter.writeObject(cert);
+        StringBuilder pem = new StringBuilder();
+        if (certificates != null) {
+            for (int i = 0; i < certificates.length; i++) {
+                Certificate cert = certificates[i];
+                if (cert == null) {
+                    log.error("Failed to convert a certificate to PEM format. The certificate at position {} of the chain is null.", i);
+                    return null;
                 }
-            } catch (IOException e) {
-                log.error("Failed to convert a certificate to PEM format. {}", e.getMessage());
-                return null;
+                // BouncyCastle's JcaMiscPEMGenerator, used before, only encoded X.509 certificates and CRLs;
+                // any other Certificate implementation made it throw an IOException, so the whole chain was null.
+                if (!(cert instanceof X509Certificate x509)) {
+                    log.error("Failed to convert a certificate to PEM format. The certificate at position {} of the chain has the unsupported type {}.", i, cert.getType());
+                    return null;
+                }
+                try {
+                    pem.append(SecurityUtils.toPem("CERTIFICATE", x509.getEncoded()));
+                } catch (CertificateEncodingException e) {
+                    X500Principal subject = x509.getSubjectX500Principal();
+                    log.error("Failed to convert a certificate to PEM format. The certificate at position {} of the chain with subject {} cannot be encoded: {}",
+                        i, subject == null ? "unknown" : subject.getName(), e.getMessage());
+                    return null;
+                }
             }
         }
 
-        return stringWriter.toString();
+        return pem.toString();
     }
 
     @PostConstruct
