@@ -8,56 +8,117 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-.catalog-page {
-    padding-top: 1rem;
-}
+/*
+ * API Catalog list. The page takes its width and gutter from `.apiml-page` (app-shell.css) and
+ * its gaps from the spacing scale in tokens.css. Breakpoints: below 960px the table rows become
+ * a compact grid (the service ID moves under the service name), below 720px each row is a card.
+ */
 
-.catalog-actions {
-    display: flex;
+/* Title row: heading, result count and the Manage APIs menu on one line. */
+.catalog-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.5rem;
-    margin: 0 0 1rem;
+    gap: var(--apiml-space-3) var(--apiml-space-4);
+    margin-bottom: var(--apiml-space-4);
 }
 
 .catalog-heading {
-    font-size: 1.75rem;
-    font-weight: 600;
-    margin: 0 0 1rem;
-    color: var(--color-navy, #102f60);
+    grid-column: 1;
+    margin: 0;
+    font-size: 26px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--apiml-color-navy);
+}
+
+.catalog-summary {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--apiml-space-1) var(--apiml-space-3);
+    min-width: 0;
+}
+
+.catalog-count,
+.catalog-refreshing {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The actions wrapper stays in the page flow and adds no box of its own: the menu takes the
+   right end of the title row, and the refresh result, pending changes and errors each take a
+   full row below it. */
+.catalog-actions {
+    display: contents;
+}
+
+.catalog-actions > .manage-apis {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+}
+
+.catalog-actions > :not(.manage-apis) {
+    grid-column: 1 / -1;
+    margin: 0;
+}
+
+/* Filters and results are one surface: the filters are the head of the list they narrow. */
+.catalog-panel {
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
 }
 
 .catalog-filters {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
-    gap: 1rem;
-    padding: 1rem;
-    margin-bottom: 1rem;
-    background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 6px;
+    gap: var(--apiml-space-4);
+    padding: var(--apiml-space-4);
 }
 
 .catalog-field {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    min-width: 12rem;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+}
+
+.catalog-field-search {
+    flex: 1 1 15rem;
+}
+
+.catalog-field-status {
+    flex: 0 1 12.5rem;
 }
 
 .catalog-field label {
-    font-size: 0.875rem;
-    color: var(--color-text-muted, #4b5563);
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
 }
 
 .catalog-field input[type='search'],
 .catalog-field select {
-    padding: 0.5rem 0.625rem;
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
     font: inherit;
-    color: inherit;
-    background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 4px;
+    font-size: 14px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
 }
 
 .catalog-field input[type='search']:focus-visible,
@@ -66,101 +127,154 @@
 .catalog-clear:focus-visible,
 .catalog-table a:focus-visible,
 .catalog-error button:focus-visible {
-    outline: 2px solid var(--color-primary, #155bc7);
+    outline: 2px solid var(--apiml-color-primary);
     outline-offset: 2px;
 }
 
+/* The checkbox row is as tall as the controls beside it, so its label sits on their centre line. */
 .catalog-field-checkbox {
     flex-direction: row;
     align-items: center;
-    min-width: 0;
-    gap: 0.5rem;
-    padding-bottom: 0.5rem;
+    gap: var(--apiml-space-2);
+    height: var(--apiml-control-height);
+}
+
+.catalog-field-checkbox input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.catalog-field-checkbox label {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--apiml-color-text);
 }
 
 .catalog-clear,
 .catalog-error button {
-    padding: 0.5rem 0.875rem;
+    box-sizing: border-box;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-4);
     font: inherit;
-    color: var(--color-navy, #102f60);
-    background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
     cursor: pointer;
 }
 
-.catalog-refreshing {
-    margin: 0 0 0.5rem;
-    font-size: 0.875rem;
-    color: var(--color-text-muted, #4b5563);
+.catalog-clear:hover {
+    background: var(--apiml-color-surface-hover);
 }
 
 .catalog-status-message,
 .catalog-no-match,
 .catalog-empty {
-    padding: 1rem;
-    color: var(--color-text-muted, #4b5563);
+    margin: 0;
+    padding: var(--apiml-space-4);
+    border-top: 1px solid var(--apiml-color-border);
+    color: var(--apiml-color-text-muted);
+}
+
+.catalog-empty h2 {
+    margin: 0 0 var(--apiml-space-1);
+    font-size: 18px;
+    line-height: 24px;
+    color: var(--apiml-color-navy);
+}
+
+.catalog-empty p {
+    margin: 0;
+}
+
+.catalog-panel > .diagnostic-alert {
+    margin: 0 var(--apiml-space-4) var(--apiml-space-4);
 }
 
 .catalog-error {
-    padding: 1rem;
-    margin-bottom: 1rem;
+    padding: var(--apiml-space-4);
+    margin-bottom: var(--apiml-space-4);
     background: #fff5f5;
     border: 1px solid #f5c2c7;
-    border-radius: 6px;
+    border-radius: var(--apiml-radius-lg);
     color: #7a1e1e;
 }
 
-.catalog-count {
-    margin: 0 0 0.5rem;
-    font-size: 0.875rem;
-    color: var(--color-text-muted, #4b5563);
-}
-
+/* Results table: one column per fact, so a name, an ID and a group each start on their own
+   vertical line whatever the length of the name before them. */
 .catalog-table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
-    background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 6px;
 }
 
+/* The caption names the table for assistive technology; the page heading names it on screen. */
 .catalog-table caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.catalog-table th,
+.catalog-table td {
+    padding: 10px var(--apiml-space-4);
     text-align: left;
-    padding: 0.5rem 0.75rem;
-    font-weight: 600;
-    color: var(--color-navy, #102f60);
-    border-bottom: 1px solid var(--color-border, #dbe2ec);
+    vertical-align: middle;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+    border-top: 1px solid var(--apiml-color-border);
 }
 
 .catalog-table thead th {
-    text-align: left;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.8125rem;
+    padding-block: var(--apiml-space-2);
+    font-size: 13px;
     font-weight: 600;
-    color: var(--color-text-muted, #4b5563);
-    border-bottom: 1px solid var(--color-border, #dbe2ec);
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
 }
 
-.catalog-table tbody th,
-.catalog-table tbody td {
-    text-align: left;
-    padding: 0.5rem 0.75rem;
-    font-weight: 400;
-    border-bottom: 1px solid var(--color-border, #dbe2ec);
-    vertical-align: top;
+.catalog-table tbody tr:last-child > :first-child {
+    border-bottom-left-radius: var(--apiml-radius-lg);
 }
 
-.catalog-service-cell {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem;
+.catalog-table tbody tr:last-child > :last-child {
+    border-bottom-right-radius: var(--apiml-radius-lg);
+}
+
+.catalog-table tbody tr:hover > * {
+    background: var(--apiml-color-surface-muted);
+}
+
+.catalog-col-id {
+    width: 18%;
+}
+
+.catalog-col-group {
+    width: 24%;
+}
+
+.catalog-col-status {
+    width: 13%;
+}
+
+.catalog-col-sso {
+    width: 14%;
 }
 
 .catalog-service-link {
     font-weight: 600;
-    color: var(--color-primary, #155bc7);
+    color: var(--apiml-color-primary);
     text-decoration: none;
 }
 
@@ -168,16 +282,46 @@
     text-decoration: underline;
 }
 
-.catalog-service-id,
-.catalog-tile-title {
-    font-size: 0.8125rem;
-    color: var(--color-text-muted, #4b5563);
+.catalog-table td.catalog-service-id {
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-size: 13px;
+    color: var(--apiml-color-text-subtle);
 }
 
-.catalog-tile-title {
-    padding: 0.0625rem 0.375rem;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 999px;
+.catalog-table td.catalog-tile-title {
+    font-size: 13px;
+    color: var(--apiml-color-text-muted);
+}
+
+/* Status: the text carries the meaning, the marker only speeds up scanning a long list. */
+.catalog-status::before {
+    content: '';
+    display: inline-block;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--apiml-space-2);
+    border-radius: 50%;
+    border: 2px solid var(--apiml-color-unknown);
+    vertical-align: 1px;
+}
+
+.catalog-table td.catalog-status-up {
+    color: var(--apiml-color-success);
+}
+
+.catalog-status-up::before {
+    border-color: var(--apiml-color-success);
+    background: var(--apiml-color-success);
+}
+
+.catalog-table td.catalog-status-down {
+    color: var(--apiml-color-danger);
+}
+
+.catalog-status-down::before {
+    border-color: var(--apiml-color-danger);
+    background: var(--apiml-color-danger);
 }
 
 /* Manage APIs menu (brief §5 "Manage APIs") */
@@ -188,45 +332,49 @@
 .manage-apis-button {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.875rem;
+    gap: var(--apiml-space-2);
+    box-sizing: border-box;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-4);
     font: inherit;
+    font-size: 14px;
     font-weight: 600;
-    color: var(--color-navy, #102f60);
-    background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 4px;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
     cursor: pointer;
 }
 
 .manage-apis-button:hover:not(:disabled) {
-    background: #f4f7fb;
+    background: var(--apiml-color-surface-hover);
 }
 
 .manage-apis-button:focus-visible,
 .manage-apis-item:focus-visible {
-    outline: 2px solid var(--color-primary, #155bc7);
+    outline: 2px solid var(--apiml-color-primary);
     outline-offset: 2px;
 }
 
 .manage-apis-caret {
-    font-size: 0.75rem;
+    font-size: 12px;
     line-height: 1;
 }
 
+/* The button sits at the right end of the title row, so the menu opens towards the page. */
 .manage-apis-menu {
     position: absolute;
     top: calc(100% + 4px);
-    left: 0;
+    right: 0;
     z-index: 10;
     min-width: 16rem;
-    padding: 0.25rem;
+    padding: var(--apiml-space-1);
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 6px;
+    gap: var(--apiml-space-1);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
     box-shadow: 0 6px 18px rgba(16, 47, 96, 0.12);
 }
 
@@ -234,21 +382,21 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.125rem;
+    gap: 2px;
     width: 100%;
-    padding: 0.5rem 0.625rem;
+    padding: var(--apiml-space-2) var(--apiml-space-3);
     font: inherit;
     text-align: left;
-    color: var(--color-navy, #102f60);
-    background: #ffffff;
+    color: var(--apiml-color-navy);
+    background: var(--apiml-color-surface);
     border: 0;
-    border-radius: 4px;
+    border-radius: var(--apiml-radius-sm);
     text-decoration: none;
     cursor: pointer;
 }
 
 .manage-apis-item:hover:not(:disabled) {
-    background: #f4f7fb;
+    background: var(--apiml-color-surface-hover);
 }
 
 .manage-apis-item:disabled {
@@ -261,19 +409,19 @@
 }
 
 .manage-apis-item-hint {
-    font-size: 0.8125rem;
-    color: var(--color-text-muted, #4b5563);
+    font-size: 13px;
+    color: var(--apiml-color-text-muted);
 }
 
 .manage-apis-busy,
 .manage-apis-pending,
 .manage-apis-result {
-    margin: 0 0 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--color-border, #dbe2ec);
-    border-radius: 4px;
-    background: #f4f7fb;
-    color: var(--color-navy, #102f60);
+    margin: 0 0 var(--apiml-space-3);
+    padding: var(--apiml-space-2) var(--apiml-space-3);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+    background: var(--apiml-color-background);
+    color: var(--apiml-color-navy);
 }
 
 .manage-apis-pending {
@@ -283,14 +431,14 @@
 }
 
 .manage-apis-result {
-    padding: 0.75rem;
+    padding: var(--apiml-space-3);
     background: #f1f9f2;
     border-color: #b7dfc0;
     color: #14532d;
 }
 
 .manage-apis-result p {
-    margin: 0 0 0.375rem;
+    margin: 0 0 6px;
 }
 
 .manage-apis-result p:last-child {
@@ -298,6 +446,174 @@
 }
 
 .manage-apis-notes {
-    margin: 0.25rem 0 0;
-    padding-left: 1.25rem;
+    margin: var(--apiml-space-1) 0 0;
+    padding-left: 20px;
+}
+
+/*
+ * Tablet: four columns. Each row is a grid; the service ID moves under the service name and
+ * its column header stays available to assistive technology only.
+ */
+@media (max-width: 959px) {
+    .catalog-table,
+    .catalog-table thead,
+    .catalog-table tbody {
+        display: block;
+    }
+
+    .catalog-table tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 26%) 15% 18%;
+        column-gap: var(--apiml-space-4);
+        align-items: center;
+        padding: var(--apiml-space-2) var(--apiml-space-4);
+        border-top: 1px solid var(--apiml-color-border);
+    }
+
+    .catalog-table thead tr {
+        background: var(--apiml-color-surface-muted);
+    }
+
+    .catalog-table tbody tr:hover {
+        background: var(--apiml-color-surface-muted);
+    }
+
+    .catalog-table th,
+    .catalog-table td {
+        display: block;
+        width: auto;
+        padding: 0;
+        border: 0;
+        background: none;
+    }
+
+    .catalog-table thead th {
+        background: none;
+    }
+
+    .catalog-table thead .catalog-col-id {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .catalog-table .catalog-col-service {
+        grid-column: 1;
+        grid-row: 1;
+    }
+
+    .catalog-table tbody .catalog-col-id {
+        grid-column: 1;
+        grid-row: 2;
+        font-size: 12px;
+        line-height: 18px;
+    }
+
+    .catalog-table .catalog-col-group {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+
+    .catalog-table .catalog-col-status {
+        grid-column: 3;
+        grid-row: 1 / span 2;
+    }
+
+    .catalog-table .catalog-col-sso {
+        grid-column: 4;
+        grid-row: 1 / span 2;
+    }
+}
+
+/* Phone: one card per service. The column headers are replaced by a label inside the card. */
+@media (max-width: 719px) {
+    .catalog-header {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--apiml-space-1) var(--apiml-space-2);
+        margin-bottom: var(--apiml-space-3);
+    }
+
+    .catalog-heading {
+        font-size: 22px;
+        line-height: 28px;
+    }
+
+    .catalog-summary {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .catalog-actions > .manage-apis {
+        grid-column: 2;
+    }
+
+    .catalog-filters {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: var(--apiml-space-3);
+        padding: var(--apiml-space-3);
+    }
+
+    .catalog-field-search,
+    .catalog-clear {
+        grid-column: 1 / -1;
+    }
+
+    /* 16px keeps mobile browsers from zooming the page when a field takes focus. */
+    .catalog-field input[type='search'],
+    .catalog-field select {
+        font-size: 16px;
+    }
+
+    .catalog-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .catalog-table tbody tr {
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: var(--apiml-space-1) var(--apiml-space-4);
+        padding: var(--apiml-space-3);
+    }
+
+    .catalog-table .catalog-col-service,
+    .catalog-table tbody .catalog-col-id,
+    .catalog-table .catalog-col-group {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
+
+    .catalog-table .catalog-col-status,
+    .catalog-table .catalog-col-sso {
+        grid-row: auto;
+        padding-top: var(--apiml-space-1);
+        font-size: 13px;
+    }
+
+    .catalog-table .catalog-col-status {
+        grid-column: 1;
+    }
+
+    .catalog-table .catalog-col-sso {
+        grid-column: 2;
+    }
+
+    .catalog-service-link {
+        font-size: 15px;
+    }
+
+    .catalog-table tbody .catalog-col-group::before {
+        content: 'Group: ';
+    }
+
+    .catalog-table tbody .catalog-col-sso::before {
+        content: 'SSO: ';
+        color: var(--apiml-color-text-muted);
+    }
 }

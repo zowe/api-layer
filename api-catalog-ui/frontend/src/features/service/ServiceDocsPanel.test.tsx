@@ -160,6 +160,18 @@ describe('Service API documentation panel', () => {
         expect(swagger).toHaveAttribute('data-generation', '5');
     });
 
+    it('keeps the tool name and the version controls in one docs header row', async () => {
+        renderPanel(service({ apiVersions: [V1], defaultApiVersion: V1, apis: { [V1]: api({ defaultApi: true }) } }));
+
+        const header = screen.getByRole('heading', { name: 'Swagger' }).parentElement as HTMLElement;
+        expect(header).toHaveClass('service-docs-header');
+        expect(header).toContainElement(screen.getByText('Service ID and Version:'));
+        expect(header).toContainElement(screen.getByTestId('single-api-version'));
+        // The note about Try it out credentials stays visible below the header, outside of it.
+        expect(header).not.toContainElement(screen.getByTestId('swagger-credentials-note'));
+        await screen.findByTestId('swagger-view');
+    });
+
     it('switches the selected version through the URL and requests the real API key document', async () => {
         renderPanel(service());
 

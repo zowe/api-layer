@@ -9,14 +9,11 @@
  */
 
 /*
- * Onboarding wizard screen. It uses the shared design tokens declared in `app/tokens.css`
- * (`--accent` navy, `--primary` blue, `--surface` white panels, `--border`, `--text`).
+ * Onboarding wizard screen. The page takes its width and gutter from `.apiml-page`
+ * (app-shell.css) and its colours and gaps from the tokens in `app/tokens.css`.
  */
 .onboarding-page {
-    max-width: 70rem;
-    margin: 0 auto;
-    padding: 1.5rem;
-    color: var(--text, #102f60);
+    color: var(--apiml-color-text);
 }
 
 /* Inputs set `width: 100%`; give them a border-box width so their padding and border do not
@@ -28,14 +25,26 @@
 }
 
 .onboarding-page h1 {
-    font-size: 1.75rem;
-    margin: 0 0 0.5rem;
+    margin: 0 0 var(--apiml-space-2);
+    font-size: 26px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-intro {
+    max-width: 72ch;
+    margin: 0 0 var(--apiml-space-5);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
 }
 
 .onboarding-page h2 {
     font-size: 1.25rem;
     margin: 1.5rem 0 0.75rem;
-    color: var(--accent, #102f60);
+    color: var(--apiml-color-navy);
 }
 
 .onboarding-page h3 {
@@ -50,7 +59,7 @@
 
 .onboarding-page [data-step-heading]:focus,
 .onboarding-conflict h4:focus {
-    outline: 2px solid var(--primary, #155bc7);
+    outline: 2px solid var(--apiml-color-primary);
     outline-offset: 2px;
 }
 
@@ -58,62 +67,178 @@
     list-style: none;
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: var(--apiml-space-2);
     padding: 0;
-    margin: 1rem 0 1.5rem;
+    margin: 0 0 var(--apiml-space-5);
 }
 
-.onboarding-stepper button {
-    border: 1px solid var(--border, #d5dce6);
-    background: var(--surface, #ffffff);
-    color: var(--accent, #102f60);
-    border-radius: 0.25rem;
-    padding: 0.375rem 0.75rem;
+.onboarding-stepper li {
+    margin: 0;
+}
+
+/* The page-wide button rule further down has the same specificity as a bare
+   `.onboarding-stepper button`, so the steps name the page too to keep their own look. */
+.onboarding-page .onboarding-stepper button {
+    border: 1px solid var(--apiml-color-border-control);
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-navy);
+    border-radius: var(--apiml-radius-sm);
+    padding: 6px var(--apiml-space-3);
+    font-size: 14px;
     cursor: pointer;
 }
 
-.onboarding-stepper button:disabled {
-    color: #8b97a8;
+.onboarding-page .onboarding-stepper button:disabled {
+    border-color: var(--apiml-color-border);
+    color: var(--apiml-color-text-muted);
+    opacity: 1;
     cursor: not-allowed;
 }
 
-.onboarding-stepper .onboarding-step-current {
-    background: var(--primary, #155bc7);
-    border-color: var(--primary, #155bc7);
+.onboarding-page .onboarding-stepper .onboarding-step-current {
+    background: var(--apiml-color-primary);
+    border-color: var(--apiml-color-primary);
     color: #ffffff;
 }
 
-.onboarding-methods {
-    border: 1px solid var(--border, #d5dce6);
-    border-radius: 0.375rem;
-    padding: 1rem;
-    background: var(--surface, #ffffff);
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-    gap: 0.5rem 1rem;
+.onboarding-page .onboarding-method-step {
+    padding: var(--apiml-space-5);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
 }
 
+.onboarding-page .onboarding-method-step > h2 {
+    margin: 0 0 var(--apiml-space-4);
+    font-size: 18px;
+    line-height: 24px;
+}
+
+/* Six methods in an even grid: three columns, two below 960px, one on phones. The legend names
+   the radio group for assistive technology; the step heading names it on screen. */
+.onboarding-page .onboarding-methods {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--apiml-space-3);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.onboarding-methods legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* The label fills the option, so the whole option is the click target. */
 .onboarding-method-option {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    min-height: 48px;
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.onboarding-method-option input {
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    margin: 0 0 0 var(--apiml-space-3);
+}
+
+.onboarding-method-option label {
+    flex: 1;
+    margin: 0;
+    padding: var(--apiml-space-3);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+    cursor: pointer;
+}
+
+.onboarding-method-option:hover {
+    background: var(--apiml-color-surface-muted);
+}
+
+.onboarding-method-option:has(:checked) {
+    background: var(--apiml-color-surface-hover);
+    border-color: var(--apiml-color-primary);
+}
+
+.onboarding-method-option:has(:focus-visible) {
+    outline: 2px solid var(--apiml-color-primary);
+    outline-offset: 2px;
 }
 
 .onboarding-method-description {
-    margin: 0.75rem 0;
-    color: #344563;
+    max-width: 72ch;
+    margin: var(--apiml-space-4) 0 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
 }
 
+/* The optional import is a separate block under the required choice. */
 .onboarding-import {
-    margin-top: 1.25rem;
+    margin-top: var(--apiml-space-5);
+    padding-top: var(--apiml-space-5);
+    border-top: 1px solid var(--apiml-color-border);
+}
+
+.onboarding-page .onboarding-import h3 {
+    margin: 0 0 var(--apiml-space-2);
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-import p {
+    max-width: 72ch;
+    margin: 0 0 var(--apiml-space-3);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+}
+
+.onboarding-import label {
+    display: block;
+    margin: 0 0 var(--apiml-space-1);
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+}
+
+.onboarding-import input[type='file'] {
+    max-width: 100%;
+    font-size: 14px;
+}
+
+.onboarding-import .onboarding-error,
+.onboarding-import [role='status'] {
+    margin: var(--apiml-space-3) 0 0;
 }
 
 .onboarding-category {
-    background: var(--surface, #ffffff);
-    border: 1px solid var(--border, #d5dce6);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
     border-radius: 0.375rem;
     padding: 1rem;
     margin-bottom: 1rem;
+}
+
+/* The panel's own padding sets the distance to its first heading. */
+.onboarding-page .onboarding-category > h3:first-child {
+    margin-top: 0;
 }
 
 .onboarding-category-help {
@@ -148,7 +273,7 @@
     width: 100%;
     max-width: 36rem;
     padding: 0.4rem 0.5rem;
-    border: 1px solid var(--border, #d5dce6);
+    border: 1px solid var(--apiml-color-border);
     border-radius: 0.25rem;
     font: inherit;
 }
@@ -185,7 +310,7 @@
 }
 
 .onboarding-warning {
-    border-left: 4px solid var(--primary, #155bc7);
+    border-left: 4px solid var(--apiml-color-primary);
     background: #eef3fb;
     padding: 0.75rem 1rem;
     border-radius: 0.25rem;
@@ -206,7 +331,7 @@
 }
 
 .onboarding-conflict {
-    border: 2px solid var(--primary, #155bc7);
+    border: 2px solid var(--apiml-color-primary);
     border-radius: 0.375rem;
     padding: 1rem;
     margin-top: 1rem;
@@ -234,8 +359,8 @@
 }
 
 .onboarding-page button {
-    border: 1px solid var(--primary, #155bc7);
-    background: var(--primary, #155bc7);
+    border: 1px solid var(--apiml-color-primary);
+    background: var(--apiml-color-primary);
     color: #ffffff;
     border-radius: 0.25rem;
     padding: 0.45rem 0.9rem;
@@ -249,10 +374,41 @@
 }
 
 .onboarding-page button.onboarding-secondary {
-    background: var(--surface, #ffffff);
-    color: var(--primary, #155bc7);
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-primary);
 }
 
 .onboarding-save {
     margin-top: 1.5rem;
+}
+
+@media (max-width: 959px) {
+    .onboarding-page .onboarding-methods {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 719px) {
+    .onboarding-page h1 {
+        font-size: 22px;
+        line-height: 28px;
+    }
+
+    .onboarding-intro {
+        margin-bottom: var(--apiml-space-4);
+    }
+
+    .onboarding-page .onboarding-method-step {
+        padding: var(--apiml-space-3);
+    }
+
+    .onboarding-page .onboarding-methods {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--apiml-space-2);
+    }
+
+    .onboarding-import {
+        margin-top: var(--apiml-space-4);
+        padding-top: var(--apiml-space-4);
+    }
 }

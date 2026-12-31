@@ -65,15 +65,15 @@
 .diagnostic-actions button {
     padding: 0.5rem 0.875rem;
     font: inherit;
-    color: var(--color-navy, #102f60);
+    color: var(--apiml-color-navy);
     background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
+    border: 1px solid var(--apiml-color-border);
     border-radius: 4px;
     cursor: pointer;
 }
 
 .diagnostic-actions button:focus-visible {
-    outline: 2px solid var(--color-primary, #155bc7);
+    outline: 2px solid var(--apiml-color-primary);
     outline-offset: 2px;
 }
 

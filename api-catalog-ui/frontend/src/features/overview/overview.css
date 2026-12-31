@@ -8,12 +8,6 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-.overview {
-    width: min(1140px, 91%);
-    margin: 0 auto;
-    padding: 42px 0;
-}
-
 .overview-hero {
     background: linear-gradient(120deg, var(--apiml-color-navy) 0%, var(--apiml-color-navy-deep) 100%);
     color: var(--apiml-color-text-on-dark);
@@ -107,7 +101,8 @@
 
 .overview-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    /* `min()` lets a panel shrink below 320px on the narrowest phones instead of widening the page. */
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
     gap: 18px;
 }
 

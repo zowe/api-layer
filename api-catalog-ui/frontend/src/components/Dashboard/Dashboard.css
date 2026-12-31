@@ -246,7 +246,9 @@ a {
     }
 }
 
-#refresh-api-button, #onboard-wizard-button, #wizard-done-button, #wizard-cancel-button, #onboard-wizard-button.MuiButton-label, .wizardForm .MuiButton-label, .wizardForm button.MuiButtonBase-root.MuiButton-root.MuiButton-text {
+/* `#refresh-api-button` and `#onboard-wizard-button` are the items of the Manage APIs menu now
+   (features/catalog/catalog.css); a fixed 2em height here collapsed their two text lines. */
+#wizard-done-button, #wizard-cancel-button, .wizardForm .MuiButton-label, .wizardForm button.MuiButtonBase-root.MuiButton-root.MuiButton-text {
     font-size: 16px;
     height: 2em;
     color: #3272d9;
@@ -254,12 +256,12 @@ a {
     margin-right: 10px;
 }
 
-#refresh-api-button:hover, #onboard-wizard-button:hover, #wizard-done-button:hover, #wizard-cancel-button:hover, #onboard-wizard-button.MuiButton-label:hover, .wizardForm .MuiButton-label:hover, .wizardForm button.MuiButtonBase-root.MuiButton-root.MuiButton-text:hover {
+#wizard-done-button:hover, #wizard-cancel-button:hover, .wizardForm .MuiButton-label:hover, .wizardForm button.MuiButtonBase-root.MuiButton-root.MuiButton-text:hover {
     background-color: #F4F7FA;
     border: none;
 }
 
-.MuiButton-root, .MuiButton-label, #onboard-wizard-button.MuiButton-label {
+.MuiButton-root, .MuiButton-label {
     text-transform: capitalize;
 }
 

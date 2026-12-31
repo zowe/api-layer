@@ -24,9 +24,7 @@
 
 #swaggerContainer {
     background-color: #fff;
-    padding-top: 0;
-    padding-left: 1rem;
-    padding-right: 2rem;
+    padding: 0;
 }
 
 .swagger-ui *, .swagger-ui :after, .swagger-ui :before {
@@ -40,7 +38,8 @@
 
 .swagger-ui .wrapper {
     width: 100%;
-    margin: 0 0 0 19px;
+    margin: 0;
+    padding: 0;
 }
 
 .swagger-ui .opblock-tag-section {

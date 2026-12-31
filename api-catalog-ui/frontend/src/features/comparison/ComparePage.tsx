@@ -251,8 +251,9 @@ export default function ComparePage() {
     };
 
     return (
-        <div className="compare-page">
-            <Link id="go-back-button" data-testid="compare-close" className="service-back-link" to={closePath}>
+        <div className="compare-page apiml-page">
+            <Link id="go-back-button" data-testid="compare-close" className="apiml-back-link" to={closePath}>
+                <span aria-hidden="true">← </span>
                 Back to service
             </Link>
             {renderContent()}

@@ -185,6 +185,78 @@ describe('API Catalog page', () => {
         expect(styleMock).toHaveBeenCalledWith({ headerColor: '#102f60' });
     });
 
+    it('gives the service ID, the group, the status and SSO a column of their own', async () => {
+        renderCatalog();
+
+        const table = await screen.findByRole('table', { name: 'Registered services' });
+        expect(
+            within(table)
+                .getAllByRole('columnheader')
+                .map((header) => header.textContent)
+        ).toEqual(['Service', 'Service ID', 'Group', 'Status', 'SSO']);
+
+        const rows = within(table).getAllByTestId('service-row');
+        const first = within(rows[0]);
+        // The name cell holds the name only, so IDs and groups line up whatever the name length.
+        expect(first.getByRole('rowheader').textContent).toEqual('API Catalog');
+        expect(first.getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
+            'apicatalog',
+            'Static API Services',
+            'Running',
+            'Supported',
+        ]);
+        expect(first.getByTestId('service-row-id')).toHaveTextContent('apicatalog');
+        expect(first.getByTestId('service-group')).toHaveTextContent('Static API Services');
+    });
+
+    it('marks each status with the class of its state and a missing group with a dash', async () => {
+        installFetch(() =>
+            Promise.resolve(
+                jsonResponse([
+                    {
+                        id: 'untitled',
+                        title: '',
+                        services: [
+                            { ...CONTAINERS[1].services[0], serviceId: 'up', title: 'Up', status: 'UP' },
+                            { ...CONTAINERS[1].services[0], serviceId: 'down', title: 'Down', status: 'DOWN' },
+                            { ...CONTAINERS[1].services[0], serviceId: 'other', title: 'Other', status: 'STARTING' },
+                        ],
+                    },
+                ])
+            )
+        );
+        renderCatalog();
+
+        const table = await screen.findByTestId('catalog-table');
+        const cells = within(table).getAllByTestId('service-status');
+        // Sorted by name: Down, Other, Up. The text still carries the status; the class adds the marker.
+        expect(cells.map((cell) => cell.textContent)).toEqual(['Unavailable', 'Unknown', 'Running']);
+        expect(cells[0]).toHaveClass('catalog-status', 'catalog-status-down');
+        expect(cells[1]).toHaveClass('catalog-status', 'catalog-status-unknown');
+        expect(cells[2]).toHaveClass('catalog-status', 'catalog-status-up');
+        within(table)
+            .getAllByTestId('service-group')
+            .forEach((cell) => expect(cell).toHaveTextContent('—'));
+    });
+
+    it('keeps the heading and the result count in one title row and the filters with the list they narrow', async () => {
+        const { container } = renderCatalog();
+        const table = await screen.findByTestId('catalog-table');
+
+        // The page takes its width and gutter from the shared container, like the product header.
+        expect(container.querySelector('.catalog-page')).toHaveClass('apiml-page');
+
+        const titleRow = screen.getByRole('heading', { level: 1, name: 'API Catalog' }).parentElement as HTMLElement;
+        expect(titleRow).toHaveClass('catalog-header');
+        expect(within(titleRow).getByTestId('catalog-count')).toHaveTextContent('4 of 4 services');
+
+        const panel = table.closest('.catalog-panel') as HTMLElement;
+        expect(panel).not.toBeNull();
+        expect(within(panel).getByRole('region', { name: 'Service filters' })).toContainElement(
+            screen.getByLabelText('Search services')
+        );
+    });
+
     it('shows the first-load indicator before the service list arrives', async () => {
         let answer: (response: Response) => void = () => {};
         const fetchMock = installFetch(
