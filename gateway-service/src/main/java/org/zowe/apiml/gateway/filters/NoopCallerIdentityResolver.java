@@ -22,7 +22,7 @@ import reactor.core.publisher.Mono;
  * them and the rate limiter counts such requests by client IP and in the aggregate bucket.
  */
 @Service
-@ConditionalOnMissingBean(name = "modulithConfig")
+@ConditionalOnMissingBean(name = "apimlConfig")
 public class NoopCallerIdentityResolver implements CallerIdentityResolver {
 
     @Override

@@ -42,7 +42,7 @@ import java.util.Optional;
 @Service
 @Slf4j
 @RequiredArgsConstructor
-@ConditionalOnBean(name = "modulithConfig")
+@ConditionalOnBean(name = "apimlConfig")
 public class CallerIdentityResolverApi implements CallerIdentityResolver {
 
     private final AuthSourceService authSourceService;
