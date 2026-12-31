@@ -11,12 +11,93 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { shallow } from 'enzyme';
 import { describe, expect, it, jest } from '@jest/globals';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SwaggerUIApiml from "./SwaggerUIApiml";
 
 describe('>>> Swagger component tests', () => {
     afterEach(() => {
         document.body.innerHTML = '';
+    });
+
+    describe('Swagger/OpenAPI JSON Document link', () => {
+        const documentPath = (version) => `/apicatalog/api/v1/apidoc/apicatalog/zowe.apiml.apicatalog%20${version}`;
+        const externalOrigin = 'https://dvipa.example.com:10010';
+        const selectedVersion = 'zowe.apiml.apicatalog 2.0.0';
+        const jsonResponse = (body) => new Response(body, { headers: { 'Content-Type': 'application/json' } });
+        const description = (version) =>
+            `[Other documentation](${externalOrigin}/docs)\n\n[Swagger/OpenAPI JSON Document](${externalOrigin}${documentPath(version)})`;
+        const service = {
+            serviceId: 'apicatalog',
+            apis: { default: { apiId: 'zowe.apiml.apicatalog' } },
+            apiDoc: JSON.stringify({
+                openapi: '3.1.0',
+                info: { title: 'API Catalog', version: '1.0.0', description: description('1.0.0') },
+                paths: {},
+            }),
+        };
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        it('opens the default document on the catalog origin and leaves other links alone', async () => {
+            render(<SwaggerUIApiml service={service} />);
+
+            const link = await screen.findByRole('link', { name: 'Swagger/OpenAPI JSON Document' });
+            expect(link.href).toBe(window.location.origin + documentPath('1.0.0'));
+            expect(screen.getByRole('link', { name: 'Other documentation' }).href).toBe(`${externalOrigin}/docs`);
+        });
+
+        it.each([{ swagger: '2.0' }, { openapi: '3.1.0' }])(
+            'keeps the download on the catalog origin after switching to %j',
+            async (format) => {
+                const { rerender } = render(<SwaggerUIApiml service={service} />);
+                await screen.findByRole('link', { name: 'Swagger/OpenAPI JSON Document' });
+
+                const selectedDoc = JSON.stringify({
+                    ...format,
+                    info: { title: 'Selected API', version: '2.0.0', description: description('2.0.0') },
+                    paths: {},
+                });
+                jest.spyOn(global, 'fetch').mockResolvedValue(jsonResponse(selectedDoc));
+                rerender(<SwaggerUIApiml service={service} selectedVersion={selectedVersion} />);
+
+                await screen.findByText('Selected API');
+                const link = screen.getByRole('link', { name: 'Swagger/OpenAPI JSON Document' });
+                expect(link.href).toBe(window.location.origin + documentPath('2.0.0'));
+            }
+        );
+
+        it('uses the catalog origin for Try it out and preserves the document returned by the operation', async () => {
+            const selectedDoc = JSON.stringify({
+                openapi: '3.0.3',
+                info: { title: 'API Catalog', version: '2.0.0', description: description('2.0.0') },
+                servers: [{ url: `${externalOrigin}/apicatalog/api/v1` }],
+                paths: {
+                    '/apidoc/apicatalog': {
+                        get: { summary: 'Get document', responses: { 200: { description: 'OK' } } },
+                    },
+                },
+            });
+            const fetchSpy = jest
+                .spyOn(global, 'fetch')
+                .mockResolvedValueOnce(jsonResponse(selectedDoc))
+                .mockResolvedValueOnce(jsonResponse(service.apiDoc));
+            const { container } = render(<SwaggerUIApiml service={service} selectedVersion={selectedVersion} />);
+
+            fireEvent.click(await screen.findByText('Get document'));
+            fireEvent.click(await screen.findByText('Try it out'));
+            fireEvent.click(await screen.findByText('Execute'));
+
+            await screen.findByText('Response body');
+            expect(fetchSpy).toHaveBeenLastCalledWith(
+                `${window.location.origin}/apicatalog/api/v1/apidoc/apicatalog`,
+                expect.any(Object)
+            );
+            expect(container.querySelector('.live-responses-table')).toHaveTextContent(
+                externalOrigin + documentPath('1.0.0')
+            );
+        });
     });
 
     it('expands and scrolls to the selected HTTP method at a shared path', async () => {
@@ -571,6 +652,13 @@ describe('>>> Swagger component tests', () => {
             const panel = wrapper.find('ApiDocErrorPanel');
             expect(panel.exists()).toEqual(true);
             expect(panel.prop('apiDocError').messageNumber).toEqual('ZWEAC108W');
+        });
+
+        it('should pass through a successful plain text response from Try it out', () => {
+            const wrapper = shallow(<SwaggerUIApiml service={serviceWithVersions} selectedVersion="0" />);
+            const response = { ok: true, text: 'Service is up' };
+
+            expect(wrapper.state('swaggerProps').responseInterceptor(response)).toBe(response);
         });
 
         it('should keep the documentation on screen when a Try it out call is answered with an error', () => {
