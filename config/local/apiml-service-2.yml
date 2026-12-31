@@ -30,7 +30,6 @@ apiml:
         registry:
             enabled: true
         servicesToLimitRequestRate: discoverableclient
-        cookieNameForRateLimiter: apimlAuthenticationToken
     service:
         apimlId: apiml2
         discoveryServiceUrls: https://localhost:10021/eureka/

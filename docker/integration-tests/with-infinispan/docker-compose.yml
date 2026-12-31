@@ -26,7 +26,6 @@ services:
             APIML_SERVICE_PORT: "20010"
             APIML_INTERNAL_DISCOVERY_PORT: "20011"
             APIML_SECURITY_X509_ENABLED: "true"
-            APIML_GATEWAY_SERVICESTOLIMITREQUESTRATE: discoverableclient
             APIML_SECURITY_SSL_NONSTRICTVERIFYSSLCERTIFICATESOFSERVICES: "true"
             APIML_DISCOVERY_ALLPEERSURLS: https://apiml:10011/eureka,https://apiml-2:20011/eureka
             APIML_SERVICE_HOSTNAME: "apiml-2"
