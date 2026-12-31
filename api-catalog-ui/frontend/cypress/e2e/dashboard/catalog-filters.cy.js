@@ -21,6 +21,19 @@ describe('>>> Catalog filters in the URL', () => {
         cy.url().should('contain', '/catalog');
     }
 
+    // The query string is written with URLSearchParams, which encodes a space as `+` or `%20`.
+    // Both are the same value once decoded, so the filter assertions read the decoded parameters.
+    function filterParams(hash) {
+        const queryStart = hash.indexOf('?');
+        return new URLSearchParams(queryStart === -1 ? '' : hash.slice(queryStart + 1));
+    }
+
+    function expectFilterParam(name, value) {
+        return (hash) => {
+            expect(filterParams(hash).get(name)).to.eq(value);
+        };
+    }
+
     it('restores shareable filters from a deep link after sign-in and clears them', () => {
         cy.visit(`${catalogHomePage}/index.html#/catalog?q=API%20Gateway&status=UP&sso=true`);
         signIn();
@@ -28,10 +41,12 @@ describe('>>> Catalog filters in the URL', () => {
         cy.get('#catalog-search').should('have.value', 'API Gateway');
         cy.get('#catalog-status').should('have.value', 'UP');
         cy.get('#catalog-sso').should('be.checked');
-        cy.location('hash')
-            .should('contain', 'q=API%20Gateway')
-            .and('contain', 'status=UP')
-            .and('contain', 'sso=true');
+        cy.location('hash').should((hash) => {
+            const params = filterParams(hash);
+            expect(params.get('q')).to.eq('API Gateway');
+            expect(params.get('status')).to.eq('UP');
+            expect(params.get('sso')).to.eq('true');
+        });
         cy.get('#clear-filters').should('exist');
 
         // The result count always describes the rows the table shows.
@@ -55,14 +70,14 @@ describe('>>> Catalog filters in the URL', () => {
     it('keeps the filters when returning from a service and across a reload', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
         cy.get('#catalog-search').type('API Gateway');
-        cy.location('hash').should('contain', 'q=API%20Gateway');
+        cy.location('hash').should(expectFilterParam('q', 'API Gateway'));
 
         cy.get('[data-testid="catalog-table"] a').first().click();
         cy.url().should('contain', '/service/');
         cy.get('#go-back-button').should('exist').click();
 
         cy.url().should('contain', '/catalog');
-        cy.location('hash').should('contain', 'q=API%20Gateway');
+        cy.location('hash').should(expectFilterParam('q', 'API Gateway'));
         cy.get('#catalog-search').should('have.value', 'API Gateway');
 
         cy.reload();
