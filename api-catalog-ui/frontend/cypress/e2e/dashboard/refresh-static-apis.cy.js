@@ -134,10 +134,13 @@ describe('>>> Manage APIs menu and static refresh', () => {
     });
 
     it('reports a connectivity failure and retries only when asked', () => {
-        let refreshCalls = 0;
+        // The failure is driven by a flag, not by a call count: the browser may retry a POST whose
+        // connection was reset, so a count would let the transport retry consume the success reply.
+        // That the app sends exactly one request per activation is asserted in the jest test
+        // "calls the refresh exactly once when it rejects and only again after the retry is clicked".
+        let networkDown = true;
         cy.intercept('POST', '**/static-api/refresh', (request) => {
-            refreshCalls += 1;
-            if (refreshCalls === 1) {
+            if (networkDown) {
                 request.reply({ forceNetworkError: true });
             } else {
                 request.reply({
@@ -154,8 +157,10 @@ describe('>>> Manage APIs menu and static refresh', () => {
         cy.get('[data-testid="manage-apis-error"]').should('have.attr', 'data-diagnostic-kind', 'connectivity');
         cy.get('[data-testid="manage-apis-result"]').should('not.exist');
 
-        cy.then(() => expect(refreshCalls).to.eq(1));
-
+        // The flag flips in the command queue, right before the retry is clicked.
+        cy.then(() => {
+            networkDown = false;
+        });
         cy.get('[data-testid="manage-apis-retry"]').click();
         cy.wait('@refresh');
         cy.get('[data-testid="manage-apis-result"]')

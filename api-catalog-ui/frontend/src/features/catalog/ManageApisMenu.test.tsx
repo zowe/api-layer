@@ -313,6 +313,35 @@ describe('Manage APIs menu', () => {
         expect(alert).toHaveTextContent('Connection lost');
         expect(alert).toHaveTextContent('Check your network connection or VPN');
         expect(screen.getByTestId('manage-apis-retry')).toBeInTheDocument();
+        expect(refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('calls the refresh exactly once when it rejects and only again after the retry is clicked', async () => {
+        const refresh = jest.fn().mockRejectedValueOnce(new Error('network down')).mockResolvedValueOnce(SUCCESS);
+        renderMenu({ refresh });
+
+        openMenu();
+        fireEvent.click(screen.getByRole('menuitem', { name: /Refresh static APIs/ }));
+
+        const alert = await screen.findByTestId('manage-apis-error');
+        expect(alert).toHaveAttribute('data-diagnostic-kind', 'connectivity');
+        expect(alert).toHaveTextContent('The request could not be sent.');
+        expect(refresh).toHaveBeenCalledTimes(1);
+
+        // A rejected refresh never schedules another attempt: only the retry button does.
+        await act(async () => {
+            await Promise.resolve();
+        });
+        expect(refresh).toHaveBeenCalledTimes(1);
+        expect(screen.getByTestId('manage-apis-retry')).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('manage-apis-retry'));
+
+        expect(await screen.findByTestId('manage-apis-result')).toHaveTextContent(
+            '2 static instances registered for 2 services'
+        );
+        expect(refresh).toHaveBeenCalledTimes(2);
+        expect(screen.queryByTestId('manage-apis-error')).toBeNull();
     });
 
     it('keeps a saved definition pending when the refresh fails and clears it on a confirmed retry', async () => {
