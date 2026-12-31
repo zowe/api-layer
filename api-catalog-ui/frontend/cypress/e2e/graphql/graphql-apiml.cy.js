@@ -167,9 +167,11 @@ describe('>>> GraphiQL Playground page test', () => {
     });
 
     it('Refetch button re-introspects the schema', () => {
-        // graphqlclient advertises https://discoverable-client:10012/discoverableclient/api/v3/graphql
-        // (config/docker/api-defs/staticclient.yml); the playground calls that path on the Catalog origin.
-        cy.intercept('POST', '**/discoverableclient/api/v3/graphql').as('graphqlRequest');
+        // The Catalog rewrites graphqlclient's advertised instance address
+        // (https://discoverable-client:10012/discoverableclient/api/v3/graphql in
+        // config/docker/api-defs/staticclient.yml) to the service's own Gateway route; the playground calls
+        // that route on the Catalog origin.
+        cy.intercept('POST', '**/graphqlclient/api/v3/graphql').as('graphqlRequest');
 
         login();
         cy.contains('Discoverable client with GraphQL').click();

@@ -10,12 +10,17 @@
 
 package org.zowe.apiml.apicatalog.swagger;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.apache.commons.lang3.tuple.Pair;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.cloud.client.DefaultServiceInstance;
@@ -34,6 +39,7 @@ import org.zowe.apiml.product.routing.transform.TransformService;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -397,6 +403,200 @@ class ContainerServiceTest {
                 assertEquals("DOWN", apiml2.getStatus());
             }
 
+        }
+
+    }
+
+    /**
+     * The GraphQL URL an API advertises is its instance address (the documented metadata contract, validated by
+     * MetadataFilterService like swaggerUrl). The catalog serves it as the service's own Gateway route, so the
+     * GraphiQL playground calls the service with the authentication scheme its tile advertises.
+     */
+    @Nested
+    class GivenAGraphqlUrl {
+
+        private static final String API_KEY = "zowe.apiml.discoverableclient v1.0.0";
+        private static final String GRAPHQLCLIENT_URL = "https://discoverable-client:10012/discoverableclient/api/v3/graphql";
+        private static final Map<String, String> GRAPHQLCLIENT_ROUTES = routes("api-v3", "api/v3", "/discoverableclient/api/v3");
+
+        private GatewayClient gatewayClient;
+        private ContainerService containerService;
+
+        @BeforeEach
+        void setUp() {
+            gatewayClient = new GatewayClient(ServiceAddress.builder().scheme("https").hostname("localhost").build());
+            containerService = new ContainerService(
+                mock(DiscoveryClient.class),
+                new TransformService(gatewayClient),
+                new CustomStyleConfig()
+            );
+        }
+
+        private ServiceInstance instance(String serviceId, String graphqlUrl, Map<String, String> extraMetadata) {
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put(CATALOG_ID, "graphql");
+            metadata.put(SERVICE_TITLE, "GraphQL service");
+            metadata.put(DiscoveryMetadata.HOME_PAGE_URL, "https://discoverable-client:10012/discoverableclient");
+            metadata.put(DiscoveryMetadata.INSTANCE_STATUS, InstanceStatus.UP.name());
+            metadata.put(API_INFO + ".api-v1.apiId", "zowe.apiml.discoverableclient");
+            metadata.put(API_INFO + ".api-v1.gatewayUrl", "api/v3");
+            metadata.put(API_INFO + ".api-v1.version", "1.0.0");
+            if (graphqlUrl != null) {
+                metadata.put(API_INFO + ".api-v1.graphqlUrl", graphqlUrl);
+            }
+            metadata.putAll(extraMetadata);
+            return new DefaultServiceInstance(
+                serviceId + ":localhost:10012", serviceId, "localhost", 10012, true, metadata);
+        }
+
+        private String graphqlUrlOf(ServiceInstance serviceInstance) {
+            APIService apiService = containerService.createAPIServiceFromInstance(serviceInstance);
+            return apiService.getApis().get(API_KEY).getGraphqlUrl();
+        }
+
+        @Test
+        void givenTheDockerGraphqlclientStaticDefinition_whenTheServiceIsRead_thenTheGraphqlUrlIsTheGraphqlclientGatewayRoute() {
+            // config/docker/api-defs/staticclient.yml: graphqlclient advertises discoverable-client's instance
+            // address while its own route is api/v3 -> /api/v3.
+            ServiceInstance graphqlclient = instance("graphqlclient", GRAPHQLCLIENT_URL, GRAPHQLCLIENT_ROUTES);
+
+            assertEquals("https://localhost/graphqlclient/api/v3/graphql", graphqlUrlOf(graphqlclient));
+        }
+
+        @Test
+        void givenTheDocumentedPetstoreStaticDefinition_whenTheServiceIsRead_thenTheGraphqlUrlIsThePetstoreGatewayRoute() {
+            // docs example: instance http://localhost:8080, route api/v2 -> /v2, graphqlUrl /v2/graphql.
+            ServiceInstance petstore = instance("petstore", "http://localhost:8080/v2/graphql",
+                routes("api-v2", "api/v2", "/v2"));
+
+            assertEquals("https://localhost/petstore/api/v2/graphql", graphqlUrlOf(petstore));
+        }
+
+        @Test
+        void givenNoRouteMatchesThePath_whenTheServiceIsRead_thenTheAdvertisedGraphqlUrlIsKeptWithOneDebugLine() {
+            ServiceInstance petstore = instance("petstore", "http://localhost:8080/v2/graphql",
+                routes("api-v2", "api/v2", "/other"));
+
+            Logger logger = (Logger) LoggerFactory.getLogger(ContainerService.class);
+            Level previousLevel = logger.getLevel();
+            logger.setLevel(Level.DEBUG);
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            try {
+                assertEquals("http://localhost:8080/v2/graphql", graphqlUrlOf(petstore));
+            } finally {
+                logger.detachAppender(appender);
+                logger.setLevel(previousLevel);
+            }
+
+            List<ILoggingEvent> graphqlEvents = appender.list.stream()
+                .filter(event -> event.getFormattedMessage().startsWith("GraphQL URL for "))
+                .toList();
+            assertEquals(1, graphqlEvents.size());
+            assertEquals(Level.DEBUG, graphqlEvents.get(0).getLevel());
+            assertTrue(graphqlEvents.get(0).getFormattedMessage().contains("could not be transformed"),
+                graphqlEvents.get(0).getFormattedMessage());
+        }
+
+        @Test
+        void givenTheAdvertisedValueIsNotAValidUri_whenTheServiceIsRead_thenTheAdvertisedGraphqlUrlIsKept() {
+            ServiceInstance petstore = instance("petstore", "http://local host:8080/v2/graphql",
+                routes("api-v2", "api/v2", "/v2"));
+
+            assertEquals("http://local host:8080/v2/graphql", graphqlUrlOf(petstore));
+        }
+
+        @Test
+        void givenNoAdvertisedGraphqlUrl_whenTheServiceIsRead_thenNoGraphqlUrlIsReported() {
+            assertNull(graphqlUrlOf(instance("graphqlclient", null, GRAPHQLCLIENT_ROUTES)));
+            assertTrue(graphqlUrlOf(instance("graphqlclient", "   ", GRAPHQLCLIENT_ROUTES)).isBlank());
+        }
+
+        @Test
+        void givenTheServiceAlreadyAdvertisesItsGatewayRoute_whenTheServiceIsRead_thenTheServiceIdIsNotPrefixedAgain() {
+            // The route would match the path (api/gql -> /graphqlclient/api/v3), so only the gateway-form rule
+            // keeps the value as advertised.
+            Map<String, String> routes = routes("api-gql", "api/gql", "/graphqlclient/api/v3");
+            ServiceInstance absoluteGatewayForm = instance("graphqlclient",
+                "https://localhost:10010/graphqlclient/api/v3/graphql", routes);
+            ServiceInstance relativeGatewayForm = instance("graphqlclient", "/graphqlclient/api/v3/graphql", routes);
+
+            assertEquals("https://localhost:10010/graphqlclient/api/v3/graphql", graphqlUrlOf(absoluteGatewayForm));
+            assertEquals("/graphqlclient/api/v3/graphql", graphqlUrlOf(relativeGatewayForm));
+        }
+
+        @Test
+        void givenTheGatewayIsNotKnownYet_whenTheServiceIsReadAgainOnceItIs_thenTheGraphqlUrlIsTheGatewayRoute() {
+            gatewayClient.setGatewayConfigProperties(null);
+            ServiceInstance graphqlclient = instance("graphqlclient", GRAPHQLCLIENT_URL, GRAPHQLCLIENT_ROUTES);
+
+            assertEquals(GRAPHQLCLIENT_URL, graphqlUrlOf(graphqlclient));
+
+            gatewayClient.setGatewayConfigProperties(ServiceAddress.builder().scheme("https").hostname("localhost").build());
+
+            assertEquals("https://localhost/graphqlclient/api/v3/graphql", graphqlUrlOf(graphqlclient));
+        }
+
+        @Nested
+        class GivenAnAdditionalGatewayRegistration {
+
+            private static final String GATEWAY_API_KEY = "zowe.apiml.gateway v1.0.0";
+
+            private ServiceInstance additionalGateway(String graphqlUrl, String routeGatewayUrl, String routeServiceUrl) {
+                Map<String, String> metadata = new HashMap<>();
+                metadata.put(CATALOG_ID, "apiml");
+                metadata.put(CATALOG_TITLE, "API Mediation Layer");
+                metadata.put(CATALOG_DESCRIPTION, "API Mediation Layer");
+                metadata.put(CATALOG_VERSION, "1.0.0");
+                metadata.put(SERVICE_TITLE, "API Gateway");
+                metadata.put(SERVICE_DESCRIPTION, "API Gateway service");
+                metadata.put(REGISTRATION_TYPE, RegistrationType.ADDITIONAL.getValue());
+                metadata.put(APIML_ID, "apiml2");
+                metadata.put(DiscoveryMetadata.HOME_PAGE_URL, "https://gateway-service-2:20010/");
+                metadata.put(DiscoveryMetadata.INSTANCE_STATUS, InstanceStatus.UP.name());
+                metadata.put(API_INFO + ".api-v1.apiId", "zowe.apiml.gateway");
+                metadata.put(API_INFO + ".api-v1.gatewayUrl", "api/v1");
+                metadata.put(API_INFO + ".api-v1.version", "1.0.0");
+                metadata.put(API_INFO + ".api-v1.graphqlUrl", graphqlUrl);
+                metadata.put(ROUTES + ".api-v1." + ROUTES_GATEWAY_URL, routeGatewayUrl);
+                metadata.put(ROUTES + ".api-v1." + ROUTES_SERVICE_URL, routeServiceUrl);
+                return new DefaultServiceInstance(
+                    "gateway:localhost:20010", CoreService.GATEWAY.getServiceId(), "localhost", 20010, true, metadata);
+            }
+
+            @Test
+            void givenTheApimlIdFormIsAdvertised_whenTheServiceIsRead_thenThePathKeepsTheApiml2Prefix() {
+                // The gateway tile the catalog exposes as apiml2; the playground posts to <origin>/apiml2/...
+                ServiceInstance gateway = additionalGateway(
+                    "https://gateway-service-2:20010/apiml2/graphqlclient/api/v3/graphql", "/", "/");
+
+                APIService apiService = containerService.createAPIServiceFromInstance(gateway);
+
+                assertEquals("apiml2", apiService.getServiceId());
+                assertEquals("https://gateway-service-2:20010/apiml2/graphqlclient/api/v3/graphql",
+                    apiService.getApis().get(GATEWAY_API_KEY).getGraphqlUrl());
+            }
+
+            @Test
+            void givenAnInstanceUrlInARouteIsAdvertised_whenTheServiceIsRead_thenTheGraphqlUrlCarriesTheApimlIdPrefix() {
+                ServiceInstance gateway = additionalGateway(
+                    "https://gateway-service-2:20010/api/v3/graphql", "api/v3", "/api/v3");
+
+                APIService apiService = containerService.createAPIServiceFromInstance(gateway);
+
+                assertEquals("apiml2", apiService.getServiceId());
+                assertEquals("https://localhost/apiml2/api/v3/graphql",
+                    apiService.getApis().get(GATEWAY_API_KEY).getGraphqlUrl());
+            }
+
+        }
+
+        private static Map<String, String> routes(String key, String gatewayUrl, String serviceUrl) {
+            Map<String, String> metadata = new HashMap<>();
+            metadata.put(ROUTES + "." + key + "." + ROUTES_GATEWAY_URL, gatewayUrl);
+            metadata.put(ROUTES + "." + key + "." + ROUTES_SERVICE_URL, serviceUrl);
+            return metadata;
         }
 
     }

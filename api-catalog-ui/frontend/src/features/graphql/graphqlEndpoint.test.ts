@@ -62,13 +62,13 @@ describe('GraphQL endpoint construction', () => {
         );
     });
 
-    it('resolves the graphqlUrl advertised for graphqlclient in the docker static definition', () => {
-        // config/docker/api-defs/staticclient.yml:127 - the value the Catalog serves and the
-        // GraphiQL page therefore posts to.
-        const advertised = 'https://discoverable-client:10012/discoverableclient/api/v3/graphql';
-        const resolved = graphqlEndpointUrl(advertised, LOCATION);
+    it('resolves the graphqlclient Gateway route the Catalog serves to the Catalog origin', () => {
+        // The Catalog rewrites the instance address advertised in config/docker/api-defs/staticclient.yml to
+        // graphqlclient's own Gateway route; the playground keeps that path on the Catalog origin.
+        const served = 'https://gateway-service:10010/graphqlclient/api/v3/graphql';
+        const resolved = graphqlEndpointUrl(served, LOCATION);
 
-        expect(resolved).toEqual('https://gateway.example.com:10010/discoverableclient/api/v3/graphql');
+        expect(resolved).toEqual('https://gateway.example.com:10010/graphqlclient/api/v3/graphql');
     });
 });
 
@@ -139,14 +139,14 @@ describe('GraphQL service detection from metadata', () => {
                 gatewayUrl: 'api/v3',
                 version: '1.0.0',
                 swaggerUrl: null,
-                graphqlUrl: 'https://discoverable-client:10012/discoverableclient/api/v3/graphql',
+                graphqlUrl: 'https://gateway-service:10010/graphqlclient/api/v3/graphql',
                 documentationUrl: null,
                 codeSnippet: [],
                 defaultApi: true,
             },
         });
 
-        expect(endpointOf(service)).toEqual('https://gateway.example.com:10010/discoverableclient/api/v3/graphql');
+        expect(endpointOf(service)).toEqual('https://gateway.example.com:10010/graphqlclient/api/v3/graphql');
     });
 
     it('reports no endpoint when the advertised value is not a usable URL', () => {
