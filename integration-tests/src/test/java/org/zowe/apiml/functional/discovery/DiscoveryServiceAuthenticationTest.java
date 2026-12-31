@@ -22,14 +22,23 @@ import org.zowe.apiml.util.categories.TestsNotMeantForZowe;
 import org.zowe.apiml.util.config.ConfigReader;
 import org.zowe.apiml.util.config.ItSslConfigFactory;
 import org.zowe.apiml.util.config.SslContext;
+import org.zowe.apiml.util.http.HttpRequestUtils;
 import org.zowe.apiml.util.service.DiscoveryUtils;
 
 import static io.restassured.RestAssured.given;
+import static org.apache.http.HttpStatus.SC_FORBIDDEN;
 import static org.apache.http.HttpStatus.SC_OK;
 import static org.apache.http.HttpStatus.SC_UNAUTHORIZED;
+import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.core.Is.is;
 
+/**
+ * The {@code /application} actuator endpoint is served on the Gateway connector, where a bearer token is
+ * authenticated. The internal Discovery connector serves only the discovery allow-list (the registry API,
+ * the static definitions refresh, and the health, info and version endpoints), so every other path,
+ * {@code /application} included, is refused there by the discovery port lockdown.
+ */
 @GeneralAuthenticationTest
 class DiscoveryServiceAuthenticationTest {
 
@@ -56,7 +65,7 @@ class DiscoveryServiceAuthenticationTest {
                 given()
                     .header("Authorization", "Bearer " + token)
                     .when()
-                    .get(DiscoveryUtils.getDiscoveryUrl() + ACTUATOR_ENDPOINT)
+                    .get(HttpRequestUtils.getUriFromGateway(ACTUATOR_ENDPOINT))
                     .then()
                     .statusCode(is(SC_OK));
             }
@@ -77,7 +86,7 @@ class DiscoveryServiceAuthenticationTest {
                 given()
                     .header("Authorization", "Bearer invalidToken")
                     .when()
-                    .get(DiscoveryUtils.getDiscoveryUrl() + ACTUATOR_ENDPOINT)
+                    .get(HttpRequestUtils.getUriFromGateway(ACTUATOR_ENDPOINT))
                     .then()
                     .statusCode(is(SC_UNAUTHORIZED))
                     .body(
@@ -86,6 +95,32 @@ class DiscoveryServiceAuthenticationTest {
             }
 
         }
+
+    }
+
+    @Nested
+    class GivenBearerAuthenticationOnTheDiscoveryPort {
+
+        @Nested
+        class WhenAccessingAnEndpointOutsideTheDiscoveryAllowList {
+
+            @Test
+            void thenTheDiscoveryConnectorDeniesIt() {
+                String token = SecurityUtils.gatewayToken(USERNAME, PASSWORD);
+                given()
+                    .header("Authorization", "Bearer " + token)
+                    .when()
+                    .get(DiscoveryUtils.getDiscoveryUrl() + ACTUATOR_ENDPOINT)
+                    .then()
+                    .statusCode(is(SC_FORBIDDEN))
+                    .body(
+                        "messages.find { it.messageNumber == 'ZWEAT403E' }.messageContent",
+                        containsString(ACTUATOR_ENDPOINT)
+                    );
+            }
+
+        }
+
     }
 
         @Test

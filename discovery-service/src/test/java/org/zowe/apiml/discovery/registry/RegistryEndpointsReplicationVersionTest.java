@@ -25,6 +25,7 @@ import org.zowe.apiml.registry.replication.PeerReplicator;
 import org.zowe.apiml.registry.replication.ReplicationBatch;
 import org.zowe.apiml.registry.replication.ReplicationItem;
 import org.zowe.apiml.registry.replication.ReplicationTransport;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -76,7 +77,8 @@ class RegistryEndpointsReplicationVersionTest {
             if (offline.get()) {
                 throw new ReplicationTransport.ReplicationTransportException("peer unavailable");
             }
-            return codec.decodeReplicationResponse(endpoints.replicate(codec.encode(changes)).body());
+            return codec.decodeReplicationResponse(
+                endpoints.replicate(codec.encode(changes), RegistryCaller.UNIDENTIFIED).body());
         }, 0, 10, origin);
         origin.addListener(new PeerReplicator(List.of(peer), origin));
         var up = instance("gateway", 10010).toBuilder().lastDirtyTimestamp(NOW).build();
@@ -109,7 +111,8 @@ class RegistryEndpointsReplicationVersionTest {
         registry.register(up.toBuilder().status(InstanceStatus.DOWN).lastDirtyTimestamp(NOW + 1).build(),
             RegistrationKind.DYNAMIC);
         var peer = new PeerNode("peer", (url, changes) ->
-            codec.decodeReplicationResponse(endpoints.replicate(codec.encode(changes)).body()), 0, 10, sender);
+            codec.decodeReplicationResponse(
+                endpoints.replicate(codec.encode(changes), RegistryCaller.UNIDENTIFIED).body()), 0, 10, sender);
         sender.addListener(new PeerReplicator(List.of(peer), sender));
 
         sender.renew(up.appName(), up.instanceId(), false);
@@ -125,7 +128,8 @@ class RegistryEndpointsReplicationVersionTest {
         registry.register(up, RegistrationKind.DYNAMIC);
         var down = up.toBuilder().status(InstanceStatus.DOWN).build();
         var result = endpoints.replicate(batch(ReplicationItem.heartbeat(down),
-            ReplicationItem.heartbeat(down.toBuilder().lastDirtyTimestamp(NOW - 1).build())));
+            ReplicationItem.heartbeat(down.toBuilder().lastDirtyTimestamp(NOW - 1).build())),
+            RegistryCaller.UNIDENTIFIED);
         var response = codec.decodeReplicationResponse(result.body());
         assertEquals(404, response.items().get(0).statusCode());
         assertEquals(409, response.items().get(1).statusCode());
@@ -139,7 +143,7 @@ class RegistryEndpointsReplicationVersionTest {
         ServiceInstance gateway = instance("gateway", 10010);
 
         RegistryEndpoints.Result result = endpoints.replicate(
-            batch(ReplicationItem.register(gateway).withVersion(42L)));
+            batch(ReplicationItem.register(gateway).withVersion(42L)), RegistryCaller.UNIDENTIFIED);
 
         assertEquals(200, result.status());
         assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").isPresent());
@@ -152,8 +156,8 @@ class RegistryEndpointsReplicationVersionTest {
     void duplicateBatchDoesNotAdvanceTheVersion() {
         String payload = batch(ReplicationItem.register(instance("gateway", 10010)).withVersion(42L));
 
-        endpoints.replicate(payload);
-        endpoints.replicate(payload);
+        endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
+        endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
 
         assertEquals(42, registry.version());
     }
@@ -161,8 +165,10 @@ class RegistryEndpointsReplicationVersionTest {
     @Test
     @DisplayName("a replicated change cannot move the peer's version backwards")
     void lateItemDoesNotRollTheVersionBack() {
-        endpoints.replicate(batch(ReplicationItem.register(instance("gateway", 10010)).withVersion(42L)));
-        endpoints.replicate(batch(ReplicationItem.register(instance("catalog", 10011)).withVersion(40L)));
+        endpoints.replicate(batch(ReplicationItem.register(instance("gateway", 10010)).withVersion(42L)),
+            RegistryCaller.UNIDENTIFIED);
+        endpoints.replicate(batch(ReplicationItem.register(instance("catalog", 10011)).withVersion(40L)),
+            RegistryCaller.UNIDENTIFIED);
 
         assertEquals(42, registry.version());
     }

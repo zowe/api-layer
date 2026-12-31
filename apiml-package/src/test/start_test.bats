@@ -1018,6 +1018,50 @@ assert_deprecation_warning() {
     assert_mapping_argument apiml.service.ssl.trust-store-required false
 }
 
+@test "apiml-start: registry ownership mode is mapped and defaults to warn, the mapping to empty" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.registry.ownership.mode warn
+    assert_mapping_argument apiml.registry.ownership.mapping ""
+}
+
+@test "apiml-start: registry ownership properties use the schema variables" {
+    capture_mapping_arguments ZWE_configs_apiml_registry_ownership_mode=enforce \
+        'ZWE_configs_apiml_registry_ownership_mapping=CN=service-a,OU=api,O=Zowe=>servicea'
+    assert_mapping_argument apiml.registry.ownership.mode enforce
+    assert_mapping_argument apiml.registry.ownership.mapping 'CN=service-a,OU=api,O=Zowe=>servicea'
+}
+
+@test "apiml-start: registry ownership peers is mapped and defaults to empty" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.registry.ownership.peers ""
+}
+
+@test "apiml-start: registry ownership peers uses the schema variable" {
+    capture_mapping_arguments \
+        'ZWE_configs_apiml_registry_ownership_peers=CN=peer-a,OU=api,O=Zowe;CN=peer-b,OU=api,O=Zowe'
+    assert_mapping_argument apiml.registry.ownership.peers 'CN=peer-a,OU=api,O=Zowe;CN=peer-b,OU=api,O=Zowe'
+}
+
+@test "apiml-start: registry capacity limits are mapped and default to 1000 instances and 256 metadata entries" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.registry.maxInstancesPerApp 1000
+    assert_mapping_argument apiml.registry.maxMetadataEntries 256
+}
+
+@test "apiml-start: registry capacity limits use the schema variables" {
+    capture_mapping_arguments ZWE_configs_apiml_registry_maxInstancesPerApp=25 \
+        ZWE_configs_apiml_registry_maxMetadataEntries=40
+    assert_mapping_argument apiml.registry.maxInstancesPerApp 25
+    assert_mapping_argument apiml.registry.maxMetadataEntries 40
+}
+
+@test "apiml-start: an empty registry capacity limit falls back to the default" {
+    capture_mapping_arguments ZWE_configs_apiml_registry_maxInstancesPerApp= \
+        ZWE_configs_apiml_registry_maxMetadataEntries=
+    assert_mapping_argument apiml.registry.maxInstancesPerApp 1000
+    assert_mapping_argument apiml.registry.maxMetadataEntries 256
+}
+
 @test "apiml-start: apiml.service.ssl.trust-store-required uses the schema variable" {
     capture_mapping_arguments ZWE_configs_apiml_service_ssl_trust_store_required=true
     assert_mapping_argument apiml.service.ssl.trust-store-required true
@@ -1090,6 +1134,11 @@ MOCK_JAVA
 @test "apiml-start: passes no loader path off z/OS without shared libraries" {
     capture_mapping_arguments
     ! grep -q -- '^-Dloader.path=' "${TEST_TEMP_DIR}/java-arguments"
+    # apiml.jar is still started with -jar; its Main-Class is the Spring Boot JarLauncher, which
+    # does not read -Dloader.path or LOADER_PATH.
+    [ "$(grep -A1 -x -- '-jar' "${TEST_TEMP_DIR}/java-arguments" | sed -n '2p')" = "${TEST_TEMP_DIR}/apiml.jar" ]
+    ! grep -qx -- '-cp' "${TEST_TEMP_DIR}/java-arguments"
+    ! grep -qx -- 'org.springframework.boot.loader.launch.JarLauncher' "${TEST_TEMP_DIR}/java-arguments"
 }
 
 @test "apiml-start: ignores shared libraries on the loader path off z/OS" {
@@ -1102,7 +1151,7 @@ MOCK_JAVA
     ! grep -q -- '^-Dloader.path=' "${TEST_TEMP_DIR}/java-arguments"
 }
 
-@test "apiml-start: loader path contains only IRRRacf.jar on z/OS with shared libraries" {
+@test "apiml-start: starts the jar through JarLauncher with IRRRacf.jar on the class path on z/OS with shared libraries" {
     mkdir -p "${TEST_TEMP_DIR}/zos-bin" "${TEST_TEMP_DIR}/shared-gateway/my-ext" "${TEST_TEMP_DIR}/shared-discovery/other-ext"
     printf '#!/bin/sh\necho OS/390\n' > "${TEST_TEMP_DIR}/zos-bin/uname"
     chmod +x "${TEST_TEMP_DIR}/zos-bin/uname"
@@ -1113,8 +1162,14 @@ MOCK_JAVA
     capture_mapping_arguments \
         ZWE_GATEWAY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-gateway" \
         ZWE_DISCOVERY_SHARED_LIBS="${TEST_TEMP_DIR}/shared-discovery"
-    assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
-    [ "$(grep -c -- '^-Dloader\.path=' "${TEST_TEMP_DIR}/java-arguments")" = "1" ]
+
+    class_path=$(grep -A1 -x -- '-cp' "${TEST_TEMP_DIR}/java-arguments" | sed -n '2p')
+    [ "${class_path}" = "${TEST_TEMP_DIR}/apiml.jar:/usr/include/java_classes/IRRRacf.jar" ]
+    ! echo "${class_path}" | grep -q 'shared-gateway'
+    ! echo "${class_path}" | grep -q 'shared-discovery'
+    [ "$(grep -A2 -x -- '-cp' "${TEST_TEMP_DIR}/java-arguments" | sed -n '3p')" = "org.springframework.boot.loader.launch.JarLauncher" ]
+    ! grep -q -- '^-Dloader.path' "${TEST_TEMP_DIR}/java-arguments"
+    ! grep -qx -- '-jar' "${TEST_TEMP_DIR}/java-arguments"
 }
 
 @test "apiml-start: warns once about a leftover gateway extension and still starts" {
@@ -1158,15 +1213,18 @@ MOCK_JAVA
     ! echo "${output}" | grep -q "WARNING"
 }
 
-@test "apiml-start: loader path contains IRRRacf.jar on z/OS" {
+@test "apiml-start: class path contains IRRRacf.jar and starts through JarLauncher on z/OS" {
     mkdir -p "${TEST_TEMP_DIR}/zos-bin"
     printf '#!/bin/sh\necho OS/390\n' > "${TEST_TEMP_DIR}/zos-bin/uname"
     chmod +x "${TEST_TEMP_DIR}/zos-bin/uname"
     export PATH="${TEST_TEMP_DIR}/zos-bin:${PATH}"
 
     capture_mapping_arguments
-    assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
-    ! grep -qE -- '^-Dloader\.path=,' "${TEST_TEMP_DIR}/java-arguments"
+
+    [ "$(grep -A1 -x -- '-cp' "${TEST_TEMP_DIR}/java-arguments" | sed -n '2p')" = "${TEST_TEMP_DIR}/apiml.jar:/usr/include/java_classes/IRRRacf.jar" ]
+    [ "$(grep -A2 -x -- '-cp' "${TEST_TEMP_DIR}/java-arguments" | sed -n '3p')" = "org.springframework.boot.loader.launch.JarLauncher" ]
+    ! grep -q -- '^-Dloader' "${TEST_TEMP_DIR}/java-arguments"
+    ! grep -qx -- '-jar' "${TEST_TEMP_DIR}/java-arguments"
 }
 
 @test "apiml-start: anonymous rate limit defaults and no trusted proxies" {

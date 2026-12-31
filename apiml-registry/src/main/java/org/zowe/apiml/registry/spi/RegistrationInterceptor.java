@@ -31,6 +31,38 @@ public interface RegistrationInterceptor {
      */
     ServiceInstance intercept(ServiceInstance instance);
 
+    /**
+     * Decide whether the authenticated caller may perform a client write on an instance of {@code appName}.
+     * <p>
+     * Called for client-facing writes only - a {@link org.zowe.apiml.registry.RegistrationKind#DYNAMIC}
+     * registration, and the renew, cancel, status and metadata endpoints. Peer replication, the static-definition
+     * reload and the node's own registrations carry no caller and are not subject to it.
+     *
+     * @param operation  which endpoint is being called
+     * @param appName    the application name the write targets, as given in the path
+     * @param instanceId the instance id the write targets (the incoming registration's id for a register)
+     * @param caller     who is calling; never null
+     * @throws RuntimeException to refuse the write - the registry applies nothing
+     */
+    default void authorize(RegistryOperation operation, String appName, String instanceId, RegistryCaller caller) {
+        // No per-caller policy by default.
+    }
+
+    /**
+     * Decide whether the authenticated caller may submit a peer-replication batch.
+     * <p>
+     * A replication batch is not a per-service client write: it applies registrations, cancellations and status
+     * overrides for any service with the peer semantics and therefore bypasses {@link #authorize}. When the
+     * ownership policy is enforcing, only a principal explicitly configured as a peer may submit one. Called
+     * once per batch, before any item is applied.
+     *
+     * @param caller who is calling; never null
+     * @throws RuntimeException to refuse the whole batch - the registry applies nothing
+     */
+    default void authorizeReplication(RegistryCaller caller) {
+        // No per-caller policy by default.
+    }
+
     /** Lower runs first. */
     default int order() {
         return 0;

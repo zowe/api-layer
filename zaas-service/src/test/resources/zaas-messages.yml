@@ -43,9 +43,9 @@ messages:
     - key: org.zowe.apiml.security.generic
       number: ZWEAG100
       type: ERROR
-      text: "Authentication exception: '%s' for URL '%s'"
+      text: "Authentication exception for URL '%s'"
       reason: "A generic failure occurred during authentication."
-      action: "Refer to the specific authentication exception details for troubleshooting."
+      action: "Refer to the service log for details."
 
     - key: org.zowe.apiml.zaas.security.invalidToken
       number: ZWEAG102
@@ -76,7 +76,7 @@ messages:
     - key: org.zowe.apiml.security.serviceUnavailable
       number: ZWEAG104
       type: ERROR
-      text: "Authentication service is not available at URL '%s'. Error returned: '%s'"
+      text: "Authentication service is not available for the request to URL '%s'"
       reason: "The authentication service is not available."
       action: "Make sure that the authentication service is running and is accessible by the URL provided in the message."
 
@@ -204,6 +204,13 @@ messages:
       text: "There was an error while reading webfinger configuration"
       reason: "Webfinger provider contains incorrect configuration."
       action: "Contact the administrator to validate webfinger configuration in ZAAS."
+
+    - key: org.zowe.apiml.security.oidc.audienceNotConfigured
+      number: ZWEAG189
+      type: WARNING
+      text: "OIDC authentication is enabled, but no required audience is configured ('apiml.security.oidc.aud'); tokens with any audience are accepted."
+      reason: "The audience of an OIDC token is not validated, so a token issued to a different client is accepted by API ML."
+      action: "Set 'apiml.security.oidc.aud' to the audience your OIDC provider issues for API ML."
 
     - key: org.zowe.apiml.security.auth.zosmf.sslError
       number: ZWEAG182

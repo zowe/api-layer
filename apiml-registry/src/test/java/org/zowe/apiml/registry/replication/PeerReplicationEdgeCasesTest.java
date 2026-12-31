@@ -172,9 +172,11 @@ class PeerReplicationEdgeCasesTest {
         List<PeerNode> peers = replicator.peers();
         assertThrows(UnsupportedOperationException.class, () -> peers.add(peer));
 
-        ServiceInstance gateway = instance("gateway", 10010);
+        // A core registration is not overridable by a client (R-1); its owner registers it in the state it is in.
+        ServiceInstance gateway = instance("gateway", 10010).toBuilder()
+            .status(InstanceStatus.OUT_OF_SERVICE)
+            .build();
         registry.register(gateway, RegistrationKind.CORE);
-        registry.overrideStatus(gateway.appName(), gateway.instanceId(), InstanceStatus.OUT_OF_SERVICE, false);
         replicator.flushAll();
         transport.sent.clear();
 

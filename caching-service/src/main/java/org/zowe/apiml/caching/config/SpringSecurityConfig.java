@@ -51,14 +51,14 @@ public class SpringSecurityConfig {
     @Value("${apiml.service.http.password:#{null}}")
     private char[] cachingServicePassword;
 
-    @Value("${apiml.service.ssl.verifySslCertificatesOfServices:true}")
+    @Value("${apiml.security.ssl.verifySslCertificatesOfServices:${apiml.service.ssl.verifySslCertificatesOfServices:true}}")
     private boolean verifyCertificates;
 
     @Value("${apiml.health.protected:true}")
     private boolean isHealthEndpointProtected;
 
     @Bean
-    @Order(1)
+    @Order(40)
     public SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, @Qualifier("publicKeyCertificatesBase64") Set<String> publicKeyCertificatesBase64, CertificateValidator certificateValidator) {
         var antMatchersToIgnore = new ArrayList<String>();
         antMatchersToIgnore.add("/cachingservice/application/info");

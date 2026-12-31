@@ -10,11 +10,16 @@
 
 package org.zowe.apiml.discovery.registry;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.zowe.apiml.message.core.MessageService;
@@ -25,6 +30,7 @@ import org.zowe.apiml.registry.codec.RegistryCodec;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 
@@ -120,7 +126,7 @@ class RegistryControllerBranchesTest {
             "hostName":"localhost","ipAddr":"127.0.0.1","status":"UP",\
             "dataCenterInfo":{"name":"MyOwn"},"port":{"$":10093,"@enabled":"true"}}}""";
 
-        RegistryEndpoints.Result result = endpoints.register(null, payload);
+        RegistryEndpoints.Result result = endpoints.register(null, payload, RegistryCaller.UNIDENTIFIED);
 
         assertEquals(204, result.status());
         assertTrue(registry.instance("NOPATH", "localhost:nopath:10093").isPresent());
@@ -302,6 +308,65 @@ class RegistryControllerBranchesTest {
 
         assertEquals(4242L, registry.version());
         assertTrue(before < 4242L);
+    }
+
+
+    @Test
+    @DisplayName("a replicated version above the ceiling is ignored while the item itself is applied")
+    void implausibleReplicatedVersionIsNotAdopted() throws Exception {
+        long local = registry.version();
+
+        assertEquals(200, replicateStatus("""
+            {"replicationList":[{"appName":"DISCOVERABLECLIENT","id":"localhost:discoverableclient:10012",\
+            "action":"Heartbeat","version":%d}]}""".formatted(Long.MAX_VALUE)));
+
+        // Long.MAX_VALUE is above the adoption ceiling (Long.MAX_VALUE >> 1); a plausible peer version is below it.
+        assertEquals(local, registry.version(), "a version above the ceiling is not a real one");
+
+        assertEquals(200, replicateStatus("""
+            {"replicationList":[{"appName":"DISCOVERABLECLIENT","id":"localhost:discoverableclient:10012",\
+            "action":"Heartbeat","version":%d}]}""".formatted(local + 50_000L)));
+
+        assertEquals(local + 50_000L, registry.version(),
+            "a cold node still catches up with a peer that has been up longer than a window would allow");
+    }
+
+    @Test
+    @DisplayName("the above-ceiling warning is logged once and strips line breaks from the identifiers")
+    void implausibleVersionWarningIsLoggedOnceWithSanitizedIds() {
+        // Captured on the root logger: the registry and the endpoint are both on this path, and one refused
+        // version must produce one WARN line in the process, not one from each logger.
+        Logger root = (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        root.addAppender(appender);
+        try {
+            var endpoints = new RegistryEndpoints(registry, codec);
+            String payload = """
+                {"replicationList":[{"appName":"DISCOVERABLECLIENT\\nforged",\
+                "id":"localhost:discoverableclient:10012\\nforged","action":"Register","version":%d,\
+                "instanceInfo":{"instanceId":"localhost:discoverableclient:10012","app":"DISCOVERABLECLIENT",\
+                "hostName":"localhost","ipAddr":"127.0.0.1","status":"UP","dataCenterInfo":{"name":"MyOwn"},\
+                "port":{"$":10012,"@enabled":"true"}}}]}""".formatted(Long.MAX_VALUE);
+
+            endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
+            endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
+
+            List<ILoggingEvent> warnings = appender.list.stream()
+                .filter(event -> event.getLevel() == Level.WARN)
+                .filter(event -> event.getLoggerName().startsWith("org.zowe.apiml"))
+                .toList();
+            assertEquals(1, warnings.size(),
+                "one WARN per process for one refused version - the registry must not add a second line");
+            assertEquals(RegistryEndpoints.class.getName(), warnings.get(0).getLoggerName(),
+                "the endpoint knows the item's identifiers, so it owns the WARN");
+            String message = warnings.get(0).getFormattedMessage();
+            assertTrue(message.contains("DISCOVERABLECLIENT forged"), "the identifier is still there to correlate");
+            assertFalse(message.contains("\n"), "a line break from the request must not reach the log");
+        } finally {
+            root.detachAppender(appender);
+            appender.stop();
+        }
     }
 
 }

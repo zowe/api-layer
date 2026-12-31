@@ -26,6 +26,7 @@ import org.zowe.apiml.apicatalog.staticapi.StaticAPIResponse;
 import org.zowe.apiml.apicatalog.staticapi.StaticDefinitionGenerator;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.util.List;
 
@@ -60,10 +61,10 @@ class StaticDefinitionControllerTest {
             @Test
             void thenResponseShouldBe500WithSpecificMessage() throws Exception {
                 when(staticDefinitionGenerator.generateFile("services", "test")).thenThrow(
-                    new IOException("Exception")
+                    new IOException("/srv/zowe/static-definitions/secret.yaml (Permission denied)")
                 );
 
-                webTestClient.post().uri(STATIC_DEF_GENERATE_ENDPOINT)
+                var response = webTestClient.post().uri(STATIC_DEF_GENERATE_ENDPOINT)
                     .header("Service-Id", "test")
                     .bodyValue("services")
                 .exchange()
@@ -72,8 +73,12 @@ class StaticDefinitionControllerTest {
                         .jsonPath("$.messages").value(List.class, messages -> assertThat(messages).hasSize(1))
                         .jsonPath("$.messages[0].messageType").isEqualTo("ERROR")
                         .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWEAC709E")
-                        .jsonPath("$.messages[0].messageContent").isEqualTo("Static definition generation failed, caused by exception: java.io.IOException: Exception")
-                        .jsonPath("$.messages[0].messageKey").isEqualTo("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed");
+                        .jsonPath("$.messages[0].messageContent").isEqualTo("Static definition generation failed")
+                        .jsonPath("$.messages[0].messageKey").isEqualTo("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed")
+                    .returnResult();
+
+                assertThat(new String(response.getResponseBody(), StandardCharsets.UTF_8))
+                    .doesNotContain("IOException", "/srv/zowe/static-definitions", "Permission denied");
             }
 
         }
@@ -105,10 +110,10 @@ class StaticDefinitionControllerTest {
             @Test
             void thenResponseShouldBe409WithSpecificMessage() throws Exception {
                 when(staticDefinitionGenerator.generateFile("invalid", "test")).thenThrow(
-                    new FileAlreadyExistsException("Exception")
+                    new FileAlreadyExistsException("/srv/zowe/static-definitions/service.yml")
                 );
 
-                webTestClient.post().uri(STATIC_DEF_GENERATE_ENDPOINT)
+                var response = webTestClient.post().uri(STATIC_DEF_GENERATE_ENDPOINT)
                     .header("Service-Id", "test")
                     .bodyValue("invalid")
                 .exchange()
@@ -116,8 +121,12 @@ class StaticDefinitionControllerTest {
                         .jsonPath("$.messages").value(List.class, messages -> assertThat(messages).hasSize(1))
                         .jsonPath("$.messages[0].messageType").isEqualTo("ERROR")
                         .jsonPath("$.messages[0].messageNumber").isEqualTo("ZWEAC709E")
-                        .jsonPath("$.messages[0].messageContent").isEqualTo("Static definition generation failed, caused by exception: java.nio.file.FileAlreadyExistsException: Exception")
-                        .jsonPath("$.messages[0].messageKey").isEqualTo("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed");
+                        .jsonPath("$.messages[0].messageContent").isEqualTo("Static definition generation failed")
+                        .jsonPath("$.messages[0].messageKey").isEqualTo("org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed")
+                    .returnResult();
+
+                assertThat(new String(response.getResponseBody(), StandardCharsets.UTF_8))
+                    .doesNotContain("FileAlreadyExistsException", "/srv/zowe/static-definitions", "service.yml");
             }
 
         }

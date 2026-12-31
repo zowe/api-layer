@@ -18,6 +18,7 @@ import org.zowe.apiml.registry.model.Application;
 import org.zowe.apiml.registry.model.Applications;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 import java.util.Map;
@@ -46,15 +47,38 @@ public class PrefixRewritingServiceRegistry implements ServiceRegistry {
     }
 
     @Override
+    public void register(ServiceInstance instance, RegistrationKind kind, RegistryCaller caller) {
+        delegate.register(rewriter.rewrite(instance), kind, caller);
+    }
+
+    @Override
     public boolean renew(String appName, String instanceId, boolean fromPeer) {
         String[] rewritten = rewriter.rewrite(appName, instanceId);
         return delegate.renew(rewritten[0], rewritten[1], fromPeer);
     }
 
     @Override
+    public boolean renew(String appName, String instanceId, boolean fromPeer, RegistryCaller caller) {
+        String[] rewritten = rewriter.rewrite(appName, instanceId);
+        return delegate.renew(rewritten[0], rewritten[1], fromPeer, caller);
+    }
+
+    @Override
     public boolean cancel(String appName, String instanceId, boolean fromPeer) {
         String[] rewritten = rewriter.rewrite(appName, instanceId);
         return delegate.cancel(rewritten[0], rewritten[1], fromPeer);
+    }
+
+    @Override
+    public boolean cancel(String appName, String instanceId, boolean fromPeer, RegistryCaller caller) {
+        String[] rewritten = rewriter.rewrite(appName, instanceId);
+        return delegate.cancel(rewritten[0], rewritten[1], fromPeer, caller);
+    }
+
+    @Override
+    public boolean removeOwned(String appName, String instanceId) {
+        String[] rewritten = rewriter.rewrite(appName, instanceId);
+        return delegate.removeOwned(rewritten[0], rewritten[1]);
     }
 
     @Override
@@ -65,15 +89,41 @@ public class PrefixRewritingServiceRegistry implements ServiceRegistry {
     }
 
     @Override
+    public boolean overrideStatus(String appName, String instanceId, InstanceStatus status, Long lastDirtyTimestamp,
+                                  boolean fromPeer, RegistryCaller caller) {
+        String[] rewritten = rewriter.rewrite(appName, instanceId);
+        return delegate.overrideStatus(rewritten[0], rewritten[1], status, lastDirtyTimestamp, fromPeer, caller);
+    }
+
+    @Override
     public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer) {
         String[] rewritten = rewriter.rewrite(appName, instanceId);
         return delegate.clearStatusOverride(rewritten[0], rewritten[1], revertTo, fromPeer);
     }
 
     @Override
+    public boolean clearStatusOverride(String appName, String instanceId, InstanceStatus revertTo, boolean fromPeer,
+                                       RegistryCaller caller) {
+        String[] rewritten = rewriter.rewrite(appName, instanceId);
+        return delegate.clearStatusOverride(rewritten[0], rewritten[1], revertTo, fromPeer, caller);
+    }
+
+    @Override
     public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata) {
         String[] rewritten = rewriter.rewrite(appName, instanceId);
         return delegate.updateMetadata(rewritten[0], rewritten[1], metadata);
+    }
+
+    @Override
+    public boolean updateMetadata(String appName, String instanceId, Map<String, String> metadata,
+                                  RegistryCaller caller) {
+        String[] rewritten = rewriter.rewrite(appName, instanceId);
+        return delegate.updateMetadata(rewritten[0], rewritten[1], metadata, caller);
+    }
+
+    @Override
+    public void authorizeReplication(RegistryCaller caller) {
+        delegate.authorizeReplication(caller);
     }
 
     // Reads pass straight through - see the class comment.
@@ -89,8 +139,8 @@ public class PrefixRewritingServiceRegistry implements ServiceRegistry {
     }
 
     @Override
-    public void adoptVersion(long version) {
-        delegate.adoptVersion(version);
+    public boolean adoptVersion(long version) {
+        return delegate.adoptVersion(version);
     }
 
     @Override

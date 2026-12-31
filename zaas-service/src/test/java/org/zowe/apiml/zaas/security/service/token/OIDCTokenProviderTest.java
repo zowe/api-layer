@@ -10,6 +10,12 @@
 
 package org.zowe.apiml.zaas.security.service.token;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.classic.turbo.DuplicateMessageFilter;
+import ch.qos.logback.core.read.ListAppender;
 import com.nimbusds.jwt.JWTParser;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
@@ -31,8 +37,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.constants.ApimlConstants;
+import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.zowe.apiml.zaas.cache.CachingServiceClientException;
 
 import java.io.IOException;
@@ -377,6 +385,81 @@ class OIDCTokenProviderTest {
                 mockOIDCEndpointResponse(HttpStatus.SC_OK);
                 assertEquals(expectedResult, oidcTokenProvider.isValid(createTokenWithAudience(provided)));
             }
+        }
+    }
+
+    @Nested
+    class GivenAudienceConfiguration {
+
+        private List<DuplicateMessageFilter> removedDuplicateFilters = List.of();
+
+        @BeforeEach
+        void setUp() {
+            // A Spring Boot test in the same JVM initialises logging from logback-spring.xml, whose
+            // ApimlDuplicateMessagesFilter (AllowedRepetitions=0) drops a ZWEAG189W line identical to one logged by an
+            // earlier test. Detach it for the duration of the test so the captured log does not depend on test
+            // order; restoreDuplicateMessageFilters puts it back.
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            removedDuplicateFilters = context.getTurboFilterList().stream()
+                .filter(DuplicateMessageFilter.class::isInstance)
+                .map(DuplicateMessageFilter.class::cast)
+                .toList();
+            removedDuplicateFilters.forEach(context.getTurboFilterList()::remove);
+
+            YamlMessageServiceInstance.getInstance().loadMessages("/zaas-log-messages.yml");
+            ReflectionTestUtils.setField(oidcTokenProvider, "jwksUri", Collections.emptyList());
+        }
+
+        @AfterEach
+        void restoreDuplicateMessageFilters() {
+            LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+            removedDuplicateFilters.forEach(context.getTurboFilterList()::add);
+            removedDuplicateFilters = List.of();
+        }
+
+        private ListAppender<ILoggingEvent> captureStartupEvents() throws Exception {
+            var logger = (Logger) LoggerFactory.getLogger(OIDCTokenProvider.class);
+            var appender = new ListAppender<ILoggingEvent>();
+            appender.start();
+            logger.addAppender(appender);
+            try {
+                oidcTokenProvider.afterPropertiesSet();
+            } finally {
+                logger.detachAppender(appender);
+            }
+            return appender;
+        }
+
+        private boolean warnedAboutAudience(ListAppender<ILoggingEvent> appender) {
+            return appender.list.stream()
+                .anyMatch(event -> event.getLevel() == Level.WARN && event.getFormattedMessage().contains("ZWEAG189W"));
+        }
+
+        @Test
+        void whenAudienceIsEmpty_thenWarnAboutTheMissingAudience() throws Exception {
+            ReflectionTestUtils.setField(oidcTokenProvider, "requiredAudience", "");
+
+            ListAppender<ILoggingEvent> appender = captureStartupEvents();
+
+            assertTrue(warnedAboutAudience(appender), "Expected a ZWEAG189W warning about the missing audience");
+        }
+
+        @Test
+        void whenAudienceIsNotSet_thenWarnAboutTheMissingAudience() throws Exception {
+            ReflectionTestUtils.setField(oidcTokenProvider, "requiredAudience", null);
+
+            ListAppender<ILoggingEvent> appender = captureStartupEvents();
+
+            assertTrue(warnedAboutAudience(appender), "Expected a ZWEAG189W warning about the missing audience");
+        }
+
+        @Test
+        void whenAudienceIsConfigured_thenDoNotWarn() throws Exception {
+            ReflectionTestUtils.setField(oidcTokenProvider, "requiredAudience", REQUIRED_AUDIENCE);
+
+            ListAppender<ILoggingEvent> appender = captureStartupEvents();
+
+            assertFalse(warnedAboutAudience(appender), "Unexpected ZWEAG189W warning with an audience configured");
         }
     }
 }

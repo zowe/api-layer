@@ -21,6 +21,18 @@ apiml.registry:
         useReadOnlyResponseCache: false
         peer-node-read-timeout-ms: 30000 # Gives peer replication more headroom before permanent-error escalation (GH#4777)
 spring:
+    # The registry API accepts a registration or a peer-replication batch as one request body. A single
+    # registration is one instance whose metadata is capped at apiml.registry.maxMetadataEntries (256) entries
+    # - roughly 250-300 KB at a generous 1 KB per entry - and a replication batch carries up to
+    # apiml.registry.server.maxElementsInPeerReplicationPool (250) instances, about 2.5 MB at 10 KB each. The
+    # framework default of 256 KB rejects a full batch, so the limit is raised to 4 MB: enough for the largest
+    # legitimate registry request, about the ceiling the HTTP clients use elsewhere (WebClientConfig, 2 MB) and
+    # still a bound on any single request. Applies to every reactive codec in the modulith, not only /eureka.
+    # Spring Boot 4 binds the reactive codec limits under spring.http.codecs - the former spring.codec.*
+    # properties were removed in 4.0, so a limit written there is silently ignored.
+    http:
+        codecs:
+            max-in-memory-size: 4MB
     profiles:
         group:
             attls: attlsServer,attlsClient
@@ -72,8 +84,6 @@ springdoc:
           paths-to-match: /cachingservice/api/v1/**
         - group: discovery
           paths-to-match: /discovery/api/v1/**
-        - group: zaas
-          paths-to-match: /zaas/api/v1/**
         - group: apicatalog
           paths-to-match: /apicatalog/api/v1/**
 
@@ -276,12 +286,9 @@ server:
     ssl:
         clientAuth: want
         keyAlias: localhost
-        keyPassword: password
         keyStore: keystore/service/service.keystore.p12
-        keyStorePassword: password
         keyStoreType: PKCS12
         trustStore: keystore/service/service.truststore.p12
-        trustStorePassword: password
         trustStoreType: PKCS12
     max-http-request-header-size: 48000
 
@@ -308,7 +315,7 @@ logging:
 management:
     endpoint:
         health:
-            showDetails: always
+            showDetails: when-authorized
     health:
         diskspace:
             enabled: false

@@ -87,7 +87,7 @@ public class SpringSecurityConfigTest {
     @DirtiesContext
     @TestPropertySource(
         properties = {
-            "apiml.service.ssl.verifySslCertificatesOfServices=false",
+            "apiml.security.ssl.verifySslCertificatesOfServices=false",
             "apiml.service.http.userId=user",
             "apiml.service.http.password=password"
         }
@@ -160,7 +160,7 @@ public class SpringSecurityConfigTest {
     @DirtiesContext
     @TestPropertySource(
         properties = {
-            "apiml.service.ssl.verifySslCertificatesOfServices=false"
+            "apiml.security.ssl.verifySslCertificatesOfServices=false"
         }
     )
     @SpringBootTest(
@@ -231,7 +231,7 @@ public class SpringSecurityConfigTest {
     @DirtiesContext
     @TestPropertySource(
         properties = {
-            "apiml.service.ssl.verifySslCertificatesOfServices=true",
+            "apiml.security.ssl.verifySslCertificatesOfServices=true",
             "apiml.service.http.userId=user",
             "apiml.service.http.password=password"
         }
@@ -339,7 +339,7 @@ public class SpringSecurityConfigTest {
     @DirtiesContext
     @TestPropertySource(
         properties = {
-            "apiml.service.ssl.verifySslCertificatesOfServices=true"
+            "apiml.security.ssl.verifySslCertificatesOfServices=true"
         }
     )
     @SpringBootTest(
@@ -439,6 +439,98 @@ public class SpringSecurityConfigTest {
             }
         }
 
+    }
+
+    /**
+     * The caching service used to read the TLS setting from {@code apiml.service.ssl.*}, while the launcher has
+     * always passed {@code apiml.security.ssl.verifySslCertificatesOfServices}. The old key stays a fallback so
+     * existing local configurations keep working; it only takes effect when the canonical key is not set.
+     */
+    @Nested
+    @DirtiesContext
+    @TestPropertySource(
+        properties = {
+            "apiml.service.ssl.verifySslCertificatesOfServices=false",
+            "apiml.service.http.userId=user",
+            "apiml.service.http.password=password"
+        }
+    )
+    @SpringBootTest(
+        classes = CachingServiceApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
+    )
+    @ActiveProfiles("test")
+    class GivenOnlyTheLegacySslVerificationProperty {
+
+        @MockitoBean
+        CertificateValidator certificateValidator;
+
+        @Value("${apiml.service.hostname:localhost}")
+        String hostname;
+
+        @LocalServerPort
+        int port;
+
+        @BeforeEach
+        void setup() {
+            when(certificateValidator.isForwardingEnabled()).thenReturn(true);
+            when(certificateValidator.hasGatewayChain(any())).thenReturn(true);
+        }
+
+        @Test
+        void theLegacyPropertyDisablesCertificateVerification() {
+            given()
+                .header(new Header(CLIENT_CERT_HEADER_NAME, MOCK_FORWARDED_CERT))
+                .header(new Header(HttpHeaders.AUTHORIZATION, VALID_BASIC_AUTH))
+                .get(getUri(hostname, port))
+                .then()
+                .log().ifValidationFails()
+                .statusCode(HttpStatus.UNAUTHORIZED.value());
+        }
+    }
+
+    @Nested
+    @DirtiesContext
+    @TestPropertySource(
+        properties = {
+            "apiml.security.ssl.verifySslCertificatesOfServices=true",
+            "apiml.service.ssl.verifySslCertificatesOfServices=false",
+            "apiml.service.http.userId=user",
+            "apiml.service.http.password=password"
+        }
+    )
+    @SpringBootTest(
+        classes = CachingServiceApplication.class,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT
+    )
+    @ActiveProfiles("test")
+    class GivenTheCanonicalAndLegacySslVerificationProperties {
+
+        @MockitoBean
+        CertificateValidator certificateValidator;
+
+        @Value("${apiml.service.hostname:localhost}")
+        String hostname;
+
+        @LocalServerPort
+        int port;
+
+        @BeforeEach
+        void setup() {
+            when(certificateValidator.isForwardingEnabled()).thenReturn(true);
+            when(certificateValidator.hasGatewayChain(any())).thenReturn(true);
+        }
+
+        @Test
+        void theCanonicalPropertyWins() {
+            given()
+                .header(new Header(CLIENT_CERT_HEADER_NAME, MOCK_FORWARDED_CERT))
+                .header(new Header(HttpHeaders.AUTHORIZATION, VALID_BASIC_AUTH))
+                .get(getUri(hostname, port))
+                .then()
+                .log().ifValidationFails()
+                .statusCode(HttpStatus.FORBIDDEN.value());
+        }
     }
 
 }

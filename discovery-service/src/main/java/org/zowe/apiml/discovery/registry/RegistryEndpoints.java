@@ -14,6 +14,7 @@ import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.zowe.apiml.product.logging.LogSanitizer;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.registry.RegistrationKind;
 import org.zowe.apiml.registry.RegistrationRejectedException;
@@ -28,6 +29,7 @@ import org.zowe.apiml.registry.replication.ReplicationAction;
 import org.zowe.apiml.registry.replication.ReplicationBatch;
 import org.zowe.apiml.registry.replication.ReplicationItem;
 import org.zowe.apiml.registry.replication.ReplicationResponse;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.io.IOException;
 import java.io.StringWriter;
@@ -36,6 +38,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * The {@code /eureka} surface, expressed without any web framework.
@@ -91,6 +94,9 @@ public class RegistryEndpoints {
 
     private final ServiceRegistry registry;
     private final RegistryCodec codec;
+
+    /** One WARN, not one per replicated item, when a peer reports an implausible version. */
+    private final AtomicBoolean implausibleVersionLogged = new AtomicBoolean();
 
     // ---------------------------------------------------------------------------------------------------------
     // Reads
@@ -166,7 +172,7 @@ public class RegistryEndpoints {
      * every write path - standalone, modulith and peer replication - refuses the same junk; both failure
      * modes raise {@link IllegalArgumentException}, which the adapters map to 400.
      */
-    public Result register(String appId, String payload) {
+    public Result register(String appId, String payload, RegistryCaller caller) {
         ServiceInstance instance = codec.decodeInstance(payload);
         if (appId != null && instance.appName() != null && !appId.equalsIgnoreCase(instance.appName())) {
             throw new IllegalArgumentException(
@@ -176,28 +182,30 @@ public class RegistryEndpoints {
         // Always DYNAMIC: the replication marker header is honoured only on the peer replication endpoint, so a
         // client-facing write cannot claim the semantics of a peer-sourced one (no onward replication, the
         // replicated status/lease rules). Peer registrations arrive through replicate() below.
-        registry.register(instance, RegistrationKind.DYNAMIC);
+        registry.register(instance, RegistrationKind.DYNAMIC, caller);
         // 204, matching Eureka: register returns no content and a client treats a body here as unexpected.
         return Result.noContent();
     }
 
-    public Result renew(String appId, String instanceId) {
-        return registry.renew(appId, instanceId, false) ? Result.empty(200) : Result.notFound();
+    public Result renew(String appId, String instanceId, RegistryCaller caller) {
+        return registry.renew(appId, instanceId, false, caller) ? Result.empty(200) : Result.notFound();
     }
 
-    public Result cancel(String appId, String instanceId) {
-        return registry.cancel(appId, instanceId, false) ? Result.empty(200) : Result.notFound();
+    public Result cancel(String appId, String instanceId, RegistryCaller caller) {
+        return registry.cancel(appId, instanceId, false, caller) ? Result.empty(200) : Result.notFound();
     }
 
-    public Result overrideStatus(String appId, String instanceId, String value, Long lastDirtyTimestamp) {
-        return registry.overrideStatus(appId, instanceId, InstanceStatus.fromWire(value), lastDirtyTimestamp, false)
+    public Result overrideStatus(String appId, String instanceId, String value, Long lastDirtyTimestamp,
+                                 RegistryCaller caller) {
+        return registry.overrideStatus(appId, instanceId, InstanceStatus.fromWire(value), lastDirtyTimestamp, false,
+                caller)
             ? Result.empty(200)
             : Result.notFound();
     }
 
-    public Result clearStatusOverride(String appId, String instanceId, String value) {
+    public Result clearStatusOverride(String appId, String instanceId, String value, RegistryCaller caller) {
         InstanceStatus revertTo = value == null ? null : InstanceStatus.fromWire(value);
-        return registry.clearStatusOverride(appId, instanceId, revertTo, false)
+        return registry.clearStatusOverride(appId, instanceId, revertTo, false, caller)
             ? Result.empty(200)
             : Result.notFound();
     }
@@ -216,9 +224,10 @@ public class RegistryEndpoints {
      * The exception is caught here rather than left to {@link RegistryExceptionHandler} so that the two paths can
      * keep answering differently, which is the behaviour being preserved.
      */
-    public Result updateMetadata(String appId, String instanceId, Map<String, String> metadata) {
+    public Result updateMetadata(String appId, String instanceId, Map<String, String> metadata,
+                                 RegistryCaller caller) {
         try {
-            return registry.updateMetadata(appId, instanceId, metadata) ? Result.empty(200) : Result.notFound();
+            return registry.updateMetadata(appId, instanceId, metadata, caller) ? Result.empty(200) : Result.notFound();
         } catch (MetadataValidationException | RegistrationRejectedException e) {
             // Both types, because they come from different places in the chain: the allow list raises the
             // metadata validation exception, and an interceptor that refuses outright raises the other.
@@ -286,7 +295,15 @@ public class RegistryEndpoints {
     // Peer replication
     // ---------------------------------------------------------------------------------------------------------
 
-    public Result replicate(String payload) {
+    /**
+     * Applies a replication batch sent by another Discovery Service node.
+     * <p>
+     * The items carry the peer semantics and skip the per-service ownership check, so the batch is authorised as
+     * a whole first: when the ownership policy enforces a mapping, only a caller configured as a peer gets past
+     * this line, and a refused batch applies none of its items.
+     */
+    public Result replicate(String payload, RegistryCaller caller) {
+        registry.authorizeReplication(caller);
         ReplicationBatch batch = codec.decodeReplicationBatch(payload);
         List<ReplicationResponse.Item> results = new ArrayList<>(batch.size());
         for (ReplicationItem item : batch.items()) {
@@ -308,13 +325,17 @@ public class RegistryEndpoints {
     private ReplicationResponse.Item applySafely(ReplicationItem item) {
         try {
             ReplicationResponse.Item result = apply(item);
-            if (result.success() && item.version() != null) {
-                registry.adoptVersion(item.version());
+            if (result.success() && item.version() != null && !registry.adoptVersion(item.version())) {
+                if (implausibleVersionLogged.compareAndSet(false, true)) {
+                    log.warn("Ignoring a replicated version {} for {}/{}: further ahead of the local version {} "
+                            + "than the accepted window",
+                        item.version(), LogSanitizer.of(item.appName()), LogSanitizer.of(item.id()), registry.version());
+                }
             }
             return result;
         } catch (RuntimeException e) {
-            log.warn("Refused replicated {} for {}/{}: {}", item.action(), item.appName(), item.id(),
-                e.getMessage());
+            log.warn("Refused replicated {} for {}/{}: {}", item.action(), LogSanitizer.of(item.appName()),
+                LogSanitizer.of(item.id()), LogSanitizer.of(e.getMessage()));
             return new ReplicationResponse.Item(400, null);
         }
     }

@@ -11,6 +11,7 @@
 package org.zowe.apiml.apicatalog.controllers.handlers;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 @Order(0)
 @ControllerAdvice(assignableTypes = {ServicesController.class})
 @RequiredArgsConstructor
+@Slf4j
 public class ApiCatalogControllerExceptionHandler {
 
     private final MessageService messageService;
@@ -39,11 +41,12 @@ public class ApiCatalogControllerExceptionHandler {
      * Could not retrieve container details
      *
      * @param exception ContainerStatusRetrievalThrowable
-     * @return 500 and the message 'Could not retrieve container statuses, {optional text}'
+     * @return 500 and the message 'Could not retrieve container statuses'
      */
     @ExceptionHandler(ContainerStatusRetrievalException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleServiceNotFoundException(ContainerStatusRetrievalException exception) {
-        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.containerStatusRetrievalException", exception.getMessage());
+        log.debug("Could not retrieve container statuses", exception);
+        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.containerStatusRetrievalException");
         return Mono.just(ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)
             .contentType(APPLICATION_JSON)

@@ -160,7 +160,9 @@ class InMemoryServiceRegistryTest {
         void cancellingAStaticRegistrationDoesNotLowerTheRate() {
             registry.openForTraffic(4);
             registry.register(instance("staticclient", 10013), RegistrationKind.STATIC);
-            registry.cancel("STATICCLIENT", "localhost:staticclient:10013", false);
+            assertTrue(registry.removeOwned("STATICCLIENT", "localhost:staticclient:10013"),
+                "the static definition service removes an instance its YAML no longer defines");
+            assertEquals(0, registry.size());
             assertEquals(4, registry.expectedClientsSendingRenews());
         }
     }
@@ -369,7 +371,8 @@ class InMemoryServiceRegistryTest {
 
         @Test
         void renewalsBetweenSelectionAndEvictionProtectTheNewLease() {
-            var settings = new RegistrySettings(false, 0, 30, 180_000, 90, 30);
+            var settings = new RegistrySettings(false, 0, 30, 180_000, 90, 30,
+                RegistrySettings.DEFAULT_MAX_INSTANCES_PER_APP, RegistrySettings.DEFAULT_MAX_METADATA_ENTRIES);
             var sweeping = newRegistry(settings, List.of());
             sweeping.openForTraffic(0);
             sweeping.register(instance("app", 1), RegistrationKind.DYNAMIC);
@@ -546,6 +549,47 @@ class InMemoryServiceRegistryTest {
             // how a client checks whether applying the delta left it consistent.
             assertEquals(1, registry.delta().applications().size());
             assertEquals("UP_3_", registry.delta().appsHashCode());
+        }
+
+        @Test
+        @DisplayName("a repeated change of one instance replaces its delta entry instead of listing it twice")
+        void aRepeatedChangeOfOneInstanceHasOneDeltaEntry() {
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE, false);
+
+            List<Application> apps = registry.delta().applications();
+            assertEquals(1, apps.size());
+            assertEquals(1, apps.get(0).instances().size());
+            assertEquals(ActionType.MODIFIED, apps.get(0).instances().get(0).actionType());
+        }
+
+        @Test
+        @DisplayName("the same instance id under two applications is two changes, not one")
+        void theSameInstanceIdUnderTwoApplicationsIsTwoChanges() {
+            registry.register(instance("gateway", 10010).toBuilder().appName("CATALOG").build(),
+                RegistrationKind.DYNAMIC);
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+
+            List<Application> apps = registry.delta().applications();
+            assertEquals(2, apps.size());
+            assertEquals(1, apps.get(0).instances().size());
+            assertEquals(1, apps.get(1).instances().size());
+        }
+
+        @Test
+        @DisplayName("a new change survives the expiry of an earlier change of the same instance")
+        void aNewChangeSurvivesTheExpiryOfAnEarlierChangeOfTheSameInstance() {
+            registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
+            now += RegistrySettings.DEFAULT_DELTA_RETENTION_MS + 1;
+            registry.register(instance("catalog", 10014), RegistrationKind.DYNAMIC);
+            registry.overrideStatus("GATEWAY", "localhost:gateway:10010", InstanceStatus.OUT_OF_SERVICE, false);
+
+            List<Application> apps = registry.delta().applications();
+            assertEquals(2, apps.size(), "the fresh catalog change and the new gateway change are both reported");
+            assertEquals(1, apps.stream().filter(app -> app.name().equals("GATEWAY")).findFirst()
+                .orElseThrow().instances().size(), "the expired gateway entry was replaced, not kept beside");
+            assertEquals(ActionType.MODIFIED, apps.stream().filter(app -> app.name().equals("GATEWAY"))
+                .findFirst().orElseThrow().instances().get(0).actionType());
         }
     }
 
@@ -882,8 +926,12 @@ class InMemoryServiceRegistryTest {
         registry.register(instance("gateway", 10010), RegistrationKind.STATIC);
         assertEquals(1, registry.expectedClientsSendingRenews());
 
+        // A permanent entry is not demoted by a client registration (R-1), so the count must not move either.
         registry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
-        assertEquals(2, registry.expectedClientsSendingRenews());
+        assertEquals(1, registry.expectedClientsSendingRenews());
+        assertEquals(InstanceStatus.UP, registry.instance("GATEWAY", "localhost:gateway:10010")
+            .orElseThrow().status());
+        assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").orElseThrow().lease().permanent());
     }
 
     @Test

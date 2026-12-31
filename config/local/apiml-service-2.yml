@@ -11,6 +11,15 @@ server:
     max-http-request-header-size: 16348
     webSocket:
         requestBufferSize: 16348
+    ssl:
+        keyAlias: localhost
+        keyPassword: password
+        keyStore: keystore/service/service.keystore.p12
+        keyStorePassword: password
+        keyStoreType: PKCS12
+        trustStore: keystore/service/service.truststore.p12
+        trustStorePassword: password
+        trustStoreType: PKCS12
 
 apiml.registry:
     server:
@@ -41,6 +50,8 @@ apiml:
         externalUrl: ${apiml.service.scheme}://${apiml.service.hostname}:${apiml.service.port}
         title: API ML 2
     security:
+        authorization:
+            provider: dummy
         x509:
             enabled: true
             certificatesUrl: https://localhost:10010/gateway/certificates

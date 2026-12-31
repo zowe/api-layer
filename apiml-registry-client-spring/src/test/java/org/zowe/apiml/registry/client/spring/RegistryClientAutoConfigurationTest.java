@@ -21,7 +21,9 @@ import org.springframework.boot.health.contributor.ReactiveHealthIndicator;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.cloud.commons.util.InetUtils;
 import org.springframework.cloud.commons.util.InetUtilsProperties;
+import org.springframework.context.ApplicationContext;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.registry.SelfRegistration;
 import org.zowe.apiml.registry.client.HttpRegistryTransport;
 import org.zowe.apiml.registry.client.RegistryClient;
@@ -32,6 +34,8 @@ import reactor.core.publisher.Mono;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -141,6 +145,7 @@ class RegistryClientAutoConfigurationTest {
         @Test
         void discoveryCredentialsFromStartScriptTakePrecedenceOverServiceFallbacks() {
             runner().withPropertyValues(
+                "apiml.security.ssl.verifySslCertificatesOfServices=false",
                 "apiml.discovery.userid=custom",
                 "apiml.discovery.password=secret",
                 "apiml.service.discoveryServiceUserid=legacy",
@@ -152,16 +157,93 @@ class RegistryClientAutoConfigurationTest {
         }
 
         @Test
-        void additionalRegistrationsCanUseServiceFallbacksWithThePrimaryClientInactive() {
+        void serviceFallbacksApplyWhenThePrimaryClientIsInactive() {
             runner().withPropertyValues(
                 "apiml.registry.client.registerWithEureka=false",
                 "apiml.registry.client.fetchRegistry=false",
+                "apiml.security.ssl.verifySslCertificatesOfServices=false",
                 "apiml.service.discoveryServiceUserid=legacy",
                 "apiml.service.discoveryServicePassword=old").run(context -> {
                     var credentials = context.getBean(HttpRegistryTransport.Credentials.class);
                     assertEquals("legacy", credentials.userid());
                     assertEquals("old", credentials.password());
                 });
+        }
+
+        @Test
+        @DisplayName("Then configured credentials are not sent with certificate verification enabled (STRICT)")
+        void thenNoCredentialsAreSentInStrictMode() {
+            runner().withPropertyValues(
+                "apiml.security.ssl.verifySslCertificatesOfServices=true",
+                "apiml.discovery.userid=custom",
+                "apiml.discovery.password=secret").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertSame(HttpRegistryTransport.Credentials.NONE,
+                        context.getBean(HttpRegistryTransport.Credentials.class));
+                    assertThat(authorizationHeaders(context)).containsOnlyNulls();
+                });
+        }
+
+        @Test
+        @DisplayName("Then configured credentials are not sent with non-strict verification either")
+        void thenNoCredentialsAreSentInNonStrictMode() {
+            runner().withPropertyValues(
+                "apiml.security.ssl.verifySslCertificatesOfServices=true",
+                "apiml.security.ssl.nonStrictVerifySslCertificatesOfServices=true",
+                "apiml.discovery.userid=custom",
+                "apiml.discovery.password=secret").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertSame(HttpRegistryTransport.Credentials.NONE,
+                        context.getBean(HttpRegistryTransport.Credentials.class));
+                    assertThat(authorizationHeaders(context)).containsOnlyNulls();
+                });
+        }
+
+        @Test
+        @DisplayName("Then the configured credentials are sent with certificate verification disabled")
+        void thenConfiguredCredentialsAreSentInDisabledMode() {
+            runner().withPropertyValues(
+                "apiml.security.ssl.verifySslCertificatesOfServices=false",
+                "apiml.discovery.userid=custom",
+                "apiml.discovery.password=secret").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var credentials = context.getBean(HttpRegistryTransport.Credentials.class);
+                    assertEquals("custom", credentials.userid());
+                    assertEquals("secret", credentials.password());
+                    assertThat(authorizationHeaders(context)).containsExactly("Basic "
+                        + Base64.getEncoder().encodeToString("custom:secret".getBytes(StandardCharsets.UTF_8)));
+                });
+        }
+
+        @Test
+        @DisplayName("Then no default credentials are sent in disabled mode when none are configured")
+        void thenNoDefaultCredentialsAreSentInDisabledMode() {
+            runner().withPropertyValues("apiml.security.ssl.verifySslCertificatesOfServices=false").run(context -> {
+                assertThat(context).hasNotFailed();
+                assertSame(HttpRegistryTransport.Credentials.NONE,
+                    context.getBean(HttpRegistryTransport.Credentials.class));
+                assertThat(authorizationHeaders(context)).containsOnlyNulls();
+            });
+        }
+
+        @Test
+        @DisplayName("Then an empty credential pair is treated as unconfigured in disabled mode")
+        void thenEmptyCredentialsAreNotSentInDisabledMode() {
+            runner().withPropertyValues(
+                "apiml.security.ssl.verifySslCertificatesOfServices=false",
+                "apiml.discovery.userid=custom",
+                "apiml.discovery.password=").run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertSame(HttpRegistryTransport.Credentials.NONE,
+                        context.getBean(HttpRegistryTransport.Credentials.class));
+                    assertThat(authorizationHeaders(context)).containsOnlyNulls();
+                });
+        }
+
+        @SuppressWarnings("unchecked")
+        private static List<String> authorizationHeaders(ApplicationContext context) {
+            var transport = (HttpRegistryTransport) context.getBean(RegistryTransport.class);
+            return (List<String>) ReflectionTestUtils.invokeMethod(transport, "authorizationHeaders");
         }
 
         @Test

@@ -11,6 +11,7 @@
 package org.zowe.apiml.apicatalog.controllers.handlers;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,7 +23,6 @@ import org.zowe.apiml.apicatalog.exceptions.ServiceNotFoundException;
 import org.zowe.apiml.message.api.ApiMessageView;
 import org.zowe.apiml.message.core.Message;
 import org.zowe.apiml.message.core.MessageService;
-import org.zowe.apiml.product.constants.CoreService;
 import reactor.core.publisher.Mono;
 
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -30,6 +30,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 /**
  * This class creates responses for exceptional behavior of the StaticAPIRefreshController
  */
+@Slf4j
 @Order(0)
 @ControllerAdvice(assignableTypes = {StaticAPIRefreshController.class})
 @RequiredArgsConstructor
@@ -44,7 +45,7 @@ public class StaticAPIRefreshControllerExceptionHandler {
      */
     @ExceptionHandler(ServiceNotFoundException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleServiceNotFoundException(ServiceNotFoundException exception) {
-        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.serviceNotFound", CoreService.DISCOVERY.getServiceId());
+        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.serviceNotFound");
 
         return Mono.just(ResponseEntity
             .status(HttpStatus.SERVICE_UNAVAILABLE)
@@ -60,8 +61,8 @@ public class StaticAPIRefreshControllerExceptionHandler {
      */
     @ExceptionHandler(RestClientException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleServiceNotFoundException(RestClientException exception) {
-        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.StaticApiRefreshFailed",
-            exception);
+        log.error("Static API refresh failed because: {}", exception.getMessage());
+        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.StaticApiRefreshFailed");
 
         return Mono.just(ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)

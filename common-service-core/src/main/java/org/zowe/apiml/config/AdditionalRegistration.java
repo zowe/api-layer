@@ -26,6 +26,26 @@ public class AdditionalRegistration {
     private String discoveryServiceUrls;
     private List<Route> routes;
 
+    /**
+     * Hides credentials an operator embedded in configured URLs before they reach a log line.
+     */
+    public static String maskCredentials(String urls) {
+        if (urls == null) {
+            return null;
+        }
+        return urls.replaceAll("(//)[^\\s,]*@", "$1*****@");
+    }
+
+    /**
+     * URLs may carry the only credentials an additional registration authenticates with, so the generated
+     * {@code @Data} toString would print them in clear wherever a registration is logged.
+     */
+    @Override
+    public String toString() {
+        return "AdditionalRegistration(discoveryServiceUrls=" + maskCredentials(discoveryServiceUrls)
+            + ", routes=" + routes + ")";
+    }
+
     @Data
     @AllArgsConstructor
     @NoArgsConstructor

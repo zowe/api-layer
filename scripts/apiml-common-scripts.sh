@@ -95,16 +95,18 @@ fi
 
 ################################################################################
 # Eureka discovery credentials
-# Map from ZWE_configs_apiml_discovery_userid/password; when certificate
-# verification is disabled and no explicit value is set, default to
-# "eureka"/"password" so services can authenticate to the discovery endpoint.
+# Map from ZWE_configs_apiml_discovery_userid/password. With certificate
+# verification DISABLED the Discovery Service requires HTTP basic auth, so
+# both values are mandatory there; no default password is built in.
 ################################################################################
 discoveryUserid=${ZWE_configs_apiml_discovery_userid:-${ZWE_components_discovery_apiml_discovery_userid:-}}
 discoveryPassword=${ZWE_configs_apiml_discovery_password:-${ZWE_components_discovery_apiml_discovery_password:-}}
 
 if [ "${verifySslCertificatesOfServices}" = "false" ]; then
-    discoveryUserid=${discoveryUserid:-eureka}
-    discoveryPassword=${discoveryPassword:-password}
+    if [ -z "${discoveryUserid}" ] || [ -z "${discoveryPassword}" ]; then
+        echo "ERROR: zowe.verifyCertificates is DISABLED, so the Discovery Service only accepts HTTP basic authentication. Set both components.apiml.apiml.discovery.userid and components.apiml.apiml.discovery.password; there is no default." >&2
+        exit 1
+    fi
 fi
 
 ################################################################################
@@ -212,7 +214,15 @@ get_enabled_protocol() {
 ################################################################################
 # Server and client TLS configuration
 ################################################################################
-DEFAULT_CIPHERS="TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_DHE_RSA_WITH_AES_256_GCM_SHA384,TLS_DHE_DSS_WITH_AES_256_GCM_SHA384,TLS_DHE_RSA_WITH_AES_128_GCM_SHA256,TLS_DHE_DSS_WITH_AES_128_GCM_SHA256,TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256,TLS_RSA_WITH_AES_256_GCM_SHA384,TLS_RSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384,TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_RSA_WITH_AES_256_CBC_SHA256,TLS_RSA_WITH_AES_128_CBC_SHA256,TLS_RSA_WITH_AES_256_CBC_SHA,TLS_RSA_WITH_AES_128_CBC_SHA,TLS_EMPTY_RENEGOTIATION_INFO_SCSV"
+# Default cipher suites: the TLS 1.3 suites, the forward-secret TLS 1.2 suites (ECDHE and DHE with
+# AES-GCM) and TLS_EMPTY_RENEGOTIATION_INFO_SCSV. Static-RSA (TLS_RSA_*), static-ECDH (TLS_ECDH_*)
+# and CBC suites are no longer offered by default.
+# A peer that speaks only one of the removed suites (an old z/OS Connect or CICS TG release, for
+# example) needs the list set explicitly; any configured value replaces this default entirely. In
+# zowe.yaml that is zowe.network.server.tls.ciphers (or the server/client_tls_ciphers of the
+# component), in the environment ZWE_configs_zowe_network_server_tls_ciphers or
+# ZWE_zowe_network_server_tls_ciphers.
+DEFAULT_CIPHERS="TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,TLS_DHE_RSA_WITH_AES_256_GCM_SHA384,TLS_DHE_DSS_WITH_AES_256_GCM_SHA384,TLS_DHE_RSA_WITH_AES_128_GCM_SHA256,TLS_DHE_DSS_WITH_AES_128_GCM_SHA256,TLS_AES_128_GCM_SHA256,TLS_AES_256_GCM_SHA384,TLS_EMPTY_RENEGOTIATION_INFO_SCSV"
 
 server_protocol="TLS"
 get_enabled_protocol "server"

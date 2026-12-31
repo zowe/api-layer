@@ -25,8 +25,6 @@ import org.zowe.apiml.apicatalog.controllers.handlers.CatalogApiDocControllerExc
 import org.zowe.apiml.apicatalog.exceptions.ApiDocNotFoundException;
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -59,8 +57,13 @@ class ApiDocControllerApiDocNotFoundTest {
     void getApiDocAndFailThenThrowApiDocNotFoundException() {
         webTestClient.get().uri("/apicatalog/api/v1/apidoc/service2/v1").exchange()
             .expectStatus().isNotFound()
-            .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC103E')].messageContent")
-                .value(List.class, contents -> assertThat(contents).contains("API Documentation not retrieved, Really bad stuff happened"));
+            .expectBody(String.class)
+            .value(body -> {
+                assertThat(body).contains("ZWEAC103E");
+                assertThat(body).contains("API Documentation not retrieved");
+                assertThat(body).doesNotContain("Really bad stuff happened");
+                assertThat(body).doesNotContain(ApiDocNotFoundException.class.getSimpleName());
+            });
     }
 
 }

@@ -25,8 +25,6 @@ import org.zowe.apiml.apicatalog.controllers.handlers.ApiCatalogControllerExcept
 import org.zowe.apiml.apicatalog.swagger.ApiDocService;
 import org.zowe.apiml.apicatalog.swagger.ContainerService;
 
-import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -59,8 +57,12 @@ class ServicesControllerContainerRetrievalTest {
     void getContainers() {
         webTestClient.get().uri("/apicatalog/api/v1/containers").exchange()
             .expectStatus().is5xxServerError()
-            .expectBody().jsonPath("$.messages[?(@.messageNumber == 'ZWEAC104E')].messageContent")
-                .value(List.class, contents -> assertThat(contents).contains("Could not retrieve container statuses, java.lang.NullPointerException"));
+            .expectBody(String.class)
+            .value(body -> {
+                assertThat(body).contains("ZWEAC104E");
+                assertThat(body).contains("Could not retrieve container statuses");
+                assertThat(body).doesNotContain("NullPointerException");
+            });
     }
 
 }

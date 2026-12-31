@@ -47,7 +47,7 @@ public class SecurityConfigTest {
     @DirtiesContext
     @TestPropertySource(
         properties = {
-            "apiml.service.ssl.verifySslCertificatesOfServices=true"
+            "apiml.security.ssl.verifySslCertificatesOfServices=true"
         }
     )
     @SpringBootTest(

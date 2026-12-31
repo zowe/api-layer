@@ -159,7 +159,7 @@ public abstract class AbstractZosmfService {
             if (re.getCause() instanceof SSLHandshakeException) {
                 apimlLog.log("org.zowe.apiml.security.auth.zosmf.sslError", re.getMessage());
             } else {
-                apimlLog.log("org.zowe.apiml.security.serviceUnavailable", url, re.getMessage());
+                apimlLog.log("org.zowe.apiml.security.serviceUnavailable", url);
             }
             log.debug("ResourceAccessException accessing {}", url, re);
             return new ServiceNotAccessibleException("Could not get an access to z/OSMF service.", re);
@@ -186,7 +186,7 @@ public abstract class AbstractZosmfService {
 
         if (re instanceof RestClientException) {
             log.debug("z/OSMF isn't accessible. {}", re.getMessage());
-            apimlLog.log("org.zowe.apiml.security.generic", re.getMessage(), url);
+            apimlLog.log("org.zowe.apiml.security.generic", url);
             return new AuthenticationServiceException("A failure occurred when authenticating.", re);
         }
 

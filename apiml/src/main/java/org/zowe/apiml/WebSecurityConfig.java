@@ -77,6 +77,35 @@ import static org.springframework.security.web.server.util.matcher.ServerWebExch
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_FULL_URL;
 import static org.zowe.apiml.gateway.services.ServicesInfoController.SERVICES_SHORT_URL;
 
+/**
+ * The security chains of the API ML modules that run in one process.
+ * <p>
+ * Every chain bean carries an explicit {@link Order}, and no two chains share a value: the order decides
+ * which chain sees a request when two matchers accept it, so it is written out instead of left to the
+ * order the beans happen to be created in. The order table:
+ * <ul>
+ *     <li>{@code 0} {@code discoveryServiceClientCertificateFilterChain} - {@code /eureka/**}, the registry
+ *     API; authenticated on the discovery connector, denied everywhere else.</li>
+ *     <li>{@code 1} {@code discoveryServiceBasicAuthOrTokenOrCertFilterChain} - the static definitions
+ *     refresh on every connector, {@code /discovery/**} on the discovery connector.</li>
+ *     <li>{@code 2} {@code healthEndpointFilterChain} - health, info and version on the external connectors.
+ *     The discovery connector serves those paths through the chain below, so that connector has one place
+ *     where its allow-list is decided.</li>
+ *     <li>{@code 9} {@code discoveryAllowedEndpoints} - the public Eureka dashboard assets.</li>
+ *     <li>{@code 10} {@code discoveryBasicAuthOrToken} - the policy of the discovery connector: the paths in
+ *     {@link DiscoveryPortGuardFilter#AUTHENTICATED_PATHS} and reads ({@code GET} and {@code HEAD}) of
+ *     {@link DiscoveryPortGuardFilter#EUREKAVERSION_PATH} for a caller authenticated with mainframe
+ *     credentials (basic or token; the client-certificate chains 0 and 1 serve {@code /eureka/**} and
+ *     {@code /discovery/**} ahead of it), everything else denied. It runs before every chain that serves the
+ *     Gateway, the API Catalog or the actuator endpoints on the external connector, so none of those can
+ *     claim a path on the internal one; the {@link DiscoveryPortGuardFilter} repeats the decision in case
+ *     this list changes.</li>
+ *     <li>{@code 20} and above - the chains of the external connectors: the Gateway, the API Catalog and the
+ *     actuator endpoints, and the chains of the modules brought in with {@code gateway-service} and
+ *     {@code caching-service}. Within them the more specific matcher runs first (the API Catalog
+ *     certificate chain before the generic one).</li>
+ * </ul>
+ */
 @Configuration
 @EnableWebFluxSecurity
 @EnableReactiveMethodSecurity
@@ -146,6 +175,7 @@ public class WebSecurityConfig {
     private final ServerWebExchangeMatcher notInUnauthenticatedPaths = new NegatedServerWebExchangeMatcher(isInUnauthenticatedPaths);
 
     @Bean
+    @Order(20)
     SecurityWebFilterChain errorFilterChain(ServerHttpSecurity http) {
         return http
             .securityMatcher(pathMatchers("/error"))
@@ -219,10 +249,16 @@ public class WebSecurityConfig {
         };
     }
 
+    /**
+     * Basic authentication on the registry path is a DISABLED-mode fallback only (see
+     * {@link #discoveryServiceClientCertificateFilterChain}); it has no built-in credentials and fails closed
+     * while either configured value is unset or empty.
+     */
     private boolean isValidAuthentication(String principal, String password) {
-        return StringUtils.isNotEmpty(discoveryUserid)
+        return StringUtils.isNotBlank(discoveryUserid)
             && discoveryUserid.equals(principal)
             && discoveryPassword != null
+            && discoveryPassword.length > 0
             && password != null
             && Arrays.equals(discoveryPassword, password.toCharArray());
     }
@@ -300,7 +336,9 @@ public class WebSecurityConfig {
 
     /**
      * Optionally protect the /application/health endpoint due to the information exposed there
-     * This one applies independently of connector, it covers /application/health in both GW and DS
+     * This one applies to the external connectors only. The internal discovery connector serves the same
+     * paths through {@code discoveryBasicAuthOrToken}, which owns its own allow-list and keeps the
+     * {@code apiml.health.protected} behaviour for them.
      *
      * @param http
      * @param authConfigurationProperties  Obtain auth configuration such as auth cookie name
@@ -316,7 +354,10 @@ public class WebSecurityConfig {
             .headers(headers -> headers
                 .hsts(ServerHttpSecurity.HeaderSpec.HstsSpec::disable)
             )
-            .securityMatcher(pathMatchers(APPLICATION_HEALTH, APPLICATION_GW_VERSION, APPLICATION_GW_VERSION_ROUTE, APPLICATION_INFO, APPLICATION_VERSION))
+            .securityMatcher(new AndServerWebExchangeMatcher(
+                new NegatedServerWebExchangeMatcher(discoveryPortMatcher),
+                pathMatchers(APPLICATION_HEALTH, APPLICATION_GW_VERSION, APPLICATION_GW_VERSION_ROUTE, APPLICATION_INFO, APPLICATION_VERSION)
+            ))
             .csrf(ServerHttpSecurity.CsrfSpec::disable)
             .authorizeExchange(exchange -> {
                 if (!isHealthEndpointProtected) {
@@ -357,6 +398,7 @@ public class WebSecurityConfig {
      * @return the configured {@link SecurityWebFilterChain} for protecting "/application/**" paths
      */
     @Bean
+    @Order(34)
     SecurityWebFilterChain applicationEndpointsProtected(ServerHttpSecurity http,
                                                          AuthConfigurationProperties authConfigurationProperties,
                                                          AuthExceptionHandlerReactive authExceptionHandlerReactive,
@@ -385,7 +427,20 @@ public class WebSecurityConfig {
     }
 
     /**
-     * Filter chain for protecting endpoints with MF credentials (basic or token)
+     * The policy of the internal discovery connector: it serves the paths of
+     * {@link DiscoveryPortGuardFilter#AUTHENTICATED_PATHS} to a caller authenticated with mainframe
+     * credentials (basic or token), serves reads ({@code GET} and {@code HEAD}) of
+     * {@link DiscoveryPortGuardFilter#EUREKAVERSION_PATH} to the same callers so the integration startup
+     * check can read the registry version, and denies every other path and method on that connector. This
+     * chain has no client certificate authentication: {@code /eureka/**} and {@code /discovery/**} accept a
+     * trusted certificate in {@code discoveryServiceClientCertificateFilterChain} and
+     * {@code discoveryServiceBasicAuthOrTokenOrCertFilterChain}, which run ahead of it. The Gateway and ZAAS
+     * endpoints that exist in the same process are reached on the external connector only.
+     * <p>
+     * CSRF is disabled so the denial comes from this policy and not from a filter that happens to be in
+     * front of it. The chain runs before every chain of the external connectors (see the order table on the
+     * class), so none of them can claim a path on this connector, and {@link DiscoveryPortGuardFilter}
+     * enforces the same allow-list before the security chains are reached.
      */
     @Bean
     @Order(10)
@@ -396,7 +451,20 @@ public class WebSecurityConfig {
                 discoveryPortMatcher,
                 notInUnauthenticatedPaths
             ))
-            .authorizeExchange(exchange -> exchange.anyExchange().authenticated())
+            .csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .authorizeExchange(exchange -> {
+                if (!isHealthEndpointProtected) {
+                    exchange.pathMatchers(
+                        DiscoveryPortGuardFilter.HEALTH_PATH,
+                        DiscoveryPortGuardFilter.INFO_PATH,
+                        DiscoveryPortGuardFilter.VERSION_PATH
+                    ).permitAll();
+                }
+                exchange.pathMatchers(HttpMethod.GET, DiscoveryPortGuardFilter.EUREKAVERSION_PATH).authenticated()
+                    .pathMatchers(HttpMethod.HEAD, DiscoveryPortGuardFilter.EUREKAVERSION_PATH).authenticated()
+                    .pathMatchers(DiscoveryPortGuardFilter.AUTHENTICATED_PATHS.toArray(new String[0])).authenticated()
+                    .anyExchange().denyAll();
+            })
             .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
             .addFilterAfter(new TokenAuthFilter(localTokenProvider, authConfigurationProperties, authExceptionHandlerReactive), SecurityWebFiltersOrder.AUTHENTICATION) // waiting for the new one not relying on zaas
             .addFilterAfter(new BasicLoginFilter(compoundAuthProvider, failedAuthenticationWebHandler), SecurityWebFiltersOrder.AUTHENTICATION)
@@ -412,6 +480,7 @@ public class WebSecurityConfig {
      * @return
      */
     @Bean
+    @Order(25)
     SecurityWebFilterChain loginAndLogoutSecurityWebFilterChain(ServerHttpSecurity http, LogoutHandler logoutHandler,
                                                                 AuthConfigurationProperties authConfigurationProperties) {
         var man = new ProviderManager(x509AuthenticationProvider);
@@ -452,6 +521,7 @@ public class WebSecurityConfig {
      * @return
      */
     @Bean
+    @Order(26)
     SecurityWebFilterChain queryFilter(ServerHttpSecurity http, AuthConfigurationProperties authConfigurationProperties) {
         var man = new ProviderManager(tokenAuthenticationProvider);
         var reactiveTokenAuthProvider = new ReactiveAuthenticationManagerAdapter(man);
@@ -480,6 +550,7 @@ public class WebSecurityConfig {
      * - X509AuthFilter - attempts to log in a user using forwarded client certificate, generates access token and stops the chain on success, reply with the token
      */
     @Bean
+    @Order(27)
     SecurityWebFilterChain accessTokenFilter(ServerHttpSecurity http) {
         var man = new ProviderManager(x509AuthenticationProvider);
         var reactiveX509provider = new ReactiveAuthenticationManagerAdapter(man);
@@ -506,6 +577,7 @@ public class WebSecurityConfig {
      * - BasicLoginFilter - attempts to log in a user using credentials from basic authentication header
      */
     @Bean
+    @Order(28)
     SecurityWebFilterChain revokeTokenFilterChain(ServerHttpSecurity http) {
         var man = new ProviderManager(x509AuthenticationProvider);
         var reactiveX509provider = new ReactiveAuthenticationManagerAdapter(man);
@@ -529,6 +601,7 @@ public class WebSecurityConfig {
      */
     @ConditionalOnProperty(name = "apiml.security.allowTokenRefresh", havingValue = "true")
     @Bean
+    @Order(29)
     SecurityWebFilterChain refreshTokenFilter(ServerHttpSecurity http) {
         var man = new ProviderManager(tokenAuthenticationProvider);
         var reactiveTokenAuthProvider = new ReactiveAuthenticationManagerAdapter(man);
@@ -550,6 +623,7 @@ public class WebSecurityConfig {
      * @return
      */
     @Bean
+    @Order(30)
     SecurityWebFilterChain gatewayInvalidateAndDistribute(ServerHttpSecurity http) {
         return x509SecurityConfig(http)
             .securityMatcher(
@@ -571,6 +645,7 @@ public class WebSecurityConfig {
      * @return
      */
     @Bean
+    @Order(31)
     SecurityWebFilterChain ticketFilter(ServerHttpSecurity http) {
         var man = new ProviderManager(tokenAuthenticationProvider);
         var reactiveTokenAuthProvider = new ReactiveAuthenticationManagerAdapter(man);
@@ -593,6 +668,7 @@ public class WebSecurityConfig {
      * @return
      */
     @Bean
+    @Order(32)
     SecurityWebFilterChain safResourceCheckFilter(ServerHttpSecurity http,
                                                   AuthConfigurationProperties authConfigurationProperties,
                                                   AuthExceptionHandlerReactive authExceptionHandlerReactive) {
@@ -618,6 +694,7 @@ public class WebSecurityConfig {
      * Unauthenticated requests receive a WWW-Authenticate: Basic header.
      */
     @Bean
+    @Order(23)
     SecurityWebFilterChain apiCatalogCertEndpoints(ServerHttpSecurity http,
                                                    AuthConfigurationProperties authConfigurationProperties,
                                                    AuthExceptionHandlerReactive authExceptionHandlerReactive,
@@ -653,6 +730,7 @@ public class WebSecurityConfig {
      * from the request so TokenAuthFilter does not reject the non-APIML JWT.
      */
     @Bean
+    @Order(24)
     SecurityWebFilterChain apiCatalogAuthenticatedEndpoints(ServerHttpSecurity http,
                                                             AuthConfigurationProperties authConfigurationProperties,
                                                             AuthExceptionHandlerReactive authExceptionHandlerReactive,
@@ -698,6 +776,26 @@ public class WebSecurityConfig {
     }
 
     /**
+     * The legacy ZAAS servlet API does not exist in the modulith: its controllers are excluded from the
+     * component scan and their paths are denied on every connector. The reactive controllers under
+     * {@code /gateway/api/v1/auth} serve the supported API. Denying the paths here keeps the surface closed
+     * even if a controller is scanned again or a new handler lands under {@code /zaas/**}.
+     */
+    @Bean
+    @Order(35)
+    SecurityWebFilterChain legacyZaasEndpointsDenied(ServerHttpSecurity http) {
+        return http
+            .securityMatcher(pathMatchers("/zaas/**"))
+            .csrf(ServerHttpSecurity.CsrfSpec::disable)
+            .authorizeExchange(exchange -> exchange.anyExchange().denyAll())
+            .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+            .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+            .exceptionHandling(exceptionHandling -> exceptionHandling
+                .authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.FORBIDDEN)))
+            .build();
+    }
+
+    /**
      * This security filter chain secures the Gateway's endpoints:
      * /services
      * /registry
@@ -708,6 +806,7 @@ public class WebSecurityConfig {
      * @return
      */
     @Bean
+    @Order(33)
     SecurityWebFilterChain gatewayAuthenticatedEndpoints(ServerHttpSecurity http, AuthConfigurationProperties authConfigurationProperties, AuthExceptionHandlerReactive authExceptionHandlerReactive) {
         return x509SecurityConfig(http, false)
             .securityMatcher(pathMatchers(
@@ -729,7 +828,7 @@ public class WebSecurityConfig {
     }
 
     @Bean
-    @Order(0)
+    @Order(21)
     SecurityWebFilterChain apiCatalogUiSecurityFilterChain(ServerHttpSecurity http) {
         return publicCatalogSecurity(http)
             .securityMatcher(pathMatchers("/apicatalog/ui/v1/index.html"))
@@ -737,7 +836,7 @@ public class WebSecurityConfig {
     }
 
     @Bean
-    @Order(7)
+    @Order(22)
     SecurityWebFilterChain apiCatalogPublicEndpoints(ServerHttpSecurity http) {
         return publicCatalogSecurity(http)
             .securityMatcher(pathMatchers(GET,

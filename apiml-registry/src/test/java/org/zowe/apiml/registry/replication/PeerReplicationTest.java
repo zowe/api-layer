@@ -263,8 +263,10 @@ class PeerReplicationTest {
         assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").isPresent());
         assertTrue(registry.instance("DISCOVERY", "localhost:discovery:10011").isPresent());
 
-        // A local cancel is authoritative and still removes it.
+        // A client cancel is acknowledged and ignored too; the owner of the definition removes it.
         assertTrue(registry.cancel("GATEWAY", "localhost:gateway:10010", false));
+        assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").isPresent());
+        assertTrue(registry.removeOwned("GATEWAY", "localhost:gateway:10010"));
         assertTrue(registry.instance("GATEWAY", "localhost:gateway:10010").isEmpty());
     }
 

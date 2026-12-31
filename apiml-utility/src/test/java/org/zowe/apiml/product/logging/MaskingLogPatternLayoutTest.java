@@ -10,11 +10,15 @@
 
 package org.zowe.apiml.product.logging;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.LoggingEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class MaskingLogPatternLayoutTest {
     @Nested
@@ -63,6 +67,42 @@ public class MaskingLogPatternLayoutTest {
         void givenSensitiveData_thenMaskData() {
             String actual = underTest.maskMessage("\"password\":\"mypassword\"");
             assertEquals("\"password\":***", actual);
+        }
+    }
+
+    @Nested
+    class WhenLayoutAnEvent {
+        private LoggerContext context;
+        private MaskingLogPatternLayout underTest;
+
+        @BeforeEach
+        void setup() {
+            context = new LoggerContext();
+            underTest = new MaskingLogPatternLayout();
+            underTest.setContext(context);
+            underTest.setPattern("%msg%n");
+            underTest.start();
+        }
+
+        @Test
+        void givenAnEventWithLineBreaksInTheMessage_thenOneTerminatedLineIsWritten() {
+            var event = new LoggingEvent(MaskingLogPatternLayoutTest.class.getName(), context.getLogger("test"),
+                Level.WARN, "user\ntext\r\nforged line", null, null);
+
+            assertEquals("user text forged line" + System.lineSeparator(), underTest.doLayout(event));
+        }
+
+        @Test
+        void givenAnEventWithAThrowable_thenTheStackTraceKeepsItsLines() {
+            var event = new LoggingEvent(MaskingLogPatternLayoutTest.class.getName(), context.getLogger("test"),
+                Level.ERROR, "failure\nforged", new IllegalStateException("boom"), null);
+
+            String layout = underTest.doLayout(event);
+
+            assertTrue(layout.startsWith("failure forged" + System.lineSeparator()
+                + "java.lang.IllegalStateException: boom"), layout);
+            assertTrue(layout.lines().count() > 2, layout);
+            assertTrue(layout.contains("\tat " + MaskingLogPatternLayoutTest.class.getName()), layout);
         }
     }
 }

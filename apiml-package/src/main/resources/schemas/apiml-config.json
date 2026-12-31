@@ -207,9 +207,11 @@
                     "properties": {
                         "discovery": {
                             "type": "object",
+                            "description": "Internal discovery connector of API ML. It is the port the HA peers replicate the registry over and the port the component health checks use; it serves the discovery endpoints only and is not a user-facing API. Restrict it to the hosts of the API ML instances (firewall or bind address) and do not expose it to users.",
                             "properties": {
                                 "port": {
                                     "$ref": "#/$defs/port",
+                                    "description": "Port of the internal discovery connector. It carries the registry replication between HA peers and the health checks, so it has to stay reachable from the other API ML instances; every other API is served on the gateway port only. Do not expose this port to users.",
                                     "default": 7553
                                 }
                             }
@@ -223,6 +225,44 @@
                             "type": "boolean",
                             "description": "Specifies if the /application/health endpoint is protected or accessible without any credentials.",
                             "default": true
+                        }
+                    }
+                },
+                "registry": {
+                    "type": "object",
+                    "description": "Policy and limits of the in-process service registry served on the internal discovery connector.",
+                    "properties": {
+                        "maxInstancesPerApp": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Maximum number of instances one application may hold in the registry at once. A registration of a new instance id for an application already at the limit is refused with HTTP 400 (ZWEAD711) and the registry is unchanged; re-registering or renewing an instance already held is not affected. The default is far above any real deployment and bounds how far a single caller can grow the registry in memory.",
+                            "default": 1000
+                        },
+                        "maxMetadataEntries": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "description": "Maximum number of metadata entries one instance may declare, on registration and after a metadata update (the merged map). A registration or metadata update that would exceed it is refused with HTTP 400 (ZWEAD711) and the registry is unchanged. The default is far above any real registration - a service with many routes and APIs declares a hundred or so keys - and bounds the size one instance can add to the registry and to the delta responses.",
+                            "default": 256
+                        },
+                        "ownership": {
+                            "type": "object",
+                            "description": "Per-caller ownership policy for registry writes. The registry API authenticates a caller - with a trusted client certificate, or with HTTP Basic authentication when certificate verification is disabled - but does not authorise it: by default any authenticated caller may register, update, cancel or override any service. With a mapping configured the policy ties each principal to the serviceIds it may write; with no mapping configured it is a no-op in every mode.",
+                            "properties": {
+                                "mode": {
+                                    "type": "string",
+                                    "enum": ["off", "warn", "enforce"],
+                                    "description": "What happens when a caller writes the registration of a service its principal is not mapped to. 'off' does not check. 'warn' allows the write and logs it once per principal and serviceId (ZWEAD708W). 'enforce' refuses the write with HTTP 403 and changes nothing. With an empty mapping this setting has no effect.",
+                                    "default": "warn"
+                                },
+                                "mapping": {
+                                    "type": "string",
+                                    "description": "Which principal owns which serviceIds. Entries separated by ';', each '<principal>=><serviceId>[,<serviceId>...]'. The principal is the subject distinguished name of the client certificate (RFC 2253, e.g. 'CN=gateway,OU=api,O=Zowe'; a keytool-style spacing such as 'CN=gateway, OU=api, O=Zowe' is normalised), or the basic-auth user name when certificate verification is disabled. ServiceIds match the registration's application name case-insensitively. Example: 'CN=gateway,OU=api,O=Zowe=>gateway;CN=zosmf,OU=api,O=Zowe=>zosmf'."
+                                },
+                                "peers": {
+                                    "type": "string",
+                                    "description": "Principals allowed to submit peer-replication batches (POST /eureka/peerreplication/batch) when the policy is enforcing and a mapping is configured. A ';'-separated list in the same principal forms as the mapping - a certificate subject distinguished name or, when certificate verification is disabled, a basic-auth user name. With 'warn' an unlisted caller is logged once (ZWEAD710W) and allowed; with 'off' or an empty mapping the check does not apply. Example: 'CN=discovery-2,OU=api,O=Zowe'."
+                                }
+                            }
                         }
                     }
                 },
@@ -267,7 +307,7 @@
                             "properties": {
                                 "trustedProxies": {
                                     "type": "string",
-                                    "description": "IP address regular expression pattern used to identify trusted proxies from which X-Forwarded-* headers are accepted and forwarded. The rate limiter uses it to find the client address of a request without a validated identity."
+                                    "description": "Regular expression that allow-lists the proxies whose X-Forwarded-* headers are accepted and forwarded. It must match the whole client IP address or host name, for example 10\\.0\\.0\\.1|10\\.0\\.0\\.2; an empty value trusts no proxy. A pattern that matches every client address (for example .*) trusts every client and is reported as a warning at startup, an invalid pattern fails startup. The rate limiter uses it to find the client address of a request without a validated identity."
                                 }
                             }
                         },
@@ -493,7 +533,7 @@
                             "properties": {
                                 "aud": {
                                     "type": "string",
-                                    "description": "Required audience for accepted OIDC."
+                                    "description": "Required audience for accepted OIDC tokens. When empty, the audience of a token is not validated and API ML logs a warning (ZWEAG189W) at startup."
                                 },
                                 "enabled": {
                                     "type": "boolean",
@@ -718,7 +758,7 @@
                                 },
                                 "ciphers": {
                                     "type": "string",
-                                    "description": "Comma-separated list of enabled cipher suites."
+                                    "description": "Comma-separated list of enabled cipher suites. When unset, the launcher default applies: the TLS 1.3 suites, the forward-secret TLS 1.2 suites (ECDHE and DHE with AES-GCM) and TLS_EMPTY_RENEGOTIATION_INFO_SCSV. Set an explicit list to opt in to legacy static-RSA, static-ECDH or CBC suites for peers that do not support the default list."
                                 },
                                 "key-alias": {
                                     "type": "string",

@@ -257,7 +257,8 @@ class InMemoryServiceRegistryEdgeCasesTest {
     @Test
     void evictionLimitOfZeroEvictsNothingEvenWhenEvictionIsAllowed() {
         RegistrySettings thresholdAllProtected =
-            new RegistrySettings(false, 1.0, 30, RegistrySettings.DEFAULT_DELTA_RETENTION_MS, 90, 30);
+            new RegistrySettings(false, 1.0, 30, RegistrySettings.DEFAULT_DELTA_RETENTION_MS, 90, 30,
+                RegistrySettings.DEFAULT_MAX_INSTANCES_PER_APP, RegistrySettings.DEFAULT_MAX_METADATA_ENTRIES);
         InMemoryServiceRegistry protectedRegistry = newRegistry(thresholdAllProtected);
         protectedRegistry.register(instance("gateway", 10010), RegistrationKind.DYNAMIC);
         protectedRegistry.openForTraffic(1);

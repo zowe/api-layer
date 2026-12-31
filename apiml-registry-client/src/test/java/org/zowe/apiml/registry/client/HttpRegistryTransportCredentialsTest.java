@@ -107,8 +107,41 @@ class HttpRegistryTransportCredentialsTest {
             new HttpRegistryTransport.Credentials("someone-else", "secret"))) {
 
             assertThat(transport.serviceUrls()).containsExactly("https://discovery-service:10011/eureka/");
-            assertThat(transport.basicAuthHeader()).isEqualTo("Basic " + Base64.getEncoder()
+            assertThat(transport.authorizationHeaders()).containsExactly("Basic " + Base64.getEncoder()
                 .encodeToString("eureka:password".getBytes(StandardCharsets.UTF_8)));
+        }
+    }
+
+    @Test
+    void givenCredentialsInOneUrl_whenTheTransportIsBuilt_thenTheyAreNotSentToAnotherUrl() throws Exception {
+        var sslContext = SSLContext.getInstance("TLS");
+        sslContext.init(null, null, null);
+
+        try (var transport = new HttpRegistryTransport(
+            List.of("https://eureka:password@first:10011/eureka/", "https://second:10011/eureka/"),
+            sslContext, new RegistryCodec(), true, 1000, 1000, HttpRegistryTransport.Credentials.NONE)) {
+
+            assertThat(transport.serviceUrls())
+                .containsExactly("https://first:10011/eureka/", "https://second:10011/eureka/");
+            assertThat(transport.authorizationHeaders()).containsExactly(
+                "Basic " + Base64.getEncoder().encodeToString("eureka:password".getBytes(StandardCharsets.UTF_8)),
+                null);
+        }
+    }
+
+    @Test
+    void givenConfiguredCredentials_whenOneUrlEmbedsItsOwn_thenTheOtherUrlsUseTheConfiguredPair() throws Exception {
+        var sslContext = SSLContext.getInstance("TLS");
+        sslContext.init(null, null, null);
+
+        try (var transport = new HttpRegistryTransport(
+            List.of("https://first:10011/eureka/", "https://eureka:password@second:10011/eureka/"),
+            sslContext, new RegistryCodec(), true, 1000, 1000,
+            new HttpRegistryTransport.Credentials("configured", "secret"))) {
+
+            assertThat(transport.authorizationHeaders()).containsExactly(
+                "Basic " + Base64.getEncoder().encodeToString("configured:secret".getBytes(StandardCharsets.UTF_8)),
+                "Basic " + Base64.getEncoder().encodeToString("eureka:password".getBytes(StandardCharsets.UTF_8)));
         }
     }
 }

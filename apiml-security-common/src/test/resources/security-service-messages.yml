@@ -4,7 +4,7 @@ messages:
     - key: org.zowe.apiml.security.generic
       number: ZWEAS100
       type: ERROR
-      text: "Authentication exception: '%s' for URL '%s'"
+      text: "Authentication exception for URL '%s'"
 
     - key: org.zowe.apiml.security.expiredToken
       number: ZWEAS102
@@ -19,7 +19,22 @@ messages:
     - key: org.zowe.apiml.security.serviceUnavailable
       number: ZWEAS104
       type: ERROR
-      text: "Authentication service not available by URL '%s'"
+      text: "Authentication service is not available"
+
+    - key: org.zowe.apiml.common.methodNotAllowed
+      number: ZWEAO405
+      type: ERROR
+      text: "The request method has been disabled and cannot be used for the requested resource."
+
+    - key: org.zowe.apiml.security.forbidden
+      number: ZWEAT403
+      type: ERROR
+      text: "The user is not authorized to the target resource: %s"
+
+    - key: org.zowe.apiml.security.platform.errno.EACCES
+      number: ZWEAT410
+      type: ERROR
+      text: "The platform returned error: %s"
 
     # Login messages (120 - 130)
     - key: org.zowe.apiml.security.login.invalidCredentials

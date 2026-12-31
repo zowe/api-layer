@@ -1,0 +1,3 @@
+# Test-only SAF definition for the dummy provider (apiml.security.authorization.provider=dummy).
+# An empty definition is enough to create the provider; no application jar ships a SAF definition.
+safAccess:

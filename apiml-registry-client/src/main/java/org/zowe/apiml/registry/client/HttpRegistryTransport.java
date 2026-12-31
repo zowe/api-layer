@@ -66,7 +66,8 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
     private final List<String> serviceUrls;
     private final CloseableHttpClient client;
     private final RegistryCodec codec;
-    private final String basicAuthHeader;
+    /** One {@code Authorization} header value per configured URL, {@code null} where that URL sends none. */
+    private final List<String> authorizationHeaders;
 
     /**
      * Which configured URL to try first.
@@ -78,7 +79,8 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
     private final AtomicInteger preferredUrl = new AtomicInteger();
 
     /**
-     * Basic-auth credentials for the Discovery Service; credentials embedded in a service URL take precedence.
+     * Basic-auth credentials for the configured Discovery Service; credentials embedded in a configured URL take
+     * precedence for that URL only and are never sent to another configured URL.
      *
      * @param userid   the user id, or null for none
      * @param password the password, or null for an empty one
@@ -95,13 +97,14 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
 
     }
 
-    /** The URLs as configured but without embedded credentials, and the header those credentials became. */
+    /** The URLs as configured but without embedded credentials, in configuration order. */
     List<String> serviceUrls() {
         return serviceUrls;
     }
 
-    String basicAuthHeader() {
-        return basicAuthHeader;
+    /** The {@code Authorization} header sent to each configured URL, {@code null} where none is sent. */
+    List<String> authorizationHeaders() {
+        return authorizationHeaders;
     }
 
     public HttpRegistryTransport(
@@ -128,25 +131,24 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
                     + "unencrypted unless server.attlsClient.enabled is true", url);
             }
         }
-        var embedded = addresses.stream().filter(address -> address.userid() != null).findFirst().orElse(null);
         var configured = credentials == null ? Credentials.NONE : credentials;
-        var effectiveUserid = embedded == null ? configured.userid() : embedded.userid();
-        var effectivePassword = embedded == null ? configured.password() : embedded.password();
+        // Credentials embedded in one configured URL belong to that URL only: another URL in the list may be a
+        // different registry and must not learn them. URLs without embedded credentials use the configured set.
+        this.authorizationHeaders = addresses.stream()
+            .map(address -> address.userid() != null
+                ? basicAuthHeader(address.userid(), address.password())
+                : basicAuthHeader(configured.userid(), configured.password()))
+            .toList();
         this.codec = codec;
-        String authHeader = null;
-        if (effectiveUserid != null && !effectiveUserid.isEmpty()) {
-            String secret = effectivePassword == null ? "" : effectivePassword;
-            authHeader = "Basic " + Base64.getEncoder().encodeToString(
-                (effectiveUserid + ":" + secret).getBytes(StandardCharsets.UTF_8));
-        }
-        this.basicAuthHeader = authHeader;
 
-        // Non-strict mode skips hostname matching only; the certificate chain is still checked by the trust
-        // store in the SSLContext, exactly as HttpsFactory.getHostnameVerifier() decides it for the rest of
-        // APIML. // NOSONAR - the no-op verifier is the non-strict mode, never a trust-all context.
+        // Host name verification follows the zowe.verifyCertificates mode the way HttpsFactory.getHostnameVerifier()
+        // decides it for the rest of APIML: STRICT verifies the certificate chain and the host name; NONSTRICT
+        // still verifies the chain with the trust store of the SSLContext but not the host name; DISABLED also
+        // skips the chain, because HttpsFactory.getSslContext() then hands out a trust-all context. The transport
+        // makes no verification decision of its own.
         var hostnameVerifier = strictHostnameVerification
             ? new DefaultHostnameVerifier()
-            : NoopHostnameVerifier.INSTANCE; // NOSONAR
+            : NoopHostnameVerifier.INSTANCE; // NOSONAR: no host name check only with verifyCertificates NONSTRICT or DISABLED
         var socketFactory = SSLConnectionSocketFactoryBuilder.create()
             .setSslContext(sslContext)
             .setHostnameVerifier(hostnameVerifier)
@@ -168,6 +170,15 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
 
     /** A configured Discovery Service URL and whatever credentials were embedded in it. */
     record Address(String url, String userid, String password) {
+    }
+
+    private static String basicAuthHeader(String userid, String password) {
+        if (userid == null || userid.isEmpty()) {
+            return null;
+        }
+        String secret = password == null ? "" : password;
+        return "Basic " + Base64.getEncoder().encodeToString(
+            (userid + ":" + secret).getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -289,8 +300,13 @@ public final class HttpRegistryTransport implements RegistryTransport, AutoClose
                 request.setUri(java.net.URI.create(url));
                 // Explicit: the registry serves XML by default.
                 request.setHeader(HttpHeaders.ACCEPT, ContentType.APPLICATION_JSON.getMimeType());
-                if (basicAuthHeader != null) {
-                    request.setHeader(HttpHeaders.AUTHORIZATION, basicAuthHeader);
+                String authorization = authorizationHeaders.get(index);
+                if (authorization != null) {
+                    request.setHeader(HttpHeaders.AUTHORIZATION, authorization);
+                } else {
+                    // The request object is reused across the failover loop, so a header set for an earlier URL
+                    // would otherwise follow the call to a URL that must not receive it.
+                    request.removeHeaders(HttpHeaders.AUTHORIZATION);
                 }
 
                 Result result = client.execute(request, response -> {

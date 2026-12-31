@@ -66,9 +66,15 @@ class SafResourceAccessConfigTest {
     }
 
     @Test
-    void givenNoProviderAndAvailableDummy_whenCreate_thenReturnDummyProvider() {
-        assertSame(DUMMY_PROVIDER, getSafResourceAccessConfig("", true, false, false, true));
-        assertSame(DUMMY_PROVIDER, getSafResourceAccessConfig(null, false, false, false, true));
+    void givenNoProviderAndAvailableDummy_whenCreate_thenReturnNull() {
+        assertNull(getSafResourceAccessConfig("", true, false, false, true));
+        assertNull(getSafResourceAccessConfig(null, false, false, false, true));
+    }
+
+    @Test
+    void givenNoProviderAndAvailableNativeAndDummy_whenCreate_thenReturnNativeProvider() {
+        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig("", true, false, true, true));
+        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig(null, false, false, true, true));
     }
 
     @Test

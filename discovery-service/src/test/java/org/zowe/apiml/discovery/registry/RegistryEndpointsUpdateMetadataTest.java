@@ -21,6 +21,7 @@ import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.Lease;
 import org.zowe.apiml.registry.model.ServiceInstance;
 import org.zowe.apiml.registry.spi.RegistrationInterceptor;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 import java.util.Map;
@@ -63,7 +64,7 @@ class RegistryEndpointsUpdateMetadataTest {
     @Test
     void givenAllowedMetadata_whenUpdated_thenAccepted() {
         RegistryEndpoints.Result result = endpoints.updateMetadata("REGISTRATIONTEST", INSTANCE_ID,
-            Map.of("apiml.externalUrl", "https://www.zowe.org"));
+            Map.of("apiml.externalUrl", "https://www.zowe.org"), RegistryCaller.UNIDENTIFIED);
 
         assertEquals(200, result.status());
     }
@@ -75,7 +76,7 @@ class RegistryEndpointsUpdateMetadataTest {
     @Test
     void givenDisallowedMetadata_whenUpdated_thenRejectedUntouched() {
         RegistryEndpoints.Result result = endpoints.updateMetadata("REGISTRATIONTEST", INSTANCE_ID,
-            Map.of("apiml.externalUrl", "https://baddomain.net"));
+            Map.of("apiml.externalUrl", "https://baddomain.net"), RegistryCaller.UNIDENTIFIED);
 
         assertEquals(500, result.status());
         assertEquals(false, registry.instance("REGISTRATIONTEST", INSTANCE_ID).orElseThrow()
@@ -84,7 +85,8 @@ class RegistryEndpointsUpdateMetadataTest {
 
     @Test
     void givenUnknownInstance_whenUpdated_thenNotFound() {
-        assertEquals(404, endpoints.updateMetadata("REGISTRATIONTEST", "localhost:nope:1", Map.of()).status());
+        assertEquals(404, endpoints.updateMetadata("REGISTRATIONTEST", "localhost:nope:1", Map.of(),
+            RegistryCaller.UNIDENTIFIED).status());
     }
 
     private static ServiceInstance instance() {

@@ -28,6 +28,8 @@ import org.zowe.apiml.registry.model.ServiceInstance;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The reactive adapter the modulith serves {@code /eureka} with. Every endpoint delegates to
@@ -148,18 +150,41 @@ class ReactiveRegistryControllerTest {
             registry.instance("NEWREACTIVE", "localhost:newreactive:10016").isEmpty());
     }
 
-    @ParameterizedTest
-    @CsvSource({", UP", "DOWN, DOWN", "UNKNOWN, UNKNOWN"})
-    void clearingCoreOverrideRestoresUpOnlyWhenNoValueWasSupplied(String value, InstanceStatus expected) {
+    @Test
+    @DisplayName("a core registration cannot be replaced, cancelled, overridden or rewritten by a client")
+    void coreRegistrationIsReadOnlyForClients() {
         var core = registry.instance("REACTIVE", "localhost:reactive:10015").orElseThrow();
-        registry.register(core, RegistrationKind.CORE);
-        registry.overrideStatus(core.appName(), core.instanceId(), InstanceStatus.OUT_OF_SERVICE, false);
+        registry.register(core.toBuilder().hostName("core-host").build(), RegistrationKind.CORE);
+
+        client.delete().uri("/eureka/apps/REACTIVE/localhost:reactive:10015").exchange()
+            .expectStatus().isOk();
+        client.put().uri("/eureka/apps/REACTIVE/localhost:reactive:10015/status?value=OUT_OF_SERVICE").exchange()
+            .expectStatus().isOk();
+        client.delete().uri("/eureka/apps/REACTIVE/localhost:reactive:10015/status").exchange()
+            .expectStatus().isOk();
+        client.put().uri("/eureka/apps/REACTIVE/localhost:reactive:10015/metadata?apiml.service.title=Evil")
+            .exchange()
+            .expectStatus().isOk();
+
+        var stored = registry.instance("REACTIVE", "localhost:reactive:10015").orElseThrow();
+        assertEquals("core-host", stored.hostName(), "the core definition must still be the one this node loaded");
+        assertEquals(InstanceStatus.UP, stored.effectiveStatus());
+        assertEquals(InstanceStatus.UNKNOWN, stored.overriddenStatus());
+        assertFalse(stored.metadata().containsKey("apiml.service.title"));
+        assertTrue(stored.lease().permanent());
+    }
+
+    @ParameterizedTest
+    @CsvSource({", UNKNOWN", "DOWN, DOWN", "UNKNOWN, UNKNOWN"})
+    void clearingAnOverrideRestoresTheRequestedStatus(String value, InstanceStatus expected) {
+        var service = registry.instance("REACTIVE", "localhost:reactive:10015").orElseThrow();
+        registry.overrideStatus(service.appName(), service.instanceId(), InstanceStatus.OUT_OF_SERVICE, false);
 
         String path = "/eureka/apps/REACTIVE/localhost:reactive:10015/status";
         client.delete().uri(value == null ? path : path + "?value=" + value).exchange()
             .expectStatus().isOk();
 
-        var restored = registry.instance(core.appName(), core.instanceId()).orElseThrow();
+        var restored = registry.instance(service.appName(), service.instanceId()).orElseThrow();
         assertEquals(expected, restored.effectiveStatus());
         assertEquals(InstanceStatus.UNKNOWN, restored.overriddenStatus());
     }

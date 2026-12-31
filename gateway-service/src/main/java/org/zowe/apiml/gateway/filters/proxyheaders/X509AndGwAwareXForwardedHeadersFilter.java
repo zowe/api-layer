@@ -18,6 +18,8 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
 import org.springframework.http.server.reactive.SslInfo;
 import org.springframework.web.server.ServerWebExchange;
+import org.zowe.apiml.message.log.ApimlLogger;
+import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
 import org.zowe.apiml.security.HttpsConfig;
 import org.zowe.apiml.security.SecurityUtils;
 
@@ -27,11 +29,13 @@ import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * The aim of the class is to ensure that the content of X-Forwarded-* or Forwarded headers contains only trusted data.
@@ -51,6 +55,11 @@ import java.util.regex.Pattern;
  * untrusted signature/no   |        headers removed        |   check against the list
  * -------------------------+-------------------------------+---------------------------
  * trusted signature        |        forward headers        |      forward headers
+ *
+ * <p>
+ * The configured value is an allow-list: a regular expression matched against the client address (IP
+ * address or host name) that has to match in full. An invalid pattern fails startup, and a pattern that
+ * matches every client address is reported as a warning, because it trusts every client.
  */
 
 @Slf4j
@@ -63,6 +72,18 @@ public class X509AndGwAwareXForwardedHeadersFilter extends XForwardedHeadersFilt
 
     // Generic all-in-one Forwarded header not handled by the default spring filter
     public static final String FORWARDED_HEADER = "Forwarded";
+
+    /** Name of the configuration property the trusted proxies pattern comes from, used in error messages. */
+    public static final String TRUSTED_PROXIES_PROPERTY = "apiml.security.forwardHeader.trustedProxies";
+
+    // Client addresses an allow-list pattern for a few proxies cannot all match: a documentation IPv4
+    // address, a compressed IPv6 address and a private IPv4 address. The filter matches the pattern
+    // against the remote address (getHostString()), which is never empty, so "" is not a probe: a
+    // pattern such as ".+" or "\S+" accepts every client and would otherwise pass unmentioned.
+    private static final List<String> EVERY_CLIENT_PROBES = List.of("203.0.113.9", "::1", "10.0.0.1");
+
+    private static final ApimlLogger apimlLog =
+        ApimlLogger.of(X509AndGwAwareXForwardedHeadersFilter.class, YamlMessageServiceInstance.getInstance());
 
     final Set<String> certificateChainBase64;
     final Predicate<String> isProxyTrusted;
@@ -92,10 +113,39 @@ public class X509AndGwAwareXForwardedHeadersFilter extends XForwardedHeadersFilt
         if (StringUtils.isEmpty(trustedProxiesRegex)) {
             isTrusted = isTrusted.or(host -> false);
         } else {
-            Pattern pattern = Pattern.compile(trustedProxiesRegex);
+            Pattern pattern = compileTrustedProxies(trustedProxiesRegex);
+            warnWhenEveryClientIsTrusted(pattern, trustedProxiesRegex);
             isTrusted = isTrusted.or(host -> host != null && pattern.matcher(host).matches());
         }
         this.isProxyTrusted = isTrusted;
+    }
+
+    /**
+     * Compiles the configured allow-list pattern. A syntactically invalid pattern is a configuration error:
+     * startup fails with the property name and the position of the problem, instead of every request failing
+     * later.
+     */
+    private static Pattern compileTrustedProxies(String trustedProxiesPattern) {
+        try {
+            return Pattern.compile(trustedProxiesPattern);
+        } catch (PatternSyntaxException e) {
+            throw new IllegalArgumentException(String.format("Invalid %s regular expression '%s': %s at index %d",
+                TRUSTED_PROXIES_PROPERTY, trustedProxiesPattern, e.getDescription(), e.getIndex()), e);
+        }
+    }
+
+    /**
+     * The pattern is an allow-list of trusted proxies. One that matches every probed client address (IPv4
+     * and IPv6 alike, ".*" or ".+" for example) trusts every client, and the filter then forwards the
+     * X-Forwarded-* headers the client sent. The configuration stays valid, so the operator is warned at
+     * startup rather than refused.
+     */
+    private static void warnWhenEveryClientIsTrusted(Pattern pattern, String trustedProxiesPattern) {
+        boolean matchesEveryClient = EVERY_CLIENT_PROBES.stream()
+            .allMatch(probe -> pattern.matcher(probe).matches());
+        if (matchesEveryClient) {
+            apimlLog.log("org.zowe.apiml.gateway.proxyHeaders.trustedProxiesMatchAll", trustedProxiesPattern);
+        }
     }
 
     @Override

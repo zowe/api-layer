@@ -28,14 +28,14 @@ messages:
     - key: org.zowe.apiml.apicatalog.apiDocNotFound
       number: ZWEAC103
       type: ERROR
-      text: "API Documentation not retrieved, %s"
+      text: "API Documentation not retrieved"
       reason: "API documentation was not found."
       action: "Make sure the service documentation is configured correctly."
 
     - key: org.zowe.apiml.apicatalog.containerStatusRetrievalException
       number: ZWEAC104
       type: ERROR
-      text: "Could not retrieve container statuses, %s"
+      text: "Could not retrieve container statuses"
       reason: "The status of one or more containers could not be retrieved."
       action: "Check the status of the message for more information and the health of the Discovery Service."
 
@@ -112,16 +112,16 @@ messages:
     - key: org.zowe.apiml.apicatalog.serviceNotFound
       number: ZWEAC706
       type: ERROR
-      text: "Service not located, %s"
+      text: "Service not located"
       reason: "The service could not be found."
       action: "Check if the service is up and registered. If it is not registered, review the onboarding guide to ensure that all steps were completed."
 
     - key: org.zowe.apiml.apicatalog.StaticApiRefreshFailed
       number: ZWEAC707
       type: ERROR
-      text: "Static API refresh failed, caused by exception: %s"
+      text: "Static API refresh failed"
       reason: "The Static API refresh could not be performed because of exception."
-      action: "Check the specific exception for troubleshooting."
+      action: "Refer to the service log for details."
 
     - key: org.zowe.apiml.apicatalog.getApiBasePathFailed
       number: ZWEAC708
@@ -136,6 +136,6 @@ messages:
     - key: org.zowe.apiml.apicatalog.StaticDefinitionGenerationFailed
       number: ZWEAC709
       type: ERROR
-      text: "Static definition generation failed, caused by exception: %s"
+      text: "Static definition generation failed"
       reason: "The Static definition generation could not be performed because of exception."
-      action: "Check the specific exception for troubleshooting."
+      action: "Refer to the service log for details."

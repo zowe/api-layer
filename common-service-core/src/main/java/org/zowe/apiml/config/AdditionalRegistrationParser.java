@@ -30,6 +30,10 @@ public class AdditionalRegistrationParser {
     private static final Logger log = LoggerFactory.getLogger(AdditionalRegistrationParser.class);
 
     public static final String ADDITIONAL_REGISTRATION_PROPERTY = "apiml.service.additionalRegistration";
+    /**
+     * Highest accepted index of a route inside one additional registration ({@code ..._ROUTES_<index>_...}).
+     */
+    public static final int MAX_ROUTE_INDEX = 100;
     private static final ConfigurationPropertyName ADDITIONAL_REGISTRATION_CONFIGURATION_PROPERTY =
         ConfigurationPropertyName.adapt(ADDITIONAL_REGISTRATION_PROPERTY, '.');
     public static final String ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME = "index";
@@ -113,10 +117,11 @@ public class AdditionalRegistrationParser {
     private static void putRouteServiceUrl(Map<Integer, AdditionalRegistration> map, Pair<Integer, Long> pair, String value) {
         AdditionalRegistration registration = map.get(pair.getKey());
         if (registration != null && StringUtils.isNoneBlank(value)) {
-            int routeIndex = pair.getValue().intValue();
-            while (registration.getRoutes().size() <= routeIndex) {
-                registration.getRoutes().add(new AdditionalRegistration.Route());
+            Integer routeIndex = routeIndex(pair.getKey(), pair.getValue());
+            if (routeIndex == null) {
+                return;
             }
+            ensureRoutesUpTo(registration, routeIndex);
             registration.getRoutes().get(routeIndex).setServiceUrl(value);
         }
     }
@@ -124,12 +129,43 @@ public class AdditionalRegistrationParser {
     private static void putRouteGatewayUrl(Map<Integer, AdditionalRegistration> map, Pair<Integer, Long> pair, String value) {
         AdditionalRegistration registration = map.get(pair.getKey());
         if (registration != null && StringUtils.isNoneBlank(value)) {
-            int routeIndex = pair.getValue().intValue();
-            while (registration.getRoutes().size() <= routeIndex) {
-                registration.getRoutes().add(new AdditionalRegistration.Route());
+            Integer routeIndex = routeIndex(pair.getKey(), pair.getValue());
+            if (routeIndex == null) {
+                return;
             }
+            ensureRoutesUpTo(registration, routeIndex);
             registration.getRoutes().get(routeIndex).setGatewayUrl(value);
         }
+    }
+
+    private static void ensureRoutesUpTo(AdditionalRegistration registration, int routeIndex) {
+        while (registration.getRoutes().size() <= routeIndex) {
+            registration.getRoutes().add(new AdditionalRegistration.Route());
+        }
+    }
+
+    /**
+     * Route index from an environment variable name. The name is operator supplied, so an index that does not fit
+     * an int, or that would make the route list grow without a bound, is refused with a warning instead of failing
+     * the startup.
+     *
+     * @param registrationIndex index of the additional registration the route belongs to
+     * @param routeIndex         the decoded route index
+     * @return the index, or null when it is outside 0..{@value #MAX_ROUTE_INDEX}
+     */
+    private static Integer routeIndex(Integer registrationIndex, long routeIndex) {
+        int index;
+        try {
+            index = Math.toIntExact(routeIndex);
+        } catch (ArithmeticException e) {
+            index = -1;
+        }
+        if (index < 0 || index > MAX_ROUTE_INDEX) {
+            log.warn("Ignoring route of additional registration {}: the route index {} is outside 0..{}",
+                registrationIndex, routeIndex, MAX_ROUTE_INDEX);
+            return null;
+        }
+        return index;
     }
 
     private static void putAdditionalRegistration(Map<Integer, AdditionalRegistration> map, Integer index, String value) {
@@ -141,31 +177,69 @@ public class AdditionalRegistrationParser {
     public static Optional<Integer> matchDiscoveryUrl(String line) {
         Matcher matcher = DISCOVERYSERVICEURLS_PATTERN.matcher(line);
         if (matcher.matches()) {
-            String index = matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME);
-            return Optional.ofNullable(index).map(Integer::parseInt);
+            return parseRegistrationIndex(line, matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME));
         }
         return Optional.empty();
     }
 
     public static Optional<Pair<Integer, Long>> parseServiceUrl(String line) {
-        Matcher matcher = ROUTE_SERVICEURL_PATTERN.matcher(line);
-        if (matcher.matches()) {
-
-            String index = matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME);
-            String routeIndex = matcher.group("routeIndex");
-            return Optional.of(Pair.of(Integer.decode(index), Long.decode(routeIndex)));
-        }
-        return Optional.empty();
+        return parseRouteUrl(ROUTE_SERVICEURL_PATTERN, line);
     }
 
     public static Optional<Pair<Integer, Long>> parseGatewayUrl(String line) {
-        Matcher matcher = ROUTE_GATEWAYURL_PATTERN.matcher(line);
-        if (matcher.matches()) {
-            String index = matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME);
-            String routeIndex = matcher.group("routeIndex");
-            return Optional.of(Pair.of(Integer.decode(index), Long.decode(routeIndex)));
+        return parseRouteUrl(ROUTE_GATEWAYURL_PATTERN, line);
+    }
+
+    private static Optional<Pair<Integer, Long>> parseRouteUrl(Pattern pattern, String line) {
+        Matcher matcher = pattern.matcher(line);
+        if (!matcher.matches()) {
+            return Optional.empty();
         }
-        return Optional.empty();
+        Optional<Integer> registrationIndex = parseRegistrationIndex(line, matcher.group(ADDITIONAL_REGISTRATION_INDEX_GROUP_NAME));
+        if (registrationIndex.isEmpty()) {
+            return Optional.empty();
+        }
+        Long routeIndex = parseRouteIndex(registrationIndex.get(), matcher.group("routeIndex"));
+        if (routeIndex == null) {
+            return Optional.empty();
+        }
+        return Optional.of(Pair.of(registrationIndex.get(), routeIndex));
+    }
+
+    /**
+     * Parses an index from an environment variable name as a decimal number. The name is operator supplied, so an
+     * index that does not fit an int is refused with a warning instead of failing the startup.
+     *
+     * @param propertyName the environment variable name
+     * @param value        the digits captured from the name
+     * @return the index, or an empty optional when the digits do not fit an int
+     */
+    private static Optional<Integer> parseRegistrationIndex(String propertyName, String value) {
+        try {
+            return Optional.of(Integer.parseInt(value));
+        } catch (NumberFormatException e) {
+            log.warn("Ignoring additional registration property {}: the registration index {} is outside the range of an integer",
+                propertyName, value);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Parses a route index from an environment variable name as a decimal number. A value that does not fit a long
+     * would be refused by {@link #routeIndex(Integer, long)} anyway, so it is reported with the same warning.
+     *
+     * @param registrationIndex index of the additional registration the route belongs to
+     * @param value             the digits captured from the name
+     * @return the route index, or null when the digits do not fit a long
+     */
+    private static Long parseRouteIndex(Integer registrationIndex, String value) {
+        try {
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            log.warn("Ignoring route of additional registration {}: the route index {} is outside 0..{}",
+                registrationIndex, value, MAX_ROUTE_INDEX);
+            return null;
+        }
     }
 
     private static boolean isRouteDefined(AdditionalRegistration.Route route) {

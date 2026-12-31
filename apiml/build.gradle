@@ -114,7 +114,7 @@ test {
 bootJar {
     archiveFileName = "apiml.jar"
     manifest {
-        attributes 'Main-Class': 'org.springframework.boot.loader.launch.PropertiesLauncher'
+        attributes 'Main-Class': 'org.springframework.boot.loader.launch.JarLauncher'
     }
     archiveClassifier = "application"
 }

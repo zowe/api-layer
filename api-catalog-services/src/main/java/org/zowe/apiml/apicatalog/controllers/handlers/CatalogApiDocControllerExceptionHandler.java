@@ -11,6 +11,7 @@
 package org.zowe.apiml.apicatalog.controllers.handlers;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +33,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 @Order(0)
 @ControllerAdvice(assignableTypes = {ApiDocController.class})
 @RequiredArgsConstructor
+@Slf4j
 public class CatalogApiDocControllerExceptionHandler {
 
     private final MessageService messageService;
@@ -40,11 +42,12 @@ public class CatalogApiDocControllerExceptionHandler {
      * Could not retrieve the API Documentation
      *
      * @param exception InvalidFormatException
-     * @return 404 and the message 'API Documentation not retrieved...'
+     * @return 404 and the message 'API Documentation not retrieved'
      */
     @ExceptionHandler(ApiDocNotFoundException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleApiDocNotFoundException(ApiDocNotFoundException exception) {
-        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.apiDocNotFound", exception.getMessage());
+        log.debug("API Documentation not retrieved", exception);
+        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.apiDocNotFound");
 
         return Mono.just(ResponseEntity
             .status(HttpStatus.NOT_FOUND)
@@ -56,11 +59,12 @@ public class CatalogApiDocControllerExceptionHandler {
      * Could not retrieve the API Documentation as the Gateway was not available
      *
      * @param exception InvalidFormatException
-     * @return 404 and the message 'Service not located...'
+     * @return 404 and the message 'Service not located'
      */
     @ExceptionHandler(ServiceNotFoundException.class)
     public Mono<ResponseEntity<ApiMessageView>> handleServiceNotFoundException(ServiceNotFoundException exception) {
-        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.serviceNotFound", exception.getMessage());
+        log.debug("Service not located", exception);
+        Message message = messageService.createMessage("org.zowe.apiml.apicatalog.serviceNotFound");
 
         return Mono.just(ResponseEntity
             .status(HttpStatus.NOT_FOUND)

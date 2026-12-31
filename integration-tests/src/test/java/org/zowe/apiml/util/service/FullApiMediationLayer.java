@@ -94,6 +94,11 @@ public class FullApiMediationLayer {
             var apimlEnv = new HashMap<>(env);
             apimlEnv.put("ZWE_configs_port", "10010");
             apimlEnv.put("ZWE_configs_internal_discovery_port", "10011");
+            // M-10: the shipped jar defaults management.endpoint.health.showDetails to when-authorized, so an
+            // anonymous health read carries no components and the startup check cannot read
+            // components.zaas.details.auth. Give this start.sh harness the same test-only override the Docker
+            // IT image gets from config/docker/apiml.yml.
+            apimlEnv.put("MANAGEMENT_ENDPOINT_HEALTH_SHOWDETAILS", "always");
             apimlService.startWithScript("apiml-package/src/main/resources/bin", apimlEnv);
             System.setProperty("centralGateway.instances", "0");
 

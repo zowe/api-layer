@@ -15,15 +15,20 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.registry.InMemoryServiceRegistry;
 import org.zowe.apiml.registry.RegistrationKind;
+import org.zowe.apiml.registry.RegistryReplicationDeniedException;
 import org.zowe.apiml.registry.RegistrySettings;
 import org.zowe.apiml.registry.ServiceRegistry;
 import org.zowe.apiml.registry.model.InstanceStatus;
 import org.zowe.apiml.registry.model.ServiceInstance;
+import org.zowe.apiml.registry.spi.RegistrationInterceptor;
+import org.zowe.apiml.registry.spi.RegistryCaller;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
@@ -84,6 +89,8 @@ class RegistryConfigurationTest {
         ReflectionTestUtils.setField(configuration, "deltaRetentionMs", 60000L);
         ReflectionTestUtils.setField(configuration, "defaultLeaseDurationSecs", 45);
         ReflectionTestUtils.setField(configuration, "defaultRenewalIntervalSecs", 15);
+        ReflectionTestUtils.setField(configuration, "maxInstancesPerApp", 25);
+        ReflectionTestUtils.setField(configuration, "maxMetadataEntries", 40);
 
         RegistrySettings settings = configuration.registrySettings();
 
@@ -93,25 +100,75 @@ class RegistryConfigurationTest {
         assertEquals(60000L, settings.deltaRetentionMs());
         assertEquals(45, settings.defaultLeaseDurationSecs());
         assertEquals(15, settings.defaultRenewalIntervalSecs());
+        assertEquals(25, settings.maxInstancesPerApp());
+        assertEquals(40, settings.maxMetadataEntries());
     }
 
     @Test
-    @DisplayName("the registration interceptor chain contains translation, conformance and the allow list, in that order")
+    @DisplayName("unset capacity limits fall back to the defaults far above real use")
+    void registrySettingsDefaultCapacityLimits() {
+        RegistryConfiguration configuration = new RegistryConfiguration();
+
+        RegistrySettings settings = configuration.registrySettings();
+
+        assertEquals(RegistrySettings.DEFAULT_MAX_INSTANCES_PER_APP, settings.maxInstancesPerApp());
+        assertEquals(RegistrySettings.DEFAULT_MAX_METADATA_ENTRIES, settings.maxMetadataEntries());
+    }
+
+    @Test
+    @DisplayName("the registration interceptor chain contains translation, conformance, the allow list and ownership")
     void interceptorChainIsOrdered() {
         RegistryConfiguration configuration = new RegistryConfiguration();
+        ReflectionTestUtils.setField(configuration, "ownershipMode", "warn");
+        ReflectionTestUtils.setField(configuration, "ownershipMapping", "");
 
         var interceptors = configuration.registrationInterceptors(
             mock(org.zowe.apiml.discovery.metadata.MetadataTranslationService.class),
             mock(org.zowe.apiml.discovery.metadata.MetadataDefaultsService.class),
             mock(org.zowe.apiml.product.eureka.web.MetadataFilterService.class));
 
-        assertEquals(3, interceptors.size());
+        assertEquals(4, interceptors.size());
         assertInstanceOf(org.zowe.apiml.discovery.registry.interceptor.MetadataTranslationInterceptor.class,
             interceptors.get(0));
         assertInstanceOf(org.zowe.apiml.discovery.registry.interceptor.ConformanceWarningInterceptor.class,
             interceptors.get(1));
         assertInstanceOf(org.zowe.apiml.discovery.registry.interceptor.DomainAllowListInterceptor.class,
             interceptors.get(2));
+        assertInstanceOf(org.zowe.apiml.discovery.registry.interceptor.OwnershipInterceptor.class,
+            interceptors.get(3));
+    }
+
+    @Test
+    @DisplayName("the configured peers reach the ownership policy so a peer batch is accepted and a non-peer refused")
+    void configuredPeersReachTheOwnershipPolicy() {
+        RegistryConfiguration configuration = new RegistryConfiguration();
+        ReflectionTestUtils.setField(configuration, "ownershipMode", "enforce");
+        ReflectionTestUtils.setField(configuration, "ownershipMapping", "CN=service-a,OU=api,O=Zowe=>servicea");
+        ReflectionTestUtils.setField(configuration, "ownershipPeers", "CN=peer, OU=api, O=Zowe");
+
+        List<RegistrationInterceptor> interceptors = configuration.registrationInterceptors(
+            mock(org.zowe.apiml.discovery.metadata.MetadataTranslationService.class),
+            mock(org.zowe.apiml.discovery.metadata.MetadataDefaultsService.class),
+            mock(org.zowe.apiml.product.eureka.web.MetadataFilterService.class));
+        RegistrationInterceptor ownership = interceptors.get(interceptors.size() - 1);
+
+        assertDoesNotThrow(() -> ownership.authorizeReplication(
+            RegistryCaller.ofCertificate("CN=peer,OU=api,O=Zowe")));
+        assertThrows(RegistryReplicationDeniedException.class, () -> ownership.authorizeReplication(
+            RegistryCaller.ofCertificate("CN=service-a,OU=api,O=Zowe")));
+    }
+
+    @Test
+    @DisplayName("a malformed ownership mode fails the configuration instead of silently disabling the policy")
+    void malformedOwnershipModeIsRejected() {
+        RegistryConfiguration configuration = new RegistryConfiguration();
+        ReflectionTestUtils.setField(configuration, "ownershipMode", "strict");
+        ReflectionTestUtils.setField(configuration, "ownershipMapping", "");
+
+        assertThrows(IllegalArgumentException.class, () -> configuration.registrationInterceptors(
+            mock(org.zowe.apiml.discovery.metadata.MetadataTranslationService.class),
+            mock(org.zowe.apiml.discovery.metadata.MetadataDefaultsService.class),
+            mock(org.zowe.apiml.product.eureka.web.MetadataFilterService.class)));
     }
 
 }
