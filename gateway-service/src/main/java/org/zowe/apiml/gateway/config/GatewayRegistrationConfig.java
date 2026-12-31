@@ -93,6 +93,11 @@ public class GatewayRegistrationConfig {
             }
             // Log what the operator configured with any embedded credentials masked so they never reach a log.
             log.debug("Additional registration into {}", maskCredentials(registration.getDiscoveryServiceUrls()));
+            if (!verifyCertificates && !registration.getDiscoveryServiceUrls().contains("@")) {
+                log.warn("Additional registration into {} sends no credentials: certificate verification is disabled"
+                    + " and the URLs carry none, so a remote Discovery Service that requires basic authentication"
+                    + " will refuse it", maskCredentials(registration.getDiscoveryServiceUrls()));
+            }
 
             var advertised = SelfInstanceFactory.advertise(gateway, instanceConfig, externalUrl);
             var transport = new HttpRegistryTransport(

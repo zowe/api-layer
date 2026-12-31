@@ -96,6 +96,9 @@ public class SafResourceAccessConfig {
             if (srv != null) return srv;
         }
 
+        log.warn("No SAF resource access provider is available: native SAF and the endpoint provider could not be"
+            + " created. Set apiml.security.authorization.provider to one of {} (use 'dummy' off z/OS).",
+            Arrays.toString(SUPPORTED_PROVIDERS));
         return null;
     }
 

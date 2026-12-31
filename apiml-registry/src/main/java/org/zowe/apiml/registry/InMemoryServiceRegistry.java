@@ -74,13 +74,15 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
     static final long MAX_CLOCK_SKEW_MS = 60_000L;
 
     /**
-     * How far a version stamped by a peer may lead the local one before it is refused.
+     * The highest version a peer may stamp before it is refused.
      * <p>
-     * The registry version is a Lamport clock that every node converges on through {@link #adoptVersion}. A
-     * value far ahead of the local counter cannot be a legitimate origin's version, and adopting it would pin
-     * the shared version (and, at {@code Long.MAX_VALUE}, wrap it negative on the next local change).
+     * The registry version is a Lamport clock that every node converges on through {@link #adoptVersion}. A node
+     * that restarts at version 1 must be able to catch up with a peer that has been up for weeks, so the bound is
+     * absolute, not relative to the local counter. It still keeps a hostile value such as {@code Long.MAX_VALUE}
+     * from pinning the shared version or wrapping it negative on the next local change: reaching this ceiling by
+     * local writes would take ~4.6 * 10^18 changes.
      */
-    static final long VERSION_ADOPTION_WINDOW = 10_000L;
+    static final long MAX_ADOPTABLE_VERSION = Long.MAX_VALUE >> 1;
 
     private final RegistrySettings config;
     private final StatusOverridePolicy statusPolicy;
@@ -218,8 +220,14 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             // Only a permanent writer - the static definition reload and the node's own core/self registration -
             // replaces a permanent entry.
             if (existing != null && existing.kind().permanentLease() && !kind.permanentLease()) {
-                log.debug("Ignoring a {} registration of an instance whose existing entry has a permanent lease",
-                    kind);
+                // A client is told 204, so make the ignored write visible without DEBUG; a peer's copy is routine.
+                if (kind == RegistrationKind.DYNAMIC) {
+                    log.info("Ignoring a client registration of '{}' instance '{}': the existing entry is a core, static"
+                        + " or self definition with a permanent lease", sanitize(appName), sanitize(incoming.instanceId()));
+                } else {
+                    log.debug("Ignoring a {} registration of an instance whose existing entry has a permanent lease",
+                        kind);
+                }
                 return;
             }
 
@@ -250,7 +258,11 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             // R-7: the registry never stores more than the configured number of instances per application or
             // metadata entries per instance. Checked under the lock and before any state moves, so a refused
             // registration leaves the registry, the renewal counters and the delta exactly as they were.
-            requireWithinLimits(appName, instances, existing, incoming, "registration");
+            // Static, core and self definitions are the operator's own and are not limited; a client or a peer
+            // (a compromised one could flood the registry) is.
+            if (!kind.permanentLease()) {
+                requireWithinLimits(appName, instances, existing, incoming, "registration");
+            }
 
             // The per-application map is created only after the limit check accepts the registration, so a
             // refused registration of a new application leaves no empty application entry behind in the registry.
@@ -655,7 +667,8 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
             if (entry.kind().permanentLease()) {
                 // A core, static or self entry's metadata is its owner's definition - a static YAML sets it, and
                 // a client PUT is not allowed to rewrite routing or security keys on it. Acknowledged, ignored.
-                log.debug("Ignoring a metadata update of an instance whose existing entry has a permanent lease");
+                log.info("Ignoring a metadata update of '{}' instance '{}': the existing entry has a permanent lease",
+                    sanitize(app), sanitize(instanceId));
                 return true;
             }
             // The metadata update policy (R-2 / D6): a client may update what its service advertises, but not the
@@ -765,16 +778,12 @@ public class InMemoryServiceRegistry implements ServiceRegistry {
         if (incoming <= local) {
             return true;
         }
-        if (incoming - local > VERSION_ADOPTION_WINDOW) {
-            // `incoming > local >= 1` here, so the subtraction cannot overflow. A batch can only move the counter a
-            // bounded step, which keeps Long.MAX_VALUE (and the wrap to Long.MIN_VALUE on the next local write)
-            // out of reach; walking it there one window at a time would take ~10^15 accepted batches.
-            //
+        if (incoming > MAX_ADOPTABLE_VERSION) {
             // DEBUG, not WARN: the replication endpoint reports the refusal once with the identifiers of the
             // item it came from, and one refused version must produce one WARN line in the process, not two.
             if (versionRefusalLogged.compareAndSet(false, true)) {
-                log.debug("Ignoring a replicated registry version {}: more than {} ahead of the local version {}",
-                    incoming, VERSION_ADOPTION_WINDOW, local);
+                log.debug("Ignoring a replicated registry version {}: above the ceiling {} (local version {})",
+                    incoming, MAX_ADOPTABLE_VERSION, local);
             }
             return false;
         }

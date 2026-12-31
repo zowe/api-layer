@@ -73,29 +73,31 @@ class RegistryVersionAdoptionTest {
     }
 
     @Test
-    @DisplayName("a peer version beyond the window is ignored, so Long.MAX_VALUE cannot pin the counter")
-    void aVersionBeyondTheWindowIsIgnored() {
+    @DisplayName("a peer version above the ceiling is ignored, so Long.MAX_VALUE cannot pin the counter")
+    void aVersionAboveTheCeilingIsIgnored() {
         assertFalse(registry.adoptVersion(Long.MAX_VALUE));
 
         assertEquals(1, registry.version(), "the counter must stay where it was");
     }
 
     @Test
-    void theWindowBoundaryIsAdoptedAndLocalWritesContinueAboveIt() {
-        long boundary = 1 + InMemoryServiceRegistry.VERSION_ADOPTION_WINDOW;
+    @DisplayName("a cold node catches up with a peer far ahead of it, and local writes continue above it")
+    void aColdNodeAdoptsALongRunningPeersVersion() {
+        long peer = 50_000L;
 
-        assertTrue(registry.adoptVersion(boundary));
-        assertEquals(boundary, registry.version());
+        assertTrue(registry.adoptVersion(peer));
+        assertEquals(peer, registry.version());
 
         registry.register(instance(), RegistrationKind.DYNAMIC);
-        assertEquals(boundary + 1, registry.version());
+        assertEquals(peer + 1, registry.version());
     }
 
     @Test
-    @DisplayName("one past the window is refused")
-    void onePastTheWindowIsRefused() {
-        assertFalse(registry.adoptVersion(1 + InMemoryServiceRegistry.VERSION_ADOPTION_WINDOW + 1));
-        assertEquals(1, registry.version());
+    @DisplayName("the ceiling is adopted, one past it is refused")
+    void theCeilingIsTheLastAdoptedVersion() {
+        assertTrue(registry.adoptVersion(InMemoryServiceRegistry.MAX_ADOPTABLE_VERSION));
+        assertFalse(registry.adoptVersion(InMemoryServiceRegistry.MAX_ADOPTABLE_VERSION + 1));
+        assertEquals(InMemoryServiceRegistry.MAX_ADOPTABLE_VERSION, registry.version());
     }
 
     @Test
@@ -121,7 +123,7 @@ class RegistryVersionAdoptionTest {
     void theRefusalIsLoggedOnce() {
         registry.adoptVersion(Long.MAX_VALUE);
         registry.adoptVersion(Long.MAX_VALUE);
-        registry.adoptVersion(1 + InMemoryServiceRegistry.VERSION_ADOPTION_WINDOW + 1);
+        registry.adoptVersion(InMemoryServiceRegistry.MAX_ADOPTABLE_VERSION + 1);
 
         List<ILoggingEvent> refusals = appender.list.stream()
             .filter(event -> event.getFormattedMessage().startsWith("Ignoring a replicated registry version"))
@@ -131,7 +133,7 @@ class RegistryVersionAdoptionTest {
             "one WARN per refusal in the process; the replication endpoint logs it with the item's identifiers");
         assertTrue(refusals.get(0).getFormattedMessage().contains(String.valueOf(Long.MAX_VALUE)));
         assertTrue(refusals.get(0).getFormattedMessage()
-            .contains(String.valueOf(InMemoryServiceRegistry.VERSION_ADOPTION_WINDOW)));
+            .contains(String.valueOf(InMemoryServiceRegistry.MAX_ADOPTABLE_VERSION)));
         assertTrue(appender.list.stream().noneMatch(event -> event.getLevel() == Level.WARN),
             "the registry must not log a second WARN beside the endpoint's");
     }

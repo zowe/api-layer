@@ -71,32 +71,6 @@ public class MaskingLogPatternLayoutTest {
     }
 
     @Nested
-    class WhenKeepSingleLine {
-        private MaskingLogPatternLayout underTest;
-
-        @BeforeEach
-        void setup() {
-            underTest = new MaskingLogPatternLayout();
-        }
-
-        @Test
-        void givenLineBreaksInside_thenTheyBecomeSpaces() {
-            assertEquals("before after next end", underTest.keepSingleLine("before\nafter\r\nnext\rend"));
-        }
-
-        @Test
-        void givenLineTerminatorAtTheEnd_thenItIsKept() {
-            assertEquals("log entry\n", underTest.keepSingleLine("log entry\n"));
-            assertEquals("log entry\r\n", underTest.keepSingleLine("log entry\r\n"));
-        }
-
-        @Test
-        void givenLineBreaksAndATerminator_thenTheLineIsSingleAndTerminated() {
-            assertEquals("user text forged line\n", underTest.keepSingleLine("user\ntext\r\nforged line\n"));
-        }
-    }
-
-    @Nested
     class WhenLayoutAnEvent {
         private LoggerContext context;
         private MaskingLogPatternLayout underTest;
@@ -119,17 +93,16 @@ public class MaskingLogPatternLayoutTest {
         }
 
         @Test
-        void givenAnEventWithAThrowable_thenTheStackTraceIsOneTerminatedLine() {
+        void givenAnEventWithAThrowable_thenTheStackTraceKeepsItsLines() {
             var event = new LoggingEvent(MaskingLogPatternLayoutTest.class.getName(), context.getLogger("test"),
-                Level.ERROR, "failure", new IllegalStateException("boom"), null);
+                Level.ERROR, "failure\nforged", new IllegalStateException("boom"), null);
 
             String layout = underTest.doLayout(event);
 
-            assertTrue(layout.contains("java.lang.IllegalStateException"), layout);
-            assertTrue(layout.endsWith(System.lineSeparator()), layout);
-            assertEquals(1, layout.lines().count(), layout);
-            assertEquals(layout.length() - System.lineSeparator().length(),
-                layout.indexOf(System.lineSeparator()), layout);
+            assertTrue(layout.startsWith("failure forged" + System.lineSeparator()
+                + "java.lang.IllegalStateException: boom"), layout);
+            assertTrue(layout.lines().count() > 2, layout);
+            assertTrue(layout.contains("\tat " + MaskingLogPatternLayoutTest.class.getName()), layout);
         }
     }
 }

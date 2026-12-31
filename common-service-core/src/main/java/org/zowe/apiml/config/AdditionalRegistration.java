@@ -33,7 +33,7 @@ public class AdditionalRegistration {
         if (urls == null) {
             return null;
         }
-        return urls.replaceAll("(//)[^/@\\s]+@", "$1*****@");
+        return urls.replaceAll("(//)[^\\s,]*@", "$1*****@");
     }
 
     /**

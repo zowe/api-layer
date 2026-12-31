@@ -13,6 +13,8 @@ package org.zowe.apiml.product.logging;
 import ch.qos.logback.classic.PatternLayout;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -28,25 +30,43 @@ public class MaskingLogPatternLayout extends PatternLayout {
 
     @Override
     public String doLayout(ILoggingEvent event) {
-        return keepSingleLine(maskMessage(super.doLayout(event)));
+        return maskMessage(super.doLayout(singleLineMessage(event)));
     }
 
     /**
-     * Keeps the formatted event on one line so a value supplied by a client cannot start a new log entry
-     * (CWE-117). The line terminator the pattern ends the event with is kept; every other line break and control
-     * character becomes a space.
+     * Keeps the message of the event on one line so a value supplied by a client cannot start a new log entry
+     * (CWE-117): every line break and control character in it becomes a space. Only the message is rewritten, so
+     * the line breaks of a stack trace the pattern appends stay and the frames remain readable and splittable.
      *
-     * @param message the formatted and masked event
-     * @return the event without line breaks inside the line
+     * @param event the event to log
+     * @return a view of the event whose message has no line breaks
      */
-    protected String keepSingleLine(String message) {
-        if (message.endsWith("\r\n")) {
-            return LogSanitizer.of(message.substring(0, message.length() - 2)) + "\r\n";
+    protected ILoggingEvent singleLineMessage(ILoggingEvent event) {
+        String message = event.getMessage();
+        String formatted = event.getFormattedMessage();
+        if (!hasControlCharacter(message) && !hasControlCharacter(formatted)) {
+            return event;
         }
-        if (message.endsWith("\n") || message.endsWith("\r")) {
-            return LogSanitizer.of(message.substring(0, message.length() - 1)) + message.charAt(message.length() - 1);
-        }
-        return LogSanitizer.of(message);
+        return (ILoggingEvent) Proxy.newProxyInstance(ILoggingEvent.class.getClassLoader(),
+            new Class<?>[] {ILoggingEvent.class}, (proxy, method, args) -> {
+                if (method.getParameterCount() == 0) {
+                    if ("getFormattedMessage".equals(method.getName())) {
+                        return formatted == null ? null : LogSanitizer.of(formatted);
+                    }
+                    if ("getMessage".equals(method.getName())) {
+                        return message == null ? null : LogSanitizer.of(message);
+                    }
+                }
+                try {
+                    return method.invoke(event, args);
+                } catch (InvocationTargetException e) {
+                    throw e.getCause();
+                }
+            });
+    }
+
+    private static boolean hasControlCharacter(String value) {
+        return value != null && !value.equals(LogSanitizer.of(value));
     }
 
     protected String maskMessage(String message) {
