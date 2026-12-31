@@ -394,7 +394,7 @@ class OIDCTokenProviderTest {
         private List<DuplicateMessageFilter> removedDuplicateFilters = List.of();
 
         @BeforeEach
-        void detachDuplicateMessageFilters() {
+        void setUp() {
             // A Spring Boot test in the same JVM initialises logging from logback-spring.xml, whose
             // ApimlDuplicateMessagesFilter (AllowedRepetitions=0) drops a ZWEAG189W line identical to one logged by an
             // earlier test. Detach it for the duration of the test so the captured log does not depend on test
@@ -405,6 +405,9 @@ class OIDCTokenProviderTest {
                 .map(DuplicateMessageFilter.class::cast)
                 .toList();
             removedDuplicateFilters.forEach(context.getTurboFilterList()::remove);
+
+            YamlMessageServiceInstance.getInstance().loadMessages("/zaas-log-messages.yml");
+            ReflectionTestUtils.setField(oidcTokenProvider, "jwksUri", Collections.emptyList());
         }
 
         @AfterEach
@@ -430,12 +433,6 @@ class OIDCTokenProviderTest {
         private boolean warnedAboutAudience(ListAppender<ILoggingEvent> appender) {
             return appender.list.stream()
                 .anyMatch(event -> event.getLevel() == Level.WARN && event.getFormattedMessage().contains("ZWEAG189W"));
-        }
-
-        @BeforeEach
-        void loadMessages() {
-            YamlMessageServiceInstance.getInstance().loadMessages("/zaas-log-messages.yml");
-            ReflectionTestUtils.setField(oidcTokenProvider, "jwksUri", Collections.emptyList());
         }
 
         @Test
