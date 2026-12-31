@@ -65,6 +65,10 @@ describe('>>> Login and session', () => {
 
     it('returns to a remembered internal destination after an OIDC-style round trip', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
+        // cy.login returns as soon as the form is submitted. Wait for that sign-in to land: a
+        // destination seeded while it is still in flight is used up by the page load that signs in,
+        // and the visit to the root URL then finds nothing left to return to.
+        cy.url().should('contain', '/catalog');
         cy.window().then((win) => {
             win.sessionStorage.setItem('apiml.session.destination', '/service/apicatalog');
         });
@@ -78,6 +82,8 @@ describe('>>> Login and session', () => {
 
     it('ignores a remembered destination outside the application', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
+        // Wait for the sign-in to land before seeding, as in the remembered-destination round trip.
+        cy.url().should('contain', '/catalog');
         cy.window().then((win) => {
             win.sessionStorage.setItem('apiml.session.destination', 'https://evil.example/phish');
         });
