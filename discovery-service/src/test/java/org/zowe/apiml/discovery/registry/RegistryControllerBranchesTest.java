@@ -312,25 +312,27 @@ class RegistryControllerBranchesTest {
 
 
     @Test
-    @DisplayName("a replicated version beyond the adoption window is ignored while the item itself is applied")
+    @DisplayName("a replicated version above the ceiling is ignored while the item itself is applied")
     void implausibleReplicatedVersionIsNotAdopted() throws Exception {
         long local = registry.version();
 
         assertEquals(200, replicateStatus("""
             {"replicationList":[{"appName":"DISCOVERABLECLIENT","id":"localhost:discoverableclient:10012",\
-            "action":"Heartbeat","version":%d}]}""".formatted(local + 10_001L)));
+            "action":"Heartbeat","version":%d}]}""".formatted(Long.MAX_VALUE)));
 
-        assertEquals(local, registry.version(), "a version 10 001 ahead of the local one is not a real one");
+        // Long.MAX_VALUE is above the adoption ceiling (Long.MAX_VALUE >> 1); a plausible peer version is below it.
+        assertEquals(local, registry.version(), "a version above the ceiling is not a real one");
 
         assertEquals(200, replicateStatus("""
             {"replicationList":[{"appName":"DISCOVERABLECLIENT","id":"localhost:discoverableclient:10012",\
-            "action":"Heartbeat","version":%d}]}""".formatted(local + 10_000L)));
+            "action":"Heartbeat","version":%d}]}""".formatted(local + 50_000L)));
 
-        assertEquals(local + 10_000L, registry.version(), "a version inside the window still converges");
+        assertEquals(local + 50_000L, registry.version(),
+            "a cold node still catches up with a peer that has been up longer than a window would allow");
     }
 
     @Test
-    @DisplayName("the out-of-window warning is logged once and strips line breaks from the identifiers")
+    @DisplayName("the above-ceiling warning is logged once and strips line breaks from the identifiers")
     void implausibleVersionWarningIsLoggedOnceWithSanitizedIds() {
         // Captured on the root logger: the registry and the endpoint are both on this path, and one refused
         // version must produce one WARN line in the process, not one from each logger.
@@ -342,10 +344,10 @@ class RegistryControllerBranchesTest {
             var endpoints = new RegistryEndpoints(registry, codec);
             String payload = """
                 {"replicationList":[{"appName":"DISCOVERABLECLIENT\\nforged",\
-                "id":"localhost:discoverableclient:10012\\nforged","action":"Register","version":900000,\
+                "id":"localhost:discoverableclient:10012\\nforged","action":"Register","version":%d,\
                 "instanceInfo":{"instanceId":"localhost:discoverableclient:10012","app":"DISCOVERABLECLIENT",\
                 "hostName":"localhost","ipAddr":"127.0.0.1","status":"UP","dataCenterInfo":{"name":"MyOwn"},\
-                "port":{"$":10012,"@enabled":"true"}}}]}""";
+                "port":{"$":10012,"@enabled":"true"}}}]}""".formatted(Long.MAX_VALUE);
 
             endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
             endpoints.replicate(payload, RegistryCaller.UNIDENTIFIED);
