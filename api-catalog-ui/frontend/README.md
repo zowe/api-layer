@@ -1,118 +1,228 @@
-# React/Material UI based API Catalog UI
+# API Catalog UI
 
-Contains React component loaded at startup which calls the running API Catalog services to get a list of registered Tiles and displays them in a list.
+The React single-page application of the Zowe API Mediation Layer. One shell serves the public
+overview at `/` and the API Catalog, service details, version comparison, GraphiQL and the
+onboarding wizard under hash routes. It is built into the `api-catalog-ui` Gradle module, copied into
+`api-catalog-services`, and packaged in the single `apiml` application JAR.
 
-## Install Node
+The shell uses React 18, React Router 7 (hash router), TanStack Query 5 for server data and a small
+session context. There is no Redux, RxJS or persistence middleware.
 
-Many of the tasks here can be run either through Gradle or through NPM. If you're using npm directly, ensure you have correct version of node installed globally. The version of node can be found in `gradle.properties` in variable `nodejsVersion`. You have to perform `npm install` command from the `api-catalog-ui/frontend` directory first, to download necessary dependencies before running any `npm` commands. 
+## Setup
 
-For the gradle tasks, the node-gradle plugin is used which downloads correct node version and sets up dependencies automatically. This approach is used in CI environment but can be used locally as well.
+The Gradle build provisions Node.js and npm (`projectNode` / `projectNpm` in
+`gradle/versions.gradle`) and installs the lockfile through the Zowe registry:
 
-## Building
+```sh
+# repository root
+./gradlew :api-catalog-ui:npmInstall --console=plain
+```
 
-Unit tests are run on every build. Coverage is produced on every build. Build will generate `build`, `coverage` and `test-results` folders.
+After that the scripts in `api-catalog-ui/frontend` run directly from a shell whose `node` / `npm`
+match the pinned versions. `package.json` declares `engines`; npm only warns (`EBADENGINE`) when the
+versions differ. To run the scripts directly with the Gradle-provisioned tools, put the npm and node
+tool directories at the front of `PATH` (the node directory also ships a newer npm, so the npm
+directory comes first):
 
-To build the UI:
-NPM: `npm run build`.
-Gradle: `./gradlew api-catalog-ui:build`
+```sh
+export PATH=$PWD/../tools/npm/npm-v10.9.0/bin:$PWD/../tools/nodejs/node-v24.10.0-linux-x64/bin:$PATH
+```
 
-### Standalone mode
+Useful commands (from `api-catalog-ui/frontend`):
 
-Standalone mode allows running API Catalog to visualize the mocked services. It uses different URL paths. Therefore, 
-it requires building the UI module with the proper environment file ([`.env.standalone`](.env.standalone)). There are 
-a couple ways how to switch the environment file. The easist one is using the NPM command 
-[`env-cmd`](https://www.npmjs.com/package/env-cmd). Basically, it requires adding 
-`npx env-cmd -f api-catalog-ui/frontend/.env.standalone` in the front of the regular command.
+| Command | Purpose |
+| --- | --- |
+| `npm run start` | Vite dev server on `https://localhost:3000/apicatalog/ui/v1/`, proxying non-UI paths to `VITE_GATEWAY_URL` (default `https://localhost:10010`) |
+| `npm run start:dev` | Vite dev server plus `mocked-backend` on `http://localhost:8000` (legacy fixtures; see below) |
+| `npm run start:mock` | `mocked-backend` alone (`mocked-backend/server.js`) |
+| `npm run lint` | ESLint over `src/**/*.{js,jsx,ts,tsx}` |
+| `npm run typecheck` | `tsc --noEmit` with the strict configuration in `tsconfig.json` |
+| `npm test` | Jest (jsdom, React Testing Library), coverage and the HTML unit-test report |
+| `npm run build` | Vite production build into `build/` with base `/apicatalog/ui/v1/` |
 
-**Example:** `npx env-cmd -f api-catalog-ui/frontend/.env.standalone ./gradlew api-catalog-ui:build`
+`mocked-backend` is a development-only fixture server (`src` fixtures from `mocked-backend/assets`).
+It still serves the legacy `/containers` and `/apidoc/:serviceID/:version` shapes; it does not
+implement the session query, overview, service details, static-api or permission endpoints the
+current shell calls. Use a real local API ML instance (`./gradlew :apiml:bootRun` or the packaged
+`apiml.jar`) for the full application, or extend `mocked-backend/routes/routes.js` when a UI-only
+walkthrough needs new fixtures.
+
+Gradle wiring (`api-catalog-ui/build.gradle`):
+
+- `npmSetup` / `npmInstall` provision the Node distribution and install the lockfile.
+- `npmTest` (run by `test`), `npmLint`, `npmTypecheck`, `npmBuild`; `build` depends on all of them.
+- `api-catalog-services` runs the `copyUi` task, which copies `api-catalog-ui/frontend/build` into
+  `api-catalog-services/build/uiStatic/static`; `processResources` packages it into the module JAR.
+
+## Routes and URL contract
+
+All routes are hash routes served from the packaged `index.html`. Builders live in
+`src/app/routes.ts`; they encode path segments and query values once (`encodeURIComponent`).
+
+| URL | Screen | Access |
+| --- | --- | --- |
+| `/` and `/#/` | Public Overview | Public |
+| `/#/login` | Sign-in form (or resume a validated session) | Public |
+| `/#/catalog?q=…&status=UP&sso=true` | API Catalog list; filters live in the URL and are shareable | Protected |
+| `/#/service/:serviceId?version=<apiKey>` | Service details; `version` selects a real API key | Protected |
+| `/#/service/:serviceId/compare?from=<apiKey>&to=<apiKey>` | Ordered version comparison | Protected |
+| `/#/onboarding` | Static onboarding wizard; draft values stay out of the URL and storage | Protected |
+| `/#/dashboard` | Legacy alias, replaced in history with `/catalog` and its query values | Protected |
+| unknown hash route | "Page not found" diagnostic with links to Overview and Catalog | Public |
+
+Entry points:
+
+- **Root URL** (`/`, `/#/`) always shows the public Overview, with or without a session.
+- **Legacy UI entry points** (`/apicatalog/ui/v1`, trailing slash, `index.html`) keep their previous
+  Catalog entry behaviour: without a hash (or with a bare `#` / `#/`) an anonymous visitor goes to
+  the login page and a signed-in visitor to `/catalog`, never the Overview. This entry decision is
+  snapshotted once per page load (`src/app/entry.ts`, `AppShell.tsx`), so an in-app click on
+  "Overview" stays on the Overview.
+- A validated session returned from an OIDC round trip resumes the remembered internal destination
+  (session storage key `apiml.session.destination`, allowlisted in `src/features/auth/destination.ts`).
+  A destination outside `/catalog`, `/service/…` or `/onboarding` is ignored.
+
+Protected routes render `RequireSession`: while the session is loading they show a status message,
+when anonymous they redirect to `/#/login` with the current path and query as the return location.
+After sign-in the user returns there; an expired session is reported once and sends the user back to
+login.
+
+## State ownership
+
+One owner per kind of state (`src/app/AppShell.tsx`, `src/features`):
+
+| State | Owner | Notes |
+| --- | --- | --- |
+| Signed-in user, session status, expiry, password-change notice | `SessionProvider` (`src/features/auth/session.tsx`) | Server-verified via `GET /apicatalog/api/v1/auth/query`; `login` / `logout` / `query` reuse `src/services/user.service.jsx`. Cross-tab `BroadcastChannel('auth_channel')` messages: `logout`, `login`, `logout-settled`. Local sign-out is immediate; queries that began before a logout or answer while one is pending are discarded. `generation` increments on user change and scopes private query keys. |
+| Server data: catalog list, service details, API documents, comparison HTML, GraphQL schema | TanStack Query (`src/app/queryClient.ts`, `src/features/catalog/catalogQueries.ts`, `src/features/service/documentQueries.ts`) | Query keys are `[sessionGeneration, gateway, resource, …]`. Polling (30 s period, 300 ms debounce, 10 retries, 1000 ms linear delay, 401/403/500 stop, `ZWEAM104` exception) lives in `src/features/catalog/polling.ts` and is overridable through `VITE_STATUS_UPDATE_*`. Requests carry abort signals; unmounted or superseded queries ignore late answers. |
+| Filters, selected service/version, comparison pair | URL / router (`src/app/routes.ts`) | Search typing and alias replacement use history `replace`. The last catalog search is kept in memory (`catalogMemory.ts`) only so the "Back to catalog" link restores it in the same page load. |
+| Dialogs, menu focus, unsent form inputs | Component-local state | Manage APIs menu focus containment/restoration lives in `ManageApisMenu.tsx`. |
+| Onboarding draft | Screen-scoped reducer (`src/features/onboarding/wizardState.ts`) | Not persisted, not in the URL. |
+| Pending static definition after a save | `src/features/catalog/manageApis.ts` module store | Page-load scoped; cleared by a confirmed refresh that registers the saved service or when the session ends. |
+| Legacy Redux persistence | `src/app/legacyPersistence.ts` | Startup removes only the old `persist:root` session-storage key; other origin storage is untouched. |
+
+Private query caches, catalog filter memory, pending static changes and the remembered destination
+are cleared on logout or account switch (`PrivateCacheBoundary` in `AppShell.tsx`). Expensive tools
+(Swagger UI, GraphiQL, onboarding) are lazy-loaded chunks behind route boundaries, so a broken page
+does not take down the header or navigation.
+
+## Public overview contract
+
+`GET /apicatalog/api/v1/overview` is anonymous, read-only and `Cache-Control: no-store`. It is
+implemented by `CatalogOverviewController` / `CatalogOverviewService` in the `apiml` module and
+exposed in `WebSecurityConfig` next to the other public Catalog read paths. Discovery work runs on a
+worker thread (`Schedulers.boundedElastic()`), never on the WebFlux event loop. The response is a
+`CatalogOverview` DTO:
+
+```json
+{
+  "authenticationReady": true,
+  "instanceCount": 2,
+  "apiMl": { "version": "3.5.2", "build": "427" },
+  "zowe": null
+}
+```
+
+- `authenticationReady`: whether the configured authentication provider is usable. A failing
+  lookup is `null` (unknown); a non-zOSMF provider is `true`.
+- `instanceCount`: number of registered instances of the authentication service from discovery. A
+  successful empty lookup is `0`; a failed lookup is `null` (unknown).
+- `apiMl` / `zowe`: version and build number read once at startup from `VersionService`. A missing
+  or `unknown` version yields `null`; an unknown build number alone yields a `null` `build`.
+- Every session-generated value is nullable on purpose: the UI renders `Unknown` for `null` and
+  never infers readiness from an absent value.
+
+The client (`src/api/overview.ts`, `useOverview.ts`, `OverviewPage.tsx`) shows the observed
+timestamp, a manual refresh, and degrades gracefully: a failed overview request leaves the shell,
+the Overview text, the sign-in entry and navigation usable. The frontend never calls protected
+endpoints on the public page (the anonymous overview request is the only API call).
+
+`GET /` is served by `ApimlHomepageController`, which returns `classpath:/static/index.html` with
+HTML content type and 200 (resolved through the application class loader). There is no catch-all:
+missing assets, gateway routes and API errors stay JSON/404 as before, and the legacy
+`/apicatalog/ui/v1/` entry chain is preserved.
+
+## Configuration
+
+Frontend build-time configuration (Vite `.env*` files, in `api-catalog-ui/frontend`):
+
+| Variable | Default / meaning |
+| --- | --- |
+| `VITE_CATALOG_HOME` | API base path, `/apicatalog/api/v1` |
+| `VITE_GATEWAY_URL` | Gateway origin for cross-origin development; empty means same origin |
+| `VITE_STATUS_UPDATE_PERIOD` | Polling period in ms (30000) |
+| `VITE_STATUS_UPDATE_DEBOUNCE` | Search/filter debounce in ms (300) |
+| `VITE_STATUS_UPDATE_MAX_RETRIES` | Retry ceiling (10) |
+| `VITE_STATUS_UPDATE_SCALING_DURATION` | Linear retry delay step in ms (1000) |
+| `VITE_ZOWE_BUILD_INFO` | Build string shown in the footer |
+
+The packaged build is served under `/apicatalog/ui/v1/` (`vite.config.js` `base`). The API base is
+resolved at runtime from the page location when served behind the Gateway (see `src/helpers/urls.jsx`).
+
+Runtime behavior that has a backend switch: static onboarding saves only when
+`POST /gateway/auth/check` answers 204 for `ZOWE` / `APIML.SERVICES` / `READ`; the server remains the
+final authority (`POST /static-api/generate` 201 success, 409 requires explicit overwrite confirmation
+via `/static-api/override`, 403 is reported as a permission outcome). No credentials, tokens or YAML
+secrets are written into the URL, persistent storage, logs or test artifacts.
 
 ## Testing
 
-The front end is covered by Unit tests and e2e tests. The testing part of the CI/CD pipeline, but manual testing can be done locally. 
+Run the frontend checks from `api-catalog-ui/frontend` after `:api-catalog-ui:npmInstall`:
 
-### Unit tests
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
 
-Unit tests for each component are performed part of the api-catalog-ui build task.
+- **Unit/contract tests**: Jest + React Testing Library under `src/**/*.test.{js,jsx,ts,tsx}`
+  (57 suites, 479 tests). Routes, session, query keys, polling, diagnostics, wizard and overview
+  normalization have dedicated suites. `npm test -- --runTestsByPath <file>` runs a focused file.
+- **End-to-end**: Cypress specs under `cypress/e2e/{overview,dashboard,detail-page,graphql,login,onboarding}`.
+  CI runs them against the packaged `apiml` test stack with:
 
-For Unit tests we use [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) and [jest](https://jestjs.io/).
+  ```sh
+  npm run cy:e2e:ci
+  ```
 
-#### For Manual testing
+  `cy:e2e:ci` targets `https://gateway-service:10010/apicatalog/ui/v1` and excludes the live-OIDC
+  spec (`cypress/e2e/login/login-oauth2.cy.js`); `cy:e2e:ci-with-oidc` runs it where an OIDC
+  provider is configured. `cy:e2e:localhost` targets a local stack on `localhost:10010`. The specs
+  use the URL contract above: root Overview, legacy entry points, aliases, URL filters, session
+  resume/expiry/logout, OIDC provider buttons, Manage APIs keyboard menu, static refresh outcomes,
+  permission-gated onboarding and failure diagnostics. They never print credentials; Cypress env
+  values (`username`, `password`, `catalogHomePage`, `loginUrl`) are supplied by the runner.
+- **Backend tests**: `:apiml:test` (overview, homepage/redirect/security contracts) and
+  `:api-catalog-services:test`; `:apiml:bootJar` packages the UI into `apiml/build/libs/apiml.jar`.
+  Focused classes: `ApimlHomepageControllerTest`, `HomePageTemplateResolutionTest`,
+  `ReactiveCatalogControllerTest`, `ApiCatalogRedirectTests`, `ApiCatalogUiSecurityHeaderTest`,
+  `CatalogOverviewControllerTest`, `CatalogOverviewServiceTest`,
+  `ApiCatalogSecurityAcceptanceTest`.
 
-Npm: `npm test` while on directory `/api-catalog-ui/frontend`.
-Gradle: `./gradlew api-catalog-ui:test`
+Cypress, Docker integration tests and live OIDC are verified in CI; they are not required for the
+unit/build loop and must not be reported as run locally.
 
-For coverage
-Npm: `npm test`
-Gradle: `./gradlew api-catalog-ui:test`
+## Reverting the UI and backend entry changes together
 
-### e2e tests
+The new UI, the packaged `index.html` and the root overview endpoint ship as one change: the
+backend `GET /` now serves the React index instead of the Thymeleaf home template, and the frontend
+expects `GET /apicatalog/api/v1/overview`. Do not mix an old UI artifact with the new backend entry
+(or the reverse):
 
-For e2e tests we use [Cypress](https://github.com/cypress-io/cypress) and [jest](https://jestjs.io/).
+- To roll back a deployment, redeploy the **previous known-good `apiml` artifact** (release JAR).
+  It contains its own embedded UI, its own `GET /` handling (Thymeleaf home page) and its own API
+  surface; nothing else in `zowe.yaml` or the Gateway routing needs to change.
+- In source control, revert the merge commit of this change on the release branch
+  (`git revert -m 1 <merge-commit>`) or check out the last good release tag and rebuild
+  `:apiml:bootJar`. Revert both sides together: the `api-catalog-ui/frontend` sources and the
+  `apiml` entry/overview/security classes.
+- Browser state written by the new shell is limited to the old `persist:root` session-storage key
+  removal (one-time) and the short-lived `apiml.session.destination` key during an OIDC redirect.
+  A rollback needs no cleanup; the old UI ignores both.
 
-We are using [cypress](https://github.com/cypress-io/cypress) to control headless chrome and jest for assertions.
+## Legacy notes
 
-to run e2e tests follow these steps:
-
-1. Have some running instance to test (for example local instance `npm run api-layer` from the repository root or some remote instance)
-
-2. Run the e2e tests
-   
-    - against localhost:
-      
-    `npm run cy:e2e:localhost`
-
-    - against real instance:
-  
-
-    ./gradlew api-catalog-ui:npmE2ECI -Dcredentials.user=${USERID} -Dcredentials.password=${PASSWORD} -Ddiscovery.host=${HOST} -Ddiscovery.port=${DISCOVERY_PORT} -Ddiscovery.scheme=${DISCOVERY_SCHEME} -Ddiscovery.instances=${DISCOVERY_NUM_INSTANCES} -Dgateway.instances=${GATEWAY_NUM_INSTANCES} -Dgateway.host=${HOST} -Dgateway.port=${GATEWAY_PORT} -Dgateway.internalPorts=${GATEWAY_PORT} -Dgateway.scheme=https
-
-**Note:** coverage is not collected from e2e tests
-
-**Note:** you should run the real catalog services as a backend for e2e testing
-
-#### Cypress tests
-
-The tests are located in api-catalog-ui/frontend/cypress/integration. Inside this folder you can find two other folders:
-
-`/mocked-e2e` - e2e tests that are supposed to run locally against mocked backend
-`/e2e` - e2e tests that can be run locally but they should mostly run as a part of our pipeline
-Both can be run in interactive mode (more on that bellow).
-
-All commands related to cypress start with cy.
-As of now the available ones are:
-
-`cy:open` - opens the interactive window with no environment variables set
-
-`cy:e2e:ci` - runs all test inside the e2e folder testing the instance in the baseURL env variable while using credential passed as parameters (This command should be used in the pipeline)
-
-`cy:e2e:localhost` - runs all test inside the e2e folder testing the localhost instance
-
-`cy:e2e:mocked-backend` - runs all test inside the /integration/integration folder; integration tests should run locally against mocked backend
-
-### Code coverage
-
-To get the current coverage run `npm run coverage` or Gradle `build` task.
-
-You can see the coverage in the terminal window or go to the `coverage/lcov-report` folder and open the `index.html` file. 
-
-Coverage is being produced as part of every `npm run build`.
-
-## Dev environment
-
-**!! Not maintained, use at your own risk !!**
-
-For local development run `npm run start:dev`.
-
-Using this command you will have an instance of catalog UI running on <https://localhost:3000/> using mocked backend for info updates.
-
-To configure various environment specific variables for development see [this env file](./.env.development);
-
-## Mocked backend
-
-**!! Not maintained, use at your own risk !!**
-
-If you want to develop only on the UI side mocked backend can come in handy. It serves a static jsons from the `mocked-abackend/assets` folder.
-
-To fire up the server run `npm run start:mock`;
-
-The server tuns on <http://localhost:8000/> and the endpoints addresses are set up so that they simulate the real services as much as possible.
+Standalone mode and `env-cmd` instructions for the OLD standalone Catalog build described in
+earlier revisions of this file are no longer applicable to the unified shell; the API base is
+derived from the page location and `VITE_GATEWAY_URL`.
