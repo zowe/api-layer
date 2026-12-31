@@ -309,9 +309,6 @@ public class ContainerService {
         }
 
         List<ServiceInstance> gatewayInstances = discoveryClient.getInstances(GATEWAY.getServiceId());
-        if (gatewayInstances == null) {
-            return Collections.emptyList();
-        }
         return gatewayInstances.stream()
             .filter(instance -> instance.getMetadata() != null)
             .filter(instance -> RegistrationType.of(instance.getMetadata()).isAdditional())
