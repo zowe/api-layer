@@ -22,7 +22,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.zowe.apiml.client.configuration.PassTicketConfiguration;
 import org.zowe.apiml.client.configuration.SecurityConfiguration;
 import org.zowe.apiml.passticket.PassTicketService;
 import org.zowe.apiml.util.config.TestConfig;
@@ -42,7 +41,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(controllers = BookController.class)
 @Import({
     SecurityConfiguration.class,
-    PassTicketConfiguration.class,
     GraphQLExceptionResolver.class,
     TestConfig.class
 })
