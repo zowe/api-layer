@@ -11,6 +11,9 @@
 /** @type {import('jest').Config} */
 const config = {
     testEnvironment: 'jsdom',
+    // Above the Testing Library async timeout in src/setupTests.js (5 s) so a wait that crosses a
+    // lazy chunk is bounded by the query's message, never by jest's default 5 s test timeout.
+    testTimeout: 15000,
     testEnvironmentOptions: {
         customExportConditions: ['node', 'require', 'default'],
     },
