@@ -12,6 +12,7 @@ package org.zowe.apiml.controller;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cloud.client.ServiceInstance;
 import org.springframework.cloud.client.discovery.DiscoveryClient;
 import org.springframework.stereotype.Service;
@@ -46,8 +47,16 @@ public class CatalogOverviewService {
     private final CatalogOverview.BuildInfo apiMl;
     private final CatalogOverview.BuildInfo zowe;
 
-    public CatalogOverviewService(DiscoveryClient discoveryClient, VersionService versionService,
-                                  ApplicationInfo applicationInfo, Providers providers, JwtSecurity jwtSecurity) {
+    /**
+     * The registry client is injected by name: more than one {@link DiscoveryClient} bean exists on the
+     * classpath ({@code registryDiscoveryClient}, the in-JVM registry this service reads, and
+     * {@code apimlRegistryDiscoveryClient} for a service that fetches the registry over HTTP), and Spring
+     * Cloud's {@code CompositeDiscoveryClient} is {@code @Primary} and aggregates them. The overview reports
+     * the instances this process registered, so it reads the local registry directly.
+     */
+    public CatalogOverviewService(@Qualifier("registryDiscoveryClient") DiscoveryClient discoveryClient,
+                                  VersionService versionService, ApplicationInfo applicationInfo,
+                                  Providers providers, JwtSecurity jwtSecurity) {
         this.discoveryClient = discoveryClient;
         this.providers = providers;
         this.jwtSecurity = jwtSecurity;
