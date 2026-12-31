@@ -93,7 +93,7 @@ export function OverviewPage() {
                             type="button"
                             data-testid="overview-refresh"
                             onClick={() => {
-                                overview.refetch();
+                                overview.refetch().catch(() => {});
                             }}
                             disabled={overview.isFetching}
                         >
@@ -118,7 +118,7 @@ export function OverviewPage() {
                     testId="overview-error"
                     messageTestId="overview-error-message"
                     onRetry={() => {
-                        overview.refetch();
+                        overview.refetch().catch(() => {});
                     }}
                     retryTestId="overview-retry"
                 />

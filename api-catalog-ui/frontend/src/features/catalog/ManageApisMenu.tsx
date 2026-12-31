@@ -169,6 +169,7 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
     };
 
     const startRefresh = async () => {
+        // Never rejects: every outcome, including a request that could not be sent, becomes state here.
         if (runningRef.current || busy) {
             return;
         }
@@ -225,7 +226,7 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
                     testId="manage-apis-error"
                     messageTestId="manage-apis-error-message"
                     onRetry={() => {
-                        startRefresh();
+                        startRefresh().catch(() => {});
                     }}
                     retryTestId="manage-apis-retry"
                 />
@@ -273,7 +274,7 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
                         testId="manage-apis-error"
                         messageTestId="manage-apis-error-message"
                         onRetry={() => {
-                            startRefresh();
+                            startRefresh().catch(() => {});
                         }}
                         retryTestId="manage-apis-retry"
                     />
@@ -344,7 +345,7 @@ export default function ManageApisMenu({ refresh = defaultRefresh }: ManageApisM
                             className="manage-apis-item"
                             disabled={busy}
                             onClick={() => {
-                                startRefresh();
+                                startRefresh().catch(() => {});
                             }}
                         >
                             <span className="manage-apis-item-title">Refresh static APIs</span>

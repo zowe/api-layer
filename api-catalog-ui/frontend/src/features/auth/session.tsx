@@ -224,6 +224,8 @@ export function SessionProvider({ children, service = userService, onUserChange 
         });
     }, [onUserChange]);
 
+    // Never rejects: the service call is caught and logged below, so callers treat the query as
+    // fire-and-forget and consume its promise only so a rejection cannot go unhandled.
     const querySession = useCallback(async () => {
         const logoutEpoch = logoutEpochRef.current;
         let response: { status: number; userId?: string } | null | undefined = null;
@@ -369,9 +371,11 @@ export function SessionProvider({ children, service = userService, onUserChange 
     const onCompleteHandling = useCallback(() => {
         // The login page calls this while rendering the expired-session message; defer the state
         // update so it never updates the provider during another component's render.
-        Promise.resolve().then(() => {
-            setState((prev) => (prev.sessionOn ? { ...prev, sessionOn: false } : prev));
-        });
+        Promise.resolve()
+            .then(() => {
+                setState((prev) => (prev.sessionOn ? { ...prev, sessionOn: false } : prev));
+            })
+            .catch(() => {});
     }, []);
 
     const clearUpdatePassSuccess = useCallback(() => {
@@ -395,7 +399,7 @@ export function SessionProvider({ children, service = userService, onUserChange 
                 pendingLogoutsRef.current = Math.max(0, pendingLogoutsRef.current - 1);
             } else if (event.data === 'login') {
                 pendingLogoutsRef.current = 0;
-                querySession();
+                querySession().catch(() => {});
             }
         };
         channelRef.current = channel;
@@ -407,9 +411,9 @@ export function SessionProvider({ children, service = userService, onUserChange 
     }, [querySession, onUserChange]);
 
     useEffect(() => {
-        querySession();
+        querySession().catch(() => {});
         const handleFocus = () => {
-            querySession();
+            querySession().catch(() => {});
         };
         window.addEventListener('focus', handleFocus);
         return () => {

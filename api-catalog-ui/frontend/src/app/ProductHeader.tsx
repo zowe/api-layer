@@ -14,6 +14,7 @@ import PersonIcon from '@material-ui/icons/Person';
 import productImage from '../assets/images/api-catalog-logo.png';
 import customDoc from '../assets/images/custom-doc.png';
 import { catalogPath, loginPath, overviewPath } from './routes';
+import { navigateQuietly } from './navigation';
 import { useSession } from '../features/auth/session';
 
 export interface ProductHeaderProps {
@@ -65,9 +66,10 @@ export function ProductHeader({ docLink = null }: ProductHeaderProps) {
     const handleLogout = () => {
         setMenuOpen(false);
         // The session drops locally and the login page opens right away; the logout request
-        // finishes in the background and never holds the signed-out state back.
-        session.logout();
-        navigate(loginPath(), { replace: true });
+        // finishes in the background and never holds the signed-out state back. `logout` reports a
+        // failed request itself, so nothing waits for it here.
+        session.logout().catch(() => {});
+        navigateQuietly(navigate, loginPath(), { replace: true });
     };
 
     const currentPath = `${location.pathname}${location.search}`;

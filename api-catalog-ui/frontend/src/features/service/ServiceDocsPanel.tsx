@@ -13,6 +13,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import Shield from '../../components/ErrorBoundary/Shield/Shield';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
 import { comparePath, servicePath } from '../../app/routes';
+import { navigateQuietly } from '../../app/navigation';
 import { useSession } from '../auth/session';
 import { graphqlUrl } from '../catalog/catalogFilters';
 import { defaultComparePair, resolveApiVersion } from './apiVersions';
@@ -64,20 +65,20 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
 
     useEffect(() => {
         if (selection.shouldNormalize) {
-            navigate(servicePath(service.serviceId), { replace: true });
+            navigateQuietly(navigate, servicePath(service.serviceId), { replace: true });
         }
     }, [selection.shouldNormalize, service.serviceId, navigate]);
 
     const selectVersion = (nextKey: string) => {
         const nextPath = servicePath(service.serviceId, nextKey === selection.defaultKey ? {} : { version: nextKey });
-        navigate(nextPath, { replace: true });
+        navigateQuietly(navigate, nextPath, { replace: true });
     };
 
     const openCompare = () => {
         if (comparePair === null) {
             return;
         }
-        navigate(comparePath(service.serviceId, comparePair), {
+        navigateQuietly(navigate, comparePath(service.serviceId, comparePair), {
             state: { returnVersion: selection.explicit ? selection.key : null },
         });
     };

@@ -12,6 +12,7 @@ import { useEffect, useMemo } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import Footer from '../../components/Footer/Footer';
 import { comparePath, servicePath } from '../../app/routes';
+import { navigateQuietly } from '../../app/navigation';
 import { isApiError } from '../../api/errors';
 import { useSession } from '../auth/session';
 import { useServiceDetails } from '../catalog/catalogQueries';
@@ -71,12 +72,12 @@ export default function ComparePage() {
 
     useEffect(() => {
         if (selection !== null && selection.pair !== null && selection.shouldNormalize) {
-            navigate(comparePath(serviceId, selection.pair), { replace: true });
+            navigateQuietly(navigate, comparePath(serviceId, selection.pair), { replace: true });
         }
     }, [selection, serviceId, navigate]);
 
     const updatePair = (nextFrom: string, nextTo: string) => {
-        navigate(comparePath(serviceId, { from: nextFrom, to: nextTo }), { replace: true });
+        navigateQuietly(navigate, comparePath(serviceId, { from: nextFrom, to: nextTo }), { replace: true });
     };
 
     const state = location.state as CompareRouteState | null;

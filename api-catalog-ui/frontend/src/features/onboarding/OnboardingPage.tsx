@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { catalogPath } from '../../app/routes';
+import { navigateQuietly } from '../../app/navigation';
 import { markPendingStaticChanges } from '../catalog/manageApis';
 import { onboardingApi } from './api';
 import type { OnboardingApi } from './api';
@@ -819,7 +820,7 @@ export default function OnboardingPage({ api = onboardingApi }: OnboardingPagePr
     }, [staticReview, api]);
 
     const handleLeave = useCallback(() => {
-        navigate(catalogPath());
+        navigateQuietly(navigate, catalogPath());
     }, [navigate]);
 
     const handleCopy = useCallback((text: string) => {

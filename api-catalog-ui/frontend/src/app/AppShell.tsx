@@ -26,6 +26,7 @@ import { useCatalogDocLink } from '../features/catalog/catalogQueries';
 import { resetCatalogMemory } from '../features/catalog/catalogMemory';
 import { clearPendingStaticChanges } from '../features/catalog/manageApis';
 import { catalogPath, loginPath, overviewPath } from './routes';
+import { navigateQuietly } from './navigation';
 import { legacyEntryRedirect } from './entry';
 import { documentTitle } from './routeMeta';
 import { ProductHeader } from './ProductHeader';
@@ -125,13 +126,13 @@ function OverviewRoute({ entryTarget, onEntryHandled }: OverviewRouteProps) {
         if (entryTarget !== null) {
             const destination = session.status === 'authenticated' ? consumeDestination() : null;
             onEntryHandled();
-            navigate(destination ?? entryTarget, { replace: true });
+            navigateQuietly(navigate, destination ?? entryTarget, { replace: true });
             return;
         }
         if (session.status === 'authenticated') {
             const destination = consumeDestination();
             if (destination !== null) {
-                navigate(destination, { replace: true });
+                navigateQuietly(navigate, destination, { replace: true });
             }
         }
     }, [entryTarget, onEntryHandled, session.status, navigate]);
