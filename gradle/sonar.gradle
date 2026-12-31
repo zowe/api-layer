@@ -19,6 +19,11 @@ subprojects {
         properties {
             property "sonar.sources", "src/main/java"
             property "sonar.tests", "src/test/java"
+            // Coverage comes from the aggregated report built by `coverage` (gradle/coverage.gradle). It merges the unit
+            // tests of every module and the JaCoCo dumps of the container CI tests (-Dresults). Without this property the
+            // Sonar plugin wires each module's own jacocoTestReport.xml, so coverage from container tests and from tests
+            // in other modules (for example the apiml acceptance tests) never reaches SonarCloud.
+            property "sonar.coverage.jacoco.xmlReportPaths", "${rootDir}/build/reports/jacoco/jacocoFullReport/jacocoFullReport.xml"
         }
     }
 }
@@ -37,7 +42,7 @@ project(":api-catalog-ui") {
             property "sonar.sources", "frontend/src"
             property "sonar.tests", "frontend/test"
             property "sonar.javascript.lcov.reportPaths", "frontend/coverage/lcov.info"
-            property "sonar.exclusions", "**/*.test.*, **/*.css, **/*index.js, **/*setupTests.js"
+            property "sonar.exclusions", "**/*.test.*, **/*.css, **/*index.js, **/src/index.jsx, **/__mocks__/**, **/*setupTests.js"
         }
     }
 }
@@ -73,6 +78,18 @@ project(":onboarding-enabler-python-sample-app") {
 }
 
 project(":onboarding-enabler-spring-sample-app") {
+    sonar {
+        skipProject = true
+    }
+}
+
+project(":onboarding-enabler-java-sample-app-plain-java") {
+    sonar {
+        skipProject = true
+    }
+}
+
+project(":client-cert-auth-sample") {
     sonar {
         skipProject = true
     }

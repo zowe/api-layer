@@ -143,7 +143,8 @@ task runLocalIntegrationTests(type: Test) {
             'FederationTest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
+            'InfinispanJGroupStabilityTest',
+            'RateLimitTest'
         )
     }
     outputs.upToDateWhen { false }
@@ -186,6 +187,7 @@ task runAllIntegrationTestsForZoweModulithNonHaTestingOnZos(type: Test) {
             'SafIdTokenTest',
             'ZaasTest', // These tests require ZAAS as a separate service with its own port and specific paths that are not part of the public API
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest',
             'zOSMFEncodingTest'
         )
@@ -281,7 +283,8 @@ task runCITests(type: Test) {
             'FederationTest',
             'OidcOauth2Test',
             'MultipleRegistrationsTest',
-            'InfinispanJGroupStabilityTest'
+            'InfinispanJGroupStabilityTest',
+            'RateLimitTest'
         )
     }
 }
@@ -319,6 +322,7 @@ task runContainerModulithTests(type: Test) {
             'ZaasTest',
             'ApiCatalogStandaloneTest',
             'InfinispanJGroupStabilityTest',
+            'RateLimitTest',
             'DiscoveryBasicAuthTest'
         )
     }
@@ -364,6 +368,25 @@ task runDiscoveryBasicAuthTests(type: Test) {
     useJUnitPlatform {
         includeTags(
             'DiscoveryBasicAuthTest'
+        )
+    }
+}
+
+task runRateLimitTests(type: Test) {
+    group "integration tests"
+    description "Run the rate limiter tests against a deployment with the rate limiter enabled"
+
+    outputs.cacheIf { false }
+    // A retry runs inside the same refill interval against the already consumed buckets: it either
+    // fails with a misleading 429 or passes by crossing the refill boundary and hides the failure.
+    retry {
+        maxRetries = 0
+    }
+
+    systemProperties System.getProperties()
+    useJUnitPlatform {
+        includeTags(
+            'RateLimitTest'
         )
     }
 }

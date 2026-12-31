@@ -38,5 +38,19 @@ public interface AuthSourceService {
      */
     AuthSource.Parsed parse(AuthSource authSource);
 
+    /**
+     * Validates credentials and resolves the caller without issuing credentials or authentication
+     * audit records. Sources whose parsing performs auditing must override this method.
+     *
+     * @return the mapped user ID, or null if no validated identity is available
+     */
+    default String resolveUserId(AuthSource authSource) {
+        if (!isValid(authSource)) {
+            return null;
+        }
+        AuthSource.Parsed parsed = parse(authSource);
+        return parsed == null ? null : parsed.getUserId();
+    }
+
     String getJWT(AuthSource authSource);
 }

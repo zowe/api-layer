@@ -17,8 +17,6 @@ dependencyResolutionManagement {
             version('springFramework', '7.1.1')
             version('springRetry', '2.0.13')
 
-            version('modulith', '2.2.0')
-            version('jmolecules', '2023.3.5')
 
             version('glassfishHk2', '3.1.1')
             version('zosUtils', '2.1.0')
@@ -33,7 +31,7 @@ dependencyResolutionManagement {
             version('commonsLogging', '1.4.0')
             version('commonsText', '1.15.0')
             version('commonsIo', '2.22.0')
-            version('commonsCodec', '1.20.0')
+            version('commonsCodec', '1.23.0')
             version('eureka', '2.0.6')
             version('fileupload', '1.6.0')
             version('freemarker', '2.3.35')
@@ -106,8 +104,6 @@ dependencyResolutionManagement {
             // (3.0.0) is released, then bump springDoc and swagger3Parser together.
             version('springDoc', '3.2.0')
             version('swaggerCore', '2.2.56')
-            version('swaggerInflector', '2.0.18')
-            version('swagger2Parser', '1.0.77')
             version('swagger3Parser', '2.1.49')
             version('thymeleaf', '3.1.8.RELEASE')
             // Tomcat 11.0.28/11.0.29 reject HttpServletRequest.upgrade() once async processing has started
@@ -143,10 +139,6 @@ dependencyResolutionManagement {
             library('zowe_zos_utils', 'org.zowe.apiml.sdk', 'zos-utils').versionRef('zosUtils')
 
 
-            library('modulith', 'org.springframework.modulith', 'spring-modulith-bom').versionRef('modulith')
-            library('modulith_core', 'org.springframework.modulith', 'spring-modulith-starter-core').versionRef('modulith')
-            library('modulith_test', 'org.springframework.modulith', 'spring-modulith-starter-test').versionRef('modulith')
-            library('jmolecules', 'org.jmolecules', 'jmolecules-bom').versionRef('jmolecules')
 
             library('spring_boot_configuration_processor', 'org.springframework.boot', 'spring-boot-configuration-processor').versionRef('springBoot')
             library('spring_boot_dependencies', 'org.springframework.boot', 'spring-boot-dependencies').versionRef('springBoot')
@@ -275,12 +267,10 @@ dependencyResolutionManagement {
             library('spring_doc_webflux', 'org.springdoc', 'springdoc-openapi-starter-webflux-api').versionRef('springDoc')
             library('spring_doc_webflux_ui', 'org.springdoc', 'springdoc-openapi-starter-webflux-ui').versionRef('springDoc')
             library('spring_mock_mvc', 'io.rest-assured', 'spring-mock-mvc').versionRef('restAssured')
-            library('swagger2_parser', 'io.swagger', 'swagger-parser').versionRef('swagger2Parser')
             library('swagger3_parser', 'io.swagger.parser.v3', 'swagger-parser-v3').versionRef('swagger3Parser')
             library('swagger_core', 'io.swagger.core.v3', 'swagger-core').versionRef('swaggerCore') // Added to force minimum transitive version
             library('swagger_jaxrs', 'io.swagger.core.v3', 'swagger-jaxrs2').versionRef('swaggerCore') // Added to force minimum transitive version
             library('swagger_models', 'io.swagger.core.v3', 'swagger-models').versionRef('swaggerCore') // Added to force minimum transitive version
-            library('swagger_inflector', 'io.swagger', 'swagger-inflector').versionRef('swaggerInflector')
             library('thymeleaf_spring5', 'org.thymeleaf', 'thymeleaf-spring5').versionRef('thymeleaf')
             library('thymeleaf_spring6', 'org.thymeleaf', 'thymeleaf-spring6').versionRef('thymeleaf')
             library('thymeleaf', 'org.thymeleaf', 'thymeleaf').versionRef('thymeleaf')
@@ -322,7 +312,7 @@ dependencyResolutionManagement {
 
             // Pure Java dependencies - do not use in Spring unless really necessary
             version('logback', '1.6.10')
-            version('slf4j', '2.0.18')
+            version('slf4j', '2.0.20')
             version('mockitoCore', '5.25.0')
             version('mockServer','5.15.0')
 
@@ -334,7 +324,6 @@ dependencyResolutionManagement {
 
             bundle('infinispan', [ 'infinispan_spring_boot4_starter_embedded', 'infinispan_lock', 'infinispan_jboss_marshalling', 'infinispan_annotations' ])
             bundle('jaxb', ['jaxbApi'])  // API only: the runtime is unused and duplicated jaxb-core in the lite-lib jars
-            bundle('modulith', ['modulith', 'modulith_core', 'jmolecules'])
         }
 
     }

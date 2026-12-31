@@ -782,6 +782,36 @@ assert_deprecation_warning() {
     assert_deprecation_warning_count 0
 }
 
+@test "apiml-start: apiml.security.oidc.aud uses the APIML setting" {
+    capture_mapping_arguments ZWE_configs_apiml_security_oidc_aud=apiml-config
+    assert_mapping_argument apiml.security.oidc.aud apiml-config
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.oidc.aud prefers components.apiml when both namespaces are set" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_security_oidc_aud=apiml-config \
+        ZWE_components_gateway_apiml_security_oidc_aud=apiml-gateway
+    assert_mapping_argument apiml.security.oidc.aud apiml-config
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: apiml.security.oidc.aud falls back to the deprecated gateway setting with one warning" {
+    capture_mapping_arguments ZWE_components_gateway_apiml_security_oidc_aud=apiml-gateway
+    assert_mapping_argument apiml.security.oidc.aud apiml-gateway
+    assert_deprecation_warning_count 1
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_security_oidc_aud \
+        ZWE_configs_apiml_security_oidc_aud \
+        components.apiml.apiml.security.oidc.aud
+}
+
+@test "apiml-start: apiml.security.oidc.aud is empty when neither namespace is set" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.security.oidc.aud ''
+    assert_deprecation_warning_count 0
+}
+
 @test "apiml-start: apiml.security.forwardHeader.trustedProxies prefers components.apiml when both namespaces are set" {
     capture_mapping_arguments \
         ZWE_configs_apiml_security_forwardHeader_trustedProxies=10.0.0.1 \
@@ -947,6 +977,18 @@ assert_deprecation_warning() {
     assert_deprecation_warning_count 0
 }
 
+# zwe (internal/start/component) reads start.sh into one string and converts it to EBCDIC with
+# String.fromCharCode.apply(). QuickJS limits apply() to 65535 arguments, so a larger start.sh fails
+# with "InternalError: too many arguments" before it runs. zwe also adds a cd/source prefix that
+# contains the component and runtime paths, so keep a margin below the limit.
+@test "apiml-start: start.sh stays below the size zwe can launch" {
+    size=$(wc -c < "${APIML_DIR}/start.sh")
+    if [ "${size}" -ge 60000 ]; then
+        echo "start.sh is ${size} bytes; keep it below 60000. Move tables or functions into a sourced script under scripts/."
+        return 1
+    fi
+}
+
 @test "apiml-start: no -D line in start.sh reads a legacy component namespace before ZWE_configs_*" {
     run awk '
         /^[[:space:]]*-D/ {
@@ -1022,6 +1064,7 @@ assert_deprecation_warning() {
     cp "${APIML_DIR}/start.sh" "${component_root}/bin/start.sh"
     cp "${PROJECT_ROOT}/scripts/apiml-common-scripts.sh" \
         "${PROJECT_ROOT}/scripts/parse_jvm_args.sh" \
+        "${PROJECT_ROOT}/scripts/apiml-deprecated-configuration-keys.sh" \
         "${component_root}/bin/"
     : > "${component_root}/bin/apiml.jar"
 
@@ -1124,4 +1167,50 @@ MOCK_JAVA
     capture_mapping_arguments
     assert_mapping_argument loader.path /usr/include/java_classes/IRRRacf.jar
     ! grep -qE -- '^-Dloader\.path=,' "${TEST_TEMP_DIR}/java-arguments"
+}
+
+@test "apiml-start: anonymous rate limit defaults and no trusted proxies" {
+    capture_mapping_arguments
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousCapacity 100
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousTokens 100
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousRefillDuration 1
+    assert_mapping_argument apiml.security.forwardHeader.trustedProxies ''
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: anonymous rate limit settings prefer components.apiml when both namespaces are set" {
+    capture_mapping_arguments \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousCapacity=90 \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousTokens=20 \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousRefillDuration=3 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousCapacity=50 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousTokens=15 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousRefillDuration=7
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousCapacity 90
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousTokens 20
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousRefillDuration 3
+    assert_deprecation_warning_count 0
+}
+
+@test "apiml-start: anonymous rate limit settings fall back to the deprecated gateway settings with one warning each" {
+    capture_mapping_arguments \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousCapacity=50 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousTokens=15 \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousRefillDuration=7
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousCapacity 50
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousTokens 15
+    assert_mapping_argument apiml.gateway.rateLimiterAnonymousRefillDuration 7
+    assert_deprecation_warning_count 3
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousCapacity \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousCapacity \
+        components.apiml.apiml.gateway.rateLimiterAnonymousCapacity
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousTokens \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousTokens \
+        components.apiml.apiml.gateway.rateLimiterAnonymousTokens
+    assert_deprecation_warning \
+        ZWE_components_gateway_apiml_gateway_rateLimiterAnonymousRefillDuration \
+        ZWE_configs_apiml_gateway_rateLimiterAnonymousRefillDuration \
+        components.apiml.apiml.gateway.rateLimiterAnonymousRefillDuration
 }

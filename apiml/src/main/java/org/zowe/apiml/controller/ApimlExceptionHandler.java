@@ -28,6 +28,7 @@ import org.zowe.apiml.passticket.UsernameNotProvidedException;
 import org.zowe.apiml.product.eureka.DomainAllowListMetadataException;
 import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 import org.zowe.apiml.security.common.error.AccessTokenInvalidBodyException;
+import org.zowe.apiml.security.common.error.AccessTokenInvalidExpirationException;
 import org.zowe.apiml.security.common.error.AccessTokenMissingBodyException;
 import org.zowe.apiml.security.common.error.AccessTokenTooManyScopesException;
 import org.zowe.apiml.security.common.error.ErrorType;
@@ -56,10 +57,17 @@ public class ApimlExceptionHandler extends GatewayExceptionHandler {
         super(mapper, messageService, localeContextResolver);
     }
 
+    @ExceptionHandler(AccessTokenInvalidExpirationException.class)
+    public Mono<Void> handleAccessTokenInvalidExpirationException(ServerWebExchange exchange, AccessTokenInvalidExpirationException
+        ex) {
+        log.debug("Invalid AccessToken expiration value, status: {}, message: {}", SC_BAD_REQUEST, ex.getMessage());
+        return setBodyResponse(exchange, SC_BAD_REQUEST, "org.zowe.apiml.security.token.accessTokenInvalidExpiration", ex.getExpirationTime());
+    }
+
     @ExceptionHandler(AccessTokenInvalidBodyException.class)
     public Mono<Void> handleAccessTokenBodyNotValidException(ServerWebExchange exchange, AccessTokenInvalidBodyException ex) {
         log.debug("Invalid AccessToken body format, status: {}, message: {}", SC_BAD_REQUEST, ex.getMessage());
-        return setBodyResponse(exchange, SC_BAD_REQUEST, "org.zowe.apiml.accessToken.invalidFormat");
+        return setBodyResponse(exchange, SC_BAD_REQUEST, ErrorType.BAD_ACCESS_TOKEN_BODY.getErrorMessageKey());
     }
 
     @ExceptionHandler(AccessTokenMissingBodyException.class)

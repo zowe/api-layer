@@ -15,6 +15,7 @@ container) plus supporting images, matching the API ML v4 single-service deploym
 | Directory                   | CI job(s)                                  | Topology                                                                                         |
 |-----------------------------|--------------------------------------------|--------------------------------------------------------------------------------------------------|
 | `citests/`                  | `CITests` (matrix: clustered / standalone) | `apiml` + `discoverable-client` + `mock-services`                                                  |
+| `rate-limit/`               | `CITestsRateLimit`                         | `apiml` with the rate limiter sized to a bucket of 4 requests + `discoverable-client` + `mock-services` |
 | `unknown-hostnames/`        | `CITestsUnknownHostnames`                  | `apiml` + `discoverable-client-unknown` + `mock-services-unknown` (hostnames outside cert SAN)    |
 | `saf-provider-ha/`          | `CITestsSAFProviderHA`                     | `apiml`/`apiml-2` pair with SAF auth provider + `discoverable-client`                             |
 | `ha/`                       | `CITestsHA` (matrix)                       | `apiml`/`apiml-2`/`apiml-3` triple, `discoverable-client`/`-2`, `mock-services`; normal + chaotic  |

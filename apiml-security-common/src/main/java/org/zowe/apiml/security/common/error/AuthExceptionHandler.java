@@ -14,7 +14,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.ServletException;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
@@ -82,7 +81,9 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
         entry(TokenFormatNotValidException.class,
             (ex, ctx) -> handleTokenFormatException(ctx.requestUri, ctx.function, ex)),
         entry(AccessTokenInvalidBodyException.class,
-            (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, "org.zowe.apiml.accessToken.invalidFormat")),
+            (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, ErrorType.BAD_ACCESS_TOKEN_BODY.getErrorMessageKey())),
+        entry(AccessTokenInvalidExpirationException.class,
+            (ex, ctx) -> handleInvalidExpiration(ctx.function, ex)),
         entry(AccessTokenMissingBodyException.class,
             (ex, ctx) -> handleBadRequest(ctx.requestUri, ctx.function, ex, "org.zowe.apiml.security.token.accessTokenBodyMissingScopes")),
         entry(AccessTokenTooManyScopesException.class,
@@ -225,6 +226,11 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
         writeErrorResponse("org.zowe.apiml.security.token.accessTokenTooManyScopes", HttpStatus.BAD_REQUEST, function, ex.getLimit());
     }
 
+    private void handleInvalidExpiration(BiConsumer<ApiMessageView, HttpStatus> function, AccessTokenInvalidExpirationException ex) {
+        log.debug(MESSAGE_FORMAT, HttpStatus.BAD_REQUEST.value(), ex.getMessage());
+        writeErrorResponse("org.zowe.apiml.security.token.accessTokenInvalidExpiration", HttpStatus.BAD_REQUEST, function, ex.getExpirationTime());
+    }
+
     private void handleBadRequest(String requestUri, BiConsumer<ApiMessageView, HttpStatus> function, RuntimeException ex, String messageKey) {
         log.debug(MESSAGE_FORMAT, HttpStatus.BAD_REQUEST.value(), ex.getMessage());
         writeErrorResponse(messageKey, HttpStatus.BAD_REQUEST, function, requestUri);
@@ -259,7 +265,7 @@ public class AuthExceptionHandler extends AbstractExceptionHandler {
 
     private void handleRuntimeException(String uri, BiConsumer<ApiMessageView, HttpStatus> function, RuntimeException ex) {
         log.debug(MESSAGE_FORMAT, HttpStatus.INTERNAL_SERVER_ERROR.value(), ex.getMessage());
-        writeErrorResponse("org.zowe.apiml.common.internalRequestError", HttpStatus.INTERNAL_SERVER_ERROR, function, uri, ExceptionUtils.getMessage(ex), ExceptionUtils.getRootCauseMessage(ex));
+        writeErrorResponse("org.zowe.apiml.common.internalRequestError", HttpStatus.INTERNAL_SERVER_ERROR, function, uri);
     }
 
     private void handleForbidden(String uri, BiConsumer<ApiMessageView, HttpStatus> function, AccessDeniedException ex) {
