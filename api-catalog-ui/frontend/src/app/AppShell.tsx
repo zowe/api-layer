@@ -20,7 +20,7 @@ import DiagnosticAlert from '../features/diagnostics/DiagnosticAlert';
 import { diagnose, diagnoseUnknownRoute } from '../features/diagnostics/diagnose';
 import { SessionProvider, useSession } from '../features/auth/session';
 import { LoginRoute } from '../features/auth/LoginRoute';
-import { consumeDestination } from '../features/auth/destination';
+import { clearDestinationAt, peekDestination } from '../features/auth/destination';
 import { OverviewPage } from '../features/overview/OverviewPage';
 import { useCatalogDocLink } from '../features/catalog/catalogQueries';
 import { resetCatalogMemory } from '../features/catalog/catalogMemory';
@@ -86,16 +86,26 @@ interface RequireSessionProps {
     children: ReactNode;
 }
 
-/** Protected routes: an anonymous or unvalidated visitor is sent to `/login`, which returns them here afterwards. */
+/**
+ * Protected routes: an anonymous or unvalidated visitor is sent to `/login`, which returns them here afterwards.
+ * Reaching this route is the arrival that forgets a remembered sign-in destination: the navigation
+ * that carried the visitor here really happened.
+ */
 function RequireSession({ children }: RequireSessionProps) {
     const session = useSession();
     const location = useLocation();
+    const destination = `${location.pathname}${location.search}`;
+
+    useEffect(() => {
+        if (session.status === 'authenticated') {
+            clearDestinationAt(destination);
+        }
+    }, [session.status, destination]);
 
     if (session.status === 'loading') {
         return <RouteLoading label="Checking your session…" />;
     }
     if (session.status !== 'authenticated') {
-        const destination = `${location.pathname}${location.search}`;
         return <Navigate to={loginPath()} replace state={{ from: destination }} />;
     }
     return children;
@@ -114,27 +124,37 @@ interface OverviewRouteProps {
  * Overview") is a real Overview visit even under `/apicatalog/ui/v1/`. A validated session returning
  * from an OIDC round trip is sent on to the internal destination remembered before the redirect, on the
  * legacy entry point too.
+ *
+ * The navigation is decided once per page load and the remembered destination is read, not removed: a
+ * repeated effect (StrictMode, a re-render after the entry was handled) never falls back to the entry
+ * target, and the entry itself is forgotten by the route the visitor actually arrives at
+ * (`RequireSession`), so a page load that only decides to navigate leaves it for the one that lands.
  */
 function OverviewRoute({ entryTarget, onEntryHandled }: OverviewRouteProps) {
     const session = useSession();
     const navigate = useNavigate();
+    const handled = useRef(false);
 
     useEffect(() => {
         if (session.status === 'loading') {
             return;
         }
-        if (entryTarget !== null) {
-            const destination = session.status === 'authenticated' ? consumeDestination() : null;
-            onEntryHandled();
-            navigateQuietly(navigate, destination ?? entryTarget, { replace: true });
+        if (handled.current) {
+            if (entryTarget !== null) {
+                onEntryHandled();
+            }
             return;
         }
-        if (session.status === 'authenticated') {
-            const destination = consumeDestination();
-            if (destination !== null) {
-                navigateQuietly(navigate, destination, { replace: true });
-            }
+        const remembered = session.status === 'authenticated' ? peekDestination() : null;
+        const next = entryTarget !== null ? (remembered ?? entryTarget) : remembered;
+        if (next === null) {
+            return;
         }
+        handled.current = true;
+        if (entryTarget !== null) {
+            onEntryHandled();
+        }
+        navigateQuietly(navigate, next, { replace: true });
     }, [entryTarget, onEntryHandled, session.status, navigate]);
 
     if (entryTarget !== null) {

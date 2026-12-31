@@ -56,11 +56,6 @@ export function isInternalDestination(value: unknown): value is string {
     return isAllowedPath(path);
 }
 
-/** First candidate that is an internal destination, otherwise the default Catalog destination. */
-export function resolveDestination(...candidates: unknown[]): string {
-    return candidates.find(isInternalDestination) ?? DEFAULT_DESTINATION;
-}
-
 function storage(): Storage | null {
     try {
         return window.sessionStorage;
@@ -84,7 +79,7 @@ export function rememberDestination(destination: unknown): void {
     }
 }
 
-/** Read the remembered destination without consuming it (null when there is none or it is not internal). */
+/** Read the remembered destination, leaving it for the navigation that lands on it (null when there is none or it is not internal). */
 export function peekDestination(): string | null {
     let value: string | null = null;
     try {
@@ -98,23 +93,36 @@ export function peekDestination(): string | null {
     return value;
 }
 
-/** Read the remembered destination once and remove it, so a later visit to Overview does not redirect again. */
-export function consumeDestination(): string | null {
-    const value = peekDestination();
-    if (value !== null) {
-        try {
-            storage()?.removeItem(DESTINATION_STORAGE_KEY);
-        } catch {
-            // nothing else to do: the value stays until it is consumed again
-        }
-    }
-    return value;
-}
-
 export function clearDestination(): void {
     try {
         storage()?.removeItem(DESTINATION_STORAGE_KEY);
     } catch {
         // storage unavailable: nothing was stored
     }
+}
+
+/**
+ * Forget the remembered destination once the visitor has arrived at it, so a later visit to Overview
+ * does not redirect again. Reading a destination is not arriving: a page load that only decided to
+ * navigate (a login page replaced before the visitor signed in, a navigation superseded by another
+ * page load) leaves the entry for the page load that lands on it.
+ */
+export function clearDestinationAt(location: string): void {
+    if (peekDestination() !== location) {
+        return;
+    }
+    clearDestination();
+}
+
+/**
+ * Destination of a sign-in from the login page. The protected route that sent the visitor to the login
+ * page is the newest intent and wins; a remembered destination it supersedes is forgotten instead of
+ * being left behind for a later visit to the Overview.
+ */
+export function signInDestination(from: unknown): string {
+    if (isInternalDestination(from)) {
+        clearDestination();
+        return from;
+    }
+    return peekDestination() ?? DEFAULT_DESTINATION;
 }

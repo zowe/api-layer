@@ -11,7 +11,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { overviewPath } from '../../app/routes';
-import { consumeDestination, resolveDestination } from './destination';
+import { signInDestination } from './destination';
 import { useSession } from './session';
 
 const AsyncLoginContainer = lazy(() => import('../../components/Login/LoginContainer'));
@@ -23,9 +23,7 @@ interface LoginLocationState {
 /** Authenticated visit to `/login`: resume the validated session and return to where the user was going. */
 function ResumeSessionRedirect() {
     const location = useLocation();
-    const [destination] = useState(() =>
-        resolveDestination((location.state as LoginLocationState | null)?.from, consumeDestination())
-    );
+    const [destination] = useState(() => signInDestination((location.state as LoginLocationState | null)?.from));
     return <Navigate to={destination} replace />;
 }
 

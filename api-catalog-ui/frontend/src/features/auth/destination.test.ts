@@ -12,11 +12,11 @@ import {
     DEFAULT_DESTINATION,
     DESTINATION_STORAGE_KEY,
     clearDestination,
-    consumeDestination,
+    clearDestinationAt,
     isInternalDestination,
     peekDestination,
     rememberDestination,
-    resolveDestination,
+    signInDestination,
 } from './destination';
 
 describe('internal sign-in destination', () => {
@@ -55,23 +55,34 @@ describe('internal sign-in destination', () => {
         });
     });
 
-    it('resolves the first valid candidate and falls back to the catalog', () => {
-        expect(resolveDestination('https://evil.example', '/service/s1?version=2', '/catalog')).toEqual(
-            '/service/s1?version=2'
-        );
-        expect(resolveDestination(undefined, null, 'https://evil.example')).toEqual(DEFAULT_DESTINATION);
+    it('signs in to the route the visitor came from, else the remembered destination, else the catalog', () => {
+        expect(signInDestination(undefined)).toEqual(DEFAULT_DESTINATION);
+        expect(signInDestination('https://evil.example')).toEqual(DEFAULT_DESTINATION);
         expect(DEFAULT_DESTINATION).toEqual('/catalog');
+
+        rememberDestination('/service/s1?version=2');
+        expect(signInDestination(null)).toEqual('/service/s1?version=2');
+        // The route that sent the visitor to the login page is the newer intent and wins; the
+        // remembered destination it supersedes is forgotten instead of lingering for a later visit.
+        expect(signInDestination('/catalog?q=cache')).toEqual('/catalog?q=cache');
+        expect(peekDestination()).toBeNull();
     });
 
-    it('remembers a destination across a redirect and consumes it exactly once', () => {
+    it('remembers a destination across a redirect and forgets it only when the visitor arrives at it', () => {
         rememberDestination('/catalog?q=cache');
         rememberDestination('/catalog?q=cache');
 
         expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toEqual('/catalog?q=cache');
         expect(peekDestination()).toEqual('/catalog?q=cache');
-        expect(consumeDestination()).toEqual('/catalog?q=cache');
+        // Reading a destination for a navigation that has not landed leaves it in place.
+        expect(peekDestination()).toEqual('/catalog?q=cache');
+        expect(clearDestinationAt('/service/s1')).toBeUndefined();
+        expect(peekDestination()).toEqual('/catalog?q=cache');
+
+        clearDestinationAt('/catalog?q=cache');
         expect(peekDestination()).toBeNull();
-        expect(consumeDestination()).toBeNull();
+        expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toBeNull();
+        expect(DEFAULT_DESTINATION).toEqual('/catalog');
     });
 
     it('never stores an external destination', () => {
@@ -84,9 +95,10 @@ describe('internal sign-in destination', () => {
     it('ignores a poisoned stored value and clears it', () => {
         window.sessionStorage.setItem(DESTINATION_STORAGE_KEY, 'https://evil.example');
         expect(peekDestination()).toBeNull();
-        expect(consumeDestination()).toBeNull();
-
+        clearDestinationAt('https://evil.example');
         clearDestination();
+        expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toBeNull();
+
         window.sessionStorage.setItem(DESTINATION_STORAGE_KEY, '/service/s1');
         clearDestination();
         expect(peekDestination()).toBeNull();

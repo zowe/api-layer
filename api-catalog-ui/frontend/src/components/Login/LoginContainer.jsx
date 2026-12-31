@@ -11,18 +11,19 @@ import { useState } from 'react';
 import { useLocation } from 'react-router';
 import Login from './Login';
 import { useSession } from '../../features/auth/session';
-import { consumeDestination, resolveDestination } from '../../features/auth/destination';
+import { signInDestination } from '../../features/auth/destination';
 
 /**
  * Connects the login form to the session context. The return destination is resolved once when the
  * page opens: the expired or protected route the visitor was sent back from (router state), then an
  * internal destination remembered before an OIDC redirect, then the API Catalog. Only internal
- * destinations survive the allowlist in `destination.ts`.
+ * destinations survive the allowlist in `destination.ts`; the remembered one is read, not removed, so
+ * a login page that is reloaded or replaced before the sign-in lands does not lose it.
  */
 function LoginContainer() {
     const session = useSession();
     const location = useLocation();
-    const [destination] = useState(() => resolveDestination(location.state?.from, consumeDestination()));
+    const [destination] = useState(() => signInDestination(location.state?.from));
 
     return (
         <Login
