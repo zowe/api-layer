@@ -19,6 +19,14 @@
     color: var(--text, #102f60);
 }
 
+/* Inputs set `width: 100%`; give them a border-box width so their padding and border do not
+   push the narrow layout past the viewport. */
+.onboarding-page input,
+.onboarding-page select,
+.onboarding-page textarea {
+    box-sizing: border-box;
+}
+
 .onboarding-page h1 {
     font-size: 1.75rem;
     margin: 0 0 0.5rem;
@@ -182,6 +190,11 @@
     padding: 0.75rem 1rem;
     border-radius: 0.25rem;
     margin: 1rem 0;
+    overflow-wrap: anywhere;
+}
+
+.onboarding-warning code {
+    overflow-wrap: anywhere;
 }
 
 .onboarding-success {

@@ -14,7 +14,15 @@
     min-height: 100vh;
 }
 
-.apiml-header {
+/* The legacy `.header` (webflow.css) is loaded after this file and sets a blue background,
+   a fixed height and, below 600px, `width: max-content`. Keep the product header on its own
+   surface and in the viewport at every width. */
+.app-shell .header.apiml-header {
+    display: block;
+    width: auto;
+    height: auto;
+    padding-right: 0;
+    justify-content: initial;
     background: var(--apiml-color-surface);
     border-bottom: 1px solid var(--apiml-color-border);
 }

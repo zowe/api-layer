@@ -83,6 +83,17 @@
     min-width: 0;
 }
 
+/* The retired shared ServiceTab.css rule still matches this markup: it offsets the panel by
+   86px and forces `width: 600px` below 600px, which overflowed every narrow screen. Keep the
+   docs panel inside its column and confine wide Swagger/GraphiQL content to a local scroller. */
+.service-details-content .serviceTab.service-docs {
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    overflow-x: auto;
+}
+
 .service-back-link {
     display: inline-block;
     margin-bottom: 0.75rem;
