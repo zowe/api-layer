@@ -15,15 +15,15 @@ import '@testing-library/jest-dom';
 import { AppProviders } from './AppProviders';
 import { userService } from '../services';
 import { DESTINATION_STORAGE_KEY } from '../features/auth/destination';
-import { LoginRoute } from '../features/auth/LoginRoute';
-import { SessionProvider } from '../features/auth/session';
 import { AppShell } from './AppShell';
 
 /**
  * The remembered sign-in destination across a full-page round trip (OIDC through the Gateway, a page
  * load at the root URL). It belongs to the page load that finally lands on it: a page load that only
- * decided to go there (a login form that was replaced before the visitor signed in, a login page whose
- * navigation was superseded) must leave it for the page load that arrives.
+ * decided to go there (a login page that is reloaded or replaced before the visitor signed in, a
+ * navigation superseded by another page load) must leave it for the page load that arrives. A page
+ * load that really arrives at the destination does use it up, so an E2E spec has to remember the
+ * destination after its sign-in landed (see `cypress/e2e/login/login-session.cy.js`).
  */
 
 jest.mock('../services', () => ({
@@ -180,27 +180,22 @@ describe('remembered sign-in destination', () => {
         expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toBeNull();
     });
 
-    it('keeps the destination when the login page that used it was replaced before the navigation landed', async () => {
-        // The ordering the E2EUITests job hit: the sign-in completes on the page load that was open
-        // before the root URL was requested, so that page sent the browser to the remembered
-        // destination and its document was replaced before the navigation landed. The page load that
-        // remains must still go there. Rendering the login route alone keeps the navigation from
-        // arriving, the way the replaced document did.
+    it('keeps a destination remembered after the old page load finished signing in for the page load that follows', async () => {
+        // The ordering the E2E spec guarantees (`cy.url().should('contain', '/catalog')` after
+        // `cy.login`, before seeding): the whole application of the old page load signs in and lands
+        // on the Catalog, then the destination is remembered and the browser loads the root URL
+        // again. A destination seeded while that sign-in is still in flight is consumed by the old
+        // page's own navigation — that is a race in the spec, not something the application can
+        // undo, because the old page load really did arrive at the destination.
+        loginMock().mockResolvedValue({});
+        const old = pageLoad({ entries: ['/login'] });
+        await screen.findByTestId('login-form');
+        await signInThroughForm();
+        await waitFor(() => expect(screen.getByTestId('location').textContent).toEqual('/catalog'));
         window.sessionStorage.setItem(DESTINATION_STORAGE_KEY, '/service/apicatalog');
-        queryMock().mockResolvedValue({ status: 200, userId: 'jdoe' });
-        const replaced = render(
-            <AppProviders>
-                <MemoryRouter initialEntries={['/login']}>
-                    <SessionProvider>
-                        <LoginRoute />
-                        <LocationProbe />
-                    </SessionProvider>
-                </MemoryRouter>
-            </AppProviders>
-        );
-        await waitFor(() => expect(screen.getByTestId('location').textContent).toEqual('/service/apicatalog'));
+        expect(window.sessionStorage.getItem(DESTINATION_STORAGE_KEY)).toEqual('/service/apicatalog');
 
-        replaced.unmount();
+        old.unmount();
         pageLoad({ entries: ['/'], authenticated: true });
 
         expect(await screen.findByTestId('service-screen')).toBeInTheDocument();
