@@ -137,10 +137,8 @@ describe('>>> Login page component tests', () => {
         const button = screen.getByTestId('submit');
         expect(button).toBeEnabled();
         fireEvent.click(button);
-        expect(loginMock).toHaveBeenCalledWith(
-            { username: 'user', password: 'password' },
-            expect.anything()
-        );
+        expect(loginMock).toHaveBeenCalledTimes(1);
+        expect(loginMock).toHaveBeenCalledWith({ username: 'user', password: 'password' });
     });
 
     it('should render form', () => {

@@ -146,8 +146,7 @@ function Login(props) {
         if (username && password && newPassword) {
             login({ username, password, newPassword });
         } else if (username && password) {
-           login({ username, password }, "nehehe");
-
+            login({ username, password });
         }
         setSubmitted(true);
     }
