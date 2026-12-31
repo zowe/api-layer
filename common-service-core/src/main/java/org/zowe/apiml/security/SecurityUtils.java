@@ -314,13 +314,22 @@ public class SecurityUtils {
 
     /**
      * Encodes DER bytes as a PEM block (RFC 7468): {@code -----BEGIN <type>-----}, the Base64 body in
-     * 64-character lines, {@code -----END <type>-----}. Every line ends with the platform line separator.
+     * 64-character lines, {@code -----END <type>-----}.
+     * <p>
+     * Every line ends with the platform line separator. That is what BouncyCastle's {@code PemWriter} did:
+     * it wrote through a {@code BufferedWriter}, so each boundary and body line ended with
+     * {@code Writer.newLine()}. Keeping the same separator keeps the endpoint output byte-identical with
+     * the writer this replaces; on the supported platforms (Linux and z/OS UNIX System Services) the Java
+     * line separator is {@code \n}, the line ending RFC 7468 specifies.
      *
-     * @param type PEM label, e.g. {@code PUBLIC KEY} or {@code CERTIFICATE}
-     * @param der  the DER-encoded object
+     * @param type PEM label, e.g. {@code PUBLIC KEY} or {@code CERTIFICATE}; must not be null
+     * @param der  the DER-encoded object; must not be null
      * @return the PEM block
+     * @throws NullPointerException if {@code type} or {@code der} is null
      */
     public static String toPem(String type, byte[] der) {
+        Objects.requireNonNull(type, "The PEM type must not be null.");
+        Objects.requireNonNull(der, "The DER bytes must not be null.");
         String newLine = System.lineSeparator();
         String body = Base64.getEncoder().encodeToString(der);
         StringBuilder pem = new StringBuilder()

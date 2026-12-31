@@ -20,6 +20,7 @@ import org.zowe.apiml.security.HttpsConfigError;
 import org.zowe.apiml.security.SecurityUtils;
 
 import jakarta.annotation.PostConstruct;
+import javax.security.auth.x500.X500Principal;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.security.cert.X509Certificate;
@@ -39,15 +40,24 @@ public class CertificateChainService {
     public String getCertificatesInPEMFormat() {
         StringBuilder pem = new StringBuilder();
         if (certificates != null) {
-            for (Certificate cert : certificates) {
-                if (!(cert instanceof X509Certificate)) {
-                    log.error("Failed to convert a certificate to PEM format. Unsupported certificate type: {}", cert == null ? null : cert.getType());
+            for (int i = 0; i < certificates.length; i++) {
+                Certificate cert = certificates[i];
+                if (cert == null) {
+                    log.error("Failed to convert a certificate to PEM format. The certificate at position {} of the chain is null.", i);
+                    return null;
+                }
+                // BouncyCastle's JcaMiscPEMGenerator, used before, only encoded X.509 certificates and CRLs;
+                // any other Certificate implementation made it throw an IOException, so the whole chain was null.
+                if (!(cert instanceof X509Certificate x509)) {
+                    log.error("Failed to convert a certificate to PEM format. The certificate at position {} of the chain has the unsupported type {}.", i, cert.getType());
                     return null;
                 }
                 try {
-                    pem.append(SecurityUtils.toPem("CERTIFICATE", cert.getEncoded()));
+                    pem.append(SecurityUtils.toPem("CERTIFICATE", x509.getEncoded()));
                 } catch (CertificateEncodingException e) {
-                    log.error("Failed to convert a certificate to PEM format. {}", e.getMessage());
+                    X500Principal subject = x509.getSubjectX500Principal();
+                    log.error("Failed to convert a certificate to PEM format. The certificate at position {} of the chain with subject {} cannot be encoded: {}",
+                        i, subject == null ? "unknown" : subject.getName(), e.getMessage());
                     return null;
                 }
             }

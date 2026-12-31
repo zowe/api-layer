@@ -308,6 +308,22 @@ class SecurityUtilsTest {
             assertArrayEquals(der, Base64.getDecoder().decode(body.toString()));
         }
 
+        @Test
+        void givenNullType_thenNullPointerExceptionNamingTheType() {
+            byte[] der = new byte[] {1, 2, 3};
+
+            NullPointerException exception = assertThrows(NullPointerException.class, () -> SecurityUtils.toPem(null, der));
+
+            assertTrue(exception.getMessage().contains("type"));
+        }
+
+        @Test
+        void givenNullDer_thenNullPointerExceptionNamingTheDer() {
+            NullPointerException exception = assertThrows(NullPointerException.class, () -> SecurityUtils.toPem("PUBLIC KEY", null));
+
+            assertTrue(exception.getMessage().contains("DER"));
+        }
+
     }
 
 }
