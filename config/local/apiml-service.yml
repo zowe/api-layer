@@ -39,7 +39,6 @@ apiml:
         protected: false
     gateway:
         servicesToLimitRequestRate: discoverableclient
-        cookieNameForRateLimiter: apimlAuthenticationToken
     security:
         authorization:
             # The dummy provider loads saf.yml from the working directory (e.g. zaas-service/saf.yml)

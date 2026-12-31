@@ -37,9 +37,6 @@ dependencies {
         // Remove deprecated HTTP client (unused transitive dependency of openDiff)
         exclude group: "commons-httpclient", module: "commons-httpclient"
     }
-    implementation(libs.swagger.inflector) {
-        exclude group: "io.swagger.core.v3", module: "swagger-core"
-    }
 
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.spring.boot.starter.webflux.test

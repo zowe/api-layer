@@ -39,6 +39,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
@@ -170,10 +171,34 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
     protected abstract Mono<Void> processResponse(ServerWebExchange clientCallBuilder, GatewayFilterChain chain, AuthorizationResponse<R> response);
 
     protected RequestCredentials.RequestCredentialsBuilder createRequestCredentials(ServerWebExchange exchange, T config) {
+        return createRequestCredentials(exchange, config.getServiceId(), error ->
+            exchange.getResponse().getHeaders().add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + error.getMessage()));
+    }
+
+    /**
+     * Extracts the credentials of a routed request (credential cookies, credential headers and
+     * the client certificate) into the form the authentication scheme transforms forward to ZAAS.
+     * Also used to validate the credentials of a request for the caller identity without issuing
+     * any token or pass ticket.
+     *
+     * @param exchange  the request exchange carrying the credentials
+     * @param serviceId ID of the service the request is routed to
+     * @return builder pre-filled with the credentials of the request
+     */
+    public static RequestCredentials.RequestCredentialsBuilder createRequestCredentials(ServerWebExchange exchange, String serviceId) {
+        return createRequestCredentials(exchange, serviceId, error ->
+            log.debug("Invalid client certificate in request. Error message: {}", error.getMessage()));
+    }
+
+    private static RequestCredentials.RequestCredentialsBuilder createRequestCredentials(
+        ServerWebExchange exchange,
+        String serviceId,
+        Consumer<CertificateEncodingException> onCertificateError
+    ) {
         var headers = exchange.getRequest().getHeaders();
 
         var zaasRequestBuilder = RequestCredentials.builder()
-            .serviceId(config.getServiceId());
+            .serviceId(serviceId);
 
         // get all current cookies
         List<HttpCookie> cookies = CookieUtil.readCookies(headers).toList();
@@ -194,7 +219,7 @@ public abstract class AbstractAuthSchemeFactory<T extends AbstractAuthSchemeFact
                 zaasRequestBuilder.x509Certificate(encodedCertificate);
             }
         } catch (CertificateEncodingException e) {
-            exchange.getResponse().getHeaders().add(ApimlConstants.AUTH_FAIL_HEADER, "Invalid client certificate in request. Error message: " + e.getMessage());
+            onCertificateError.accept(e);
         }
 
         zaasRequestBuilder.requestURI(exchange.getRequest().getURI().toString());
