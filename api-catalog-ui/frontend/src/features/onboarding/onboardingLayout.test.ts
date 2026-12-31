@@ -28,7 +28,7 @@ describe('onboarding layout guard', () => {
         expect(rule).toContain('overflow-wrap: anywhere');
     });
 
-    it('lays the six integration methods out as an even grid: three, two, then one column', () => {
+    it('lays the integration methods out as an even grid: three, two, then one column', () => {
         const start = css.indexOf('.onboarding-page .onboarding-methods {');
         expect(start).toBeGreaterThanOrEqual(0);
         const rule = css.slice(start, css.indexOf('}', start) + 1);

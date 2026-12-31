@@ -8,6 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
+import type { MethodId } from './methods';
 import { methodById, reviewStepIndex } from './methods';
 import { buildYamlObject, yamlTextFor } from './yamlOutput';
 import {
@@ -70,6 +71,16 @@ describe('onboarding wizard state', () => {
         expect(state.sets.Authentication[0].scheme).toBe('bypass');
         expect(state.sets['Basic info'][0].serviceId).toBe('');
         expect(validateStep(state)).toEqual([]);
+    });
+
+    it('ignores a stale method id that is no longer offered instead of failing', () => {
+        const stale = 'direct-eureka' as unknown as MethodId;
+        const fresh = wizardReducer(initialState(), { type: 'select-method', methodId: stale });
+        expect(fresh).toEqual(initialState());
+        expect(validateAll(fresh)).toEqual([]);
+        // A valid choice already made is kept when a stale id arrives afterwards.
+        const chosen = select('plain-java');
+        expect(wizardReducer(chosen, { type: 'select-method', methodId: stale })).toBe(chosen);
     });
 
     it('validates a step before advancing and keeps the user on the step with errors', () => {

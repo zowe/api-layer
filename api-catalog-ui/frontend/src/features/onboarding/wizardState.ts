@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { methodById, reviewStepIndex } from './methods';
+import { findMethod, methodById, reviewStepIndex } from './methods';
 import type { CategoryConfig, FieldConfig, FieldValue, MethodId, OnboardingMethod } from './methods';
 import { isDependencySatisfied } from './yamlOutput';
 import type { SetValues } from './yamlOutput';
@@ -536,7 +536,12 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
             if (state.methodId === action.methodId) {
                 return state;
             }
-            const method = methodById(action.methodId);
+            // A stale id from an older bundle or a restored draft is not offered any more: keep the
+            // current state so the method step simply offers the methods that exist.
+            const method = findMethod(action.methodId);
+            if (method === undefined) {
+                return state;
+            }
             return resetSave(initialState(), {
                 methodId: method.id,
                 sets: defaultSetsFor(method),

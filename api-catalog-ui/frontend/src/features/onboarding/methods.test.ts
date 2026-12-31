@@ -8,24 +8,17 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import {
-    DIRECT_EUREKA_INSTRUCTIONS,
-    DIRECT_EUREKA_REQUEST_EXAMPLE,
-    methodById,
-    methodDescription,
-    ONBOARDING_METHODS,
-    reviewStepIndex,
-} from './methods';
+import { findMethod, methodById, methodDescription, ONBOARDING_METHODS, reviewStepIndex } from './methods';
+import type { MethodId } from './methods';
 
 describe('onboarding methods', () => {
-    it('keeps the six onboarding methods in order with stable ids and no Micronaut', () => {
+    it('keeps the five onboarding methods in order with stable ids and no Micronaut', () => {
         expect(ONBOARDING_METHODS.map((method) => method.id)).toEqual([
             'plain-java',
             'spring',
             'node-js',
             'python',
             'static-onboarding',
-            'direct-eureka',
         ]);
         expect(ONBOARDING_METHODS.map((method) => method.name)).toEqual([
             'Plain Java Enabler',
@@ -33,9 +26,20 @@ describe('onboarding methods', () => {
             'Node JS Enabler',
             'Python Enabler',
             'Static Onboarding',
-            'Direct Call to Eureka',
         ]);
         expect(ONBOARDING_METHODS.some((method) => /micronaut/i.test(`${method.id} ${method.name}`))).toBe(false);
+    });
+
+    it('does not offer the removed Direct Call to Eureka method', () => {
+        expect(ONBOARDING_METHODS.some((method) => /direct-eureka|eureka/i.test(`${method.id} ${method.name}`))).toBe(
+            false
+        );
+        expect(findMethod('direct-eureka')).toBeUndefined();
+        expect(findMethod('static-onboarding')?.name).toBe('Static Onboarding');
+    });
+
+    it('throws from methodById for a method id that is no longer offered', () => {
+        expect(() => methodById('direct-eureka' as unknown as MethodId)).toThrow('Unknown onboarding method');
     });
 
     it('gives the Plain Java method its field order, defaults, dependencies and repeatable groups', () => {
@@ -177,19 +181,12 @@ describe('onboarding methods', () => {
         expect(Object.keys(routes?.template ?? {})).toEqual(['gatewayUrl', 'serviceRelativeUrl']);
     });
 
-    it('leaves Direct Call to Eureka without a category list and keeps a copyable request example', () => {
-        const method = methodById('direct-eureka');
-        expect(method.kind).toBe('direct-eureka');
-        expect(method.categories).toEqual([]);
-        expect(method.steps.map((step) => step.label)).toEqual(['Method', 'Review']);
-        expect(reviewStepIndex(method)).toBe(1);
-        expect(DIRECT_EUREKA_INSTRUCTIONS).toContain('POST');
-        expect(DIRECT_EUREKA_INSTRUCTIONS).toContain('/apps/');
-        expect(DIRECT_EUREKA_INSTRUCTIONS).toContain('does not send this request');
-        const example = JSON.parse(DIRECT_EUREKA_REQUEST_EXAMPLE) as { instance: Record<string, unknown> };
-        expect(example.instance.app).toBe('<serviceId>');
-        expect(example.instance.status).toBe('UP');
-        expect(example.instance.securePort).toEqual({ $: '<port>', '@enabled': true });
+    it('gives every remaining method a category list and at least one step before review', () => {
+        ONBOARDING_METHODS.forEach((method) => {
+            expect(method.categories.length).toBeGreaterThan(0);
+            expect(method.steps.map((step) => step.label)).toContain('Method');
+            expect(reviewStepIndex(method)).toBeGreaterThan(0);
+        });
     });
 
     it('describes every method for the method step', () => {

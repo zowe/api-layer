@@ -15,14 +15,7 @@ import { navigateQuietly } from '../../app/navigation';
 import { markPendingStaticChanges } from '../catalog/manageApis';
 import { onboardingApi } from './api';
 import type { OnboardingApi } from './api';
-import {
-    DIRECT_EUREKA_INSTRUCTIONS,
-    DIRECT_EUREKA_REQUEST_EXAMPLE,
-    methodById,
-    methodDescription,
-    ONBOARDING_METHODS,
-    reviewStepIndex,
-} from './methods';
+import { methodById, methodDescription, ONBOARDING_METHODS, reviewStepIndex } from './methods';
 import type { CategoryConfig, FieldConfig, FieldValue, OnboardingMethod, OnboardingStep } from './methods';
 import { yamlTextFor } from './yamlOutput';
 import type { SetValues } from './yamlOutput';
@@ -385,8 +378,7 @@ function ReviewStep({ state, dispatch, method, api, copied, latestState, onCopy,
     const issues = validateAll(state);
     const unresolved = findUnresolvedPlaceholders(state);
     const serviceId = serviceIdFor(state);
-    const yamlText = method.kind === 'direct-eureka' ? '' : yamlTextFor(method, state.sets);
-    const outputText = method.kind === 'direct-eureka' ? DIRECT_EUREKA_REQUEST_EXAMPLE : yamlText;
+    const yamlText = yamlTextFor(method, state.sets);
     const saving = state.saveOutcome.kind === 'saving';
     const canSave = isStatic && state.authorization === 'granted' && issues.length === 0 && serviceId !== '' && !saving;
     const conflictOutcome = state.saveOutcome.kind === 'conflict' ? state.saveOutcome : null;
@@ -536,206 +528,175 @@ function ReviewStep({ state, dispatch, method, api, copied, latestState, onCopy,
                 Review
             </h2>
 
-            {method.kind === 'direct-eureka' && (
-                <div className="onboarding-direct-eureka">
-                    <p>{DIRECT_EUREKA_INSTRUCTIONS}</p>
-                    <pre
-                        className="onboarding-output"
-                        data-testid="direct-eureka-example"
-                        aria-label="Direct Call to Eureka request example"
-                    >
-                        {DIRECT_EUREKA_REQUEST_EXAMPLE}
-                    </pre>
-                    <button type="button" onClick={() => onCopy(DIRECT_EUREKA_REQUEST_EXAMPLE)}>
-                        Copy request example
-                    </button>
-                    {copied && (
-                        <span role="status" data-testid="copy-status">
-                            Copied to clipboard.
-                        </span>
-                    )}
-                </div>
+            {issues.length > 0 && (
+                <section role="alert" className="onboarding-error" data-testid="review-errors">
+                    <h3>Fix these problems before saving</h3>
+                    <ul>
+                        {issues.map((issue) => (
+                            <li key={`${issue.category}-${issue.setIndex}-${issue.field}-${issue.message}`}>
+                                <span>
+                                    {issue.label} ({issue.category} #{issue.setIndex + 1}): {issue.message}
+                                </span>{' '}
+                                <button
+                                    type="button"
+                                    onClick={() => dispatch({ type: 'go-to', stepIndex: issue.stepIndex })}
+                                >
+                                    Fix in {method.steps[issue.stepIndex]?.label ?? 'step'}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </section>
             )}
 
-            {method.kind !== 'direct-eureka' && (
-                <>
-                    {issues.length > 0 && (
-                        <section role="alert" className="onboarding-error" data-testid="review-errors">
-                            <h3>Fix these problems before saving</h3>
-                            <ul>
-                                {issues.map((issue) => (
-                                    <li key={`${issue.category}-${issue.setIndex}-${issue.field}-${issue.message}`}>
-                                        <span>
-                                            {issue.label} ({issue.category} #{issue.setIndex + 1}): {issue.message}
-                                        </span>{' '}
-                                        <button
-                                            type="button"
-                                            onClick={() => dispatch({ type: 'go-to', stepIndex: issue.stepIndex })}
-                                        >
-                                            Fix in {method.steps[issue.stepIndex]?.label ?? 'step'}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
-                    )}
+            {state.importReport !== null && state.importReport.unsupported.length > 0 && (
+                <section className="onboarding-warning" data-testid="unsupported-fields">
+                    <h3>Fields not included in the generated definition</h3>
+                    <p>
+                        These values were found in {state.importReport.fileName} and are not supported by this method.
+                        They are left out of the configuration below.
+                    </p>
+                    <ul>
+                        {state.importReport.unsupported.map((entry) => (
+                            <li key={entry.path}>
+                                <code>{entry.path}</code>: {entry.message}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
 
-                    {state.importReport !== null && state.importReport.unsupported.length > 0 && (
-                        <section className="onboarding-warning" data-testid="unsupported-fields">
-                            <h3>Fields not included in the generated definition</h3>
+            {unresolved.length > 0 && (
+                <section className="onboarding-warning" data-testid="unresolved-placeholders">
+                    <h3>Unresolved placeholders</h3>
+                    <p>
+                        The configuration keeps these placeholders as written. Check that your enabler or deployment
+                        supplies them before you use the generated file.
+                    </p>
+                    <ul>
+                        {unresolved.map((entry) => (
+                            <li key={`${entry.category}-${entry.setIndex}-${entry.field}-${entry.token}`}>
+                                <code>{`\${${entry.token}}`}</code> in {entry.category} &rsaquo; {entry.field}
+                                {entry.setIndex > 0 ? ` #${entry.setIndex + 1}` : ''}
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            )}
+
+            <section aria-labelledby="onboarding-output-heading">
+                <h3 id="onboarding-output-heading">Generated configuration</h3>
+                <pre className="onboarding-output" data-testid="yaml-output" aria-label="Generated YAML configuration">
+                    {yamlText}
+                </pre>
+                <button type="button" onClick={() => onCopy(yamlText)}>
+                    Copy YAML
+                </button>
+                {copied && (
+                    <span role="status" data-testid="copy-status">
+                        Copied to clipboard.
+                    </span>
+                )}
+            </section>
+
+            {isStatic && (
+                <section aria-labelledby="onboarding-save-heading" className="onboarding-save">
+                    <h3 id="onboarding-save-heading">Save the static definition</h3>
+                    {state.authorization === 'checking' && (
+                        <p role="status" data-testid="save-checking">
+                            Checking your permission to save…
+                        </p>
+                    )}
+                    {state.authorization === 'granted' && (
+                        <>
                             <p>
-                                These values were found in {state.importReport.fileName} and are not supported by this
-                                method. They are left out of the configuration below.
+                                Saving writes a static definition file for service ID{' '}
+                                <code>{serviceId === '' ? '(missing)' : serviceId}</code>. The API Catalog reloads
+                                static definitions separately; saving does not refresh the Catalog list.
                             </p>
-                            <ul>
-                                {state.importReport.unsupported.map((entry) => (
-                                    <li key={entry.path}>
-                                        <code>{entry.path}</code>: {entry.message}
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
+                            <button type="button" onClick={handleSave} disabled={!canSave} ref={saveButtonRef}>
+                                Save definition
+                            </button>
+                            {issues.length > 0 && (
+                                <p className="onboarding-help">Fix the problems listed above before saving.</p>
+                            )}
+                        </>
+                    )}
+                    {(state.authorization === 'denied' ||
+                        state.authorization === 'failed' ||
+                        state.authorization === 'unknown') && (
+                        <p role="status" data-testid="save-unavailable">
+                            Direct saving requires the ZOWE APIML.SERVICES READ permission, which the server did not
+                            confirm. The configuration above is still available to copy.
+                        </p>
                     )}
 
-                    {unresolved.length > 0 && (
-                        <section className="onboarding-warning" data-testid="unresolved-placeholders">
-                            <h3>Unresolved placeholders</h3>
-                            <p>
-                                The configuration keeps these placeholders as written. Check that your enabler or
-                                deployment supplies them before you use the generated file.
-                            </p>
-                            <ul>
-                                {unresolved.map((entry) => (
-                                    <li key={`${entry.category}-${entry.setIndex}-${entry.field}-${entry.token}`}>
-                                        <code>{`\${${entry.token}}`}</code> in {entry.category} &rsaquo; {entry.field}
-                                        {entry.setIndex > 0 ? ` #${entry.setIndex + 1}` : ''}
-                                    </li>
-                                ))}
-                            </ul>
-                        </section>
+                    {state.saveOutcome.kind === 'saving' && (
+                        <p role="status" data-testid="save-saving">
+                            Saving the static definition…
+                        </p>
                     )}
-
-                    <section aria-labelledby="onboarding-output-heading">
-                        <h3 id="onboarding-output-heading">Generated configuration</h3>
-                        <pre
-                            className="onboarding-output"
-                            data-testid="yaml-output"
-                            aria-label="Generated YAML configuration"
+                    {state.saveOutcome.kind === 'saved' && (
+                        <div role="status" className="onboarding-success" data-testid="save-success">
+                            Saved the static definition for service ID <code>{state.saveOutcome.serviceId}</code>.
+                            Saving and reloading are separate: refresh static APIs in the API Catalog to display the
+                            saved service.
+                        </div>
+                    )}
+                    {state.saveOutcome.kind === 'error' && (
+                        <p role="alert" className="onboarding-error" data-testid="save-error">
+                            The static definition was not saved: {state.saveOutcome.message}. Your inputs are unchanged.
+                        </p>
+                    )}
+                    {state.saveOutcome.kind === 'permission' && (
+                        <p role="alert" className="onboarding-error" data-testid="save-permission-error">
+                            Direct saving is not permitted: {state.saveOutcome.message} The existing definition was not
+                            changed and your inputs are unchanged.
+                        </p>
+                    )}
+                    {conflictOutcome !== null && (
+                        <section
+                            role="alertdialog"
+                            aria-labelledby="onboarding-override-heading"
+                            className="onboarding-conflict"
+                            data-testid="override-confirmation"
                         >
-                            {yamlText}
-                        </pre>
-                        <button type="button" onClick={() => onCopy(outputText)}>
-                            Copy YAML
-                        </button>
-                        {copied && (
-                            <span role="status" data-testid="copy-status">
-                                Copied to clipboard.
-                            </span>
-                        )}
-                    </section>
-
-                    {isStatic && (
-                        <section aria-labelledby="onboarding-save-heading" className="onboarding-save">
-                            <h3 id="onboarding-save-heading">Save the static definition</h3>
-                            {state.authorization === 'checking' && (
-                                <p role="status" data-testid="save-checking">
-                                    Checking your permission to save…
-                                </p>
-                            )}
-                            {state.authorization === 'granted' && (
-                                <>
-                                    <p>
-                                        Saving writes a static definition file for service ID{' '}
-                                        <code>{serviceId === '' ? '(missing)' : serviceId}</code>. The API Catalog
-                                        reloads static definitions separately; saving does not refresh the Catalog list.
-                                    </p>
-                                    <button type="button" onClick={handleSave} disabled={!canSave} ref={saveButtonRef}>
-                                        Save definition
-                                    </button>
-                                    {issues.length > 0 && (
-                                        <p className="onboarding-help">Fix the problems listed above before saving.</p>
-                                    )}
-                                </>
-                            )}
-                            {(state.authorization === 'denied' ||
-                                state.authorization === 'failed' ||
-                                state.authorization === 'unknown') && (
-                                <p role="status" data-testid="save-unavailable">
-                                    Direct saving requires the ZOWE APIML.SERVICES READ permission, which the server did
-                                    not confirm. The configuration above is still available to copy.
-                                </p>
-                            )}
-
-                            {state.saveOutcome.kind === 'saving' && (
-                                <p role="status" data-testid="save-saving">
-                                    Saving the static definition…
-                                </p>
-                            )}
-                            {state.saveOutcome.kind === 'saved' && (
-                                <div role="status" className="onboarding-success" data-testid="save-success">
-                                    Saved the static definition for service ID{' '}
-                                    <code>{state.saveOutcome.serviceId}</code>. Saving and reloading are separate:
-                                    refresh static APIs in the API Catalog to display the saved service.
-                                </div>
-                            )}
-                            {state.saveOutcome.kind === 'error' && (
-                                <p role="alert" className="onboarding-error" data-testid="save-error">
-                                    The static definition was not saved: {state.saveOutcome.message}. Your inputs are
-                                    unchanged.
-                                </p>
-                            )}
-                            {state.saveOutcome.kind === 'permission' && (
-                                <p role="alert" className="onboarding-error" data-testid="save-permission-error">
-                                    Direct saving is not permitted: {state.saveOutcome.message} The existing definition
-                                    was not changed and your inputs are unchanged.
-                                </p>
-                            )}
-                            {conflictOutcome !== null && (
-                                <section
-                                    role="alertdialog"
-                                    aria-labelledby="onboarding-override-heading"
-                                    className="onboarding-conflict"
-                                    data-testid="override-confirmation"
-                                >
-                                    <h4
-                                        id="onboarding-override-heading"
-                                        tabIndex={-1}
-                                        ref={conflictHeadingRef}
-                                        data-testid="override-heading"
-                                    >
-                                        Overwrite the existing static definition for{' '}
-                                        <code>{conflictOutcome.serviceId}</code>?
-                                    </h4>
-                                    <p>
-                                        A static definition with this service ID already exists. Confirm to overwrite it
-                                        with exactly the reviewed service ID and payload below; cancel to keep the
-                                        existing definition unchanged and continue editing.
-                                    </p>
-                                    <p>
-                                        Service ID: <code>{conflictOutcome.serviceId}</code>
-                                    </p>
-                                    <pre className="onboarding-output" data-testid="override-payload">
-                                        {conflictOutcome.yaml}
-                                    </pre>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleOverride(conflictOutcome.serviceId, conflictOutcome.yaml)}
-                                        disabled={saving}
-                                    >
-                                        Overwrite definition
-                                    </button>
-                                    <button
-                                        type="button"
-                                        className="onboarding-secondary"
-                                        onClick={() => dispatch({ type: 'dismiss-conflict' })}
-                                    >
-                                        Keep editing
-                                    </button>
-                                </section>
-                            )}
+                            <h4
+                                id="onboarding-override-heading"
+                                tabIndex={-1}
+                                ref={conflictHeadingRef}
+                                data-testid="override-heading"
+                            >
+                                Overwrite the existing static definition for <code>{conflictOutcome.serviceId}</code>?
+                            </h4>
+                            <p>
+                                A static definition with this service ID already exists. Confirm to overwrite it with
+                                exactly the reviewed service ID and payload below; cancel to keep the existing
+                                definition unchanged and continue editing.
+                            </p>
+                            <p>
+                                Service ID: <code>{conflictOutcome.serviceId}</code>
+                            </p>
+                            <pre className="onboarding-output" data-testid="override-payload">
+                                {conflictOutcome.yaml}
+                            </pre>
+                            <button
+                                type="button"
+                                onClick={() => handleOverride(conflictOutcome.serviceId, conflictOutcome.yaml)}
+                                disabled={saving}
+                            >
+                                Overwrite definition
+                            </button>
+                            <button
+                                type="button"
+                                className="onboarding-secondary"
+                                onClick={() => dispatch({ type: 'dismiss-conflict' })}
+                            >
+                                Keep editing
+                            </button>
                         </section>
                     )}
-                </>
+                </section>
             )}
 
             <div className="onboarding-actions">

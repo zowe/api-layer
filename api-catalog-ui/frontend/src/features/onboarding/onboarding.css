@@ -114,7 +114,7 @@
     line-height: 24px;
 }
 
-/* Six methods in an even grid: three columns, two below 960px, one on phones. The legend names
+/* Five methods in an even grid: three columns, two below 960px, one on phones. The legend names
    the radio group for assistive technology; the step heading names it on screen. */
 .onboarding-page .onboarding-methods {
     display: grid;

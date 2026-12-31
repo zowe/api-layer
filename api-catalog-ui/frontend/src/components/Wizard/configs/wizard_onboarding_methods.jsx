@@ -112,8 +112,4 @@ export const enablerData = [
             { name: 'API Info', indentation: 'apiInfo', multiple: true, inArr: true },
         ],
     },
-    {
-        id: 'direct-eureka',
-        text: 'Direct Call to Eureka',
-    },
 ];

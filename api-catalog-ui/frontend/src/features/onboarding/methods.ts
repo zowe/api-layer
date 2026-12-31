@@ -16,10 +16,11 @@ import { categoryData } from '../../components/Wizard/configs/wizard_categories'
  *
  * The field definitions, dependencies, defaults, category order and navigation come from the
  * existing configuration in `src/components/Wizard/configs`; this module resolves them per method
- * and gives every method a stable `id`. The six methods of the base are kept in order; Micronaut
- * was removed from the product (D6) and is not re-added.
+ * and gives every method a stable `id`. The five methods of the base are kept in order; Micronaut
+ * was removed from the product (D6) and is not re-added, and "Direct Call to Eureka" is dropped
+ * with the Eureka server (#4950).
  */
-export type MethodId = 'plain-java' | 'spring' | 'node-js' | 'python' | 'static-onboarding' | 'direct-eureka';
+export type MethodId = 'plain-java' | 'spring' | 'node-js' | 'python' | 'static-onboarding';
 
 export type FieldValue = string | number | boolean;
 
@@ -75,8 +76,6 @@ export interface OnboardingStep {
 export interface OnboardingMethod {
     id: MethodId;
     name: string;
-    /** `direct-eureka` has no category list: it hands out instructions and a request example only. */
-    kind: 'config' | 'direct-eureka';
     categories: CategoryConfig[];
     navOrder: string[];
     steps: OnboardingStep[];
@@ -145,7 +144,6 @@ const METHOD_DESCRIPTIONS: Record<MethodId, string> = {
     'node-js': 'Generate a configuration for the Node JS enabler.',
     python: 'Generate a configuration for the Python enabler.',
     'static-onboarding': 'Onboard a service with a static definition YAML.',
-    'direct-eureka': 'Prepare the registration request for a direct call to the Discovery Service.',
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -284,7 +282,6 @@ function buildMethod(raw: RawMethod): OnboardingMethod {
     return {
         id,
         name: raw.text,
-        kind: raw.categories === undefined ? 'direct-eureka' : 'config',
         categories,
         navOrder,
         steps: buildSteps(categories),
@@ -295,8 +292,13 @@ export const ONBOARDING_METHODS: readonly OnboardingMethod[] = rawMethods.map(bu
 
 export const ONBOARDING_METHOD_IDS: readonly MethodId[] = ONBOARDING_METHODS.map((method) => method.id);
 
+/** Look a method up by id; an id that is no longer offered (a stale value) returns `undefined`. */
+export function findMethod(id: string): OnboardingMethod | undefined {
+    return ONBOARDING_METHODS.find((entry) => entry.id === id);
+}
+
 export function methodById(id: MethodId): OnboardingMethod {
-    const method = ONBOARDING_METHODS.find((entry) => entry.id === id);
+    const method = findMethod(id);
     if (method === undefined) {
         throw new Error(`Unknown onboarding method: ${id}`);
     }
@@ -311,34 +313,3 @@ export function methodDescription(method: OnboardingMethod): string {
 export function reviewStepIndex(method: OnboardingMethod): number {
     return method.steps.length - 1;
 }
-
-/**
- * Direct Call to Eureka: the method has no category list on the base. Its handoff stays
- * documentation only — the wizard never sends a registration request to the Discovery Service.
- */
-export const DIRECT_EUREKA_INSTRUCTIONS =
-    'Send a POST request to the Discovery Service at <discovery-service-url>/apps/<serviceId> with an ' +
-    'application/json body that describes the instance. The API Catalog does not send this request; ' +
-    'review the example and send it from your own tooling. Replace every value written as <...> with the ' +
-    'values for your service.';
-
-export const DIRECT_EUREKA_REQUEST_EXAMPLE = JSON.stringify(
-    {
-        instance: {
-            instanceId: '<hostname>:<serviceId>:<port>',
-            app: '<serviceId>',
-            hostName: '<hostname>',
-            ipAddr: '<ip-address>',
-            vipAddress: '<serviceId>',
-            status: 'UP',
-            port: { $: '<port>', '@enabled': false },
-            securePort: { $: '<port>', '@enabled': true },
-            homePageUrl: '<https://hostname:port/service-path>',
-            statusPageUrl: '<https://hostname:port/service-path/application/info>',
-            healthCheckUrl: '<https://hostname:port/service-path/application/health>',
-            dataCenterInfo: { '@class': 'com.netflix.appinfo.InstanceInfo$DefaultDataCenterInfo', name: 'MyOwn' },
-        },
-    },
-    null,
-    2
-);

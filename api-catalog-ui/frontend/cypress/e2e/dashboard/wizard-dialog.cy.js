@@ -18,7 +18,8 @@ function openOnboarding() {
     cy.get('#manage-apis-button').should('exist').click();
     cy.get('#onboard-wizard-button').should('exist').click();
     cy.url().should('contain', '/onboarding');
-    cy.get('input[type="radio"][name="onboarding-method"]').should('have.length', 6);
+    cy.get('input[type="radio"][name="onboarding-method"]').should('have.length', 5);
+    cy.contains('label', 'Direct Call to Eureka').should('not.exist');
 }
 
 function importFixture(methodName, file) {
@@ -80,13 +81,4 @@ describe('>>> Onboarding wizard', () => {
         cancelToCatalog();
     });
 
-    it('keeps the Direct Call to Eureka handoff as a copyable request example', () => {
-        openOnboarding();
-        cy.contains('label', 'Direct Call to Eureka').click();
-        cy.contains('button', 'Continue').click();
-        cy.get('[data-testid="direct-eureka-example"]').should('contain', '<serviceId>');
-        cy.contains('button', 'Copy request example').should('exist');
-        cy.contains('button', 'Save definition').should('not.exist');
-        cancelToCatalog();
-    });
 });

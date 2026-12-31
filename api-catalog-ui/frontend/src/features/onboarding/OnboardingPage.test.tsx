@@ -38,9 +38,9 @@ function fakeApi(overrides: Partial<OnboardingApi> = {}) {
     return api;
 }
 
-function renderPage(api: OnboardingApi = fakeApi()) {
+function renderPage(api: OnboardingApi = fakeApi(), entry = '/onboarding') {
     const result = render(
-        <MemoryRouter initialEntries={['/onboarding']}>
+        <MemoryRouter initialEntries={[entry]}>
             <Routes>
                 <Route
                     path="/onboarding"
@@ -99,7 +99,7 @@ describe('Onboarding page', () => {
         });
     });
 
-    it('lists the six onboarding methods with stable ids and describes the selected one', () => {
+    it('lists the five onboarding methods with stable ids and describes the selected one', () => {
         renderPage();
         const radios = screen.getAllByRole('radio');
         expect(radios.map((radio) => radio.getAttribute('data-method-id'))).toEqual([
@@ -108,10 +108,10 @@ describe('Onboarding page', () => {
             'node-js',
             'python',
             'static-onboarding',
-            'direct-eureka',
         ]);
         expect(screen.getByRole('radio', { name: 'Plain Java Enabler' })).toBeInTheDocument();
         expect(screen.queryByRole('radio', { name: /micronaut/i })).toBeNull();
+        expect(screen.queryByRole('radio', { name: /direct call to eureka/i })).toBeNull();
         expect(isDisabled(screen.getByRole('button', { name: 'Continue' }))).toBe(true);
         chooseMethod('Static Onboarding');
         expect(screen.getByTestId('method-description').textContent).toContain('static definition');
@@ -126,7 +126,7 @@ describe('Onboarding page', () => {
         expect(container.querySelector('.onboarding-page')).toHaveClass('apiml-page');
         const group = screen.getByRole('group', { name: 'Integration method' });
         expect(group).toHaveClass('onboarding-methods');
-        expect(within(group).getAllByRole('radio')).toHaveLength(6);
+        expect(within(group).getAllByRole('radio')).toHaveLength(5);
         const step = group.closest('.onboarding-method-step') as HTMLElement;
         expect(step).toContainElement(screen.getByRole('heading', { name: 'Choose an integration method', level: 2 }));
         // The optional import is part of the same step, after the required choice.
@@ -507,20 +507,16 @@ describe('Onboarding page', () => {
         expect(screen.getByRole('heading', { name: 'Basics', level: 2 })).toBeInTheDocument();
     });
 
-    it('shows Direct Call to Eureka instructions and a copyable request example without saving', async () => {
-        const api = fakeApi();
-        renderPage(api);
-        chooseMethod('Direct Call to Eureka');
-        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-        expect(screen.getByText(/Send a POST request to the Discovery Service/)).toBeInTheDocument();
-        const example = screen.getByTestId('direct-eureka-example').textContent ?? '';
-        expect(example).toContain('<serviceId>');
-        fireEvent.click(screen.getByRole('button', { name: 'Copy request example' }));
-        await waitFor(() => expect(screen.getByTestId('copy-status')).toHaveTextContent('Copied to clipboard.'));
-        expect(navigator.clipboard.writeText).toHaveBeenCalledWith(example);
-        expect(screen.queryByRole('button', { name: 'Save definition' })).toBeNull();
-        expect(screen.queryByTestId('yaml-output')).toBeNull();
-        expect(api.checkAuthorization).not.toHaveBeenCalled();
-        expect(api.generateStaticDefinition).not.toHaveBeenCalled();
+    it('offers the five methods and preselects nothing when an old address asks for Direct Call to Eureka', () => {
+        renderPage(fakeApi(), '/onboarding?method=direct-eureka');
+        const methodIds = screen.getAllByRole('radio').map((radio) => radio.getAttribute('data-method-id'));
+        expect(methodIds).toEqual(['plain-java', 'spring', 'node-js', 'python', 'static-onboarding']);
+        expect(screen.queryByText(/direct call to eureka/i)).toBeNull();
+        expect(screen.queryByTestId('direct-eureka-example')).toBeNull();
+        // Nothing was selected from the address, and the wizard still works with one of the five.
+        expect(isDisabled(screen.getByRole('button', { name: 'Continue' }))).toBe(true);
+        chooseMethod('Static Onboarding');
+        expect(isDisabled(screen.getByRole('button', { name: 'Continue' }))).toBe(false);
+        expect(screen.getByTestId('location').textContent).toBe('/onboarding?method=direct-eureka');
     });
 });
