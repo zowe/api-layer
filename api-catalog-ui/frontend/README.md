@@ -34,7 +34,7 @@ The front end is covered by Unit tests and e2e tests. The testing part of the CI
 
 Unit tests for each component are performed part of the api-catalog-ui build task.
 
-For Unit tests we use [Enzyme](https://github.com/airbnb/enzyme) and [jest](https://jestjs.io/).
+For Unit tests we use [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) and [jest](https://jestjs.io/).
 
 #### For Manual testing
 
@@ -47,7 +47,7 @@ Gradle: `./gradlew api-catalog-ui:test`
 
 ### e2e tests
 
-For e2e tests we use [Cypress](https://github.com/cypress-io/cypress), [Enzyme](https://github.com/airbnb/enzyme) and [jest](https://jestjs.io/).
+For e2e tests we use [Cypress](https://github.com/cypress-io/cypress) and [jest](https://jestjs.io/).
 
 We are using [cypress](https://github.com/cypress-io/cypress) to control headless chrome and jest for assertions.
 

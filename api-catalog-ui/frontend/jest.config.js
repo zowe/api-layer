@@ -15,7 +15,7 @@ const config = {
         customExportConditions: ['node', 'require', 'default'],
     },
     transformIgnorePatterns: [
-        'node_modules/(?!(swagger-client|react-syntax-highlighter|enzyme|cheerio|yaml|uuid|graphiql|@graphiql)/)',
+        'node_modules/(?!(swagger-client|react-syntax-highlighter|yaml|uuid|graphiql|@graphiql)/)',
     ],
     collectCoverageFrom: [
         'src/App.{jsx,js}',
@@ -45,7 +45,6 @@ const config = {
             '<rootDir>/node_modules/@swagger-api/apidom-json-pointer/src/index.cjs',
         '@swaggerexpert/json-pointer/evaluate/realms/apidom':
             '<rootDir>/node_modules/@swaggerexpert/json-pointer/cjs/evaluate/realms/apidom/index.cjs',
-        'cheerio/lib/utils': '<rootDir>/node_modules/cheerio',
     },
     moduleFileExtensions: ['js', 'jsx', 'ts', 'tsx', 'json', 'node'],
     transform: {
