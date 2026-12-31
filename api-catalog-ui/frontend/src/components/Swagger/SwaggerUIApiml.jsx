@@ -102,6 +102,10 @@ export default class SwaggerUIApiml extends Component {
                     allowTryItOutFor: () => () => true,
                 },
                 wrapActions: {
+                    // Both default and selected documents pass through here. The response interceptor
+                    // also sees Try it out responses, which must keep their original content.
+                    updateJsonSpec: (original) => (spec) =>
+                        original(transformSwaggerToCurrentHost(spec, this.props.service)),
                     updateLoadingStatus:
                         (ori) =>
                         (...args) => {
@@ -162,7 +166,7 @@ export default class SwaggerUIApiml extends Component {
                 (selectedVersion === null || selectedVersion === undefined) &&
                 service?.apiDoc?.length
             ) {
-                const swagger = transformSwaggerToCurrentHost(JSON.parse(service.apiDoc), service);
+                const swagger = JSON.parse(service.apiDoc);
 
                 this.setState({
                     swaggerReady: true,
@@ -189,12 +193,6 @@ export default class SwaggerUIApiml extends Component {
                         presets: [SwaggerUi.presets.apis],
                         requestSnippetsEnabled: true,
                         plugins: [this.customPlugins, AdvancedFilterPlugin, CustomizedSnippedGenerator(codeSnippets)],
-                        responseInterceptor: (res) => {
-                            // response.text field is used to render the swagger
-                            const swagger = transformSwaggerToCurrentHost(JSON.parse(res.text), service);
-                            res.text = JSON.stringify(swagger);
-                            return res;
-                        },
                     },
                 });
             }
