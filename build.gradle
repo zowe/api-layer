@@ -150,6 +150,23 @@ configure(subprojects.findAll { it.name in [
 
 }
 
+configure(subprojects.findAll { it.name in [
+    'api-catalog-services',
+    'caching-service',
+    'discovery-service',
+    'gateway-service',
+    'apiml',
+    'zaas-service'
+]}) {
+
+    configurations.all {
+        // API ML uses the JDK for PEM encoding and never registers the BouncyCastle provider.
+        // spring-cloud-starter pulls bcprov transitively (~9.5 MB with bcpkix/bcutil); keep it out of the package.
+        exclude group: "org.bouncycastle"
+    }
+
+}
+
 configure(subprojects.findAll {it.name != 'platform'}) {
     apply plugin: 'java-library'
 

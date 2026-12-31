@@ -260,4 +260,54 @@ class SecurityUtilsTest {
 
     }
 
+    @Nested
+    class WhenEncodingPem {
+
+        private final String nl = System.lineSeparator();
+
+        @Test
+        void givenEmptyInput_thenOnlyHeaderAndFooter() {
+            assertEquals("-----BEGIN PUBLIC KEY-----" + nl + "-----END PUBLIC KEY-----" + nl,
+                SecurityUtils.toPem("PUBLIC KEY", new byte[0]));
+        }
+
+        @Test
+        void givenShortInput_thenSingleBodyLine() {
+            assertEquals("-----BEGIN CERTIFICATE-----" + nl + "AQID" + nl + "-----END CERTIFICATE-----" + nl,
+                SecurityUtils.toPem("CERTIFICATE", new byte[] {1, 2, 3}));
+        }
+
+        @Test
+        void givenInputOfExactlyOneLine_thenNoEmptyLine() {
+            // 48 bytes = 64 Base64 characters
+            String pem = SecurityUtils.toPem("X", new byte[48]);
+            String[] lines = pem.split(nl);
+            assertEquals(3, lines.length);
+            assertEquals(64, lines[1].length());
+        }
+
+        @Test
+        void givenPublicKey_thenBodyIsBase64InLinesOf64AndDecodesBack() {
+            KeyPair keyPair = SecurityUtils.generateKeyPair("RSA", 2048);
+            byte[] der = keyPair.getPublic().getEncoded();
+
+            String pem = SecurityUtils.toPem("PUBLIC KEY", der);
+
+            String[] lines = pem.split(nl);
+            assertEquals("-----BEGIN PUBLIC KEY-----", lines[0]);
+            assertEquals("-----END PUBLIC KEY-----", lines[lines.length - 1]);
+            assertTrue(pem.endsWith(nl));
+            StringBuilder body = new StringBuilder();
+            for (int i = 1; i < lines.length - 1; i++) {
+                assertTrue(lines[i].length() <= 64);
+                if (i < lines.length - 2) {
+                    assertEquals(64, lines[i].length());
+                }
+                body.append(lines[i]);
+            }
+            assertArrayEquals(der, Base64.getDecoder().decode(body.toString()));
+        }
+
+    }
+
 }

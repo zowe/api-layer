@@ -12,7 +12,6 @@ package org.zowe.apiml.gateway.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.springframework.stereotype.Service;
 import org.zowe.apiml.message.log.ApimlLogger;
 import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
@@ -21,9 +20,9 @@ import org.zowe.apiml.security.HttpsConfigError;
 import org.zowe.apiml.security.SecurityUtils;
 
 import jakarta.annotation.PostConstruct;
-import java.io.IOException;
-import java.io.StringWriter;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
+import java.security.cert.X509Certificate;
 
 /**
  * This service provides gateway's certificate chain which is used for the southbound communication
@@ -38,19 +37,23 @@ public class CertificateChainService {
     private final HttpsConfig config;
 
     public String getCertificatesInPEMFormat() {
-        StringWriter stringWriter = new StringWriter();
-        if (certificates != null && certificates.length > 0) {
-            try (JcaPEMWriter jcaPEMWriter = new JcaPEMWriter(stringWriter)) {
-                for (Certificate cert : certificates) {
-                    jcaPEMWriter.writeObject(cert);
+        StringBuilder pem = new StringBuilder();
+        if (certificates != null) {
+            for (Certificate cert : certificates) {
+                if (!(cert instanceof X509Certificate)) {
+                    log.error("Failed to convert a certificate to PEM format. Unsupported certificate type: {}", cert == null ? null : cert.getType());
+                    return null;
                 }
-            } catch (IOException e) {
-                log.error("Failed to convert a certificate to PEM format. {}", e.getMessage());
-                return null;
+                try {
+                    pem.append(SecurityUtils.toPem("CERTIFICATE", cert.getEncoded()));
+                } catch (CertificateEncodingException e) {
+                    log.error("Failed to convert a certificate to PEM format. {}", e.getMessage());
+                    return null;
+                }
             }
         }
 
-        return stringWriter.toString();
+        return pem.toString();
     }
 
     @PostConstruct

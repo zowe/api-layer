@@ -23,8 +23,10 @@ import org.zowe.apiml.security.SecurityUtils;
 import java.io.ByteArrayInputStream;
 import java.security.KeyStoreException;
 import java.security.cert.Certificate;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -152,6 +154,39 @@ class CertificateChainServiceTest {
         void whenGetCertificates_thenNullReturned() {
             String result = certificateChainService.getCertificatesInPEMFormat();
             assertNull(result);
+        }
+    }
+
+    @Nested
+    class GivenCertificateThatCannotBeEncoded {
+        @BeforeEach
+        void setup() throws CertificateException {
+            certificates[0] = generateCert(CERTIFICATE_1);
+            certificates[1] = mock(X509Certificate.class);
+            when(certificates[1].getEncoded()).thenThrow(new CertificateEncodingException("cannot encode"));
+            certificateChainService = new CertificateChainService(null);
+            ReflectionTestUtils.setField(certificateChainService, "certificates", certificates, Certificate[].class);
+        }
+
+        @Test
+        void whenGetCertificates_thenNullReturned() {
+            assertNull(certificateChainService.getCertificatesInPEMFormat());
+        }
+    }
+
+    @Nested
+    class GivenNullCertificateInChain {
+        @BeforeEach
+        void setup() throws CertificateException {
+            certificates[0] = generateCert(CERTIFICATE_1);
+            certificates[1] = null;
+            certificateChainService = new CertificateChainService(null);
+            ReflectionTestUtils.setField(certificateChainService, "certificates", certificates, Certificate[].class);
+        }
+
+        @Test
+        void whenGetCertificates_thenNullReturned() {
+            assertNull(certificateChainService.getCertificatesInPEMFormat());
         }
     }
 
