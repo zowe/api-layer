@@ -231,6 +231,10 @@ export default class SwaggerUIApiml extends Component {
                     allowTryItOutFor: () => () => true,
                 },
                 wrapActions: {
+                    // Both default and selected documents pass through here. The response interceptor
+                    // also sees Try it out responses, which must keep their original content.
+                    updateJsonSpec: (original) => (spec) =>
+                        original(transformSwaggerToCurrentHost(spec, this.props.service)),
                     updateLoadingStatus: (original) => (...args) => this.updateLoadingStatus(load, original, args),
                 },
             },
@@ -256,16 +260,11 @@ export default class SwaggerUIApiml extends Component {
         return original(...args);
     }
 
-    interceptVersionResponse(response, service, load) {
-        if (!response.ok) {
-            // Preserve the error body until the current document reports its loading status.
-            if (this.currentLoad === load) {
-                this.failedResponseBody = response.text;
-            }
-            return response;
+    interceptVersionResponse(response, load) {
+        // Preserve the error body until the current document reports its loading status.
+        if (!response.ok && this.currentLoad === load) {
+            this.failedResponseBody = response.text;
         }
-        const swagger = transformSwaggerToCurrentHost(JSON.parse(response.text), service);
-        response.text = JSON.stringify(swagger);
         return response;
     }
 
@@ -303,7 +302,7 @@ export default class SwaggerUIApiml extends Component {
 
         try {
             if (selectedVersion == null && service?.apiDoc?.length) {
-                const spec = transformSwaggerToCurrentHost(JSON.parse(service.apiDoc), service);
+                const spec = JSON.parse(service.apiDoc);
                 this.setState({ swaggerReady: true, swaggerLoad: load, swaggerProps: { ...swaggerProps, spec } });
             }
             if (selectedVersion && service) {
@@ -319,7 +318,7 @@ export default class SwaggerUIApiml extends Component {
                         // by say nothing about what this version offers, so they filter nothing here.
                         filter: true,
                         url,
-                        responseInterceptor: (response) => this.interceptVersionResponse(response, service, load),
+                        responseInterceptor: (response) => this.interceptVersionResponse(response, load),
                     },
                 });
             }
