@@ -27,13 +27,57 @@
     border-bottom: 1px solid var(--apiml-color-border);
 }
 
+/*
+ * One horizontal rhythm for the product header and every page below it: the same maximum
+ * width and the same gutter, so the logo, the page title and the content share a left edge
+ * and the account action and the page actions share a right edge. A page root takes the
+ * `apiml-page` class and never sizes or centres itself.
+ */
+.apiml-header-bar,
+.apiml-page {
+    box-sizing: border-box;
+    width: min(var(--apiml-page-max-width), 100% - 2 * var(--apiml-page-gutter));
+    margin-inline: auto;
+}
+
+.apiml-page {
+    padding-block: var(--apiml-space-5) var(--apiml-space-6);
+}
+
+/* The way back of a detail screen: above the content, on the page's left edge. */
+.apiml-back-link {
+    display: inline-block;
+    margin-bottom: var(--apiml-space-4);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    text-decoration: none;
+}
+
+.apiml-back-link:hover {
+    text-decoration: underline;
+}
+
+/* The build version line of a page: quiet, on the page's left edge, below the content. */
+.apiml-page #pageFooter {
+    margin-top: var(--apiml-space-5);
+    padding: 0;
+    text-align: left;
+    font-size: 13px;
+    color: var(--apiml-color-text-muted);
+}
+
+.apiml-page #pageFooter .MuiContainer-root {
+    max-width: none;
+    padding-inline: 0;
+}
+
 .apiml-header-bar {
-    width: min(1140px, 91%);
-    margin: 0 auto;
     min-height: 64px;
     display: flex;
     align-items: center;
-    gap: 32px;
+    gap: var(--apiml-space-6);
     flex-wrap: wrap;
 }
 
@@ -99,8 +143,11 @@
     width: 18px;
 }
 
-.apiml-account {
+/* The legacy `.logout-container` (webflow.css) pads both sides by 14px, which pushed the account
+   button off the page's right edge. */
+.apiml-header-actions .apiml-account {
     position: relative;
+    padding-inline: 0;
 }
 
 .apiml-account-button {
@@ -202,9 +249,10 @@
 .route-loading,
 .route-error,
 .not-found {
-    width: min(1140px, 91%);
-    margin: 0 auto;
-    padding: 32px 0;
+    box-sizing: border-box;
+    width: min(var(--apiml-page-max-width), 100% - 2 * var(--apiml-page-gutter));
+    margin-inline: auto;
+    padding: var(--apiml-space-6) 0;
 }
 
 .route-error {
@@ -233,4 +281,41 @@ button:focus-visible,
 [role='menuitem']:focus-visible {
     outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
     outline-offset: var(--apiml-focus-ring-offset);
+}
+
+/* Phones: the brand and the account action share the first row, the navigation takes the second,
+   so no row depends on how wide a user name or a custom documentation link is. */
+@media (max-width: 719px) {
+    .apiml-header-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 var(--apiml-space-2);
+        min-height: 0;
+        padding-top: var(--apiml-space-2);
+    }
+
+    .apiml-brand #logo {
+        height: 32px;
+        width: 32px;
+    }
+
+    .apiml-product-title {
+        font-size: 16px;
+    }
+
+    .apiml-header-actions {
+        grid-column: 2;
+        grid-row: 1;
+        gap: var(--apiml-space-2);
+    }
+
+    .apiml-nav {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .apiml-nav-link {
+        padding: 12px 0 9px;
+    }
 }

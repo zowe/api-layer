@@ -86,11 +86,11 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
     return (
         <Shield title="The API documentation was retrieved but could not be displayed.">
             <div className="serviceTab service-docs">
-                <h2 id="swagger-label" className="service-docs-heading">
-                    {title}
-                </h2>
-                {graphql === null && (
-                    <>
+                <div className="service-docs-header">
+                    <h2 id="swagger-label" className="service-docs-heading">
+                        {title}
+                    </h2>
+                    {graphql === null && (
                         <div className="service-docs-toolbar">
                             {hasVersions && multipleVersions && (
                                 <label id="version-label" className="version-label" htmlFor="version-menu">
@@ -134,6 +134,10 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
                                 </button>
                             )}
                         </div>
+                    )}
+                </div>
+                {graphql === null && (
+                    <>
                         <p className="service-docs-credentials-note" data-testid="swagger-credentials-note">
                             Try it out sends requests to the service endpoint with the credentials you authorize here.
                             Those credentials are separate from your API Catalog session, so a 401 from Try it out does

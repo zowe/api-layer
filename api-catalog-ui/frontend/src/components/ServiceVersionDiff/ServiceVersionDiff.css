@@ -61,29 +61,31 @@
 	background-color: #F44336;
 }
 
-hr {
+/* The element rules below style the server-rendered change log only. Unscoped, they gave every
+   list, list item and rule in the application the margins of the change log. */
+.api-diff-content hr {
 	color: #dfdfdf;
 }
 
-ol>li {
+.api-diff-content ol>li {
 	margin: 24px;
 }
 
-ol>li>ul {
+.api-diff-content ol>li>ul {
 	background-color: #504949;
 	color: #fff;
 	padding: 8px 16px;
 }
 
-ul.change>li {
+.api-diff-content ul.change>li {
 	margin: 10px 20px;
 }
 
-ul {
+.api-diff-content ul {
 	margin: 10px 0;
 }
 
-ul>li {
+.api-diff-content ul>li {
 	margin: 10px 0;
 }
 
@@ -97,7 +99,7 @@ ul>li {
 	padding: 0 4px;
 }
 
-s, del, .missing, del.comment {
+.api-diff-content s, .api-diff-content del, .missing, .api-diff-content del.comment {
 	color: #F44336;
 }
 

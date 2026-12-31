@@ -23,14 +23,14 @@
     max-height: 80vh;
     overflow: hidden;
     background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
+    border: 1px solid var(--apiml-color-border);
     border-radius: 6px;
 }
 
 .graphql-status {
     margin: 0;
     font-size: 0.875rem;
-    color: var(--color-text-muted, #4b5563);
+    color: var(--apiml-color-text-muted);
 }
 
 .graphql-error {
@@ -54,7 +54,7 @@
     font: inherit;
     color: inherit;
     background: #ffffff;
-    border: 1px solid var(--color-border, #dbe2ec);
+    border: 1px solid var(--apiml-color-border);
     border-radius: 4px;
     cursor: pointer;
 }

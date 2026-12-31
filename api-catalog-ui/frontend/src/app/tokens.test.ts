@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { readFileSync } from 'fs';
+import { readdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 const tokensCss = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
@@ -27,6 +27,49 @@ describe('design tokens', () => {
         ['--apiml-color-surface', '#ffffff'],
     ])('defines the brief palette value for %s', (name, expected) => {
         expect(tokenValue(name)).toEqual(expected);
+    });
+
+    it.each([
+        ['--apiml-space-1', '4px'],
+        ['--apiml-space-2', '8px'],
+        ['--apiml-space-3', '12px'],
+        ['--apiml-space-4', '16px'],
+        ['--apiml-space-5', '24px'],
+        ['--apiml-space-6', '32px'],
+        ['--apiml-page-max-width', '1140px'],
+        ['--apiml-page-gutter', '24px'],
+        ['--apiml-control-height', '40px'],
+    ])('defines the layout value for %s', (name, expected) => {
+        expect(tokenValue(name)).toEqual(expected);
+    });
+
+    it('narrows the gutter and enlarges the controls on phones', () => {
+        const phone = tokensCss.slice(tokensCss.indexOf('@media (max-width: 719px)'));
+
+        expect(phone).toContain('--apiml-page-gutter: 16px;');
+        expect(phone).toContain('--apiml-control-height: 44px;');
+    });
+
+    it('uses only defined tokens in the shell and feature stylesheets', () => {
+        // An undefined custom property silently falls back (or to nothing), which is how the
+        // screens drifted onto slightly different borders, text colours and gaps.
+        const defined = new Set((tokensCss.match(/--apiml-[a-z0-9-]+(?=:)/g) ?? []) as string[]);
+        const featuresDir = join(__dirname, '..', 'features');
+        const stylesheets = [
+            join(__dirname, 'app-shell.css'),
+            ...readdirSync(featuresDir).flatMap((feature) =>
+                readdirSync(join(featuresDir, feature))
+                    .filter((file) => file.endsWith('.css'))
+                    .map((file) => join(featuresDir, feature, file))
+            ),
+        ];
+
+        expect(stylesheets.length).toBeGreaterThanOrEqual(8);
+        stylesheets.forEach((stylesheet) => {
+            const used = readFileSync(stylesheet, 'utf8').match(/var\(\s*--[a-z0-9-]+/g) ?? [];
+            const undefinedTokens = used.map((use) => use.replace(/var\(\s*/, '')).filter((name) => !defined.has(name));
+            expect({ stylesheet, undefinedTokens }).toEqual({ stylesheet, undefinedTokens: [] });
+        });
     });
 
     it('defines every token inside :root with a non-empty value', () => {

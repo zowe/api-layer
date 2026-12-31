@@ -120,6 +120,26 @@ describe('Onboarding page', () => {
         expect(isDisabled(screen.getByRole('button', { name: 'Review' }))).toBe(true);
     });
 
+    it('groups the methods in the method step and takes the page position from the shared container', () => {
+        const { container } = renderPage();
+
+        expect(container.querySelector('.onboarding-page')).toHaveClass('apiml-page');
+        const group = screen.getByRole('group', { name: 'Integration method' });
+        expect(group).toHaveClass('onboarding-methods');
+        expect(within(group).getAllByRole('radio')).toHaveLength(6);
+        const step = group.closest('.onboarding-method-step') as HTMLElement;
+        expect(step).toContainElement(screen.getByRole('heading', { name: 'Choose an integration method', level: 2 }));
+        // The optional import is part of the same step, after the required choice.
+        expect(step).toContainElement(screen.getByLabelText('YAML file'));
+        expect(group.compareDocumentPosition(screen.getByLabelText('YAML file'))).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING
+        );
+
+        chooseMethod('Static Onboarding');
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+        expect(container.querySelector('.onboarding-page')).toHaveClass('apiml-page');
+    });
+
     it('leaves the wizard for the catalog on Cancel without any request', () => {
         const api = fakeApi();
         renderPage(api);

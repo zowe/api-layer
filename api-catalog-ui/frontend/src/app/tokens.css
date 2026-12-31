@@ -35,6 +35,7 @@
     /* Lines, focus and feedback */
     --apiml-color-border: #cdd9e7;
     --apiml-color-border-strong: #c8d6e8;
+    --apiml-color-border-control: #8193a8;
     --apiml-color-focus: #3585ea;
     --apiml-color-success: #1b7f4c;
     --apiml-color-warning: #ad5f00;
@@ -47,4 +48,26 @@
     --apiml-radius-lg: 8px;
     --apiml-focus-ring-width: 3px;
     --apiml-focus-ring-offset: 3px;
+
+    /*
+     * Spacing scale and page layout. Every screen takes its horizontal position from the page
+     * tokens and its gaps from the scale, so the header and the content share one left edge.
+     */
+    --apiml-space-1: 4px;
+    --apiml-space-2: 8px;
+    --apiml-space-3: 12px;
+    --apiml-space-4: 16px;
+    --apiml-space-5: 24px;
+    --apiml-space-6: 32px;
+    --apiml-page-max-width: 1140px;
+    --apiml-page-gutter: 24px;
+    --apiml-control-height: 40px;
+}
+
+/* Phones: a narrower gutter and touch-sized controls. */
+@media (max-width: 719px) {
+    :root {
+        --apiml-page-gutter: 16px;
+        --apiml-control-height: 44px;
+    }
 }

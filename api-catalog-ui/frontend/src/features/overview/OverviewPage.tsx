@@ -60,7 +60,7 @@ export function OverviewPage() {
     const authenticated = session.status === 'authenticated';
 
     return (
-        <section className="overview" aria-labelledby="overview-title" data-testid="overview-page">
+        <section className="overview apiml-page" aria-labelledby="overview-title" data-testid="overview-page">
             <div className="overview-hero">
                 <h1 id="overview-title">API Catalog</h1>
                 <p>Find services registered with API ML, explore endpoints, and try requests on z/OS.</p>

@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import Footer from '../../components/Footer/Footer';
 import { servicePath } from '../../app/routes';
@@ -24,6 +24,7 @@ import {
     documentationLinks,
     EMPTY_FILTERS,
     ssoLabel,
+    statusKey,
     statusLabel,
 } from '../catalog/catalogFilters';
 import ServiceDocsPanel from './ServiceDocsPanel';
@@ -47,6 +48,13 @@ export default function ServiceDetailsPage() {
     const serviceId = params.serviceId ?? '';
     const session = useSession();
     const [sidebarQuery, setSidebarQuery] = useState('');
+    // Narrow screens fold the service list and the service facts away so the selected service and
+    // its API come first; wide screens always show both (the toggles are hidden by service.css).
+    const [switcherOpen, setSwitcherOpen] = useState(false);
+    const [factsOpen, setFactsOpen] = useState(false);
+    const switcherRef = useRef<HTMLElement>(null);
+    const switcherToggleRef = useRef<HTMLButtonElement>(null);
+    const switcherOpenRef = useRef(false);
 
     const containers = useContainers({ generation: session.generation });
     const details = useServiceDetails(serviceId, { generation: session.generation });
@@ -65,6 +73,47 @@ export default function ServiceDetailsPage() {
             customUIStyle(customStyle).catch(() => {});
         }
     }, [customStyle]);
+
+    // Choosing a service closes the open list. The chosen link is hidden with it, so focus moves to
+    // the toggle; on wide screens the list is never "open" and the link keeps the focus.
+    useEffect(() => {
+        if (switcherOpenRef.current && switcherRef.current?.contains(document.activeElement)) {
+            switcherToggleRef.current?.focus();
+        }
+        setSwitcherOpen(false);
+    }, [serviceId]);
+
+    useEffect(() => {
+        switcherOpenRef.current = switcherOpen;
+    }, [switcherOpen]);
+
+    useEffect(() => {
+        if (!switcherOpen) {
+            return undefined;
+        }
+        // Same dismissal as the account menu of the product header: Escape or a press elsewhere.
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') {
+                return;
+            }
+            // Focus inside the list would be lost with it, so it goes back to the toggle.
+            if (switcherRef.current?.contains(document.activeElement)) {
+                switcherToggleRef.current?.focus();
+            }
+            setSwitcherOpen(false);
+        };
+        const handlePointerDown = (event: MouseEvent) => {
+            if (switcherRef.current && event.target instanceof Node && !switcherRef.current.contains(event.target)) {
+                setSwitcherOpen(false);
+            }
+        };
+        document.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('mousedown', handlePointerDown);
+        return () => {
+            document.removeEventListener('keydown', handleKeyDown);
+            document.removeEventListener('mousedown', handlePointerDown);
+        };
+    }, [switcherOpen]);
 
     const sidebarServices = useMemo(() => {
         const needle = sidebarQuery.trim().toLowerCase();
@@ -154,7 +203,10 @@ export default function ServiceDetailsPage() {
                     <h1 id="title" className="service-title" data-testid="service-title">
                         {detailName(service.title, service.serviceId)}
                     </h1>
-                    <p className="service-status" data-testid="service-status">
+                    <p
+                        className={`service-status service-status-${statusKey(service.status).toLowerCase()}`}
+                        data-testid="service-status"
+                    >
                         {statusLabel(service.status)}
                     </p>
                     {homePageUrl !== '' &&
@@ -199,90 +251,123 @@ export default function ServiceDetailsPage() {
                         )}
                     </section>
                 )}
-                <dl className="service-meta">
-                    <div className="service-meta-item">
-                        <dt>Service ID</dt>
-                        <dd data-testid="service-id">{service.serviceId}</dd>
-                    </div>
-                    <div className="service-meta-item">
-                        <dt>API ID</dt>
-                        <dd data-testid="api-id">{apiIds(service).join(', ') || '—'}</dd>
-                    </div>
-                    <div className="service-meta-item">
-                        <dt>API base path</dt>
-                        <dd data-testid="base-path">{apiBasePath(service)}</dd>
-                    </div>
-                    <div className="service-meta-item">
-                        <dt>SSO</dt>
-                        <dd data-testid="sso" title="All instances of this service claim SSO support">
-                            {ssoLabel({ sso: service.ssoAllInstances })}
-                        </dd>
-                    </div>
-                    <div className="service-meta-item">
-                        <dt>Instance URL</dt>
-                        <dd data-testid="instance-url">{hideServiceInfo ? '' : service.baseUrl}</dd>
-                    </div>
-                    {docs.length > 0 && (
+                <div className={`service-facts${factsOpen ? ' is-open' : ''}`}>
+                    <button
+                        type="button"
+                        className="service-facts-toggle"
+                        aria-expanded={factsOpen}
+                        aria-controls="service-facts"
+                        onClick={() => setFactsOpen((open) => !open)}
+                    >
+                        Service details
+                    </button>
+                    <dl id="service-facts" className="service-meta">
                         <div className="service-meta-item">
-                            <dt>Documentation</dt>
-                            <dd data-testid="service-documentation">
-                                {docs.map((doc) => (
-                                    <a
-                                        key={doc.url}
-                                        href={doc.url}
-                                        target="_blank"
-                                        rel="noreferrer noopener"
-                                        className="service-doc-link"
-                                    >
-                                        {`Documentation for ${doc.apiId}`}
-                                    </a>
-                                ))}
+                            <dt>Service ID</dt>
+                            <dd data-testid="service-id">{service.serviceId}</dd>
+                        </div>
+                        <div className="service-meta-item">
+                            <dt>API ID</dt>
+                            <dd data-testid="api-id">{apiIds(service).join(', ') || '—'}</dd>
+                        </div>
+                        <div className="service-meta-item">
+                            <dt>API base path</dt>
+                            <dd data-testid="base-path">{apiBasePath(service)}</dd>
+                        </div>
+                        <div className="service-meta-item">
+                            <dt>SSO</dt>
+                            <dd data-testid="sso" title="All instances of this service claim SSO support">
+                                {ssoLabel({ sso: service.ssoAllInstances })}
                             </dd>
                         </div>
-                    )}
-                </dl>
+                        <div className="service-meta-item">
+                            <dt>Instance URL</dt>
+                            <dd data-testid="instance-url">{hideServiceInfo ? '' : service.baseUrl}</dd>
+                        </div>
+                        {docs.length > 0 && (
+                            <div className="service-meta-item">
+                                <dt>Documentation</dt>
+                                <dd data-testid="service-documentation">
+                                    {docs.map((doc) => (
+                                        <a
+                                            key={doc.url}
+                                            href={doc.url}
+                                            target="_blank"
+                                            rel="noreferrer noopener"
+                                            className="service-doc-link"
+                                        >
+                                            {`Documentation for ${doc.apiId}`}
+                                        </a>
+                                    ))}
+                                </dd>
+                            </div>
+                        )}
+                    </dl>
+                </div>
                 <ServiceDocsPanel service={service} tiles={containers.data ?? []} />
             </>
         );
     };
 
     return (
-        <div className="service-details-page">
+        <div className="service-details-page apiml-page">
+            <Link
+                id="go-back-button"
+                data-testid="go-back-button"
+                className="apiml-back-link service-back-link"
+                to={backPath}
+            >
+                <span aria-hidden="true">← </span>
+                Back to catalog
+            </Link>
             <div className="service-details-layout">
-                <nav className="service-sidebar" aria-label="Services">
-                    <label htmlFor="service-sidebar-search" className="service-sidebar-label">
-                        Search services
-                    </label>
-                    <input
-                        id="service-sidebar-search"
-                        type="search"
-                        value={sidebarQuery}
-                        onChange={(event) => setSidebarQuery(event.target.value)}
-                    />
-                    {containers.data !== undefined &&
-                        (sidebarServices.length === 0 ? (
-                            <p className="service-sidebar-empty" data-testid="sidebar-no-match">
-                                No services match this search.
-                            </p>
-                        ) : (
-                            <ul className="service-sidebar-list">
-                                {sidebarServices.map((row) => (
-                                    <li key={row.service.serviceId}>
-                                        <Link
-                                            to={servicePath(row.service.serviceId)}
-                                            aria-current={row.service.serviceId === serviceId ? 'page' : undefined}
-                                        >
-                                            {detailName(row.service.title, row.service.serviceId)}
-                                        </Link>
-                                    </li>
-                                ))}
-                            </ul>
-                        ))}
+                <nav
+                    ref={switcherRef}
+                    className={`service-sidebar${switcherOpen ? ' is-open' : ''}`}
+                    aria-label="Services"
+                >
+                    <button
+                        ref={switcherToggleRef}
+                        type="button"
+                        className="service-sidebar-toggle"
+                        aria-expanded={switcherOpen}
+                        aria-controls="service-sidebar-body"
+                        onClick={() => setSwitcherOpen((open) => !open)}
+                    >
+                        Switch service
+                    </button>
+                    <div id="service-sidebar-body" className="service-sidebar-body">
+                        <label htmlFor="service-sidebar-search" className="service-sidebar-label">
+                            Search services
+                        </label>
+                        <input
+                            id="service-sidebar-search"
+                            type="search"
+                            value={sidebarQuery}
+                            onChange={(event) => setSidebarQuery(event.target.value)}
+                        />
+                        {containers.data !== undefined &&
+                            (sidebarServices.length === 0 ? (
+                                <p className="service-sidebar-empty" data-testid="sidebar-no-match">
+                                    No services match this search.
+                                </p>
+                            ) : (
+                                <ul className="service-sidebar-list">
+                                    {sidebarServices.map((row) => (
+                                        <li key={row.service.serviceId}>
+                                            <Link
+                                                to={servicePath(row.service.serviceId)}
+                                                aria-current={row.service.serviceId === serviceId ? 'page' : undefined}
+                                            >
+                                                {detailName(row.service.title, row.service.serviceId)}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ))}
+                    </div>
                 </nav>
                 <div className="main-content2 detail-content service-details-content">
-                    <Link id="go-back-button" data-testid="go-back-button" className="service-back-link" to={backPath}>
-                        Back to catalog
-                    </Link>
                     {renderDetails()}
                     {service !== undefined && (
                         <div id="detailFooter">

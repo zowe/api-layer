@@ -29,11 +29,16 @@ import {
     parseCatalogFilters,
     ssoLabel,
 } from './catalogFilters';
-import type { CatalogFilters } from './catalogFilters';
+import type { CatalogFilters, CatalogStatusKey } from './catalogFilters';
 import './catalog.css';
 
 function displayName(title: string, fallback: string): string {
     return title !== '' ? title : fallback;
+}
+
+/** The status stays readable as text; the class only adds the coloured marker next to it. */
+function statusClass(key: CatalogStatusKey): string {
+    return `catalog-status catalog-status-${key.toLowerCase()}`;
 }
 
 /**
@@ -86,142 +91,166 @@ export default function CatalogPage() {
     const refreshing = containers.isFetching && !containers.isPending;
 
     return (
-        <div className="main-content dashboard-content catalog-page">
-            <h1 className="catalog-heading">API Catalog</h1>
-            <CatalogActions />
-            <section className="catalog-filters" aria-label="Service filters">
-                <div className="catalog-field">
-                    <label htmlFor="catalog-search">Search services</label>
-                    <input
-                        id="catalog-search"
-                        type="search"
-                        placeholder="Search by service name or ID"
-                        value={searchText}
-                        onChange={(event) => {
-                            const { value } = event.target;
-                            setSearchText(value);
-                            applyFilters({ ...filters, q: value });
-                        }}
-                    />
-                </div>
-                <div className="catalog-field">
-                    <label htmlFor="catalog-status">Service status</label>
-                    <select
-                        id="catalog-status"
-                        value={filters.status}
-                        onChange={(event) => {
-                            applyFilters({ ...filters, status: event.target.value as CatalogFilters['status'] });
-                        }}
-                    >
-                        <option value="">All statuses</option>
-                        <option value="UP">Running</option>
-                        <option value="DOWN">Unavailable</option>
-                        <option value="UNKNOWN">Unknown</option>
-                    </select>
-                </div>
-                <div className="catalog-field catalog-field-checkbox">
-                    <input
-                        id="catalog-sso"
-                        type="checkbox"
-                        checked={filters.sso}
-                        onChange={(event) => {
-                            applyFilters({ ...filters, sso: event.target.checked });
-                        }}
-                    />
-                    <label htmlFor="catalog-sso">SSO only</label>
-                </div>
-                {activeFilters && (
-                    <button
-                        type="button"
-                        id="clear-filters"
-                        className="catalog-clear"
-                        onClick={() => {
-                            setSearchText('');
-                            applyFilters(EMPTY_FILTERS);
-                        }}
-                    >
-                        Clear filters
-                    </button>
-                )}
-            </section>
-
-            {refreshing && (
-                <p className="catalog-refreshing" data-testid="catalog-refreshing">
-                    Refreshing the service list…
-                </p>
-            )}
-
-            {containers.isPending && (
-                <p role="status" className="catalog-status-message" data-testid="catalog-loading">
-                    Loading the service list…
-                </p>
-            )}
-
-            {containers.isError && (
-                <DiagnosticAlert
-                    diagnostic={diagnose(containers.error, {
-                        subject: 'catalog',
-                        lead: 'The service list could not be retrieved.',
-                    })}
-                    testId="catalog-error"
-                    messageTestId="catalog-error-message"
-                    onRetry={() => {
-                        containers.refetch().catch(() => {});
-                    }}
-                    retryTestId="catalog-retry"
-                />
-            )}
-
-            {data !== undefined && emptyRegistry && (
-                <section className="catalog-empty" data-testid="catalog-empty">
-                    <h2>No services are registered yet</h2>
-                    <p>Services appear here once they are registered with API discovery.</p>
-                </section>
-            )}
-
-            {data !== undefined && !emptyRegistry && (
-                <>
-                    <p className="catalog-count" aria-live="polite" data-testid="catalog-count">
-                        {`${rows.length} of ${total} services`}
-                    </p>
-                    {rows.length === 0 ? (
-                        <p className="catalog-no-match" data-testid="catalog-no-match">
-                            No services match these filters.
+        <div className="main-content dashboard-content catalog-page apiml-page">
+            <div className="catalog-header">
+                <h1 className="catalog-heading">API Catalog</h1>
+                <div className="catalog-summary">
+                    {data !== undefined && !emptyRegistry && (
+                        <p className="catalog-count" aria-live="polite" data-testid="catalog-count">
+                            {`${rows.length} of ${total} services`}
                         </p>
-                    ) : (
-                        <table className="catalog-table" data-testid="catalog-table">
-                            <caption>Registered services</caption>
-                            <thead>
-                                <tr>
-                                    <th scope="col">Service</th>
-                                    <th scope="col">Status</th>
-                                    <th scope="col">SSO</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {rows.map((row) => (
-                                    <tr key={row.service.serviceId} data-testid="service-row">
-                                        <th scope="row" className="catalog-service-cell">
-                                            <Link
-                                                className="catalog-service-link"
-                                                to={servicePath(row.service.serviceId)}
-                                            >
-                                                {displayName(row.service.title, row.service.serviceId)}
-                                            </Link>
-                                            <span className="catalog-service-id">{row.service.serviceId}</span>
-                                            {row.container.title !== '' && (
-                                                <span className="catalog-tile-title">{row.container.title}</span>
-                                            )}
-                                        </th>
-                                        <td data-testid="service-status">{row.statusLabel}</td>
-                                        <td data-testid="service-sso">{ssoLabel(row.service)}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
                     )}
-                </>
-            )}
+                    {refreshing && (
+                        <p className="catalog-refreshing" data-testid="catalog-refreshing">
+                            Refreshing the service list…
+                        </p>
+                    )}
+                </div>
+                <CatalogActions />
+            </div>
+
+            <div className="catalog-panel">
+                <section className="catalog-filters" aria-label="Service filters">
+                    <div className="catalog-field catalog-field-search">
+                        <label htmlFor="catalog-search">Search services</label>
+                        <input
+                            id="catalog-search"
+                            type="search"
+                            placeholder="Search by service name or ID"
+                            value={searchText}
+                            onChange={(event) => {
+                                const { value } = event.target;
+                                setSearchText(value);
+                                applyFilters({ ...filters, q: value });
+                            }}
+                        />
+                    </div>
+                    <div className="catalog-field catalog-field-status">
+                        <label htmlFor="catalog-status">Service status</label>
+                        <select
+                            id="catalog-status"
+                            value={filters.status}
+                            onChange={(event) => {
+                                applyFilters({ ...filters, status: event.target.value as CatalogFilters['status'] });
+                            }}
+                        >
+                            <option value="">All statuses</option>
+                            <option value="UP">Running</option>
+                            <option value="DOWN">Unavailable</option>
+                            <option value="UNKNOWN">Unknown</option>
+                        </select>
+                    </div>
+                    <div className="catalog-field catalog-field-checkbox">
+                        <input
+                            id="catalog-sso"
+                            type="checkbox"
+                            checked={filters.sso}
+                            onChange={(event) => {
+                                applyFilters({ ...filters, sso: event.target.checked });
+                            }}
+                        />
+                        <label htmlFor="catalog-sso">SSO only</label>
+                    </div>
+                    {activeFilters && (
+                        <button
+                            type="button"
+                            id="clear-filters"
+                            className="catalog-clear"
+                            onClick={() => {
+                                setSearchText('');
+                                applyFilters(EMPTY_FILTERS);
+                            }}
+                        >
+                            Clear filters
+                        </button>
+                    )}
+                </section>
+
+                {containers.isPending && (
+                    <p role="status" className="catalog-status-message" data-testid="catalog-loading">
+                        Loading the service list…
+                    </p>
+                )}
+
+                {containers.isError && (
+                    <DiagnosticAlert
+                        diagnostic={diagnose(containers.error, {
+                            subject: 'catalog',
+                            lead: 'The service list could not be retrieved.',
+                        })}
+                        testId="catalog-error"
+                        messageTestId="catalog-error-message"
+                        onRetry={() => {
+                            containers.refetch().catch(() => {});
+                        }}
+                        retryTestId="catalog-retry"
+                    />
+                )}
+
+                {data !== undefined && emptyRegistry && (
+                    <section className="catalog-empty" data-testid="catalog-empty">
+                        <h2>No services are registered yet</h2>
+                        <p>Services appear here once they are registered with API discovery.</p>
+                    </section>
+                )}
+
+                {data !== undefined && !emptyRegistry && rows.length === 0 && (
+                    <p className="catalog-no-match" data-testid="catalog-no-match">
+                        No services match these filters.
+                    </p>
+                )}
+
+                {data !== undefined && !emptyRegistry && rows.length > 0 && (
+                    <table className="catalog-table" data-testid="catalog-table">
+                        <caption>Registered services</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col" className="catalog-col-service">
+                                    Service
+                                </th>
+                                <th scope="col" className="catalog-col-id">
+                                    Service ID
+                                </th>
+                                <th scope="col" className="catalog-col-group">
+                                    Group
+                                </th>
+                                <th scope="col" className="catalog-col-status">
+                                    Status
+                                </th>
+                                <th scope="col" className="catalog-col-sso">
+                                    SSO
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((row) => (
+                                <tr key={row.service.serviceId} data-testid="service-row">
+                                    <th scope="row" className="catalog-service-cell catalog-col-service">
+                                        <Link className="catalog-service-link" to={servicePath(row.service.serviceId)}>
+                                            {displayName(row.service.title, row.service.serviceId)}
+                                        </Link>
+                                    </th>
+                                    <td className="catalog-service-id catalog-col-id" data-testid="service-row-id">
+                                        {row.service.serviceId}
+                                    </td>
+                                    <td className="catalog-tile-title catalog-col-group" data-testid="service-group">
+                                        {row.container.title !== '' ? row.container.title : '—'}
+                                    </td>
+                                    <td
+                                        className={`catalog-col-status ${statusClass(row.statusKey)}`}
+                                        data-testid="service-status"
+                                    >
+                                        {row.statusLabel}
+                                    </td>
+                                    <td className="catalog-col-sso" data-testid="service-sso">
+                                        {ssoLabel(row.service)}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                )}
+            </div>
 
             {data !== undefined && (
                 <div id="dashboardFooter">
