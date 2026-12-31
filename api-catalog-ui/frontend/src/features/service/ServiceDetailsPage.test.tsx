@@ -200,6 +200,118 @@ describe('Service details page', () => {
         expect(screen.getByTestId('location')).toHaveTextContent('/catalog?q=cache&status=UP');
     });
 
+    it('puts the way back above both columns and takes its position from the shared page container', async () => {
+        const view = renderDetails();
+        await screen.findByTestId('service-title');
+
+        const page = view.container.querySelector('.service-details-page') as HTMLElement;
+        expect(page).toHaveClass('apiml-page');
+        const back = screen.getByTestId('go-back-button');
+        expect(back).toHaveClass('apiml-back-link');
+        expect(back.parentElement).toBe(page);
+        expect(back.nextElementSibling).toHaveClass('service-details-layout');
+    });
+
+    it('marks the status with the class of its state', async () => {
+        renderDetails();
+        expect(await screen.findByTestId('service-status')).toHaveClass('service-status', 'service-status-up');
+    });
+
+    it('opens the service list from the Switch service toggle and closes it on Escape, returning focus', async () => {
+        renderDetails();
+        await screen.findByTestId('service-title');
+
+        const sidebar = screen.getByRole('navigation', { name: 'Services' });
+        const toggle = within(sidebar).getByRole('button', { name: 'Switch service' });
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(toggle).toHaveAttribute('aria-controls', 'service-sidebar-body');
+        expect(document.getElementById('service-sidebar-body')).toContainElement(
+            within(sidebar).getByRole('link', { name: 'API Gateway' })
+        );
+        expect(sidebar).not.toHaveClass('is-open');
+
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(sidebar).toHaveClass('is-open');
+
+        const search = screen.getByLabelText('Search services', { selector: 'input#service-sidebar-search' });
+        search.focus();
+        fireEvent.keyDown(search, { key: 'Escape' });
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(sidebar).not.toHaveClass('is-open');
+        // The focused field is hidden with the list, so focus returns to the toggle.
+        expect(toggle).toHaveFocus();
+
+        // Other keys leave the open list alone, and Escape outside the list does not steal focus.
+        fireEvent.click(toggle);
+        fireEvent.keyDown(search, { key: 'Enter' });
+        expect(sidebar).toHaveClass('is-open');
+        const back = screen.getByTestId('go-back-button');
+        back.focus();
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        expect(sidebar).not.toHaveClass('is-open');
+        expect(back).toHaveFocus();
+    });
+
+    it('closes the open service list when another service is chosen or the pointer goes elsewhere', async () => {
+        renderDetails();
+        await screen.findByTestId('service-title');
+        const sidebar = screen.getByRole('navigation', { name: 'Services' });
+        const toggle = within(sidebar).getByRole('button', { name: 'Switch service' });
+
+        fireEvent.click(toggle);
+        fireEvent.mouseDown(within(sidebar).getByRole('link', { name: 'API Gateway' }));
+        // A press inside the list keeps it open, so the link can still be followed.
+        expect(sidebar).toHaveClass('is-open');
+        const gateway = within(sidebar).getByRole('link', { name: 'API Gateway' });
+        gateway.focus();
+        fireEvent.click(gateway);
+        await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/service/gateway'));
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(sidebar).not.toHaveClass('is-open');
+        // The chosen link is hidden with the list, so focus moves to the toggle.
+        expect(toggle).toHaveFocus();
+
+        fireEvent.click(toggle);
+        expect(sidebar).toHaveClass('is-open');
+        fireEvent.mouseDown(screen.getByTestId('location'));
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(sidebar).not.toHaveClass('is-open');
+    });
+
+    it('leaves the focus on the chosen link when the service list was never opened (wide screens)', async () => {
+        renderDetails();
+        await screen.findByTestId('service-title');
+        const sidebar = screen.getByRole('navigation', { name: 'Services' });
+
+        const gateway = within(sidebar).getByRole('link', { name: 'API Gateway' });
+        gateway.focus();
+        fireEvent.click(gateway);
+        await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/service/gateway'));
+
+        expect(within(sidebar).getByRole('link', { name: 'API Gateway' })).toHaveFocus();
+    });
+
+    it('folds the service facts behind a toggle that names the list it controls', async () => {
+        renderDetails();
+        await screen.findByTestId('service-title');
+
+        const toggle = screen.getByRole('button', { name: 'Service details' });
+        const facts = document.getElementById('service-facts') as HTMLElement;
+        expect(toggle).toHaveAttribute('aria-controls', 'service-facts');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(facts).toContainElement(screen.getByTestId('service-id'));
+        expect(facts.parentElement).not.toHaveClass('is-open');
+
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(facts.parentElement).toHaveClass('service-facts', 'is-open');
+
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(facts.parentElement).not.toHaveClass('is-open');
+    });
+
     it('lets the user search the service navigation and marks the current service', async () => {
         renderDetails();
         await screen.findByTestId('service-title');

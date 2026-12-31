@@ -32,4 +32,46 @@ describe('product header layout guard', () => {
         expect(rule).toContain('height: auto');
         expect(rule).toContain('padding-right: 0');
     });
+
+    it('gives the header bar and every page the same maximum width and gutter', () => {
+        const start = shellCss.indexOf('.apiml-header-bar,\n.apiml-page {');
+        expect(start).toBeGreaterThanOrEqual(0);
+        const rule = shellCss.slice(start, shellCss.indexOf('}', start) + 1);
+        expect(rule).toContain('width: min(var(--apiml-page-max-width), 100% - 2 * var(--apiml-page-gutter))');
+        expect(rule).toContain('margin-inline: auto');
+        expect(rule).toContain('box-sizing: border-box');
+    });
+
+    it.each([
+        ['overview', ['..', 'features', 'overview', 'overview.css'], '.overview'],
+        ['catalog', ['..', 'features', 'catalog', 'catalog.css'], '.catalog-page'],
+        ['service details', ['..', 'features', 'service', 'service.css'], '.service-details-page'],
+        ['comparison', ['..', 'features', 'comparison', 'comparison.css'], '.compare-page'],
+        ['onboarding', ['..', 'features', 'onboarding', 'onboarding.css'], '.onboarding-page'],
+    ])('leaves the width, centring and padding of the %s page to the shared container', (_name, path, selector) => {
+        // A page root that sizes or pads itself drifts off the header's left edge again. Rules
+        // inside a media query may still re-arrange the page (the narrow service details grid).
+        const css = read(...path).replace(/@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '');
+        const rules = css.match(new RegExp(`(^|\\n)\\${selector} \\{[^}]*\\}`, 'g')) ?? [];
+        rules.forEach((rule) => {
+            expect(rule).not.toMatch(/(^|\s)(max-)?width\s*:/);
+            expect(rule).not.toMatch(/(^|\s)margin(-left|-right|-inline)?\s*:/);
+            expect(rule).not.toMatch(/(^|\s)padding(-top|-left|-right|-inline|-block)?\s*:/);
+        });
+    });
+
+    it('stacks the header into a brand row and a navigation row on phones', () => {
+        const phone = shellCss.slice(shellCss.indexOf('@media (max-width: 719px)'));
+        expect(phone).toMatch(/\.apiml-header-bar \{[^}]*display: grid/);
+        expect(phone).toMatch(/\.apiml-nav \{[^}]*grid-row: 2/);
+    });
+
+    it('styles the way back of the detail screens in the shell, where every lazy route finds it', () => {
+        // The comparison route does not load service.css, so the link style cannot live there.
+        const start = shellCss.indexOf('.apiml-back-link {');
+        expect(start).toBeGreaterThanOrEqual(0);
+        const rule = shellCss.slice(start, shellCss.indexOf('}', start) + 1);
+        expect(rule).toContain('color: var(--apiml-color-primary)');
+        expect(rule).toContain('margin-bottom: var(--apiml-space-4)');
+    });
 });

@@ -78,6 +78,13 @@ describe('public catalog overview page', () => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
+    it('takes its width and gutter from the shared page container', async () => {
+        installFetch(overviewResponse(COMPLETE_OVERVIEW));
+        renderOverview();
+
+        expect(await screen.findByTestId('overview-page')).toHaveClass('overview', 'apiml-page');
+    });
+
     it('requests nothing but the public overview — no protected endpoint is called anonymously', async () => {
         const fetchMock = installFetch(overviewResponse(COMPLETE_OVERVIEW));
         renderOverview();

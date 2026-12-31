@@ -165,6 +165,17 @@ describe('API version comparison page', () => {
         expect(screen.getByTestId('compare-content')).toHaveTextContent(`${V1} -> ${V2}`);
     });
 
+    it('takes its width and gutter from the shared page container and names the way back', async () => {
+        installFetch();
+        renderCompare('/service/discoverableclient/compare');
+
+        await screen.findByTestId('compare-content');
+        const back = screen.getByTestId('compare-close');
+        expect(back).toHaveTextContent('Back to service');
+        expect(back).toHaveClass('apiml-back-link');
+        expect(back.parentElement).toHaveClass('compare-page', 'apiml-page');
+    });
+
     it('flags two equal selections without requesting a comparison and clears the warning for a distinct pair', async () => {
         const fetchMock = installFetch();
         renderCompare(`/service/discoverableclient/compare?from=${enc(V1)}&to=${enc(V1)}`);

@@ -303,7 +303,7 @@ interface MethodStepProps {
 function MethodStep({ state, dispatch, onFile }: MethodStepProps) {
     const selected = state.methodId === null ? null : methodById(state.methodId);
     return (
-        <section aria-labelledby="onboarding-method-heading">
+        <section className="onboarding-method-step" aria-labelledby="onboarding-method-heading">
             <h2 id="onboarding-method-heading" tabIndex={-1} data-step-heading>
                 Choose an integration method
             </h2>
@@ -866,9 +866,9 @@ export default function OnboardingPage({ api = onboardingApi }: OnboardingPagePr
 
     if (method === null) {
         return (
-            <div className="onboarding-page" ref={pageRef}>
+            <div className="onboarding-page apiml-page" ref={pageRef}>
                 <h1>Onboard a new API</h1>
-                <p>
+                <p className="onboarding-intro">
                     Choose the integration method for your service and generate a valid configuration. Draft values stay
                     in this page until you copy or save the result.
                 </p>
@@ -896,9 +896,9 @@ export default function OnboardingPage({ api = onboardingApi }: OnboardingPagePr
     const isLastFieldStep = step !== undefined && step.key !== 'review' && step.index === reviewStepIndex(method) - 1;
 
     return (
-        <div className="onboarding-page" ref={pageRef}>
+        <div className="onboarding-page apiml-page" ref={pageRef}>
             <h1>Onboard a new API</h1>
-            <p>
+            <p className="onboarding-intro">
                 Generate a configuration for <strong>{method.name}</strong>. Draft values stay on this page and are
                 never written to the address bar.
             </p>
