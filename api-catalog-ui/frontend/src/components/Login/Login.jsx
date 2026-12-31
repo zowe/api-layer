@@ -231,42 +231,37 @@ function Login(props) {
                         <CssBaseline />
                         <div className="text-block-4">API Catalog</div>
                         <br />
-                        {errorData.messageText !== undefined &&
-                            errorData.messageText !== null &&
-                            !authentication.expiredWarning && (
-                                <div id="error-message">
-                                    <div id="warn-first-line">
-                                        <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
-                                        <Typography className="susp-msg" variant="body1">
-                                            {errorData.messageText}
-                                        </Typography>
-                                    </div>
-                                    <Typography variant="body2">
-                                        {errorData.expired && (
-                                            <p>
-                                                {enterNewPassMsg} <b>{username}</b>
-                                            </p>
-                                        )}
-                                        {errorData.invalidCredentials && <p>{invalidPassMsg}</p>}
+                        {errorData.messageText != null && !authentication.expiredWarning && (
+                            <div id="error-message">
+                                <div id="warn-first-line">
+                                    <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
+                                    <Typography className="susp-msg" variant="body1">
+                                        {errorData.messageText}
                                     </Typography>
                                 </div>
-                            )}
-                        {errorData.messageText !== undefined &&
-                            errorData.messageText !== null &&
-                            errorData.expired &&
-                            authentication.expiredWarning && (
-                                <div id="warn-message">
-                                    <div id="warn-first-line">
-                                        <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
-                                        <Typography className="susp-msg" variant="body1">
-                                            Password Expired
-                                        </Typography>
-                                    </div>
-                                    <Typography variant="body2">
-                                        Your Password for account <b>{username}</b> has expired. Enter a new password.
+                                <Typography variant="body2">
+                                    {errorData.expired && (
+                                        <p>
+                                            {enterNewPassMsg} <b>{username}</b>
+                                        </p>
+                                    )}
+                                    {errorData.invalidCredentials && <p>{invalidPassMsg}</p>}
+                                </Typography>
+                            </div>
+                        )}
+                        {errorData.messageText != null && errorData.expired && authentication.expiredWarning && (
+                            <div id="warn-message">
+                                <div id="warn-first-line">
+                                    <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
+                                    <Typography className="susp-msg" variant="body1">
+                                        Password Expired
                                     </Typography>
                                 </div>
-                            )}
+                                <Typography variant="body2">
+                                    Your Password for account <b>{username}</b> has expired. Enter a new password.
+                                </Typography>
+                            </div>
+                        )}
                         {!errorData.expired && (
                             <div>
                                 <Typography className="login-typo" variant="subtitle1" gutterBottom component="div">
