@@ -103,7 +103,9 @@ describe('>>> Login and session', () => {
         cy.contains('button', 'Login with auth0').should('exist');
 
         cy.intercept('GET', '**/apicatalog/api/v1/oidc/provider', { statusCode: 204 }).as('noProviders');
-        cy.visit(`${origin}/#/login`);
+        // A visit to the same URL with only a hash difference does not reload the page, so the
+        // providers would not be fetched again; reload the page to exercise the boot with 204.
+        cy.reload();
         cy.wait('@noProviders');
         cy.get('#login-form').should('exist');
         cy.contains('button', 'Login with auth0').should('not.exist');
