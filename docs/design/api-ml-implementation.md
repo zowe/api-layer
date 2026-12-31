@@ -4,7 +4,7 @@
 
 **Baseline** · 22 December 2026, repository revision `075b398e7`
 
-**Status** · Implementation brief. The [interactive prototype](api-ml.html) is a design reference. Production migration remains to be done.
+**Status** · Implementation brief. The [interactive prototype](https://github.com/zowe/api-layer/blob/reboot/api-catalog-refresh/docs/design/api-ml.html) is a design reference. Production migration remains to be done.
 
 ## Start here
 
@@ -32,7 +32,7 @@ Read applicable repository instructions and inspect the current working tree bef
 
 The old standalone Gateway deployment selector is **out of scope**. Multiple registered gateways, prefixed routes, several APIML instances in discovery, and embedded clients still matter. Do not delete the separate Gateway module or its resources just because the target runs in one JVM. Inspect actual packaging and references first.
 
-Open [api-ml.html](api-ml.html) with the adjacent [styles](preview.css), [shell](preview.js), [API explorer](explore.js), [wizard](onboard.js) and local libraries. Explore **Preview settings**, API Gateway, GraphQL Explorer and Manage APIs. Treat these as interaction examples. Keep demo accounts, local session flags, mock endpoints, timers, role switches, automatic fixes, sample schemas and preview libraries out of the shipped application. Never copy the prototype's script or HTML injection patterns into React.
+Open [api-ml.html](https://github.com/zowe/api-layer/blob/reboot/api-catalog-refresh/docs/design/api-ml.html) with the adjacent [styles](https://github.com/zowe/api-layer/blob/reboot/api-catalog-refresh/docs/design/preview.css), [shell](https://github.com/zowe/api-layer/blob/reboot/api-catalog-refresh/docs/design/preview.js), [API explorer](https://github.com/zowe/api-layer/blob/reboot/api-catalog-refresh/docs/design/explore.js), [wizard](https://github.com/zowe/api-layer/blob/reboot/api-catalog-refresh/docs/design/onboard.js) and local libraries. Explore **Preview settings**, API Gateway, GraphQL Explorer and Manage APIs. Treat these as interaction examples. Keep demo accounts, local session flags, mock endpoints, timers, role switches, automatic fixes, sample schemas and preview libraries out of the shipped application. Never copy the prototype's script or HTML injection patterns into React.
 
 ## 2. Delivery sequence
 
@@ -118,7 +118,7 @@ Create a fresh query client per test. Use resource-specific keys such as `[sessi
 
 ## 5. Design and feature acceptance matrix
 
-Use [the prototype](api-ml.html) for layout and interaction intent. Keep the approved minimalist direction. Start with navy `#102f60`, primary blue `#155bc7`, page background `#f4f7fb`, white panels, restrained borders, clear typography and subtle arcs. Avoid decorative illustrations, photo backgrounds and repetitive headings. Use shared tokens and existing suitable components. Preserve real product assets and configured branding. Use contextual help instead of demo explanations.
+Use [the prototype](https://github.com/zowe/api-layer/blob/reboot/api-catalog-refresh/docs/design/api-ml.html) for layout and interaction intent. Keep the approved minimalist direction. Start with navy `#102f60`, primary blue `#155bc7`, page background `#f4f7fb`, white panels, restrained borders, clear typography and subtle arcs. Avoid decorative illustrations, photo backgrounds and repetitive headings. Use shared tokens and existing suitable components. Preserve real product assets and configured branding. Use contextual help instead of demo explanations.
 
 | Area | Acceptance criteria | Existing evidence under frontend |
 | --- | --- | --- |
