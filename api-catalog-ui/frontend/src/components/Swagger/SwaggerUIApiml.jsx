@@ -18,25 +18,33 @@ import ApiDocErrorPanel, { apiDocErrorShape } from './ApiDocErrorPanel';
 
 const SwaggerServiceContext = createContext(null);
 
+// OpenApiUtil appends this Markdown link to the description. Keep the download on the origin
+// where the user signed in, even when the document advertises a different gateway address.
+const catalogDocumentLink =
+    /(\[Swagger\/OpenAPI JSON Document\]\()https?:\/\/[^/\s)]+(\/apicatalog\/api\/v1\/apidoc\/\S+\))$/;
+
 function transformSwaggerToCurrentHost(swagger, service) {
-    swagger.host = window.location.host;
+    const { host, origin } = window.location;
+    swagger.host = host;
+
+    if (typeof swagger.info?.description === 'string') {
+        swagger.info.description = swagger.info.description.replace(catalogDocumentLink, `$1${origin}$2`);
+    }
 
     if (swagger.servers?.length) {
         swagger.servers.forEach((server) => {
-            const location = `${window.location.protocol}//${window.location.host}`;
             try {
                 const swaggerUrl = new URL(server.url);
                 if (swaggerUrl?.pathname?.includes('gateway')) {
                     const basePath = service?.basePath === '/' ? '' : service?.basePath || '';
 
-                    server.url = location + basePath + swaggerUrl.pathname;
+                    server.url = origin + basePath + swaggerUrl.pathname;
+                } else {
+                    server.url = origin + swaggerUrl.pathname;
                 }
-                else {
-                    server.url = location + swaggerUrl.pathname;
-                }
-            } catch (e) {
+            } catch {
                 // not a proper url, assume it is an endpoint
-                server.url = location + server.url;
+                server.url = origin + server.url;
             }
         });
     }
