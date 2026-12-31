@@ -114,9 +114,15 @@ describe('>>> Manage APIs menu and static refresh', () => {
         cy.wait('@refresh');
 
         cy.get('[data-testid="manage-apis-error"]').should('have.attr', 'data-diagnostic-kind', 'permission');
+        cy.get('[data-testid="manage-apis-error"] .diagnostic-title').should('have.text', 'Permission required');
         cy.get('[data-testid="manage-apis-error-message"]')
-            .should('contain', 'You do not have permission to refresh static APIs')
-            .and('contain', 'ZWEAG102E');
+            .should('contain', 'The server refused the refresh with status 403')
+            .and('contain', 'ZWEAG102E')
+            .and('contain', 'Insufficient authority');
+        cy.get('[data-testid="manage-apis-error"] .diagnostic-action').should(
+            'contain',
+            'Ask an administrator for permission'
+        );
         cy.contains('button', 'Copy details').should('exist');
 
         cy.get('[data-testid="manage-apis-retry"]').click();
@@ -147,6 +153,7 @@ describe('>>> Manage APIs menu and static refresh', () => {
 
         cy.get('[data-testid="manage-apis-error"]').should('have.attr', 'data-diagnostic-kind', 'connectivity');
         cy.get('[data-testid="manage-apis-result"]').should('not.exist');
+
         cy.then(() => expect(refreshCalls).to.eq(1));
 
         cy.get('[data-testid="manage-apis-retry"]').click();
