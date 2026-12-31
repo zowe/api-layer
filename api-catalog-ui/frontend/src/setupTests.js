@@ -7,3 +7,15 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
+
+import { configure } from '@testing-library/react';
+
+/**
+ * The first load of a `React.lazy` chunk (the login page, the lazy routes of the shell, the
+ * Swagger/GraphiQL views) resolves asynchronously and is compiled on the fly under jest's
+ * coverage instrumentation. On a loaded CI runner that routinely takes over a second, so every
+ * `findBy*`/`waitFor` that crosses a lazy boundary needs more than the 1 s Testing Library
+ * default. One suite-wide async timeout keeps those waits deterministic without loosening any
+ * assertion (a missing element still fails, just after 5 s instead of 1 s).
+ */
+configure({ asyncUtilTimeout: 5000 });
