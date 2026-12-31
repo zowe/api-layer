@@ -142,6 +142,31 @@ HTML content type and 200 (resolved through the application class loader). There
 missing assets, gateway routes and API errors stay JSON/404 as before, and the legacy
 `/apicatalog/ui/v1/` entry chain is preserved.
 
+## Layout
+
+The product header and every page share one horizontal rhythm, so the logo, the page title and the
+content start on the same left edge and the account action and the page actions end on the same
+right edge.
+
+- **Page container**: a page root takes the `apiml-page` class (`src/app/app-shell.css`). The
+  header bar and `apiml-page` use the same rule: at most `--apiml-page-max-width` (1140px) wide,
+  with a `--apiml-page-gutter` (24px, 16px on phones) on both sides. A page root never sets its
+  own width, margin or padding. The login page stays narrower on purpose.
+- **Spacing and controls**: gaps come from the `--apiml-space-1` to `--apiml-space-6` scale
+  (4, 8, 12, 16, 24, 32px) and form controls take `--apiml-control-height` (40px, 44px on phones),
+  both declared in `src/app/tokens.css`. Shell and feature stylesheets use `--apiml-*` tokens only;
+  `src/app/tokens.test.ts` fails on a custom property that `tokens.css` does not define.
+- **Breakpoints**: below 960px the catalog rows become a compact grid (the service ID moves under
+  the service name), the service list of the details page becomes a "Switch service" popover and
+  the onboarding methods take two columns. Below 720px the catalog rows are cards, the service
+  facts fold behind a "Service details" toggle, the header takes two rows and the onboarding
+  methods take one column. The two toggles exist in the DOM at every width and are hidden by
+  `service.css` on wider screens.
+- **Legacy stylesheets**: `src/index.css` still loads the pre-refresh stylesheets (`webflow.css`,
+  `components/**`). A legacy rule that matches new markup is removed or scoped in the legacy file,
+  not overridden from a feature stylesheet. The `*Layout.test.ts` suites next to the stylesheets
+  guard the container, the grids and the removed legacy offsets.
+
 ## Configuration
 
 Frontend build-time configuration (Vite `.env*` files, in `api-catalog-ui/frontend`):
