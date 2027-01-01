@@ -580,11 +580,14 @@
     table-layout: auto;
 }
 
-/* Swagger UI gives the responses table's Links column a 6em minimum and a 2em left padding; at a
-   narrow width the table then overflows the pane. The column keeps only its own width. */
+/* The responses table's Links column stays readable at normal widths: Swagger UI's 2em left
+   padding is tightened to the spacing scale, the column never shrinks below its content and its
+   text stays on one line. Inside the narrow Explorer the column may wrap and shrink instead, so
+   the table keeps fitting the pane (see the container query below). */
 .explorer .explorer-detail .response-col_links {
-    min-width: 0;
+    min-width: 6em;
     padding-left: var(--apiml-space-3);
+    white-space: nowrap;
 }
 
 .explorer .explorer-detail .response-col_description {
@@ -594,12 +597,6 @@
 .explorer .explorer-detail .responses-table {
     width: 100%;
     max-width: 100%;
-}
-
-.explorer .explorer-detail td,
-.explorer .explorer-detail th {
-    overflow-wrap: anywhere;
-    word-break: break-word;
 }
 
 /* Swagger UI gives its selects a fixed minimum width; inside the pane they take what they need. */
@@ -655,6 +652,20 @@
 
     .explorer .explorer-method-filter {
         width: 100%;
+    }
+
+    .explorer .explorer-detail td,
+    .explorer .explorer-detail th {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    /* The Links column may shrink to the pane, but its words stay whole so "No links" never stacks
+       one character per line; the table wraps between words instead. */
+    .explorer .explorer-detail .response-col_links {
+        min-width: 0;
+        overflow-wrap: break-word;
+        word-break: normal;
     }
 }
 
