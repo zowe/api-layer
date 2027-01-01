@@ -19,6 +19,7 @@ import {
     onboardingPath,
     overviewPath,
     parseQueryString,
+    parseServiceRouteQuery,
     servicePath,
     toHashHref,
     withQuery,
@@ -57,6 +58,24 @@ describe('hash route helpers', () => {
     it('adds the optional version query value to a service path', () => {
         expect(servicePath('zosmf')).toEqual('/service/zosmf');
         expect(servicePath('zosmf', { version: 'v 1' })).toEqual('/service/zosmf?version=v%201');
+    });
+
+    it('adds the selected operation to a service path with the version, encoding once', () => {
+        expect(servicePath('zosmf', { op: 'GET /items {id}' })).toEqual('/service/zosmf?op=GET%20%2Fitems%20%7Bid%7D');
+        expect(servicePath('zosmf', { version: 'v 1', op: 'GET /items' })).toEqual(
+            '/service/zosmf?version=v%201&op=GET%20%2Fitems'
+        );
+        expect(servicePath('zosmf', { version: 'v 1', op: '' })).toEqual('/service/zosmf?version=v%201');
+    });
+
+    it('parses version and operation back from a service route search, keeping spaces and braces', () => {
+        const path = servicePath('zosmf', { version: 'v 1', op: 'DELETE /items/{id} a b' });
+        const search = path.slice(path.indexOf('?'));
+
+        expect(parseServiceRouteQuery(search)).toEqual({ version: 'v 1', op: 'DELETE /items/{id} a b' });
+        expect(parseServiceRouteQuery('')).toEqual({ version: null, op: null });
+        expect(parseServiceRouteQuery('?version=&op=')).toEqual({ version: null, op: null });
+        expect(parseServiceRouteQuery('?op=listWidgets')).toEqual({ version: null, op: 'listWidgets' });
     });
 
     it('builds an ordered comparison path with encoded api key values', () => {

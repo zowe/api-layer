@@ -135,7 +135,9 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     };
 
     const selectOperation = (operation: ExplorerOperation) => {
-        if (operation.key === selectedKey) {
+        // Only a key the URL already names is a no-op; the default first operation still has to be
+        // recorded, so the narrow layout can open it and the URL keeps the selection (E4).
+        if (operation.key === requestedKey) {
             return;
         }
         view?.onOperationChange?.(operation.key);

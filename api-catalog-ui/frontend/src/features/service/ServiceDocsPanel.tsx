@@ -9,10 +9,10 @@
  */
 
 import { lazy, Suspense, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import Shield from '../../components/ErrorBoundary/Shield/Shield';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
-import { comparePath, servicePath } from '../../app/routes';
+import { comparePath, parseServiceRouteQuery, servicePath } from '../../app/routes';
 import { navigateQuietly } from '../../app/navigation';
 import { useSession } from '../auth/session';
 import { graphqlUrl } from '../catalog/catalogFilters';
@@ -55,8 +55,9 @@ function GraphQLPending() {
 export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelProps) {
     const session = useSession();
     const navigate = useNavigate();
-    const [searchParams] = useSearchParams();
-    const selection = resolveApiVersion(service, searchParams.get('version'));
+    const location = useLocation();
+    const route = parseServiceRouteQuery(location.search);
+    const selection = resolveApiVersion(service, route.version);
     const graphql = graphqlUrl(service);
     const comparePair = defaultComparePair(service);
     const hasVersions = selection.versions.length > 0;
@@ -65,13 +66,23 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
 
     useEffect(() => {
         if (selection.shouldNormalize) {
-            navigateQuietly(navigate, servicePath(service.serviceId), { replace: true });
+            navigateQuietly(navigate, servicePath(service.serviceId, { op: route.op ?? undefined }), {
+                replace: true,
+            });
         }
-    }, [selection.shouldNormalize, service.serviceId, navigate]);
+    }, [selection.shouldNormalize, service.serviceId, route.op, navigate]);
 
     const selectVersion = (nextKey: string) => {
         const nextPath = servicePath(service.serviceId, nextKey === selection.defaultKey ? {} : { version: nextKey });
         navigateQuietly(navigate, nextPath, { replace: true });
+    };
+
+    // The selected operation lives in the URL (`?op=`, E4): selecting pushes a history entry, so
+    // Back returns to the previous operation; Back to the list replaces the entry.
+    const changeOperation = (key: string | null, options?: { replace?: boolean }) => {
+        const version = selection.explicit ? (selection.key ?? undefined) : undefined;
+        const nextPath = servicePath(service.serviceId, { version, op: key ?? undefined });
+        navigateQuietly(navigate, nextPath, options?.replace === true ? { replace: true } : undefined);
     };
 
     const openCompare = () => {
@@ -151,6 +162,8 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
                                 documentKey={selection.documentKey}
                                 generation={session.generation}
                                 onUnauthorized={session.markSessionExpired}
+                                operationKey={route.op}
+                                onOperationChange={changeOperation}
                             />
                         </Suspense>
                     </>

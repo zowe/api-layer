@@ -330,6 +330,30 @@ describe('OpenAPI Explorer layout', () => {
         expect(within(screen.getByTestId('explorer-detail')).getByText(/\/widgets/)).toBeInTheDocument();
     });
 
+    it('records the default first operation when the URL names an unknown operation or nothing yet', async () => {
+        const onOperationChange = jest.fn();
+        renderSwagger(openApiDocument(), { operationKey: 'unknownOperation', onOperationChange });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[0]);
+        expect(onOperationChange).toHaveBeenLastCalledWith('listWidgets', undefined);
+
+        // Clicking the operation the URL already names is not a new selection.
+        onOperationChange.mockClear();
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
+        expect(onOperationChange).toHaveBeenLastCalledWith('createWidget', undefined);
+        expect(onOperationChange).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens the first operation from the list when no operation is selected yet', async () => {
+        renderSwagger(openApiDocument());
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[0]);
+        expect(screen.getByTestId('explorer')).toHaveClass('explorer-has-op');
+        expect(screen.getAllByTestId('explorer-operation')[0]).toHaveAttribute('aria-current', 'true');
+    });
+
     it('lists the schema names on the Schemas tab for both OAS 3 and Swagger 2 documents', async () => {
         renderSwagger(openApiDocument());
         await screen.findByTestId('explorer', {}, { timeout: 5000 });

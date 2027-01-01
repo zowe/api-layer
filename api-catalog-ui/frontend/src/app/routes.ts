@@ -38,6 +38,14 @@ export interface CatalogRouteQuery {
 export interface ServiceRouteOptions {
     /** Optional API key selection (`version` query value). */
     version?: string;
+    /** Selected operation key (`op` query value); omitted when empty. */
+    op?: string;
+}
+
+/** Query values of the service route: the selected API version and the selected operation. */
+export interface ServiceRouteQuery {
+    version: string | null;
+    op: string | null;
 }
 
 export interface CompareRouteOptions {
@@ -102,9 +110,20 @@ export function catalogPath(query: CatalogRouteQuery = {}): string {
     });
 }
 
-/** `/#/service/{serviceId}` with optional `version` query value. */
+/** `/#/service/{serviceId}` with optional `version` and `op` query values. */
 export function servicePath(serviceId: string, options: ServiceRouteOptions = {}): string {
-    return withQuery(`/service/${encodeSegment(serviceId)}`, { version: options.version });
+    return withQuery(`/service/${encodeSegment(serviceId)}`, { version: options.version, op: options.op });
+}
+
+/**
+ * Read the service route query (`?version=…&op=…`) from a location search. Values are decoded
+ * exactly once, so an operation key with spaces or `{braces}` round-trips through `servicePath`.
+ */
+export function parseServiceRouteQuery(search: string): ServiceRouteQuery {
+    const params = parseQueryString(search);
+    const version = params.version ?? '';
+    const op = params.op ?? '';
+    return { version: version === '' ? null : version, op: op === '' ? null : op };
 }
 
 /** `/#/service/{serviceId}/compare?from=…&to=…` — ordered comparison pair. */

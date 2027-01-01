@@ -25,12 +25,16 @@ jest.mock('./SwaggerView', () => ({
         apiKey,
         documentKey,
         generation,
+        operationKey,
+        onOperationChange,
     }: {
         service: { serviceId: string };
         tiles: unknown[];
         apiKey: string | null;
         documentKey: string | null;
         generation: number;
+        operationKey?: string | null;
+        onOperationChange?: (key: string | null, options?: { replace?: boolean }) => void;
     }) => (
         <div
             data-testid="swagger-view"
@@ -39,7 +43,19 @@ jest.mock('./SwaggerView', () => ({
             data-key={String(apiKey)}
             data-document-key={String(documentKey)}
             data-generation={String(generation)}
-        />
+            data-operation-key={String(operationKey ?? null)}
+        >
+            <button type="button" data-testid="choose-operation" onClick={() => onOperationChange?.('createWidget')}>
+                choose
+            </button>
+            <button
+                type="button"
+                data-testid="clear-operation"
+                onClick={() => onOperationChange?.(null, { replace: true })}
+            >
+                clear
+            </button>
+        </div>
     ),
 }));
 
@@ -206,6 +222,45 @@ describe('Service API documentation panel', () => {
         expect(screen.getByTestId('swagger-view')).toHaveAttribute('data-document-key', 'null');
         await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/service/gateway'));
         expect(screen.getByTestId('location')).not.toHaveTextContent('version=');
+    });
+
+    it('keeps the selected operation in the URL together with the selected API version', async () => {
+        renderPanel(
+            service(),
+            `/service/gateway?version=${encodeURIComponent(V2)}&op=${encodeURIComponent('listWidgets')}`
+        );
+
+        const swagger = await screen.findByTestId('swagger-view');
+        expect(swagger).toHaveAttribute('data-key', V2);
+        expect(swagger).toHaveAttribute('data-operation-key', 'listWidgets');
+
+        fireEvent.click(screen.getByTestId('choose-operation'));
+        expect(screen.getByTestId('swagger-view')).toHaveAttribute('data-operation-key', 'createWidget');
+        expect(screen.getByTestId('location')).toHaveTextContent(
+            `/service/gateway?version=${encodeURIComponent(V2)}&op=createWidget`
+        );
+
+        fireEvent.click(screen.getByTestId('clear-operation'));
+        expect(screen.getByTestId('location')).toHaveTextContent(`/service/gateway?version=${encodeURIComponent(V2)}`);
+    });
+
+    it('reads an operation key with spaces and braces back from the URL unchanged', async () => {
+        const key = 'DELETE /widgets/{widgetId}';
+        renderPanel(service(), `/service/gateway?op=${encodeURIComponent(key)}`);
+
+        const swagger = await screen.findByTestId('swagger-view');
+        expect(swagger).toHaveAttribute('data-operation-key', key);
+        expect(screen.getByTestId('location')).toHaveTextContent(`/service/gateway?op=${encodeURIComponent(key)}`);
+    });
+
+    it('normalizes an unknown version without dropping the selected operation', async () => {
+        renderPanel(service(), '/service/gateway?version=missing%20v9&op=createWidget');
+
+        await waitFor(() =>
+            expect(screen.getByTestId('location')).toHaveTextContent('/service/gateway?op=createWidget')
+        );
+        expect(screen.getByTestId('location')).not.toHaveTextContent('version=');
+        expect(screen.getByTestId('swagger-view')).toHaveAttribute('data-operation-key', 'createWidget');
     });
 
     it('opens the comparison route for the default pair and remembers the prior explicit selection', async () => {
