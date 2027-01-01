@@ -32,7 +32,7 @@
         "react": "18.3.1",
         "react-dom": "18.3.1",
         "react-error-boundary": "5.0.0",
-        "react-hook-form": "7.94.0",
+        "react-hook-form": "7.95.0",
         "react-redux": "9.3.3",
         "react-router": "7.18.8",
         "react-toastify": "10.0.6",
@@ -139,7 +139,7 @@
     },
     "overrides": {
         "browserslist": "4.30.0",
-        "dompurify": "3.5.2",
+        "dompurify": "3.5.3",
         "openapi-snippet": {
             "openapi-sampler": {
                 "fast-xml-parser": "5.12.2"
