@@ -82,10 +82,36 @@ function operationValue(operation: unknown, field: string): string {
     return text(operationField(operation, field));
 }
 
-/** Key an operation by its `operationId`, or by `<METHOD> <path>` when the document declares none. */
+/**
+ * Key an operation by its `operationId`, or by `<METHOD> <path>` when the document declares none.
+ * `collectOperations` makes the keys of one document unique: a document may repeat an
+ * `operationId` (invalid OpenAPI, but served by real services), and two operations of the same
+ * list must never share a React key or a `?op=` key.
+ */
 export function operationKey(method: string, path: string, operationId?: string | null): string {
     const explicit = typeof operationId === 'string' ? operationId.trim() : '';
     return explicit !== '' ? explicit : `${method.toUpperCase()} ${path}`;
+}
+
+/**
+ * The key of the next operation of a document: the first occurrence of a key keeps it, so
+ * `?op=<operationId>` still resolves deterministically to the first occurrence; a repeated key
+ * falls back to `<METHOD> <path>` (the key an operation without an operationId already uses),
+ * and a collision even there gets a numeric suffix.
+ */
+function uniqueOperationKey(operation: ExplorerOperation, used: Set<string>): string {
+    if (!used.has(operation.key)) {
+        return operation.key;
+    }
+    const fallback = `${operation.method.toUpperCase()} ${operation.path}`;
+    if (!used.has(fallback)) {
+        return fallback;
+    }
+    let suffix = 2;
+    while (used.has(`${fallback} (${suffix})`)) {
+        suffix += 1;
+    }
+    return `${fallback} (${suffix})`;
 }
 
 /**
@@ -220,7 +246,12 @@ export function collectOperations(taggedOperations: unknown, specJson: unknown):
         );
     }
     collected.sort((left, right) => left.position - right.position || left.sequence - right.sequence);
-    return collected.map((entry) => entry.operation);
+    const usedKeys = new Set<string>();
+    return collected.map((entry) => {
+        const key = uniqueOperationKey(entry.operation, usedKeys);
+        usedKeys.add(key);
+        return key === entry.operation.key ? entry.operation : { ...entry.operation, key };
+    });
 }
 
 /** Search semantics of the AdvancedFilterPlugin (`filterApis.js`): path, summary, description, tag, operationId. */
