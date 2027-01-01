@@ -10,32 +10,43 @@
 
 /*
  * Service details. The page takes its width and gutter from `.apiml-page` (app-shell.css) and
- * its gaps from the spacing scale in tokens.css. Breakpoints: below 960px the service list
- * becomes a "Switch service" popover so the selected service comes first, below 720px the
- * service facts fold behind a "Service details" toggle so the API documentation comes sooner.
- * The back link above both columns is the shared `.apiml-back-link` (app-shell.css).
+ * its gaps from the spacing scale in tokens.css. The service list is a "Switch service" popover
+ * at every width (E9), so the documentation panel takes the full page width; the back link and
+ * the toggle share the first row and opening the list moves nothing. Below 720px the service
+ * facts fold behind a "Service details" toggle so the API documentation comes sooner.
  */
 
-.service-details-layout {
+.service-details-page {
     display: grid;
-    grid-template-columns: 16rem minmax(0, 1fr);
-    gap: var(--apiml-space-5);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--apiml-space-4);
+    align-items: center;
+}
+
+.service-back-link {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+}
+
+/* The layout wrapper steps aside so its two children take part in the page grid. */
+.service-details-layout {
+    display: contents;
 }
 
 .service-sidebar {
     position: relative;
+    grid-column: 2;
+    grid-row: 1;
     min-width: 0;
-    padding: var(--apiml-space-4);
-    background: var(--apiml-color-surface);
-    border: 1px solid var(--apiml-color-border);
-    border-radius: var(--apiml-radius-lg);
+    margin-bottom: var(--apiml-space-4);
+    padding: 0;
+    background: none;
+    border: 0;
 }
 
-/* Wide screens always show the list; the toggle exists for the narrow layouts only. */
 .service-sidebar-toggle,
 .service-facts-toggle {
-    display: none;
     box-sizing: border-box;
     align-items: center;
     gap: var(--apiml-space-2);
@@ -49,6 +60,14 @@
     border: 1px solid var(--apiml-color-border-control);
     border-radius: var(--apiml-radius-sm);
     cursor: pointer;
+}
+
+.service-sidebar-toggle {
+    display: inline-flex;
+}
+
+.service-facts-toggle {
+    display: none;
 }
 
 .service-sidebar-toggle::after,
@@ -69,9 +88,24 @@
 }
 
 .service-sidebar-body {
-    display: flex;
+    display: none;
     flex-direction: column;
     gap: var(--apiml-space-2);
+}
+
+.service-sidebar.is-open .service-sidebar-body {
+    display: flex;
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 10;
+    box-sizing: border-box;
+    width: min(20rem, 100vw - 2 * var(--apiml-page-gutter));
+    padding: var(--apiml-space-4);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
+    box-shadow: 0 6px 18px rgba(16, 47, 96, 0.12);
 }
 
 .service-sidebar-label {
@@ -105,7 +139,7 @@
     list-style: none;
     margin: 0;
     padding: 0;
-    max-height: calc(100vh - 15rem);
+    max-height: 50vh;
     min-height: 8rem;
     overflow-y: auto;
 }
@@ -146,6 +180,8 @@
 }
 
 .service-details-content {
+    grid-column: 1 / -1;
+    grid-row: 2;
     min-width: 0;
 }
 
@@ -416,76 +452,11 @@
     cursor: pointer;
 }
 
-/*
- * Tablet and below: one column. The back link and the "Switch service" toggle share the first
- * row; the service list opens as a popover under the toggle, so opening it moves nothing.
- */
-@media (max-width: 959px) {
-    .service-details-page {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        column-gap: var(--apiml-space-4);
-        align-items: center;
-    }
-
-    .service-back-link {
-        grid-column: 1;
-        grid-row: 1;
-        justify-self: start;
-    }
-
-    /* The layout wrapper steps aside so its two children take part in the page grid. */
-    .service-details-layout {
-        display: contents;
-    }
-
-    .service-sidebar {
-        grid-column: 2;
-        grid-row: 1;
-        margin-bottom: var(--apiml-space-4);
-        padding: 0;
-        background: none;
-        border: 0;
-    }
-
-    .service-sidebar-toggle {
-        display: inline-flex;
-    }
-
-    .service-sidebar-body {
-        display: none;
-    }
-
-    .service-sidebar.is-open .service-sidebar-body {
-        display: flex;
-        position: absolute;
-        top: calc(100% + 4px);
-        right: 0;
-        z-index: 10;
-        box-sizing: border-box;
-        width: min(20rem, 100vw - 2 * var(--apiml-page-gutter));
-        padding: var(--apiml-space-4);
-        background: var(--apiml-color-surface);
-        border: 1px solid var(--apiml-color-border);
-        border-radius: var(--apiml-radius-lg);
-        box-shadow: 0 6px 18px rgba(16, 47, 96, 0.12);
-    }
-
-    .service-sidebar-list {
-        max-height: 50vh;
-    }
-
-    .service-details-content {
-        grid-column: 1 / -1;
-        grid-row: 2;
-    }
-
-    /* graphql.css drops the side borders of the editor at this width so it can use the full
-       width; inside the docs panel that means running to the panel's edges. */
-    .service-docs .graphql-editor {
-        width: auto;
-        margin-inline: calc(-1 * var(--apiml-space-4));
-    }
+/* graphql.css drops the side borders of the editor at this width so it can use the full width;
+   inside the docs panel that means running to the panel's edges. */
+.service-docs .graphql-editor {
+    width: auto;
+    margin-inline: calc(-1 * var(--apiml-space-4));
 }
 
 /* Phone: the service facts fold behind a toggle and take one column when open. */

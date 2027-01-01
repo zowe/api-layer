@@ -55,23 +55,19 @@ describe('service details layout guard', () => {
         expect(rule).toContain('overflow-x: auto');
     });
 
-    it('lays the service list and the details out as two grid columns on wide screens', () => {
-        const layout = ruleBlock(serviceCss, '.service-details-layout');
-        expect(layout).toContain('display: grid');
-        expect(layout).toContain('grid-template-columns: 16rem minmax(0, 1fr)');
-        // The toggles of the narrow layouts stay hidden until a media query shows them.
-        expect(ruleBlock(serviceCss, '.service-sidebar-toggle,\n.service-facts-toggle')).toContain('display: none');
+    it('offers the service list as a Switch service popover at every width, giving the docs the full page', () => {
+        expect(ruleBlock(serviceCss, '.service-details-layout')).toContain('display: contents');
+        expect(serviceCss).not.toContain('grid-template-columns: 16rem minmax(0, 1fr)');
+        expect(serviceCss).not.toContain('@media (max-width: 959px)');
+        expect(ruleBlock(serviceCss, '.service-sidebar-toggle')).toContain('display: inline-flex');
+        expect(ruleBlock(serviceCss, '.service-sidebar-body')).toContain('display: none');
+
+        const open = ruleBlock(serviceCss, '.service-sidebar.is-open .service-sidebar-body');
+        expect(open).toContain('display: flex');
+        expect(open).toContain('position: absolute');
     });
 
-    it('folds the service list below 960px and the service facts below 720px', () => {
-        const tablet = serviceCss.slice(
-            serviceCss.indexOf('@media (max-width: 959px)'),
-            serviceCss.indexOf('@media (max-width: 719px)')
-        );
-        expect(tablet).toMatch(/\.service-sidebar-toggle \{[^}]*display: inline-flex/);
-        expect(tablet).toMatch(/\.service-sidebar-body \{[^}]*display: none/);
-        expect(tablet).toMatch(/\.service-sidebar\.is-open \.service-sidebar-body \{[^}]*display: flex/);
-
+    it('folds the service facts below 720px', () => {
         const phone = serviceCss.slice(serviceCss.indexOf('@media (max-width: 719px)'));
         expect(phone).toMatch(/\.service-facts-toggle \{[^}]*display: flex/);
         expect(phone).toMatch(/\.service-facts \.service-meta \{[^}]*display: none/);

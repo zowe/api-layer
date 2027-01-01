@@ -74,8 +74,8 @@ export default function ServiceDetailsPage() {
         }
     }, [customStyle]);
 
-    // Choosing a service closes the open list. The chosen link is hidden with it, so focus moves to
-    // the toggle; on wide screens the list is never "open" and the link keeps the focus.
+    // Choosing a service closes the open list (it is a popover at every width, E9). The chosen
+    // link is hidden with it, so focus moves to the toggle.
     useEffect(() => {
         if (switcherOpenRef.current && switcherRef.current?.contains(document.activeElement)) {
             switcherToggleRef.current?.focus();
