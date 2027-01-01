@@ -8,7 +8,6 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import type { MethodId } from './methods';
 import { methodById, reviewStepIndex } from './methods';
 import { buildYamlObject, yamlTextFor } from './yamlOutput';
 import {
@@ -23,10 +22,6 @@ import {
 } from './wizardState';
 import type { WizardState } from './wizardState';
 
-function select(methodId: Parameters<typeof methodById>[0]): WizardState {
-    return wizardReducer(initialState(), { type: 'select-method', methodId });
-}
-
 function edit(
     state: WizardState,
     category: string,
@@ -38,7 +33,7 @@ function edit(
 }
 
 function fillStatic(): WizardState {
-    let state = select('static-onboarding');
+    let state = initialState();
     state = edit(state, 'Basic info', 0, 'serviceId', 'sampleservice');
     state = edit(state, 'Basic info', 0, 'title', 'Hello API ML');
     state = edit(state, 'Description', 0, 'description', 'Example service');
@@ -52,8 +47,8 @@ function fillStatic(): WizardState {
 }
 
 describe('onboarding wizard state', () => {
-    it('seeds the configured defaults and starts on the method step', () => {
-        const state = select('static-onboarding');
+    it('starts on the service step of Static Onboarding with the configured defaults', () => {
+        const state = initialState();
         expect(state.methodId).toBe('static-onboarding');
         expect(state.stepIndex).toBe(0);
         expect(state.sets.Authentication[0].scheme).toBe('bypass');
@@ -62,37 +57,35 @@ describe('onboarding wizard state', () => {
         expect(state.sets['URL for Static']).toHaveLength(1);
         expect(state.sets['Routes for Static & Node']).toHaveLength(1);
         expect(state.sets['API Info']).toHaveLength(1);
-        expect(validateStep(state)).toEqual([]);
-    });
-
-    it('ignores a stale method id that is no longer offered instead of failing', () => {
-        const stale = 'direct-eureka' as unknown as MethodId;
-        const fresh = wizardReducer(initialState(), { type: 'select-method', methodId: stale });
-        expect(fresh).toEqual(initialState());
-        expect(validateAll(fresh)).toEqual([]);
-        // A valid choice already made is kept when a stale id arrives afterwards.
-        const chosen = select('static-onboarding');
-        expect(wizardReducer(chosen, { type: 'select-method', methodId: stale })).toBe(chosen);
-        // A method that was removed from the configuration behaves like any stale id.
-        const removed = 'plain-java' as unknown as MethodId;
-        expect(wizardReducer(initialState(), { type: 'select-method', methodId: removed })).toEqual(initialState());
     });
 
     it('validates a step before advancing and keeps the user on the step with errors', () => {
-        let state = select('static-onboarding');
+        let state = initialState();
         state = wizardReducer(state, { type: 'continue' });
-        expect(state.stepIndex).toBe(1);
-        state = wizardReducer(state, { type: 'continue' });
-        expect(state.stepIndex).toBe(1);
+        expect(state.stepIndex).toBe(0);
         expect(state.stepAttempted).toBe(true);
         const issues = validateStep(state);
-        expect(issues.map((issue) => issue.field)).toEqual(['serviceId', 'title', 'description']);
+        // The service step holds the identity, the description and the instance addresses.
+        expect(issues.map((issue) => issue.field)).toEqual(['serviceId', 'title', 'description', 'instanceBaseUrls']);
         expect(issues.every((issue) => issue.message === 'A value is required.')).toBe(true);
+        expect(issues.every((issue) => issue.stepIndex === 0)).toBe(true);
 
         state = edit(state, 'Basic info', 0, 'serviceId', 'MYSERVICE');
         expect(state.sets['Basic info'][0].serviceId).toBe('myservice');
         state = edit(state, 'Basic info', 0, 'title', 'Hello API ML');
+        state = edit(state, 'URL for Static', 0, 'instanceBaseUrls', 'https://localhost:10012');
         expect(validateStep(state).map((issue) => issue.field)).toEqual(['description']);
+    });
+
+    it('files route and API problems under the Routes & APIs step for the correction jump', () => {
+        let state = fillStatic();
+        state = edit(state, 'API Info', 0, 'apiId', '');
+        state = edit(state, 'Routes for Static & Node', 0, 'serviceRelativeUrl', '');
+        const issues = validateAll(state);
+        expect(issues.map((issue) => [issue.category, issue.field, issue.stepIndex])).toEqual([
+            ['Routes for Static & Node', 'serviceRelativeUrl', 1],
+            ['API Info', 'apiId', 1],
+        ]);
     });
 
     it('reports regex problems for the fields that declare them', () => {
@@ -117,7 +110,7 @@ describe('onboarding wizard state', () => {
     });
 
     it('keeps dependent authentication fields hidden until their scheme is selected', () => {
-        let state = select('static-onboarding');
+        let state = initialState();
         const category = methodById('static-onboarding').categories.find((entry) => entry.text === 'Authentication');
         expect(category).toBeDefined();
         if (category === undefined) return;
@@ -200,7 +193,7 @@ describe('onboarding wizard state', () => {
     });
 
     it('flags unresolved placeholders before export and resolves them once their source is filled', () => {
-        let state = select('static-onboarding');
+        let state = initialState();
         state = edit(state, 'Basic info', 0, 'title', 'Hello ${serviceId}');
         expect(findUnresolvedPlaceholders(state)).toEqual([
             { category: 'Basic info', field: 'title', setIndex: 0, token: 'serviceId' },

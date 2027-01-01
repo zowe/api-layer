@@ -21,7 +21,8 @@ import { categoryData } from '../../components/Wizard/configs/wizard_categories'
  *
  * The "Onboard a new API" wizard offers Static Onboarding only. The Plain Java, Spring, Node JS
  * and Python enabler methods were removed from the wizard (Q9) together with their field
- * definitions; their enablers and sample applications are still part of the product.
+ * definitions; their enablers and sample applications are still part of the product. With one
+ * method there is nothing to choose: the wizard starts on the service step.
  */
 export type MethodId = 'static-onboarding';
 
@@ -48,6 +49,7 @@ export interface FieldConfig {
     options?: string[];
     maxLength?: number;
     lowercase?: boolean;
+    /** `password` and `textarea` change the control; any other value is a single-line text input. */
     type?: string;
 }
 
@@ -65,7 +67,6 @@ export interface CategoryConfig {
     indentation?: string;
     /** Minion categories whose listed fields mirror this category's fields at the same set index. */
     minions?: Record<string, string[]>;
-    help?: string;
     helpUrl?: { title: string; link: string };
 }
 
@@ -84,8 +85,34 @@ export interface OnboardingMethod {
     steps: OnboardingStep[];
 }
 
-export const METHOD_STEP_LABEL = 'Method';
 export const REVIEW_STEP_LABEL = 'Review';
+
+export interface StepCopy {
+    /** Heading of the step panel. */
+    title: string;
+    /** One line under the heading that says what the step is for. */
+    description: string;
+}
+
+const STEP_COPY: Record<string, StepCopy> = {
+    Service: {
+        title: 'Service details',
+        description: 'Identify the service and tell the gateway where to reach it.',
+    },
+    'Routes & APIs': {
+        title: 'Routes & APIs',
+        description:
+            'Map the path clients call on the gateway to the path your service expects, and describe the API behind it.',
+    },
+    Authentication: {
+        title: 'Authentication',
+        description: 'Choose how the gateway authenticates to this service.',
+    },
+    [REVIEW_STEP_LABEL]: {
+        title: 'Review definition',
+        description: 'Check the summary and the YAML before you save, copy or download it.',
+    },
+};
 
 interface RawField {
     value?: FieldValue;
@@ -116,7 +143,6 @@ interface RawCategory {
     indentation?: string;
     arrIndent?: string;
     minions?: Record<string, string[]>;
-    help?: string;
     helpUrl?: { title: string; link: string };
 }
 
@@ -138,11 +164,6 @@ interface RawMethod {
 
 const rawMethods = enablerData as unknown as RawMethod[];
 const rawCategories = categoryData as unknown as RawCategory[];
-
-/** Short, product-facing description shown next to each method on the method step. */
-const METHOD_DESCRIPTIONS: Record<MethodId, string> = {
-    'static-onboarding': 'Onboard a service with a static definition YAML.',
-};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -182,8 +203,8 @@ function normalizeField(key: string, raw: RawField): FieldConfig {
     if (raw.lowercase === true) {
         field.lowercase = true;
     }
-    if (raw.type === 'password') {
-        field.type = 'password';
+    if (raw.type === 'password' || raw.type === 'textarea') {
+        field.type = raw.type;
     }
     return field;
 }
@@ -223,9 +244,6 @@ function buildCategory(info: RawCategoryInfo): CategoryConfig | null {
     if (minions !== undefined) {
         resolved.minions = { ...minions };
     }
-    if (typeof category.help === 'string') {
-        resolved.help = category.help;
-    }
     if (category.helpUrl !== undefined) {
         resolved.helpUrl = category.helpUrl;
     }
@@ -239,7 +257,7 @@ function buildSteps(categories: CategoryConfig[]): OnboardingStep[] {
             navs.push(category.nav);
         }
     });
-    const steps: OnboardingStep[] = [{ key: 'method', label: METHOD_STEP_LABEL, index: 0 }];
+    const steps: OnboardingStep[] = [];
     navs.forEach((nav) => {
         steps.push({ key: `nav:${nav}`, label: nav, index: steps.length });
     });
@@ -289,8 +307,9 @@ export function methodById(id: MethodId): OnboardingMethod {
     return method;
 }
 
-export function methodDescription(method: OnboardingMethod): string {
-    return METHOD_DESCRIPTIONS[method.id];
+/** Heading and purpose line of a step; a step without its own copy is titled by its label. */
+export function stepCopy(step: OnboardingStep): StepCopy {
+    return STEP_COPY[step.label] ?? { title: step.label, description: '' };
 }
 
 /** Index of the review step for a method (the last step). */

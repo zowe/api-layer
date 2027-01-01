@@ -10,7 +10,8 @@
 
 /*
  * Onboarding wizard screen. The page takes its width and gutter from `.apiml-page`
- * (app-shell.css) and its colours and gaps from the tokens in `app/tokens.css`.
+ * (app-shell.css) and its colours and gaps from the tokens in `app/tokens.css`: navy headings,
+ * one blue primary action per step, teal for completed steps and the service side of a route.
  */
 .onboarding-page {
     color: var(--apiml-color-text);
@@ -22,111 +23,10 @@
 .onboarding-page select,
 .onboarding-page textarea {
     box-sizing: border-box;
+    font: inherit;
 }
 
-.onboarding-page h1 {
-    margin: 0 0 var(--apiml-space-2);
-    font-size: 26px;
-    line-height: 32px;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: var(--apiml-color-navy);
-}
-
-.onboarding-intro {
-    max-width: 72ch;
-    margin: 0 0 var(--apiml-space-5);
-    font-size: 14px;
-    line-height: 20px;
-    color: var(--apiml-color-text-subtle);
-}
-
-.onboarding-page h2 {
-    font-size: 1.25rem;
-    margin: 1.5rem 0 0.75rem;
-    color: var(--apiml-color-navy);
-}
-
-.onboarding-page h3 {
-    font-size: 1.05rem;
-    margin: 1.25rem 0 0.5rem;
-}
-
-.onboarding-page h4 {
-    font-size: 1rem;
-    margin: 0.75rem 0 0.5rem;
-}
-
-.onboarding-page [data-step-heading]:focus,
-.onboarding-conflict h4:focus {
-    outline: 2px solid var(--apiml-color-primary);
-    outline-offset: 2px;
-}
-
-.onboarding-stepper {
-    list-style: none;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--apiml-space-2);
-    padding: 0;
-    margin: 0 0 var(--apiml-space-5);
-}
-
-.onboarding-stepper li {
-    margin: 0;
-}
-
-/* The page-wide button rule further down has the same specificity as a bare
-   `.onboarding-stepper button`, so the steps name the page too to keep their own look. */
-.onboarding-page .onboarding-stepper button {
-    border: 1px solid var(--apiml-color-border-control);
-    background: var(--apiml-color-surface);
-    color: var(--apiml-color-navy);
-    border-radius: var(--apiml-radius-sm);
-    padding: 6px var(--apiml-space-3);
-    font-size: 14px;
-    cursor: pointer;
-}
-
-.onboarding-page .onboarding-stepper button:disabled {
-    border-color: var(--apiml-color-border);
-    color: var(--apiml-color-text-muted);
-    opacity: 1;
-    cursor: not-allowed;
-}
-
-.onboarding-page .onboarding-stepper .onboarding-step-current {
-    background: var(--apiml-color-primary);
-    border-color: var(--apiml-color-primary);
-    color: #ffffff;
-}
-
-.onboarding-page .onboarding-method-step {
-    padding: var(--apiml-space-5);
-    background: var(--apiml-color-surface);
-    border: 1px solid var(--apiml-color-border);
-    border-radius: var(--apiml-radius-lg);
-}
-
-.onboarding-page .onboarding-method-step > h2 {
-    margin: 0 0 var(--apiml-space-4);
-    font-size: 18px;
-    line-height: 24px;
-}
-
-/* Five methods in an even grid: three columns, two below 960px, one on phones. The legend names
-   the radio group for assistive technology; the step heading names it on screen. */
-.onboarding-page .onboarding-methods {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--apiml-space-3);
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-}
-
-.onboarding-methods legend {
+.onboarding-visually-hidden {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -135,237 +35,127 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+    border: 0;
 }
 
-/* The label fills the option, so the whole option is the click target. */
-.onboarding-method-option {
+/* Heading: title and purpose on the left, the page actions on the right. */
+.onboarding-header {
     display: flex;
-    align-items: center;
-    min-height: 48px;
-    background: var(--apiml-color-surface);
-    border: 1px solid var(--apiml-color-border-control);
-    border-radius: var(--apiml-radius-sm);
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--apiml-space-4);
+    margin-bottom: var(--apiml-space-5);
 }
 
-.onboarding-method-option input {
-    flex-shrink: 0;
-    width: 16px;
-    height: 16px;
-    margin: 0 0 0 var(--apiml-space-3);
-}
-
-.onboarding-method-option label {
-    flex: 1;
-    margin: 0;
-    padding: var(--apiml-space-3);
-    font-size: 14px;
-    line-height: 20px;
-    font-weight: 600;
-    color: var(--apiml-color-text);
-    cursor: pointer;
-}
-
-.onboarding-method-option:hover {
-    background: var(--apiml-color-surface-muted);
-}
-
-.onboarding-method-option:has(:checked) {
-    background: var(--apiml-color-surface-hover);
-    border-color: var(--apiml-color-primary);
-}
-
-.onboarding-method-option:has(:focus-visible) {
-    outline: 2px solid var(--apiml-color-primary);
-    outline-offset: 2px;
-}
-
-.onboarding-method-description {
-    max-width: 72ch;
-    margin: var(--apiml-space-4) 0 0;
-    font-size: 14px;
-    line-height: 20px;
-    color: var(--apiml-color-text-subtle);
-}
-
-/* The optional import is a separate block under the required choice. */
-.onboarding-import {
-    margin-top: var(--apiml-space-5);
-    padding-top: var(--apiml-space-5);
-    border-top: 1px solid var(--apiml-color-border);
-}
-
-.onboarding-page .onboarding-import h3 {
-    margin: 0 0 var(--apiml-space-2);
-    font-size: 16px;
-    line-height: 24px;
+.onboarding-page h1 {
+    margin: 0 0 var(--apiml-space-1);
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     color: var(--apiml-color-navy);
 }
 
-.onboarding-import p {
-    max-width: 72ch;
-    margin: 0 0 var(--apiml-space-3);
+.onboarding-intro {
+    max-width: 64ch;
+    margin: 0;
     font-size: 14px;
     line-height: 20px;
     color: var(--apiml-color-text-subtle);
 }
 
-.onboarding-import label {
-    display: block;
-    margin: 0 0 var(--apiml-space-1);
-    font-size: 13px;
-    line-height: 20px;
-    font-weight: 600;
-    color: var(--apiml-color-text-muted);
-}
-
-.onboarding-import input[type='file'] {
-    max-width: 100%;
-    font-size: 14px;
-}
-
-.onboarding-import .onboarding-error,
-.onboarding-import [role='status'] {
-    margin: var(--apiml-space-3) 0 0;
-}
-
-.onboarding-category {
-    background: var(--apiml-color-surface);
-    border: 1px solid var(--apiml-color-border);
-    border-radius: 0.375rem;
-    padding: 1rem;
-    margin-bottom: 1rem;
-}
-
-/* The panel's own padding sets the distance to its first heading. */
-.onboarding-page .onboarding-category > h3:first-child {
-    margin-top: 0;
-}
-
-.onboarding-category-help {
-    color: #344563;
-    white-space: pre-line;
-}
-
-.onboarding-set {
-    border: none;
-    margin: 0;
-    padding: 0;
-}
-
-.onboarding-set legend {
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-}
-
-.onboarding-field {
-    margin-bottom: 1rem;
-}
-
-.onboarding-field label {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 0.25rem;
-}
-
-.onboarding-field input[type='text'],
-.onboarding-field input[type='password'],
-.onboarding-field select {
-    width: 100%;
-    max-width: 36rem;
-    padding: 0.4rem 0.5rem;
-    border: 1px solid var(--apiml-color-border);
-    border-radius: 0.25rem;
-    font: inherit;
-}
-
-.onboarding-checkbox {
+.onboarding-header-actions {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: var(--apiml-space-2);
 }
 
-.onboarding-checkbox label {
-    margin: 0;
-    font-weight: 600;
+.onboarding-page .onboarding-preview-jump {
+    display: none;
 }
 
-.onboarding-help {
-    color: #5a6b80;
-    font-size: 0.85rem;
-    margin: 0.25rem 0 0;
-}
-
-.onboarding-field-error {
-    color: #b00020;
-    font-size: 0.9rem;
-    margin: 0.25rem 0 0;
-}
-
-.onboarding-error {
-    border-left: 4px solid #b00020;
-    background: #fdecef;
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    margin: 1rem 0;
-}
-
-.onboarding-warning {
-    border-left: 4px solid var(--apiml-color-primary);
-    background: #eef3fb;
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    margin: 1rem 0;
-    overflow-wrap: anywhere;
-}
-
-.onboarding-warning code {
-    overflow-wrap: anywhere;
-}
-
-.onboarding-success {
-    border-left: 4px solid #1c7c54;
-    background: #eaf6ef;
-    padding: 0.75rem 1rem;
-    border-radius: 0.25rem;
-    margin: 1rem 0;
-}
-
-.onboarding-conflict {
-    border: 2px solid var(--apiml-color-primary);
-    border-radius: 0.375rem;
-    padding: 1rem;
-    margin-top: 1rem;
-    background: #f7fafe;
-}
-
-.onboarding-output {
-    background: #0f1d33;
-    color: #e6edf5;
-    border-radius: 0.375rem;
-    padding: 1rem;
-    overflow: auto;
-    max-height: 24rem;
-    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-    font-size: 0.85rem;
-    line-height: 1.45;
-    white-space: pre;
-}
-
-.onboarding-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 1.25rem 0;
-}
-
-.onboarding-page button {
-    border: 1px solid var(--apiml-color-primary);
-    background: var(--apiml-color-primary);
-    color: #ffffff;
-    border-radius: 0.25rem;
-    padding: 0.45rem 0.9rem;
+/* Buttons: one primary action per step, quiet navigation, link-style item actions. */
+.onboarding-button-primary,
+.onboarding-button-secondary,
+.onboarding-button-quiet,
+.onboarding-button-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--apiml-space-2);
+    min-height: 40px;
+    padding: 8px 16px;
+    border: 1px solid transparent;
+    border-radius: 6px;
     font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    text-decoration: none;
     cursor: pointer;
+}
+
+.onboarding-button-primary {
+    background: var(--apiml-color-primary);
+    border-color: var(--apiml-color-primary);
+    color: var(--apiml-color-text-on-dark);
+}
+
+.onboarding-button-primary:hover:not(:disabled) {
+    background: #104da9;
+    border-color: #104da9;
+}
+
+.onboarding-button-secondary {
+    background: var(--apiml-color-surface);
+    border-color: #aebfd6;
+    color: var(--apiml-color-primary);
+}
+
+.onboarding-button-secondary:hover {
+    background: var(--apiml-color-surface-hover);
+    border-color: #7599ca;
+}
+
+.onboarding-button-quiet {
+    padding-inline: var(--apiml-space-2);
+    background: transparent;
+    color: var(--apiml-color-text-subtle);
+}
+
+.onboarding-button-quiet:hover {
+    background: var(--apiml-color-surface-muted);
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-button-danger {
+    background: var(--apiml-color-danger);
+    border-color: var(--apiml-color-danger);
+    color: var(--apiml-color-text-on-dark);
+}
+
+.onboarding-button-danger:hover:not(:disabled) {
+    background: #802514;
+    border-color: #802514;
+}
+
+.onboarding-button-link {
+    padding: 4px 6px;
+    margin: -4px 0;
+    border: 0;
+    border-radius: var(--apiml-radius-sm);
+    background: none;
+    color: var(--apiml-color-primary);
+    font: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.onboarding-button-link:hover {
+    text-decoration: underline;
 }
 
 .onboarding-page button:disabled {
@@ -373,42 +163,945 @@
     cursor: not-allowed;
 }
 
-.onboarding-page button.onboarding-secondary {
+.onboarding-page button:focus-visible,
+.onboarding-page summary:focus-visible,
+.onboarding-page a:focus-visible,
+.onboarding-page pre:focus-visible,
+.onboarding-import-input:focus-visible + .onboarding-import-label {
+    outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
+    outline-offset: var(--apiml-focus-ring-offset);
+}
+
+.onboarding-page [data-step-heading]:focus,
+.onboarding-aside:focus {
+    outline: none;
+}
+
+/* Import feedback under the heading. */
+.onboarding-page .onboarding-import-status,
+.onboarding-header + .onboarding-error {
+    margin: 0 0 var(--apiml-space-4);
+}
+
+/* Stepper: numbered steps joined by a line; completed steps carry a check. */
+.onboarding-stepper {
+    display: flex;
+    align-items: center;
+    gap: var(--apiml-space-4);
+    margin: 0 0 var(--apiml-space-5);
+    padding: 0;
+    list-style: none;
+}
+
+.onboarding-step {
+    display: flex;
+    align-items: center;
+    gap: var(--apiml-space-4);
+    min-width: 0;
+    margin: 0;
+}
+
+.onboarding-step:not(:last-child) {
+    flex: 1;
+}
+
+.onboarding-step:not(:last-child)::after {
+    content: '';
+    flex: 1;
+    min-width: var(--apiml-space-3);
+    height: 1px;
+    background: #b9c9dc;
+}
+
+.onboarding-page .onboarding-stepper button {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 2px;
+    border: 0;
+    border-radius: var(--apiml-radius-sm);
+    background: transparent;
+    color: var(--apiml-color-text-subtle);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.onboarding-page .onboarding-stepper button:disabled {
+    opacity: 1;
+    font-weight: 500;
+    color: var(--apiml-color-text-muted);
+    cursor: default;
+}
+
+.onboarding-page .onboarding-stepper button:hover:not(:disabled) .onboarding-step-label {
+    text-decoration: underline;
+}
+
+.onboarding-step-marker {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 1px solid #a8bbd1;
+    border-radius: 50%;
     background: var(--apiml-color-surface);
+    font-weight: 600;
+}
+
+.onboarding-page .onboarding-step-current button {
+    color: var(--apiml-color-primary);
+    font-weight: 700;
+}
+
+.onboarding-step-current .onboarding-step-marker {
+    border-color: var(--apiml-color-primary);
+    background: var(--apiml-color-primary);
+    color: var(--apiml-color-text-on-dark);
+    box-shadow: 0 0 0 4px #dfebfc;
+}
+
+.onboarding-page .onboarding-step-done button {
+    color: var(--apiml-color-text);
+}
+
+.onboarding-step-done .onboarding-step-marker {
+    border-color: #a6d9cd;
+    background: var(--apiml-color-method-post-bg);
+    color: var(--apiml-color-method-post);
+}
+
+/* Form beside a live preview; the preview follows the scroll. */
+.onboarding-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--apiml-space-5);
+    align-items: start;
+}
+
+.onboarding-layout-review {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.onboarding-panel {
+    min-width: 0;
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
+    background: var(--apiml-color-surface);
+}
+
+.onboarding-form {
+    padding: var(--apiml-space-5) 28px;
+}
+
+.onboarding-aside {
+    position: sticky;
+    top: var(--apiml-space-4);
+    min-width: 0;
+}
+
+.onboarding-page h2 {
+    margin: 0;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-step-intro {
+    margin: var(--apiml-space-1) 0 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+}
+
+.onboarding-page h3 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-page h4 {
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--apiml-color-text-muted);
+}
+
+/* Sections of a step; a section with its own heading is set off by a rule. */
+.onboarding-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--apiml-space-3);
+    margin-top: var(--apiml-space-5);
+    padding-top: var(--apiml-space-5);
+    border-top: 1px solid #dce5ef;
+}
+
+.onboarding-section-help {
+    margin: var(--apiml-space-1) 0 0;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--apiml-color-text-subtle);
+}
+
+.onboarding-section-help a {
+    color: var(--apiml-color-primary);
+    font-weight: 600;
+}
+
+.onboarding-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--apiml-space-4);
+    margin-top: var(--apiml-space-4);
+}
+
+.onboarding-field {
+    min-width: 0;
+}
+
+.onboarding-field-wide {
+    grid-column: 1 / -1;
+}
+
+.onboarding-field label {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+}
+
+.onboarding-field input,
+.onboarding-field select,
+.onboarding-field textarea {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 8px 11px;
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: 5px;
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-navy-deep);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.onboarding-field textarea {
+    min-height: 64px;
+    resize: vertical;
+}
+
+.onboarding-field input:focus,
+.onboarding-field select:focus,
+.onboarding-field textarea:focus,
+.onboarding-endpoint-input:focus,
+.onboarding-preview-choices select:focus {
+    outline: 2px solid var(--apiml-color-focus);
+    outline-offset: 1px;
+}
+
+.onboarding-field [aria-invalid='true'] {
+    border-color: var(--apiml-color-danger);
+    box-shadow: 0 0 0 1px var(--apiml-color-danger);
+}
+
+.onboarding-hint,
+.onboarding-field-error {
+    margin: 5px 0 0;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.onboarding-hint {
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.onboarding-field-error {
+    font-weight: 600;
+    color: var(--apiml-color-danger);
+}
+
+/* Repeated items. The legend floats inside the item so a bordered item keeps its title inside. */
+.onboarding-set {
+    position: relative;
+    min-width: 0;
+    margin: var(--apiml-space-4) 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.onboarding-set > legend {
+    float: left;
+    width: 100%;
+    margin: 0 0 var(--apiml-space-3);
+    padding: 0;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-set > legend ~ * {
+    clear: both;
+}
+
+/* The legend's own margin separates it from the first row of fields. */
+.onboarding-set > legend + .onboarding-fields,
+.onboarding-set > legend + .onboarding-remove + .onboarding-fields {
+    margin-top: 0;
+}
+
+.onboarding-block {
+    padding: var(--apiml-space-4);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-md);
+}
+
+.onboarding-remove {
+    position: absolute;
+    top: 0;
+    right: 0;
+    margin: -4px 0 0;
+    font-size: 13px;
+}
+
+.onboarding-block > .onboarding-remove {
+    top: var(--apiml-space-4);
+    right: var(--apiml-space-4);
+}
+
+.onboarding-add {
+    white-space: nowrap;
+}
+
+.onboarding-set > .onboarding-add {
+    margin-top: var(--apiml-space-3);
+}
+
+.onboarding-subset {
+    margin-top: var(--apiml-space-4);
+    padding-top: var(--apiml-space-4);
+    border-top: 1px dashed #c9d7e8;
+}
+
+.onboarding-subset .onboarding-fields {
+    margin-top: var(--apiml-space-3);
+}
+
+/* Optional fields fold away until they hold a value or a problem. */
+.onboarding-optional {
+    margin-top: var(--apiml-space-4);
+    padding-top: var(--apiml-space-3);
+    border-top: 1px solid #dce5ef;
+}
+
+.onboarding-optional summary {
+    display: flex;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-height: 36px;
+    list-style: none;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+    cursor: pointer;
+}
+
+.onboarding-optional summary::-webkit-details-marker {
+    display: none;
+}
+
+.onboarding-optional summary::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin: 0 4px 0 2px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(-45deg);
+}
+
+.onboarding-optional[open] summary::before {
+    transform: rotate(45deg);
+}
+
+.onboarding-optional-tag {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--apiml-color-text-muted);
+}
+
+.onboarding-optional .onboarding-fields {
+    margin-top: var(--apiml-space-3);
+}
+
+/* Messages. */
+.onboarding-note,
+.onboarding-warning,
+.onboarding-error,
+.onboarding-success {
+    margin: var(--apiml-space-4) 0 0;
+    padding: 12px 14px;
+    border: 1px solid;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.onboarding-note {
+    border-color: #c0d8f6;
+    background: #f2f7ff;
+    color: var(--apiml-color-text);
+}
+
+.onboarding-warning {
+    border-color: #eccb8e;
+    background: #fff7e7;
+    color: #6b3e06;
+}
+
+.onboarding-warning code {
+    overflow-wrap: anywhere;
+}
+
+.onboarding-error {
+    border-color: #f0b9ae;
+    background: #fdf0ed;
+    color: #7f2215;
+}
+
+.onboarding-success {
+    border-color: #afdccc;
+    background: #ebfaf4;
+    color: #115944;
+}
+
+.onboarding-success p,
+.onboarding-warning p {
+    margin: var(--apiml-space-1) 0 0;
+}
+
+.onboarding-success p:first-child {
+    margin-top: 0;
+}
+
+.onboarding-page .onboarding-warning h3,
+.onboarding-page .onboarding-error h3 {
+    font-size: 14px;
+    line-height: 20px;
+    color: inherit;
+}
+
+.onboarding-warning ul,
+.onboarding-error ul {
+    margin: var(--apiml-space-2) 0 0;
+    padding-left: 1.2rem;
+}
+
+.onboarding-error li + li,
+.onboarding-warning li + li {
+    margin-top: var(--apiml-space-1);
+}
+
+.onboarding-error-summary {
+    margin: var(--apiml-space-4) 0 0;
+    padding: 10px 14px;
+    border-left: 4px solid var(--apiml-color-danger);
+    border-radius: 0 6px 6px 0;
+    background: #fdf0ed;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: #7f2215;
+}
+
+.onboarding-conflict {
+    margin-top: var(--apiml-space-4);
+    padding: var(--apiml-space-4);
+    border: 2px solid var(--apiml-color-danger);
+    border-radius: var(--apiml-radius-md);
+    background: #fffafa;
+}
+
+.onboarding-conflict h3:focus {
+    outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
+    outline-offset: 2px;
+}
+
+.onboarding-conflict p {
+    margin: var(--apiml-space-2) 0;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.onboarding-conflict .onboarding-yaml {
+    max-height: 30vh;
+    border-radius: 6px;
+}
+
+/* Step actions: quiet Back and Cancel, the primary action on the right. */
+.onboarding-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    margin-top: var(--apiml-space-5);
+    padding-top: var(--apiml-space-4);
+    border-top: 1px solid var(--apiml-color-border);
+}
+
+.onboarding-actions .onboarding-button-primary {
+    margin-left: auto;
+}
+
+.onboarding-conflict .onboarding-actions {
+    justify-content: flex-end;
+    margin-top: var(--apiml-space-3);
+    padding-top: 0;
+    border-top: 0;
+}
+
+.onboarding-conflict .onboarding-actions .onboarding-button-danger {
+    margin-left: 0;
+}
+
+/* Preview panel. */
+.onboarding-preview {
+    overflow: hidden;
+}
+
+.onboarding-tabs {
+    display: flex;
+    gap: 22px;
+    padding: 0 20px;
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.onboarding-tabs button {
+    min-height: 48px;
+    margin-bottom: -1px;
+    padding: 0 2px;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    background: transparent;
+    color: var(--apiml-color-text-subtle);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.onboarding-tabs button:hover,
+.onboarding-tabs button[aria-pressed='true'] {
     color: var(--apiml-color-primary);
 }
 
-.onboarding-save {
-    margin-top: 1.5rem;
+.onboarding-tabs button[aria-pressed='true'] {
+    border-bottom-color: var(--apiml-color-primary);
 }
 
-@media (max-width: 959px) {
-    .onboarding-page .onboarding-methods {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+.onboarding-preview-body {
+    padding: 20px;
+    overflow-wrap: anywhere;
+}
+
+.onboarding-kicker {
+    margin: 0;
+    font-size: 11.5px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--apiml-color-text-muted);
+}
+
+.onboarding-catalog-card {
+    margin-top: var(--apiml-space-3);
+    padding: 14px 16px;
+    border: 1px solid #d7e3f3;
+    border-radius: 6px;
+    background: var(--apiml-color-surface-muted);
+}
+
+.onboarding-catalog-card strong {
+    display: block;
+    font-size: 16px;
+    line-height: 22px;
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-catalog-card p {
+    margin: 6px 0 10px;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+}
+
+.onboarding-catalog-card code {
+    font-size: 13px;
+    color: #284e80;
+}
+
+.onboarding-catalog-card .onboarding-placeholder {
+    color: var(--apiml-color-unknown);
+    font-weight: 500;
+}
+
+.onboarding-preview-note {
+    margin: var(--apiml-space-4) 0 0;
+    font-size: 13px;
+    line-height: 19px;
+    color: var(--apiml-color-text-muted);
+}
+
+.onboarding-preview-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--apiml-space-3);
+    margin-top: var(--apiml-space-3);
+}
+
+.onboarding-preview-choices label,
+.onboarding-endpoint {
+    display: block;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+}
+
+.onboarding-endpoint {
+    margin-top: var(--apiml-space-3);
+}
+
+.onboarding-preview-choices select,
+.onboarding-endpoint-input {
+    min-height: 38px;
+    padding: 7px 10px;
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: 5px;
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-navy-deep);
+    font-size: 14px;
+}
+
+.onboarding-endpoint-input {
+    width: 100%;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+}
+
+/* Request mapping: the gateway address above the service address it reaches. */
+.onboarding-flow {
+    margin: var(--apiml-space-4) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.onboarding-flow li {
+    position: relative;
+    padding-left: 28px;
+}
+
+.onboarding-flow li + li {
+    margin-top: var(--apiml-space-5);
+}
+
+.onboarding-flow li::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 3px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--apiml-color-primary);
+    border-radius: 50%;
+    background: var(--apiml-color-method-get-bg);
+}
+
+.onboarding-flow li:first-child::after {
+    content: '';
+    position: absolute;
+    top: 22px;
+    bottom: -20px;
+    left: 9px;
+    border-left: 2px dashed #a3b8d2;
+}
+
+.onboarding-flow .onboarding-flow-service::before {
+    border-color: var(--apiml-color-method-post);
+    background: var(--apiml-color-method-post-bg);
+}
+
+.onboarding-flow-title {
+    display: block;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+}
+
+.onboarding-address {
+    display: block;
+    margin-top: var(--apiml-space-1);
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-size: 13.5px;
+    line-height: 21px;
+    color: #405675;
+    overflow-wrap: anywhere;
+}
+
+.onboarding-address mark {
+    padding: 1px 0;
+    background: var(--apiml-color-surface-hover);
+    color: var(--apiml-color-primary);
+    font-weight: 700;
+}
+
+.onboarding-flow-service .onboarding-address mark {
+    background: var(--apiml-color-method-post-bg);
+    color: var(--apiml-color-method-post);
+}
+
+/* Generated YAML. */
+.onboarding-yaml {
+    margin: 0;
+    padding: 16px 18px;
+    overflow: auto;
+    max-height: 60vh;
+    background: #102640;
+    color: #e5edf7;
+    font: 13px/1.7 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    tab-size: 2;
+}
+
+.onboarding-yaml-key {
+    color: #8ed1ff;
+}
+
+.onboarding-yaml-panel {
+    overflow: hidden;
+}
+
+.onboarding-yaml-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    padding: 10px 12px 10px 16px;
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.onboarding-yaml-file {
+    margin-right: auto;
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-navy);
+    overflow-wrap: anywhere;
+}
+
+.onboarding-yaml-toolbar .onboarding-button-primary,
+.onboarding-yaml-toolbar .onboarding-button-secondary {
+    min-height: 34px;
+    padding: 5px 12px;
+    font-size: 13px;
+}
+
+.onboarding-yaml-status {
+    margin: 0;
+    padding: 8px 16px;
+    font-size: 13px;
+    color: var(--apiml-color-success);
+}
+
+.onboarding-yaml-status:empty {
+    display: none;
+}
+
+/* Review summary. */
+.onboarding-summary {
+    margin-top: var(--apiml-space-4);
+}
+
+.onboarding-summary-group {
+    padding: var(--apiml-space-4) 0 0;
+    margin-top: var(--apiml-space-4);
+    border-top: 1px solid #dce5ef;
+    overflow-wrap: anywhere;
+}
+
+.onboarding-summary-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--apiml-space-3);
+}
+
+.onboarding-summary-group p,
+.onboarding-summary-group ul {
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.onboarding-summary-group ul {
+    padding: 0;
+    list-style: none;
+}
+
+.onboarding-summary-group li + li {
+    margin-top: var(--apiml-space-1);
+}
+
+.onboarding-summary-group code {
+    font-size: 13px;
+}
+
+.onboarding-summary-muted {
+    color: var(--apiml-color-text-subtle);
+}
+
+@media (max-width: 1023px) {
+    .onboarding-layout {
+        gap: var(--apiml-space-4);
+    }
+
+    .onboarding-form {
+        padding: 20px;
+    }
+
+    .onboarding-page .onboarding-stepper button {
+        gap: 6px;
+        font-size: 13px;
+    }
+
+    .onboarding-stepper,
+    .onboarding-step {
+        gap: var(--apiml-space-2);
+    }
+}
+
+@media (max-width: 899px) {
+    .onboarding-layout,
+    .onboarding-layout-review {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .onboarding-aside {
+        position: static;
+    }
+
+    .onboarding-page .onboarding-preview-jump {
+        display: inline-flex;
+    }
+
+    .onboarding-yaml {
+        max-height: none;
     }
 }
 
 @media (max-width: 719px) {
     .onboarding-page h1 {
-        font-size: 22px;
-        line-height: 28px;
+        font-size: 24px;
+        line-height: 30px;
     }
 
-    .onboarding-intro {
+    .onboarding-header {
         margin-bottom: var(--apiml-space-4);
     }
 
-    .onboarding-page .onboarding-method-step {
-        padding: var(--apiml-space-3);
+    .onboarding-header-actions {
+        width: 100%;
     }
 
-    .onboarding-page .onboarding-methods {
+    .onboarding-form {
+        padding: 18px 16px;
+    }
+
+    .onboarding-fields {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--apiml-space-2);
     }
 
-    .onboarding-import {
-        margin-top: var(--apiml-space-4);
-        padding-top: var(--apiml-space-4);
+    /* On phones the stepper shows numbers only; the step heading below names the current step. */
+    .onboarding-step-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .onboarding-stepper,
+    .onboarding-step {
+        gap: 6px;
+    }
+
+    .onboarding-step:not(:last-child)::after {
+        min-width: 4px;
+    }
+
+    .onboarding-step-marker {
+        width: 28px;
+        height: 28px;
+    }
+
+    .onboarding-field input,
+    .onboarding-field select,
+    .onboarding-field textarea,
+    .onboarding-endpoint-input,
+    .onboarding-preview-choices select {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
+    .onboarding-button-primary,
+    .onboarding-button-secondary,
+    .onboarding-button-quiet,
+    .onboarding-button-danger,
+    .onboarding-page .onboarding-stepper button,
+    .onboarding-tabs button,
+    .onboarding-optional summary,
+    .onboarding-yaml-toolbar .onboarding-button-primary,
+    .onboarding-yaml-toolbar .onboarding-button-secondary {
+        min-height: 44px;
+    }
+
+    .onboarding-button-link {
+        min-height: 44px;
+        padding: 12px 8px;
+        margin: -12px 0;
+    }
+
+    .onboarding-tabs {
+        gap: 16px;
+        padding: 0 14px;
+    }
+
+    .onboarding-preview-body {
+        padding: 16px;
+    }
+
+    .onboarding-yaml {
+        padding: 13px;
+        font-size: 12px;
     }
 }

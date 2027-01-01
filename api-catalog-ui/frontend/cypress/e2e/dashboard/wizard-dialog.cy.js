@@ -10,24 +10,23 @@
 /* eslint-disable no-undef */
 /// <reference types="Cypress" />
 
-const SERVICE_ID_LABEL = 'A unique identifier for the API (service ID):';
-
 function openOnboarding() {
     cy.login(Cypress.env('username'), Cypress.env('password'));
     cy.url().should('contain', '/catalog');
     cy.get('#manage-apis-button').should('exist').click();
     cy.get('#onboard-wizard-button').should('exist').click();
     cy.url().should('contain', '/onboarding');
-    cy.get('input[type="radio"][name="onboarding-method"]').should('have.length', 1);
-    cy.contains('label', 'Static Onboarding').should('exist');
+    // Static Onboarding is the only method: the wizard starts on the service step.
+    cy.contains('h2', 'Service details').should('exist');
+    cy.get('input[type="radio"]').should('not.exist');
     ['Plain Java Enabler', 'Spring Enabler', 'Node JS Enabler', 'Python Enabler', 'Direct Call to Eureka'].forEach(
-        (label) => cy.contains('label', label).should('not.exist')
+        (label) => cy.contains(label).should('not.exist')
     );
 }
 
-function importFixture(methodName, file) {
-    cy.contains('label', methodName).click();
-    cy.get('#yaml-upload').attachFile(`enabler-test-files/${file}`);
+function importFixture(file) {
+    // The file input is visually hidden behind the "Import YAML" button.
+    cy.get('#yaml-upload').attachFile(`enabler-test-files/${file}`, { force: true });
     cy.get('[data-testid="import-status"]').should('contain', `Loaded ${file}`);
 }
 
@@ -39,17 +38,25 @@ function cancelToCatalog() {
 describe('>>> Onboarding wizard', () => {
     it('reviews the generated Static Onboarding configuration from the fixture', () => {
         openOnboarding();
-        importFixture('Static Onboarding', 'testEnabler5.yaml');
-        cy.contains('button', 'Continue').click();
-        cy.contains('label', SERVICE_ID_LABEL).next('input').should('have.value', 'sampleservice');
-        cy.contains('button', 'Continue').click();
-        cy.contains('button', 'Continue').click();
-        cy.contains('button', 'Continue').click();
-        cy.contains('button', 'Continue').click();
+        importFixture('testEnabler5.yaml');
+        cy.get('#onboarding-basic-info-0-serviceid').should('have.value', 'sampleservice');
+        cy.contains('button', 'Continue to Routes & APIs').click();
+        cy.get('[data-testid="route-preview"]').should('contain', '/sampleservice/api/v1');
+        cy.contains('button', 'Continue to Authentication').click();
         cy.contains('button', 'Continue to review').click();
         cy.get('[data-testid="yaml-output"]').should('contain', 'serviceId: sampleservice');
+        cy.get('[data-testid="review-summary"]').should('contain', 'test.test.test');
         cy.contains('button', 'Copy YAML').should('exist');
+        cy.contains('button', 'Download YAML').should('exist');
         cancelToCatalog();
     });
 
+    it('keeps the user on a step with missing values and focuses the first one', () => {
+        openOnboarding();
+        cy.contains('button', 'Continue to Routes & APIs').click();
+        cy.get('[data-testid="step-errors"]').should('contain', 'highlighted fields');
+        cy.focused().should('have.attr', 'id', 'onboarding-basic-info-0-serviceid');
+        cy.contains('h2', 'Service details').should('exist');
+        cancelToCatalog();
+    });
 });

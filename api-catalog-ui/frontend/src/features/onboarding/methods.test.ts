@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { findMethod, methodById, methodDescription, ONBOARDING_METHODS, reviewStepIndex } from './methods';
+import { findMethod, methodById, ONBOARDING_METHODS, reviewStepIndex, stepCopy } from './methods';
 import type { MethodId } from './methods';
 
 describe('onboarding methods', () => {
@@ -45,7 +45,17 @@ describe('onboarding methods', () => {
             'API Info',
         ]);
         expect(method.categories.every((category) => category.inArr)).toBe(true);
-        expect(method.navOrder).toEqual(['Basics', 'URL', 'Routes', 'Authentication', 'API Info']);
+        // Categories keep their order (it is the key order of the generated YAML); the steps group them.
+        expect(method.navOrder).toEqual(['Service', 'Routes & APIs', 'Authentication']);
+        expect(method.categories.map((category) => category.nav)).toEqual([
+            'Service',
+            'Service',
+            'Service',
+            'Service',
+            'Routes & APIs',
+            'Authentication',
+            'Routes & APIs',
+        ]);
 
         const basic = method.categories[0];
         expect(basic.template.serviceId.maxLength).toBe(40);
@@ -74,19 +84,48 @@ describe('onboarding methods', () => {
         expect(authentication?.template.headers.dependencies).toEqual({ scheme: 'x509' });
     });
 
-    it('skips the undefined Service info category and keeps a step before review', () => {
+    it('skips the undefined Service info category and starts on the service without a method step', () => {
         const method = methodById('static-onboarding');
         expect(method.categories.some((category) => category.text === 'Service info')).toBe(false);
         expect(method.steps.map((step) => step.label)).toEqual([
-            'Method',
-            'Basics',
-            'URL',
-            'Routes',
+            'Service',
+            'Routes & APIs',
             'Authentication',
-            'API Info',
             'Review',
         ]);
-        expect(reviewStepIndex(method)).toBe(6);
-        expect(methodDescription(method)).not.toBe('');
+        expect(method.steps.map((step) => step.index)).toEqual([0, 1, 2, 3]);
+        expect(reviewStepIndex(method)).toBe(3);
+    });
+
+    it('gives every step a heading and a one-line purpose', () => {
+        const method = methodById('static-onboarding');
+        expect(method.steps.map((step) => stepCopy(step).title)).toEqual([
+            'Service details',
+            'Routes & APIs',
+            'Authentication',
+            'Review definition',
+        ]);
+        method.steps.forEach((step) => expect(stepCopy(step).description).not.toBe(''));
+    });
+
+    it('labels the fields with short names and puts examples into the hint', () => {
+        const method = methodById('static-onboarding');
+        const field = (category: string, key: string) =>
+            method.categories.find((entry) => entry.text === category)?.template[key];
+        expect(field('Basic info', 'serviceId')?.question).toBe('Service ID');
+        expect(field('Basic info', 'title')?.question).toBe('Display name');
+        expect(field('Description', 'description')).toMatchObject({ question: 'Description', type: 'textarea' });
+        expect(field('URL for Static', 'instanceBaseUrls')?.question).toBe('Base URL');
+        expect(field('Routes for Static & Node', 'gatewayUrl')?.question).toBe('Gateway path');
+        expect(field('Routes for Static & Node', 'serviceRelativeUrl')?.question).toBe('Service path');
+        expect(field('Authentication', 'scheme')?.question).toBe('Authentication scheme');
+        expect(field('Authentication', 'applid')?.question).toBe('Application ID (APPLID)');
+        expect(field('API Info', 'apiId')?.question).toBe('API ID');
+        expect(field('API Info', 'version')?.question).toBe('API version');
+        // The gateway path of an API uses the same leading-slash format the validation expects.
+        expect(field('API Info', 'gatewayUrl')?.tooltip).toBe('Format: /api/vX, Example: /api/v1');
+        method.categories.forEach((category) =>
+            Object.values(category.template).forEach((entry) => expect(entry.question).not.toMatch(/[:?]$/))
+        );
     });
 });

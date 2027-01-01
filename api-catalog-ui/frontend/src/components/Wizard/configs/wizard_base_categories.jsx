@@ -9,21 +9,24 @@
  */
 import { wizRegex } from './wizard_regex_restrictions';
 
+/**
+ * `question` is the short field label and `tooltip` the hint under the field (with an example).
+ */
 export const baseCategories = [
     {
         text: 'Basic info',
         content: {
             serviceId: {
                 value: '',
-                question: 'A unique identifier for the API (service ID):',
+                question: 'Service ID',
                 maxLength: 40,
                 lowercase: true,
-                tooltip: 'Example: sampleservice',
+                tooltip: 'Lowercase, up to 40 characters. Used in the gateway path. Example: sampleservice',
             },
             title: {
                 value: '',
-                question: 'The name of the service (human readable):',
-                tooltip: 'Example: Hello API ML',
+                question: 'Display name',
+                tooltip: 'Shown in the API Catalog. Example: Hello API ML',
             },
         },
     },
@@ -32,8 +35,9 @@ export const baseCategories = [
         content: {
             description: {
                 value: '',
-                question: 'A concise description of the service:',
-                tooltip: 'Example: Sample API ML REST Service.',
+                question: 'Description',
+                type: 'textarea',
+                tooltip: 'What someone can do with this API. Example: Sample API ML REST Service.',
             },
         },
     },
@@ -42,22 +46,21 @@ export const baseCategories = [
         content: {
             homePageRelativeUrl: {
                 value: '',
-                question: 'The relative path to the home page of the service:',
+                question: 'Home page path',
                 optional: true,
                 regexRestriction: [wizRegex.validRelativeUrl],
-                tooltip:
-                    'Normally used for informational purposes for other services to use it as a landing page. Example: /home',
+                tooltip: 'A landing page other services can link to. Example: /home',
             },
             statusPageRelativeUrl: {
                 value: '',
-                question: 'The relative path to the status page of the service:',
+                question: 'Status page path',
                 optional: true,
                 regexRestriction: [wizRegex.validRelativeUrl],
                 tooltip: 'Example: /application/info',
             },
             healthCheckRelativeUrl: {
                 value: '',
-                question: 'The relative path to the health check endpoint of the service:',
+                question: 'Health check path',
                 optional: true,
                 regexRestriction: [wizRegex.validRelativeUrl],
                 tooltip: 'Example: /application/health',
@@ -69,25 +72,25 @@ export const baseCategories = [
         content: {
             scheme: {
                 value: 'bypass',
-                question: 'Authentication:',
+                question: 'Authentication scheme',
                 options: ['bypass', 'zoweJwt', 'httpBasicPassTicket', 'zosmf', 'x509'],
             },
             applid: {
                 value: '',
-                question: 'A service APPLID (valid only for the httpBasicPassTicket authentication scheme ):',
+                question: 'Application ID (APPLID)',
                 dependencies: { scheme: 'httpBasicPassTicket' },
-                tooltip: 'Example: ZOWEAPPL',
+                tooltip: 'The APPLID the PassTicket is generated for. Example: ZOWEAPPL',
             },
             headers: {
                 value: 'X-Certificate-Public',
-                question: 'For the x509 scheme use the headers parameter to select which values to send to a service',
+                question: 'Certificate header',
                 dependencies: { scheme: 'x509' },
                 options: ['X-Certificate-Public', 'X-Certificate-DistinguishedName', 'X-Certificate-CommonName'],
+                tooltip: 'The client certificate information the gateway sends to the service.',
             },
         },
-        help: 'The following service authentication schemes are supported by the API Gateway: bypass, zoweJwt, httpBasicPassTicket, zosmf, x509. ',
         helpUrl: {
-            title: 'More information about the authentication parameters',
+            title: 'More about service authentication schemes',
             link: 'https://docs.zowe.org/stable/extend/extend-apiml/onboard-plain-java-enabler/#api-catalog-information',
         },
     },
@@ -96,31 +99,30 @@ export const baseCategories = [
         content: {
             apiId: {
                 value: '',
-                question: 'A unique identifier to the API in the API ML:',
-                tooltip: 'Example: zowe.apiml.sampleservice',
+                question: 'API ID',
+                tooltip: 'Unique in the API Mediation Layer. Example: zowe.apiml.sampleservice',
             },
             version: {
                 value: '',
-                question: 'API version:',
-                tooltip: 'Example: 1.0.0',
+                question: 'API version',
+                tooltip: 'Semantic version. Example: 1.0.0',
                 regexRestriction: [wizRegex.version],
             },
             gatewayUrl: {
                 value: '',
-                question: 'The base path at the API Gateway where the API is available:',
-                tooltip: 'Format: api/vX, Example: api/v1',
+                question: 'Gateway path',
+                tooltip: 'Format: /api/vX, Example: /api/v1',
                 regexRestriction: [wizRegex.gatewayUrl],
             },
             swaggerUrl: {
                 value: '',
-                question: 'The Http or Https address where the Swagger JSON document is available:',
+                question: 'OpenAPI document URL',
                 optional: true,
-                tooltip:
-                    'Example: http://${sampleServiceSwaggerHost}:${sampleServiceSwaggerPort}/sampleservice/api-doc',
+                tooltip: 'Where the API document is available. Example: https://localhost:10012/sampleservice/api-doc',
             },
             documentationUrl: {
                 value: '',
-                question: 'Link to the external documentation:',
+                question: 'Documentation URL',
                 optional: true,
                 tooltip: 'Example: https://www.zowe.org',
             },

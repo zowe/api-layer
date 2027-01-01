@@ -17,16 +17,13 @@ function openStaticReview() {
     cy.get('#onboard-wizard-button').should('exist').click();
     cy.url().should('contain', '/onboarding');
 
-    cy.contains('label', 'Static Onboarding').click();
-    cy.get('#yaml-upload').attachFile('enabler-test-files/testEnabler5.yaml');
+    // The file input is visually hidden behind the "Import YAML" button.
+    cy.get('#yaml-upload').attachFile('enabler-test-files/testEnabler5.yaml', { force: true });
     cy.get('[data-testid="import-status"]').should('contain', 'Loaded testEnabler5.yaml');
 
-    // Method -> Basics -> URL -> Routes -> Authentication -> API Info -> Review
-    cy.contains('button', 'Continue').click();
-    cy.contains('button', 'Continue').click();
-    cy.contains('button', 'Continue').click();
-    cy.contains('button', 'Continue').click();
-    cy.contains('button', 'Continue').click();
+    // Service -> Routes & APIs -> Authentication -> Review
+    cy.contains('button', 'Continue to Routes & APIs').click();
+    cy.contains('button', 'Continue to Authentication').click();
     cy.contains('button', 'Continue to review').click();
 
     cy.get('[data-testid="yaml-output"]').should('contain', 'serviceId: sampleservice');
@@ -45,6 +42,7 @@ describe('>>> Onboarding permission and static save', () => {
             .and('contain', 'Direct saving requires the ZOWE APIML.SERVICES READ permission');
         cy.contains('button', 'Save definition').should('not.exist');
         cy.contains('button', 'Copy YAML').should('exist');
+        cy.contains('button', 'Download YAML').should('have.class', 'onboarding-button-primary');
         cy.get('@generate.all').should('have.length', 0);
     });
 
@@ -61,9 +59,7 @@ describe('>>> Onboarding permission and static save', () => {
                 cy.contains('button', 'Save definition').click();
                 cy.wait('@generate');
 
-                cy.get('[data-testid="override-confirmation"]')
-                    .should('exist')
-                    .and('contain', 'sampleservice');
+                cy.get('[data-testid="override-confirmation"]').should('exist').and('contain', 'sampleservice');
                 cy.get('[data-testid="override-payload"]').should('have.text', reviewedYaml);
 
                 cy.contains('button', 'Keep editing').click();
@@ -121,7 +117,7 @@ describe('>>> Onboarding permission and static save', () => {
         cy.wait('@generate');
         cy.get('[data-testid="save-success"]').should('contain', 'sampleservice');
 
-        cy.contains('button', 'Cancel').click();
+        cy.contains('button', 'Open API Catalog').click();
         cy.url().should('contain', '/catalog');
         cy.get('#manage-apis-button').click();
         cy.get('#refresh-api-button').click();

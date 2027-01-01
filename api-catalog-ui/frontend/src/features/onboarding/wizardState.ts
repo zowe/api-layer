@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { findMethod, methodById, reviewStepIndex } from './methods';
+import { methodById, ONBOARDING_METHODS, reviewStepIndex } from './methods';
 import type { CategoryConfig, FieldConfig, FieldValue, MethodId, OnboardingMethod } from './methods';
 import { isDependencySatisfied } from './yamlOutput';
 import type { SetValues } from './yamlOutput';
@@ -19,7 +19,8 @@ import type { ImportOutcome } from './yamlImport';
  *
  * The state belongs to the wizard screen only — a scored reducer owned by the onboarding route,
  * never a global store. Values are kept per category and per repeatable set so that moving Back
- * and forward never loses an edit.
+ * and forward never loses an edit. Static Onboarding is the only method, so the state starts with
+ * it and on its first field step.
  */
 export interface FieldIssue {
     category: string;
@@ -59,8 +60,8 @@ export interface UnresolvedPlaceholder {
 }
 
 export interface WizardState {
-    methodId: MethodId | null;
-    /** 0 = method step; 1..navCount = field steps; last = review. */
+    methodId: MethodId;
+    /** 0..navCount-1 = field steps; last = review. */
     stepIndex: number;
     sets: Record<string, SetValues[]>;
     touched: Record<string, boolean>;
@@ -73,7 +74,6 @@ export interface WizardState {
 }
 
 export type WizardAction =
-    | { type: 'select-method'; methodId: MethodId }
     | { type: 'edit-field'; category: string; setIndex: number; field: string; value: FieldValue }
     | { type: 'add-set'; category: string }
     | { type: 'remove-set'; category: string; setIndex: number }
@@ -85,20 +85,6 @@ export type WizardAction =
     | { type: 'authorization'; state: AuthorizationState }
     | { type: 'save-outcome'; outcome: SaveOutcome }
     | { type: 'dismiss-conflict' };
-
-export function initialState(): WizardState {
-    return {
-        methodId: null,
-        stepIndex: 0,
-        sets: {},
-        touched: {},
-        stepAttempted: false,
-        importReport: null,
-        importError: null,
-        authorization: 'unknown',
-        saveOutcome: { kind: 'idle' },
-    };
-}
 
 export function templateValues(category: CategoryConfig): SetValues {
     const values: SetValues = {};
@@ -116,12 +102,27 @@ export function defaultSetsFor(method: OnboardingMethod): Record<string, SetValu
     return sets;
 }
 
+export function initialState(): WizardState {
+    const method = ONBOARDING_METHODS[0];
+    return {
+        methodId: method.id,
+        stepIndex: 0,
+        sets: defaultSetsFor(method),
+        touched: {},
+        stepAttempted: false,
+        importReport: null,
+        importError: null,
+        authorization: 'unknown',
+        saveOutcome: { kind: 'idle' },
+    };
+}
+
 function categoryOf(method: OnboardingMethod, text: string): CategoryConfig | undefined {
     return method.categories.find((category) => category.text === text);
 }
 
 function categoryStepIndex(method: OnboardingMethod, category: CategoryConfig): number {
-    return 1 + method.navOrder.indexOf(category.nav);
+    return method.navOrder.indexOf(category.nav);
 }
 
 export function touchedFieldKey(category: string, setIndex: number, field: string): string {
@@ -194,9 +195,6 @@ function restrictValue(field: FieldConfig, value: FieldValue): FieldValue {
 }
 
 function applyEdit(state: WizardState, action: Extract<WizardAction, { type: 'edit-field' }>): WizardState {
-    if (state.methodId === null) {
-        return state;
-    }
     const method = methodById(state.methodId);
     const category = categoryOf(method, action.category);
     if (category === undefined) {
@@ -224,9 +222,6 @@ function applyEdit(state: WizardState, action: Extract<WizardAction, { type: 'ed
 }
 
 function applyAddSet(state: WizardState, categoryText: string): WizardState {
-    if (state.methodId === null) {
-        return state;
-    }
     const method = methodById(state.methodId);
     const category = categoryOf(method, categoryText);
     if (category === undefined || !category.multiple) {
@@ -251,7 +246,7 @@ function applyAddSet(state: WizardState, categoryText: string): WizardState {
 }
 
 function applyRemoveSet(state: WizardState, categoryText: string, setIndex: number): WizardState {
-    if (state.methodId === null || setIndex <= 0) {
+    if (setIndex <= 0) {
         return state;
     }
     const method = methodById(state.methodId);
@@ -341,9 +336,6 @@ function validateSet(
 
 /** Problems of every field of one step. */
 export function validateStep(state: WizardState): FieldIssue[] {
-    if (state.methodId === null) {
-        return [];
-    }
     const method = methodById(state.methodId);
     const issues: FieldIssue[] = [];
     method.categories.forEach((category) => {
@@ -360,9 +352,6 @@ export function validateStep(state: WizardState): FieldIssue[] {
 
 /** Problems of the whole wizard, for the review step. */
 export function validateAll(state: WizardState): FieldIssue[] {
-    if (state.methodId === null) {
-        return [];
-    }
     const method = methodById(state.methodId);
     const issues: FieldIssue[] = [];
     method.categories.forEach((category) => {
@@ -375,16 +364,10 @@ export function validateAll(state: WizardState): FieldIssue[] {
 }
 
 export function isReviewStep(state: WizardState): boolean {
-    if (state.methodId === null) {
-        return false;
-    }
     return state.stepIndex === reviewStepIndex(methodById(state.methodId));
 }
 
 export function serviceIdFor(state: WizardState): string {
-    if (state.methodId === null) {
-        return '';
-    }
     const method = methodById(state.methodId);
     const category = method.categories.find((entry) => entry.template.serviceId !== undefined);
     if (category === undefined) {
@@ -487,9 +470,6 @@ function resolves(token: string, available: Record<string, string>, depth: numbe
 }
 
 export function findUnresolvedPlaceholders(state: WizardState): UnresolvedPlaceholder[] {
-    if (state.methodId === null) {
-        return [];
-    }
     const method = methodById(state.methodId);
     const available = availableValues(method, state.sets);
     const result: UnresolvedPlaceholder[] = [];
@@ -525,21 +505,6 @@ function resetSave(state: WizardState, changes: Partial<WizardState>): WizardSta
 
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
     switch (action.type) {
-        case 'select-method': {
-            if (state.methodId === action.methodId) {
-                return state;
-            }
-            // A stale id from an older bundle or a restored draft is not offered any more: keep the
-            // current state so the method step simply offers the methods that exist.
-            const method = findMethod(action.methodId);
-            if (method === undefined) {
-                return state;
-            }
-            return resetSave(initialState(), {
-                methodId: method.id,
-                sets: defaultSetsFor(method),
-            });
-        }
         case 'edit-field':
             return applyEdit(state, action);
         case 'add-set':
@@ -547,9 +512,6 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         case 'remove-set':
             return applyRemoveSet(state, action.category, action.setIndex);
         case 'continue': {
-            if (state.methodId === null) {
-                return state;
-            }
             const method = methodById(state.methodId);
             if (state.stepIndex >= reviewStepIndex(method)) {
                 return state;
@@ -567,9 +529,6 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
         case 'import-result': {
             if (!action.outcome.ok) {
                 return { ...state, importError: action.outcome.error };
-            }
-            if (state.methodId === null) {
-                return state;
             }
             const method = methodById(state.methodId);
             return resetSave(state, {

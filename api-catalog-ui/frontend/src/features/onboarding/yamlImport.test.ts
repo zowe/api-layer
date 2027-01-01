@@ -35,7 +35,7 @@ function stateWithFixture(name: string): WizardState {
     if (!outcome.ok) {
         throw new Error(outcome.error);
     }
-    const selected = wizardReducer(initialState(), { type: 'select-method', methodId: 'static-onboarding' });
+    const selected = initialState();
     return wizardReducer(selected, { type: 'import-result', fileName: name, outcome });
 }
 
@@ -63,7 +63,7 @@ describe('YAML import', () => {
     });
 
     it('keeps the current inputs when a malformed file is imported into a filled wizard', () => {
-        let state = wizardReducer(initialState(), { type: 'select-method', methodId: 'static-onboarding' });
+        let state = initialState();
         state = wizardReducer(state, {
             type: 'edit-field',
             category: 'Basic info',
