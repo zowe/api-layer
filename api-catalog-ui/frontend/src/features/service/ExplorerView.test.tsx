@@ -315,6 +315,8 @@ describe('OpenAPI Explorer layout', () => {
 
         fireEvent.click(screen.getByTestId('explorer-back'));
         expect(onOperationChange).toHaveBeenLastCalledWith(null, { replace: true });
+        // The list comes back at once; it does not wait for the URL change around the Explorer.
+        expect(screen.getByTestId('explorer')).not.toHaveClass('explorer-has-op');
 
         fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
         expect(onOperationChange).toHaveBeenLastCalledWith('createWidget', undefined);

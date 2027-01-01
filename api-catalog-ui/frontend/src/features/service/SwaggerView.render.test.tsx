@@ -234,19 +234,12 @@ describe('SwaggerView with the real Swagger UI', () => {
         );
 
         // The Explorer renders the selected operation expanded; Swagger UI resolves the operation
-        // subtree asynchronously after storing the document, so give it that beat before clicking.
-        let tryItOut = screen.queryByText('Try it out');
-        for (let attempt = 0; attempt < 60 && tryItOut === null; attempt += 1) {
-            // eslint-disable-next-line no-await-in-loop
-            await new Promise((resolve) => {
-                setTimeout(resolve, 100);
-            });
-            tryItOut = screen.queryByText('Try it out');
-        }
-        fireEvent.click(tryItOut as HTMLElement);
-        fireEvent.click(await screen.findByText('Execute', {}, { timeout: 5000 }));
+        // subtree asynchronously after storing the document, so wait for the resolved subtree.
+        const tryItOut = await screen.findByText('Try it out', {}, { timeout: 10000 });
+        fireEvent.click(tryItOut);
+        fireEvent.click(await screen.findByText('Execute', {}, { timeout: 10000 }));
 
-        await screen.findByText('Response body', {}, { timeout: 5000 });
+        await screen.findByText('Response body', {}, { timeout: 10000 });
         const lastCall = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
         expect(String(lastCall[0])).toEqual(`${window.location.origin}/apicatalog/api/v1/apidoc/apicatalog`);
         expect(container.querySelector('.live-responses-table')).toHaveTextContent(expected);

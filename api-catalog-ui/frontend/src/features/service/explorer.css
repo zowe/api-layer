@@ -580,6 +580,22 @@
     table-layout: auto;
 }
 
+/* Swagger UI gives the responses table's Links column a 6em minimum and a 2em left padding; at a
+   narrow width the table then overflows the pane. The column keeps only its own width. */
+.explorer .explorer-detail .response-col_links {
+    min-width: 0;
+    padding-left: var(--apiml-space-3);
+}
+
+.explorer .explorer-detail .response-col_description {
+    width: auto;
+}
+
+.explorer .explorer-detail .responses-table {
+    width: 100%;
+    max-width: 100%;
+}
+
 .explorer .explorer-detail td,
 .explorer .explorer-detail th {
     overflow-wrap: anywhere;

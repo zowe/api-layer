@@ -34,10 +34,16 @@ interface SwaggerSpecSelectors {
     servers?: () => { size?: number } | undefined;
     schemes?: () => { size?: number } | undefined;
     securityDefinitions?: () => unknown;
+    specResolvedSubtree?: (path: unknown[]) => unknown;
+}
+
+interface SwaggerSpecActions {
+    requestResolvedSubtree?: (path: unknown[]) => void;
 }
 
 interface SwaggerSystemProps {
     specSelectors: SwaggerSpecSelectors;
+    specActions?: SwaggerSpecActions;
     getComponent: (name: string, container?: boolean) => ComponentType<Record<string, unknown>> | null;
 }
 
@@ -59,11 +65,14 @@ function readText(info: SwaggerInfo | undefined, field: string): string {
  */
 export default function ExplorerLayout(props: SwaggerSystemProps) {
     const view = useContext(ExplorerViewContext);
-    const { specSelectors, getComponent } = props;
+    const { specSelectors, specActions, getComponent } = props;
     const [tab, setTab] = useState<'operations' | 'schemas'>('operations');
     const [phrase, setPhrase] = useState('');
     const [method, setMethod] = useState('');
     const [detailsOpen, setDetailsOpen] = useState(false);
+    // Back returns to the list at once: the URL change that clears `?op=` is a router transition,
+    // and the list must not wait for it.
+    const [backPending, setBackPending] = useState(false);
 
     const specJson = typeof specSelectors.specJson === 'function' ? specSelectors.specJson() : undefined;
     // Swagger UI writes the document into its store once more right after mounting; a resolved
@@ -96,12 +105,52 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     const groups = useMemo(() => groupOperations(filtered), [filtered]);
 
     const requestedKey = view?.operationKey ?? null;
-    const explicit = requestedKey !== null && operations.some((operation) => operation.key === requestedKey);
+    const explicit =
+        !backPending && requestedKey !== null && operations.some((operation) => operation.key === requestedKey);
     const selected: ExplorerOperation | null = explicit
         ? (operations.find((operation) => operation.key === requestedKey) ?? null)
         : (filtered[0] ?? null);
     const selectedKey = selected?.key ?? null;
     const hasOperation = explicit;
+
+    // Swagger UI resolves an operation's subtree lazily and drops a resolution whose document
+    // changed under it (it stores the document once more right after mounting). When the selected
+    // operation is still unresolved after that settles, ask for it again through Swagger UI's own
+    // `requestResolvedSubtree`, so the detail pane does not stay empty; once the subtree is there the
+    // detail remounts, because Swagger UI's own operation component does not listen for it.
+    const selectedSpecPath = selected?.specPath ?? null;
+    const selectedPath = useMemo<unknown[] | null>(() => {
+        if (selected === null) {
+            return null;
+        }
+        if (
+            selectedSpecPath !== null &&
+            typeof selectedSpecPath === 'object' &&
+            typeof (selectedSpecPath as { toJS?: unknown }).toJS === 'function'
+        ) {
+            return (selectedSpecPath as { toJS: () => unknown[] }).toJS();
+        }
+        return ['paths', selected.path, selected.method];
+    }, [selected, selectedSpecPath]);
+    const resolvedSubtree = selectedPath === null ? undefined : specSelectors.specResolvedSubtree?.(selectedPath);
+    const operationResolved = resolvedSubtree !== undefined && resolvedSubtree !== null;
+
+    useEffect(() => {
+        const request = specActions?.requestResolvedSubtree;
+        if (selectedPath === null || request === undefined) {
+            return undefined;
+        }
+        const check = () => {
+            const resolved = specSelectors.specResolvedSubtree?.(selectedPath);
+            if (resolved === undefined || resolved === null) {
+                request(selectedPath);
+            }
+        };
+        const timers = [setTimeout(check, 250), setTimeout(check, 1000)];
+        return () => {
+            timers.forEach((timer) => clearTimeout(timer));
+        };
+    }, [selectedPath, specRevision, specActions, specSelectors]);
 
     const detailRef = useRef<HTMLElement>(null);
     const navRef = useRef<HTMLElement>(null);
@@ -110,6 +159,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     const previousKeyRef = useRef<string | null>(requestedKey);
 
     useEffect(() => {
+        setBackPending(false);
         const previous = previousKeyRef.current;
         previousKeyRef.current = requestedKey;
         if (requestedKey !== null && previous !== requestedKey) {
@@ -148,6 +198,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         if (selectedKey !== null) {
             restoreRef.current = { id: selectedKey, scrollTop: navRef.current?.scrollTop ?? 0 };
         }
+        setBackPending(true);
         view?.onOperationChange?.(null, { replace: true });
     };
 
@@ -400,7 +451,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                     </button>
                     {selected !== null && OperationContainer !== null && (
                         <OperationContainer
-                            key={`${selected.key}:${specRevision}`}
+                            key={`${selected.key}:${specRevision}:${operationResolved ? 'resolved' : 'pending'}`}
                             specPath={selected.specPath}
                             op={selected.node}
                             path={selected.path}
