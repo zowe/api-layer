@@ -1410,7 +1410,9 @@
         min-height: 44px;
     }
 
-    .explorer .explorer-search,
+    /* Name the input through its field, as the base rule above does, so this later rule carries
+       the same specificity and wins; a two-class selector would lose to it. */
+    .explorer .explorer-search-field .explorer-search,
     .explorer .explorer-method-filter {
         font-size: 16px;
     }
