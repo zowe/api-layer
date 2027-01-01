@@ -29,6 +29,10 @@ export interface ExplorerOperation {
     summary: string;
     description: string;
     operationId: string;
+    /** Security requirements the operation declares itself (plain); undefined when it declares none. */
+    security: unknown;
+    /** True when the document marks the operation as deprecated. */
+    deprecated: boolean;
     specPath: unknown;
     /** Immutable map Swagger UI's OperationContainer expects as `op`. */
     node: unknown;
@@ -48,18 +52,25 @@ function text(value: unknown): string {
     return typeof value === 'string' ? value : '';
 }
 
-function operationValue(operation: unknown, field: string): string {
-    if (
-        operation !== null &&
-        typeof operation === 'object' &&
-        typeof (operation as { get?: unknown }).get === 'function'
-    ) {
-        return text((operation as { get: (key: string) => unknown }).get(field));
+function plainValue(value: unknown): unknown {
+    if (value !== null && value !== undefined && typeof (value as { toJS?: unknown }).toJS === 'function') {
+        return (value as { toJS: () => unknown }).toJS();
     }
+    return value;
+}
+
+function operationField(operation: unknown, field: string): unknown {
     if (operation !== null && typeof operation === 'object') {
-        return text((operation as Record<string, unknown>)[field]);
+        if (typeof (operation as { get?: unknown }).get === 'function') {
+            return plainValue((operation as { get: (key: string) => unknown }).get(field));
+        }
+        return (operation as Record<string, unknown>)[field];
     }
-    return '';
+    return undefined;
+}
+
+function operationValue(operation: unknown, field: string): string {
+    return text(operationField(operation, field));
 }
 
 /** Key an operation by its `operationId`, or by `<METHOD> <path>` when the document declares none. */
@@ -135,6 +146,8 @@ function toOperation(node: unknown, tag: string): ExplorerOperation | null {
         summary: operationValue(operation, 'summary'),
         description: operationValue(operation, 'description'),
         operationId,
+        security: operationField(operation, 'security'),
+        deprecated: operationField(operation, 'deprecated') === true,
         specPath: get('specPath'),
         node,
     };

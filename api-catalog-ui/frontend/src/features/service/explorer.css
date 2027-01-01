@@ -119,7 +119,13 @@
 .explorer .explorer-clear:focus-visible,
 .explorer .explorer-schema:focus-visible,
 .explorer .explorer-search:focus-visible,
-.explorer .explorer-method-filter:focus-visible {
+.explorer .explorer-method-filter:focus-visible,
+.explorer .explorer-copy:focus-visible,
+.explorer .explorer-auth-details:focus-visible,
+.explorer .explorer-pager-button:focus-visible,
+.explorer .explorer-media-type:focus-visible,
+.explorer .explorer-copy-fallback-input:focus-visible,
+.explorer .explorer-operation-heading:focus-visible {
     outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
     outline-offset: var(--apiml-focus-ring-offset);
 }
@@ -188,6 +194,10 @@
 .explorer .explorer-detail {
     min-width: 0;
     max-width: 100%;
+    /* The operation detail measures itself: its own container query puts the request body fields
+       beside their example from a detail width of 666px (E5). */
+    container-type: inline-size;
+    container-name: detail;
 }
 
 .explorer .explorer-detail:focus {
@@ -496,121 +506,433 @@
     background: var(--apiml-color-surface-muted);
 }
 
-/* The operation Swagger UI renders in the detail pane: never wider than the pane. */
-.explorer .explorer-detail .opblock {
-    margin: 0;
-    max-width: 100%;
-}
-
-.explorer .explorer-detail .opblock-body,
-.explorer .explorer-detail .opblock-summary,
-.explorer .explorer-detail .responses-inner,
-.explorer .explorer-detail .parameters,
-.explorer .explorer-detail .opblock-description-wrapper {
-    min-width: 0;
-    max-width: 100%;
-}
-
-.explorer .explorer-detail .opblock-summary {
+/* Operation detail (E5): heading, description, route box, authentication, then the sections. */
+.explorer .explorer-op {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--apiml-space-1) var(--apiml-space-2);
-    white-space: normal;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
 }
 
-.explorer .explorer-detail .opblock-summary-description,
-.explorer .explorer-detail .opblock-summary-path,
-.explorer .explorer-detail .opblock-summary-operation-id,
-.explorer .explorer-detail .opblock-title_normal,
-.explorer .explorer-detail .opblock-title,
-.explorer .explorer-detail .opblock-description {
-    width: auto;
-    max-width: 100%;
+.explorer .explorer-op-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-2);
     min-width: 0;
-    white-space: normal;
+    max-width: 100%;
+}
+
+.explorer .explorer-operation-heading {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-operation-heading:focus {
+    outline: none;
+}
+
+.explorer .explorer-deprecated {
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px var(--apiml-space-2);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--apiml-color-warning);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: 999px;
+}
+
+.explorer .explorer-operation-description {
+    min-width: 0;
+    max-width: 100%;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-operation-description p {
+    margin: 0 0 var(--apiml-space-2);
+}
+
+.explorer .explorer-operation-description p:last-child {
+    margin-bottom: 0;
+}
+
+.explorer .explorer-operation-description a {
+    color: var(--apiml-color-primary);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-operation-description code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
     overflow-wrap: anywhere;
     word-break: break-word;
 }
 
-.explorer .explorer-detail .opblock-section-header {
-    flex-wrap: wrap;
-    min-width: 0;
-    max-width: 100%;
-}
-
-/* Swagger UI pads its operation tabs by 40px a side and draws the active tab with an absolutely
-   positioned underline that overhangs the tab; in a narrow pane that clips the tab text. The tabs
-   wrap, keep only their own width and mark the active one with a border instead. */
-.explorer .explorer-detail .tab-header {
-    flex-wrap: wrap;
-    gap: 0 var(--apiml-space-4);
-    min-width: 0;
-    max-width: 100%;
-}
-
-.explorer .explorer-detail .opblock .tab-header .tab-item,
-.explorer .explorer-detail .opblock .tab-header .tab-item:first-of-type {
-    padding: 0;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.explorer .explorer-detail .opblock .tab-header .tab-item.active h4 span:after {
-    display: none;
-}
-
-.explorer .explorer-detail .opblock .tab-header .tab-item.active h4 {
-    border-bottom: 3px solid var(--apiml-color-primary);
-}
-
-.explorer .explorer-detail pre,
-.explorer .explorer-detail code,
-.explorer .explorer-detail .highlight-code,
-.explorer .explorer-detail .microlight {
+.explorer .explorer-operation-description pre {
     max-width: 100%;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     word-break: break-word;
 }
 
-.explorer .explorer-detail table {
-    width: 100%;
-    max-width: 100%;
-    table-layout: auto;
-}
-
-/* The responses table's Links column stays readable at normal widths: Swagger UI's 2em left
-   padding is tightened to the spacing scale, the column never shrinks below its content and its
-   text stays on one line. Inside the narrow Explorer the column may wrap and shrink instead, so
-   the table keeps fitting the pane (see the container query below). */
-.explorer .explorer-detail .response-col_links {
-    min-width: 6em;
-    padding-left: var(--apiml-space-3);
-    white-space: nowrap;
-}
-
-.explorer .explorer-detail .response-col_description {
-    width: auto;
-}
-
-.explorer .explorer-detail .responses-table {
+.explorer .explorer-operation-description table {
     width: 100%;
     max-width: 100%;
 }
 
-/* Swagger UI gives its selects a fixed minimum width; inside the pane they take what they need. */
-.explorer .explorer-detail select {
-    width: auto;
-    min-width: 0;
-    max-width: 100%;
-}
-
-.explorer .explorer-detail .response-control-media-type {
+.explorer .explorer-route {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--apiml-space-2);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-route-path {
+    flex: 1 1 8rem;
+    min-width: 0;
+    max-width: 100%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    user-select: text;
+}
+
+.explorer .explorer-copy,
+.explorer .explorer-auth-details,
+.explorer .explorer-pager-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: var(--apiml-space-1);
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-copy:hover,
+.explorer .explorer-auth-details:hover,
+.explorer .explorer-pager-button:hover:not(:disabled) {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer .explorer-pager-button:disabled {
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border-color: var(--apiml-color-border);
+    cursor: default;
+}
+
+.explorer .explorer-copy-status {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--apiml-color-success);
+}
+
+.explorer .explorer-copy-fallback {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-1);
     min-width: 0;
     max-width: 100%;
 }
+
+.explorer .explorer-copy-fallback-label {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-copy-fallback-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-auth {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-auth-label {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--apiml-color-text-muted);
+}
+
+.explorer .explorer-auth-value {
+    min-width: 0;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+    margin-top: var(--apiml-space-4);
+    padding-top: var(--apiml-space-3);
+    border-top: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+}
+
+.explorer .explorer-section-title {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-required {
+    padding: 0 var(--apiml-space-1);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--apiml-color-warning);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-text {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-media-type {
+    max-width: 100%;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+/* Parameter rows: name, type, location and the Required marker on one wrapped line, description below. */
+.explorer .explorer-parameter-list,
+.explorer .explorer-field-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.explorer .explorer-parameter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+    margin: 0 0 var(--apiml-space-2);
+    padding: var(--apiml-space-2);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-parameter:last-child {
+    margin-bottom: 0;
+}
+
+.explorer .explorer-parameter-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-1) var(--apiml-space-2);
+    min-width: 0;
+}
+
+.explorer .explorer-parameter-name,
+.explorer .explorer-field-name {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-parameter-type,
+.explorer .explorer-parameter-in,
+.explorer .explorer-field-type {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-parameter-description,
+.explorer .explorer-field-description {
+    min-width: 0;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+/* Request body fields and the response schema view: a single column, two columns beside an example
+   when the detail itself is at least 666px wide (E5). */
+.explorer .explorer-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--apiml-space-3);
+    min-width: 0;
+    max-width: 100%;
+    align-items: start;
+}
+
+.explorer .explorer-split-pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-pane-title {
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--apiml-space-1) 0;
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-field:last-child {
+    border-bottom: 0;
+}
+
+.explorer .explorer-field[data-depth='1'] {
+    padding-left: var(--apiml-space-4);
+}
+
+.explorer .explorer-field[data-depth='2'] {
+    padding-left: var(--apiml-space-6);
+}
+
+.explorer .explorer-code {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--apiml-space-2) var(--apiml-space-3);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-code code {
+    font-family: inherit;
+    font-size: inherit;
+    white-space: inherit;
+}
+
+.explorer .explorer-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+    margin-top: var(--apiml-space-4);
+    padding-top: var(--apiml-space-3);
+    border-top: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-position {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+@container detail (min-width: 666px) {
+    .explorer .explorer-split {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+
 
 /* Wide Explorer: navigation column beside the detail, the column sticky with its own scroll. */
 @container explorer (min-width: 851px) {
@@ -652,20 +974,6 @@
 
     .explorer .explorer-method-filter {
         width: 100%;
-    }
-
-    .explorer .explorer-detail td,
-    .explorer .explorer-detail th {
-        overflow-wrap: anywhere;
-        word-break: break-word;
-    }
-
-    /* The Links column may shrink to the pane, but its words stay whole so "No links" never stacks
-       one character per line; the table wraps between words instead. */
-    .explorer .explorer-detail .response-col_links {
-        min-width: 0;
-        overflow-wrap: break-word;
-        word-break: normal;
     }
 }
 

@@ -9,9 +9,11 @@
  */
 
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentType, MouseEvent as ReactMouseEvent } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
 import InstanceInfo from '../InstanceInfo';
 import { ExplorerViewContext } from './ExplorerViewContext';
+import type { ExplorerSystem, SwaggerInfo, SwaggerSystemProps } from './explorerSystem';
+import ExplorerOperationDetail from './ExplorerOperationDetail';
 import {
     availableMethods,
     collectOperations,
@@ -23,30 +25,6 @@ import {
 import type { ExplorerOperation } from './explorerOperations';
 import '../explorer.css';
 
-interface SwaggerInfo {
-    get?: (field: string) => unknown;
-}
-
-interface SwaggerSpecSelectors {
-    info?: () => SwaggerInfo | undefined;
-    taggedOperations?: () => unknown;
-    specJson?: () => unknown;
-    servers?: () => { size?: number } | undefined;
-    schemes?: () => { size?: number } | undefined;
-    securityDefinitions?: () => unknown;
-    specResolvedSubtree?: (path: unknown[]) => unknown;
-}
-
-interface SwaggerSpecActions {
-    requestResolvedSubtree?: (path: unknown[]) => void;
-}
-
-interface SwaggerSystemProps {
-    specSelectors: SwaggerSpecSelectors;
-    specActions?: SwaggerSpecActions;
-    getComponent: (name: string, container?: boolean) => ComponentType<Record<string, unknown>> | null;
-}
-
 function readText(info: SwaggerInfo | undefined, field: string): string {
     if (info === undefined || info === null || typeof info.get !== 'function') {
         return '';
@@ -56,16 +34,28 @@ function readText(info: SwaggerInfo | undefined, field: string): string {
 }
 
 /**
- * OpenAPI Explorer layout (E1-E4, E10): the Swagger UI layout registered by the Explorer plugin.
- * Swagger UI's own system supplies the spec selectors, the operation model and the components the
- * detail pane renders; this layout only arranges them: header with the API version chip and the
- * "API details" disclosure, the navigation column (Operations / Schemas, search, method filter) and
- * the detail pane. Two columns when the Explorer is at least 851px wide, list then detail below
- * (explorer.css, container queries). The selected operation is state above the Explorer (the URL).
+ * OpenAPI Explorer layout (E1-E5, E10): the Swagger UI layout registered by the Explorer plugin.
+ * Swagger UI's own system supplies the spec selectors, the resolved operation subtree and the
+ * components the header renders; this layout arranges them: header with the API version chip and
+ * the "API details" disclosure, the navigation column (Operations / Schemas, search, method
+ * filter) and the operation detail. Two columns when the Explorer is at least 851px wide, list
+ * then detail below (explorer.css, container queries). The selected operation is state above the
+ * Explorer (the URL).
  */
 export default function ExplorerLayout(props: SwaggerSystemProps) {
     const view = useContext(ExplorerViewContext);
-    const { specSelectors, specActions, getComponent } = props;
+    const {
+        specSelectors,
+        specActions,
+        getComponent,
+        authActions,
+        authSelectors,
+        getConfigs,
+        layoutActions,
+        layoutSelectors,
+        fn,
+        Im,
+    } = props;
     const [tab, setTab] = useState<'operations' | 'schemas'>('operations');
     const [phrase, setPhrase] = useState('');
     const [method, setMethod] = useState('');
@@ -113,11 +103,15 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     const selectedKey = selected?.key ?? null;
     const hasOperation = explicit;
 
+    // Previous / Next walk the filtered list (E5); an operation the filter hides has no position.
+    const selectedIndex = selected === null ? -1 : filtered.findIndex((operation) => operation.key === selected.key);
+    const previous = selectedIndex > 0 ? filtered[selectedIndex - 1] : null;
+    const next = selectedIndex >= 0 && selectedIndex < filtered.length - 1 ? filtered[selectedIndex + 1] : null;
+
     // Swagger UI resolves an operation's subtree lazily and drops a resolution whose document
     // changed under it (it stores the document once more right after mounting). When the selected
-    // operation is still unresolved after that settles, ask for it again through Swagger UI's own
-    // `requestResolvedSubtree`, so the detail pane does not stay empty; once the subtree is there the
-    // detail remounts, because Swagger UI's own operation component does not listen for it.
+    // operation is still unresolved, ask for it through Swagger UI's own `requestResolvedSubtree`,
+    // so the detail pane does not stay empty.
     const selectedSpecPath = selected?.specPath ?? null;
     const selectedPath = useMemo<unknown[] | null>(() => {
         if (selected === null) {
@@ -133,7 +127,6 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         return ['paths', selected.path, selected.method];
     }, [selected, selectedSpecPath]);
     const resolvedSubtree = selectedPath === null ? undefined : specSelectors.specResolvedSubtree?.(selectedPath);
-    const operationResolved = resolvedSubtree !== undefined && resolvedSubtree !== null;
 
     useEffect(() => {
         const request = specActions?.requestResolvedSubtree;
@@ -146,6 +139,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                 request(selectedPath);
             }
         };
+        check();
         const timers = [setTimeout(check, 250), setTimeout(check, 1000)];
         return () => {
             timers.forEach((timer) => clearTimeout(timer));
@@ -160,15 +154,9 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
 
     useEffect(() => {
         setBackPending(false);
-        const previous = previousKeyRef.current;
+        const previousRequested = previousKeyRef.current;
         previousKeyRef.current = requestedKey;
-        if (requestedKey !== null && previous !== requestedKey) {
-            if (detailRef.current && typeof detailRef.current.focus === 'function') {
-                detailRef.current.focus();
-            }
-            return;
-        }
-        if (requestedKey === null && previous !== null && restoreRef.current !== null) {
+        if (requestedKey === null && previousRequested !== null && restoreRef.current !== null) {
             const restore = restoreRef.current;
             restoreRef.current = null;
             if (navRef.current) {
@@ -215,7 +203,6 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     const SchemesContainer = typeof getComponent === 'function' ? getComponent('SchemesContainer', true) : null;
     const AuthorizeBtnContainer =
         typeof getComponent === 'function' ? getComponent('AuthorizeBtnContainer', true) : null;
-    const OperationContainer = typeof getComponent === 'function' ? getComponent('OperationContainer', true) : null;
 
     const servers = typeof specSelectors.servers === 'function' ? specSelectors.servers() : undefined;
     const schemes = typeof specSelectors.schemes === 'function' ? specSelectors.schemes() : undefined;
@@ -225,6 +212,28 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         typeof specSelectors.securityDefinitions === 'function' && Boolean(specSelectors.securityDefinitions());
 
     const heading = title !== '' ? title : (view?.service.title ?? 'API documentation');
+
+    // The operation detail's "Details" button opens Swagger UI's own auth dialog: the dialog is
+    // rendered by the Authorize button inside the API details disclosure, so the disclosure opens
+    // with it.
+    const openAuthDialog = () => {
+        setDetailsOpen(true);
+        const definitions = authSelectors?.definitionsToAuthorize?.();
+        authActions?.showDefinitions?.(definitions);
+    };
+
+    const system: ExplorerSystem = {
+        specSelectors,
+        specActions,
+        getComponent,
+        authActions,
+        authSelectors,
+        getConfigs,
+        layoutActions,
+        layoutSelectors,
+        fn,
+        Im,
+    };
 
     return (
         <div className={`swagger-ui explorer${hasOperation ? ' explorer-has-op' : ''}`} data-testid="explorer">
@@ -449,14 +458,21 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                     <button type="button" className="explorer-back" data-testid="explorer-back" onClick={handleBack}>
                         <span aria-hidden="true">← </span>Back to operations
                     </button>
-                    {selected !== null && OperationContainer !== null && (
-                        <OperationContainer
-                            key={`${selected.key}:${specRevision}:${operationResolved ? 'resolved' : 'pending'}`}
-                            specPath={selected.specPath}
-                            op={selected.node}
-                            path={selected.path}
-                            method={selected.method}
-                            tag={selected.tag}
+                    {selected !== null && (
+                        <ExplorerOperationDetail
+                            operation={selected}
+                            resolved={resolvedSubtree}
+                            system={system}
+                            pager={{
+                                previous,
+                                next,
+                                index: selectedIndex,
+                                total: filtered.length,
+                                filtering,
+                            }}
+                            onSelect={selectOperation}
+                            onClearFilters={clearFilters}
+                            onOpenAuth={openAuthDialog}
                         />
                     )}
                 </section>

@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { fireEvent, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { CatalogService } from '../../api/catalog';
 import { renderWithQueryClient } from '../../app/test-utils';
@@ -213,17 +213,10 @@ describe('SwaggerView with the real Swagger UI', () => {
         }
     );
 
-    it.each([
-        ['application/json', JSON.stringify(tryItOutDocument()), `${EXTERNAL_ORIGIN}${documentPath('2.0.0')}`],
-        ['text/plain', 'Service is up', 'Service is up'],
-    ])('keeps a Try it out %s response exactly as the service returned it', async (contentType, body, expected) => {
-        const fetchMock: jest.Mock = jest
-            .fn()
-            .mockResolvedValueOnce(jsonResponse(tryItOutDocument()))
-            .mockResolvedValueOnce(new Response(body, { headers: { 'Content-Type': contentType } }));
-        global.fetch = fetchMock as unknown as typeof fetch;
+    it('renders the selected operation detail of the document instead of a Swagger UI opblock', async () => {
+        global.fetch = jest.fn(() => Promise.resolve(jsonResponse(tryItOutDocument()))) as unknown as typeof fetch;
 
-        const { container } = renderWithQueryClient(
+        renderWithQueryClient(
             <SwaggerView
                 service={catalogService()}
                 tiles={[]}
@@ -233,15 +226,11 @@ describe('SwaggerView with the real Swagger UI', () => {
             />
         );
 
-        // The Explorer renders the selected operation expanded; Swagger UI resolves the operation
-        // subtree asynchronously after storing the document, so wait for the resolved subtree.
-        const tryItOut = await screen.findByText('Try it out', {}, { timeout: 10000 });
-        fireEvent.click(tryItOut);
-        fireEvent.click(await screen.findByText('Execute', {}, { timeout: 10000 }));
-
-        await screen.findByText('Response body', {}, { timeout: 10000 });
-        const lastCall = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
-        expect(String(lastCall[0])).toEqual(`${window.location.origin}/apicatalog/api/v1/apidoc/apicatalog`);
-        expect(container.querySelector('.live-responses-table')).toHaveTextContent(expected);
+        // The Explorer renders the document's own operation detail (E5); Try it out moves into the
+        // Explorer side sheet (E6). The two `keeps a Try it out %s response exactly as the service
+        // returned it` cases this replaces come back with that sheet, where the request is sent.
+        const heading = await screen.findByTestId('explorer-operation-heading', {}, { timeout: 10000 });
+        expect(heading).toHaveTextContent('Get document');
+        expect(screen.getByTestId('explorer-route')).toHaveTextContent('/apidoc/apicatalog');
     });
 });
