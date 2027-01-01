@@ -8,6 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
+import { useState } from 'react';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
@@ -93,6 +94,32 @@ function renderDocument(
 async function openExplorer(document: Record<string, unknown>, operationKey?: string | null) {
     renderDocument(document, operationKey === undefined ? {} : { operationKey });
     return screen.findByTestId('explorer', {}, { timeout: 5000 });
+}
+
+/** Host that owns the selected operation the way the service page owns `?op=` (the URL). */
+function StatefulDocument({ initialOperationKey }: { initialOperationKey: string | null }) {
+    const [operationKey, setOperationKey] = useState<string | null>(initialOperationKey);
+    return (
+        <>
+            <SwaggerView
+                service={SERVICE}
+                tiles={TILES}
+                apiKey={KEY}
+                documentKey={null}
+                generation={1}
+                operationKey={operationKey}
+                onOperationChange={(key) => setOperationKey(key ?? null)}
+            />
+            <button type="button" data-testid="host-clear-operation" onClick={() => setOperationKey(null)}>
+                Clear operation
+            </button>
+        </>
+    );
+}
+
+function renderStatefulDocument(document: Record<string, unknown>, initialOperationKey: string | null = null) {
+    global.fetch = jest.fn(() => Promise.resolve(jsonResponse(document))) as unknown as typeof fetch;
+    return renderWithQueryClient(<StatefulDocument initialOperationKey={initialOperationKey} />);
 }
 
 function withDeprecated(operationPath: string, method: string): Record<string, unknown> {
@@ -296,6 +323,58 @@ describe('OpenAPI Explorer operation detail (E5)', () => {
         expect(methodFilter).toHaveFocus();
         expect(screen.getByTestId('explorer-operation-heading')).not.toHaveFocus();
     });
+
+    it.each([
+        ['OpenAPI 3', ZAAS, 'ticket'],
+        ['Swagger 2', API_CATALOG, 'containers'],
+    ])(
+        'does not take focus when the detail mounts again after an earlier selection (%s)',
+        async (_shape, document, matchingPhrase) => {
+            renderStatefulDocument(document);
+            await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+            // A user selection opens / moves the detail and takes focus.
+            fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
+            await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
+
+            // Browser Back clears the selected operation; the detail later unmounts through zero
+            // results and mounts again when the search matches.
+            fireEvent.click(screen.getByTestId('host-clear-operation'));
+            const search = screen.getByTestId('explorer-search');
+            search.focus();
+            fireEvent.change(search, { target: { value: 'zzzqqq' } });
+            expect(screen.queryByTestId('explorer-operation-heading')).not.toBeInTheDocument();
+
+            fireEvent.change(search, { target: { value: matchingPhrase } });
+
+            const heading = await screen.findByTestId('explorer-operation-heading');
+            expect(search).toHaveFocus();
+            expect(heading).not.toHaveFocus();
+        }
+    );
+
+    it.each([
+        ['OpenAPI 3', ZAAS, 'loginUsingPOST'],
+        ['Swagger 2', API_CATALOG, 'getAllAPIContainersUsingGET'],
+    ])(
+        'moves focus to the heading when Next and another row are chosen while the detail is already open (%s)',
+        async (_shape, document, initialKey) => {
+            renderStatefulDocument(document, initialKey);
+            await screen.findByTestId('explorer', {}, { timeout: 5000 });
+            const heading = screen.getByTestId('explorer-operation-heading');
+            expect(heading).not.toHaveFocus();
+
+            const next = screen.getByTestId('explorer-next');
+            next.focus();
+            fireEvent.click(next);
+            await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
+
+            const row = screen.getAllByTestId('explorer-operation')[1];
+            row.focus();
+            fireEvent.click(row);
+            await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
+        }
+    );
 
     it('breaks the route path after each slash without changing its text', async () => {
         await openExplorer(API_CATALOG);
@@ -866,6 +945,64 @@ describe('OpenAPI Explorer keyboard shortcuts', () => {
         } finally {
             global.ResizeObserver = original;
         }
+    });
+
+    it('focuses the operation search with / and leaves it alone while typing in a field (Swagger 2)', async () => {
+        await openExplorer(API_CATALOG);
+        const search = screen.getByTestId('explorer-search');
+        expect(search).not.toHaveFocus();
+
+        fireEvent.keyDown(document.body, { key: '/' });
+        expect(search).toHaveFocus();
+
+        const methodFilter = screen.getByTestId('explorer-method-filter');
+        methodFilter.focus();
+        fireEvent.keyDown(methodFilter, { key: '/' });
+        expect(methodFilter).toHaveFocus();
+        expect(search).not.toHaveFocus();
+    });
+
+    it('opens the first operation of the filtered Swagger 2 list with Enter in the search', async () => {
+        const onOperationChange = jest.fn();
+        renderDocument(API_CATALOG, { operationKey: 'getAllAPIContainersUsingGET', onOperationChange });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        const search = screen.getByTestId('explorer-search');
+        fireEvent.change(search, { target: { value: 'documentation' } });
+        expect(screen.getAllByTestId('explorer-operation').map((row) => row.getAttribute('data-operation-id'))).toEqual(
+            ['getApiDocInfoUsingGET']
+        );
+        fireEvent.keyDown(search, { key: 'Enter' });
+        expect(onOperationChange).toHaveBeenLastCalledWith('getApiDocInfoUsingGET', undefined);
+    });
+
+    it('walks the filtered Swagger 2 list with the arrow keys outside form fields and ignores them inside', async () => {
+        const onOperationChange = jest.fn();
+        renderDocument(API_CATALOG, { operationKey: 'getAPIContainerByIdUsingGET', onOperationChange });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        expect(onOperationChange).toHaveBeenLastCalledWith('getApiDocInfoUsingGET', undefined);
+
+        fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+        expect(onOperationChange).toHaveBeenLastCalledWith('getAllAPIContainersUsingGET', undefined);
+
+        onOperationChange.mockClear();
+        fireEvent.keyDown(screen.getByTestId('explorer-search'), { key: 'ArrowRight' });
+        fireEvent.keyDown(screen.getByTestId('explorer-method-filter'), { key: 'ArrowLeft' });
+        expect(onOperationChange).not.toHaveBeenCalled();
+    });
+
+    it('goes back to the list with Esc on the narrow layout (Swagger 2)', async () => {
+        const onOperationChange = jest.fn();
+        renderDocument(API_CATALOG, { operationKey: 'getAPIContainerByIdUsingGET', onOperationChange });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        expect(screen.getByTestId('explorer')).toHaveClass('explorer-has-op');
+
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+
+        expect(onOperationChange).toHaveBeenLastCalledWith(null, { replace: true });
+        expect(screen.getByTestId('explorer')).not.toHaveClass('explorer-has-op');
     });
 
     it('clears the selected schema with Esc on the Schemas tab', async () => {

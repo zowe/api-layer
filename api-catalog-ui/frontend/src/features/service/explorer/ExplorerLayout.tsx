@@ -89,6 +89,10 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     // Bumped by every selection the user makes, so the detail heading takes focus even when the
     // selected operation itself did not change (the first row opening the default operation).
     const [focusRequest, setFocusRequest] = useState(0);
+    // True from a user selection until the detail pane consumes it. A detail that mounts for any
+    // other reason (filtering through zero results, browser Back, the default selection) must never
+    // take focus, even after an earlier selection.
+    const pendingFocusRef = useRef(false);
 
     const specJson = typeof specSelectors.specJson === 'function' ? specSelectors.specJson() : undefined;
     // Swagger UI writes the document into its store once more right after mounting; a resolved
@@ -270,7 +274,17 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         if (operation.key !== requestedKey) {
             view?.onOperationChange?.(operation.key);
         }
+        pendingFocusRef.current = true;
         setFocusRequest((request) => request + 1);
+    };
+
+    // The detail pane consumes the pending focus exactly once per user selection.
+    const claimFocus = (): boolean => {
+        if (!pendingFocusRef.current) {
+            return false;
+        }
+        pendingFocusRef.current = false;
+        return true;
     };
 
     const handleBack = (event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -699,7 +713,9 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                             resolved={resolvedSubtree}
                             system={system}
                             open={hasOperation}
+                            visible={!narrow || detailOpen}
                             focusRequest={focusRequest}
+                            claimFocus={claimFocus}
                             pager={{
                                 previous,
                                 next,

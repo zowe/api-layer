@@ -41,10 +41,14 @@ interface ExplorerOperationDetailProps {
     /** Swagger UI's resolved subtree of the selected operation, or undefined while it resolves. */
     resolved: unknown;
     system: ExplorerSystem;
-    /** True when the operation is explicitly selected (the narrow layout shows the detail pane). */
+    /** True when the detail is explicitly selected (the narrow layout shows the detail pane). */
     open: boolean;
+    /** True when the detail pane is visible, so a pending selection focus can land. */
+    visible: boolean;
     /** Bumped by every selection the user makes, so the heading takes focus even on the same key. */
     focusRequest: number;
+    /** Consumes the layout's pending selection focus; false when no user selection is waiting. */
+    claimFocus: () => boolean;
     pager: ExplorerPager;
     onSelect: (operation: ExplorerOperation) => void;
     onClearFilters: () => void;
@@ -130,7 +134,9 @@ export default function ExplorerOperationDetail({
     resolved,
     system,
     open,
+    visible,
     focusRequest,
+    claimFocus,
     pager,
     onSelect,
     onClearFilters,
@@ -145,21 +151,22 @@ export default function ExplorerOperationDetail({
 
     // The first page render never takes focus, even with an operation selected in the URL. A detail
     // that mounts after a user selection does, and so does every later selection the user makes:
-    // `selectOperation` bumps `focusRequest` on every selection (including the already default one),
-    // and the narrow layout flips `open` when the detail opens. A change of the selected operation
-    // alone is not a selection: filtering can change the derived default (filtered[0]) while the
-    // user types in the search field or changes the method filter, and those keystrokes must keep
-    // focus in the field (WCAG 3.2.2 On Input).
+    // `selectOperation` records a pending focus and bumps `focusRequest` on every selection
+    // (including the already default one), and the narrow layout flips `open` when the detail
+    // opens. Only a pending selection is consumed, once: a detail that mounts or re-renders without
+    // one (filtering through zero results, browser Back, a changed derived default) leaves focus
+    // where it is, so typing in the search field or method filter is never interrupted (WCAG 3.2.2
+    // On Input). A hidden pane keeps the request pending until it shows.
     useEffect(() => {
         const first = !mounted.current;
         const last = previous.current;
         mounted.current = true;
         previous.current = { open, focusRequest };
-        const selectedByUser = first ? focusRequest > 0 : last.focusRequest !== focusRequest || (!last.open && open);
-        if (selectedByUser && headingRef.current !== null) {
+        const selectionChanged = !first && (last.focusRequest !== focusRequest || (!last.open && open));
+        if (visible && (first || selectionChanged) && claimFocus() && headingRef.current !== null) {
             headingRef.current.focus();
         }
-    }, [open, focusRequest]);
+    }, [open, visible, focusRequest]);
 
     useEffect(() => {
         setCopyState('idle');
