@@ -85,9 +85,13 @@ describe('Swagger rendering', () => {
 
             cy.get('@explorer').find('[data-testid="explorer-detail"]').should('exist');
 
-            cy.get('[data-testid="explorer-detail"] .opblock-summary').should('exist');
+            // The Explorer's own operation detail (E5): heading, route box and the responses by
+            // status code, not a Swagger UI opblock.
+            cy.get('[data-testid="explorer-operation-heading"]').should('not.be.empty');
 
-            cy.get('[data-testid="explorer-detail"] .opblock-body').should('exist');
+            cy.get('[data-testid="explorer-route"]').should('exist');
+
+            cy.get('[data-testid="explorer-status"]').should('have.length.gte', 1);
 
             cy.get('[data-testid="swagger-credentials-note"]').should(
                 'contain.text',
