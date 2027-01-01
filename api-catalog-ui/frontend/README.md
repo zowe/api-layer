@@ -190,6 +190,74 @@ final authority (`POST /static-api/generate` 201 success, 409 requires explicit 
 via `/static-api/override`, 403 is reported as a permission outcome). No credentials, tokens or YAML
 secrets are written into the URL, persistent storage, logs or test artifacts.
 
+## OpenAPI Explorer
+
+The service docs panel renders the OpenAPI/Swagger document through a Swagger UI **layout plugin**:
+Swagger UI stays the engine (parsing, operation resolution, try it out, request snippets) and the
+Explorer replaces its layout, navigation and operation detail (`layout: 'ExplorerLayout'`,
+`plugins: [ExplorerPlugin, CustomizedSnippedGenerator(...)]` in `src/features/service/SwaggerView.tsx`).
+The document is fetched once by `documentQueries.ts`; nothing in `explorer/` fetches `/apidoc`.
+
+| File (`src/features/service/explorer/`) | Role |
+| --- | --- |
+| `ExplorerPlugin.ts` | Swagger UI plugin: registers the `ExplorerLayout` component and the `allowTryItOutFor` selector wrapper that keeps Swagger UI's submit-method rules |
+| `ExplorerLayout.tsx` | header, API details disclosure, navigation column (Operations / Schemas tabs, search, method filter), narrow one-pane layout, keyboard shortcuts |
+| `ExplorerOperationDetail.tsx` | operation heading, route, authentication, parameters, request body, responses, pager, the `explorer-try` trigger |
+| `ExplorerResponses.tsx` | responses per status code (`explorer-status` buttons) with media type and Example / Schema switch |
+| `ExplorerSchemaDetail.tsx` | schema model plus "Used by": the operations whose request body or responses reference it |
+| `ExplorerTrySheet.tsx` | the Try it out side sheet: a modal dialog hosting Swagger UI's own `OperationContainer` |
+| `explorerOperations.ts` | document to operation model, the `?op=` key (`operationId`, else `METHOD path`), search and method filtering |
+| `explorerDetail.ts` | schema references, parameters, request body and response views |
+| `explorerSystem.ts`, `explorerParts.tsx`, `ExplorerViewContext.ts` | shared helpers and the service view context |
+| `../explorer.css` | Explorer styles; `--apiml-*` tokens from `src/app/tokens.css` only (`tokens.test.ts` guards them) |
+
+### URL contract
+
+The selected operation lives in the URL next to the API version, so a selection is shareable and
+Back walks through the selections: `/#/service/:serviceId?version=<apiKey>&op=<operation key>`.
+
+- The operation key (E4) is the document's `operationId`, else `METHOD path` (for example
+  `DELETE /widgets/{widgetId}`). It is carried by every row, the `data-operation-id` attribute.
+- Selecting an operation pushes a history entry; Back to the list (narrow layout) and the version
+  selector replace the current one. Without `?op=` the first operation of the list is shown and no
+  entry is written until the user selects one.
+- A key the document does not declare falls back to the first operation.
+
+### Test ids (E10)
+
+`explorer` (root), `explorer-nav`, `explorer-search`, `explorer-method-filter`, `explorer-operation`
+(+ `data-operation-id`), `explorer-detail`, `explorer-back`, `explorer-status` (+ `data-status`),
+`explorer-try`, `explorer-sheet`, `explorer-schemas-tab`, `explorer-schema`,
+`explorer-api-details`. Kept from the previous layout: `#swaggerContainer`, `data-testid="swagger"`,
+`#swagger-label`, `swagger-loading`, `swagger-error*` and `swagger-credentials-note` (inside the Try
+it out sheet). Jest behaviour tests and the Cypress specs (`cypress/e2e/detail-page/`) use these ids
+and the operation keys, never Swagger UI's opblock ids.
+
+### Try it out side sheet (E6)
+
+`explorer-try` opens `explorer-sheet`: `role="dialog"`, `aria-modal="true"`, named by its title and
+the operation, at most 520px wide on the right and full screen below 720px. It traps Tab / Shift+Tab,
+Esc, Close and a backdrop click close it and return focus to the trigger; the Explorer's keyboard
+shortcuts stand down while it is open. Inside it Swagger UI's own `OperationContainer` renders the
+parameters, the body editor, Execute / Clear, the request snippets (incl. cURL (CMD)) and the live
+response, so `supportedSubmitMethods`, `requestSnippetsEnabled` and the XSRF `requestInterceptor`
+(`updateCsrfHeader`) keep working unchanged. The separate-credentials note
+(`swagger-credentials-note`) lives in the sheet verbatim. A 401 of a Try it out request is shown in
+the sheet and never expires the Catalog session: only a 401 of the document query calls
+`onUnauthorized`.
+
+### Adding a Swagger UI plugin
+
+`SwaggerView.tsx` passes Swagger UI a `plugins` array. A plugin is a plain object with
+`components` (named React components a layout can reach through `system.getComponent(name)`) and
+`statePlugins` (`selectors`, `actions`, `wrapSelectors`, `wrapActions`); `ExplorerPlugin` is the
+smallest example (one component, one selector wrapper). Layout state that is not a Swagger UI
+concern (the selected operation, the service, the tiles) is served through
+`ExplorerViewContext` instead of props, because Swagger UI does not forward props to a layout.
+A plugin that needs to read the document should use the system's selectors
+(`specSelectors.specJson()`, `taggedOperations()`, `specResolvedSubtree(path)`) rather than parsing
+the spec again.
+
 ## Testing
 
 Run the frontend checks from `api-catalog-ui/frontend` after `:api-catalog-ui:npmInstall`:
@@ -202,7 +270,8 @@ npm run build
 ```
 
 - **Unit/contract tests**: Jest + React Testing Library under `src/**/*.test.{js,jsx,ts,tsx}`
-  (60 suites, 483 tests). Routes, session, query keys, polling, diagnostics, wizard and overview
+  (67 suites, 673 tests). Routes, session, query keys, polling, diagnostics, wizard, overview and
+  the Explorer (including the Try it out side sheet) have dedicated suites.
   normalization have dedicated suites. `npm test -- --runTestsByPath <file>` runs a focused file.
 - **End-to-end**: Cypress specs under `cypress/e2e/{overview,dashboard,detail-page,graphql,login,onboarding}`.
   CI runs them against the packaged `apiml` test stack with:
