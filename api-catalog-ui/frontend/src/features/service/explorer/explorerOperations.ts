@@ -88,6 +88,19 @@ export function operationKey(method: string, path: string, operationId?: string 
     return explicit !== '' ? explicit : `${method.toUpperCase()} ${path}`;
 }
 
+/**
+ * The operation key Swagger UI's `OperationContainer` uses for an operation's own layout state
+ * (`operations.<tag>.<id>.try-it-out`): the document's operationId, else `opId()`'s
+ * `<method><sanitized path>` fallback (`\W` replaced with `_`). The Explorer enables the
+ * try-it-out state of the sheet's operation under the same key.
+ */
+export function layoutOperationId(operation: Pick<ExplorerOperation, 'method' | 'path' | 'operationId'>): string {
+    if (operation.operationId !== '') {
+        return operation.operationId;
+    }
+    return `${operation.method}${operation.path.replace(/\W/gi, '_')}`;
+}
+
 /** Row/heading text of an operation: summary, then operationId, then `METHOD path`. */
 export function operationLabel(
     operation: Pick<ExplorerOperation, 'summary' | 'operationId' | 'method' | 'path'>

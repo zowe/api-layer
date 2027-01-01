@@ -54,6 +54,8 @@ interface ExplorerOperationDetailProps {
     onClearFilters: () => void;
     /** Opens Swagger UI's own auth dialog (the layout opens the API details disclosure around it). */
     onOpenAuth: () => void;
+    /** Opens the Try it out side sheet (E6) for the selected operation. */
+    onOpenTryItOut: () => void;
 }
 
 function documentValue(specJson: unknown, key: string): unknown {
@@ -141,6 +143,7 @@ export default function ExplorerOperationDetail({
     onSelect,
     onClearFilters,
     onOpenAuth,
+    onOpenTryItOut,
 }: ExplorerOperationDetailProps) {
     const { specSelectors, getComponent, fn } = system;
     const headingRef = useRef<HTMLHeadingElement>(null);
@@ -223,15 +226,20 @@ export default function ExplorerOperationDetail({
     return (
         <article className="explorer-op" data-testid="explorer-operation-detail" aria-labelledby="explorer-heading">
             <header className="explorer-op-head">
-                <h4
-                    className="explorer-operation-heading"
-                    id="explorer-heading"
-                    data-testid="explorer-operation-heading"
-                    tabIndex={-1}
-                    ref={headingRef}
-                >
-                    {operationLabel(operation)}
-                </h4>
+                <div className="explorer-op-title">
+                    <h4
+                        className="explorer-operation-heading"
+                        id="explorer-heading"
+                        data-testid="explorer-operation-heading"
+                        tabIndex={-1}
+                        ref={headingRef}
+                    >
+                        {operationLabel(operation)}
+                    </h4>
+                    <button type="button" className="explorer-try" data-testid="explorer-try" onClick={onOpenTryItOut}>
+                        Try it out
+                    </button>
+                </div>
                 {operation.deprecated && (
                     <p className="explorer-deprecated" data-testid="explorer-deprecated">
                         Deprecated

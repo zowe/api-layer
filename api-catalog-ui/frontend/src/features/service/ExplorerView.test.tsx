@@ -8,11 +8,12 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
 import { renderWithQueryClient } from '../../app/test-utils';
 import SwaggerView from './SwaggerView';
+import { sheetFocusables } from './explorer/ExplorerTrySheet';
 
 const EXTERNAL_ORIGIN = 'https://dvipa.example.com:10010';
 const DOC_PATH = '/apicatalog/api/v1/apidoc/gateway';
@@ -148,12 +149,42 @@ function jsonResponse(body: unknown): Response {
 
 function renderSwagger(
     document: Record<string, unknown>,
-    props: Partial<{ operationKey: string | null; onOperationChange: jest.Mock }> = {}
+    props: Partial<{ operationKey: string | null; onOperationChange: jest.Mock; onUnauthorized: jest.Mock }> = {}
 ) {
     global.fetch = jest.fn(() => Promise.resolve(jsonResponse(document))) as unknown as typeof fetch;
     return renderWithQueryClient(
         <SwaggerView service={SERVICE} tiles={TILES} apiKey={KEY} documentKey={null} generation={1} {...props} />
     );
+}
+
+/** Fetch mock that serves the document to the Catalog and `tryResponse` to Try it out requests. */
+function renderSwaggerWithTryResponse(
+    document: Record<string, unknown>,
+    tryResponse: () => Response,
+    props: Partial<{ onUnauthorized: jest.Mock }> = {}
+) {
+    const fetchMock: jest.Mock = jest.fn((input: RequestInfo | URL) =>
+        String(input).includes('/apidoc/') ? Promise.resolve(jsonResponse(document)) : Promise.resolve(tryResponse())
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    renderWithQueryClient(
+        <SwaggerView service={SERVICE} tiles={TILES} apiKey={KEY} documentKey={null} generation={1} {...props} />
+    );
+    return fetchMock;
+}
+
+/**
+ * Opens the Try it out side sheet of the currently selected operation. Swagger UI resolves the
+ * selected operation's subtree asynchronously and the sheet's try it out can only execute once it
+ * has: the detail's response body renders only after the resolution, so wait for it first.
+ */
+async function openTrySheet(): Promise<HTMLElement> {
+    await screen.findByTestId('explorer', {}, { timeout: 5000 });
+    await screen.findByTestId('explorer-response-empty', {}, { timeout: 5000 });
+    fireEvent.click(screen.getByTestId('explorer-try'));
+    const sheet = await screen.findByTestId('explorer-sheet');
+    await within(sheet).findByRole('button', { name: 'Execute' });
+    return sheet;
 }
 
 function operationIds(): string[] {
@@ -373,5 +404,242 @@ describe('OpenAPI Explorer layout', () => {
         expect(screen.getByTestId('explorer')).toHaveClass('explorer-has-op');
         fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
         expect(screen.getAllByTestId('explorer-schema').map((node) => node.textContent)).toEqual(['Item', 'Page']);
+    });
+});
+
+/**
+ * Document for the Try it out side sheet (E6): the first operation has no parameters, the second
+ * has a JSON request body, the third a path parameter.
+ */
+function tryItOutDocument(): Record<string, unknown> {
+    return openApiDocument({
+        paths: {
+            '/widgets': {
+                get: {
+                    tags: ['Widgets'],
+                    summary: 'List widgets',
+                    operationId: 'listWidgets',
+                    responses: { 200: { description: 'OK' } },
+                },
+                post: {
+                    tags: ['Widgets'],
+                    summary: 'Create a widget',
+                    operationId: 'createWidget',
+                    requestBody: {
+                        required: true,
+                        content: {
+                            'application/json': { schema: { $ref: '#/components/schemas/Widget' } },
+                        },
+                    },
+                    responses: { 201: { description: 'Created' } },
+                },
+            },
+            '/widgets/{widgetId}': {
+                get: {
+                    tags: ['Widgets'],
+                    summary: 'Get a widget',
+                    operationId: 'getWidget',
+                    parameters: [{ name: 'widgetId', in: 'path', required: true, schema: { type: 'string' } }],
+                    responses: { 200: { description: 'OK' } },
+                },
+            },
+        },
+        components: {
+            securitySchemes: { basicAuth: { type: 'http', scheme: 'basic' } },
+            schemas: {
+                Widget: {
+                    type: 'object',
+                    properties: { name: { type: 'string' } },
+                },
+            },
+        },
+    });
+}
+
+const CREDENTIALS_NOTE =
+    'Try it out sends requests to the service endpoint with the credentials you authorize here. ' +
+    'Those credentials are separate from your API Catalog session, so a 401 from Try it out does ' +
+    'not sign you out of the Catalog.';
+
+describe('Explorer Try it out side sheet', () => {
+    beforeEach(() => {
+        Object.defineProperty(document, 'cookie', { configurable: true, get: () => '' });
+    });
+
+    it('opens a labelled modal dialog outside the Explorer that hosts Swagger UI try it out', async () => {
+        renderSwagger(tryItOutDocument());
+        const sheet = await openTrySheet();
+
+        expect(sheet).toHaveAttribute('role', 'dialog');
+        expect(sheet).toHaveAttribute('aria-modal', 'true');
+        expect(sheet).toHaveClass('explorer-sheet');
+        // The dialog is named by its title and the operation it performs.
+        expect(screen.getByRole('dialog', { name: 'Try it out List widgets' })).toBe(sheet);
+        expect(sheet).toHaveAttribute('aria-labelledby', 'explorer-sheet-title explorer-sheet-operation');
+        expect(within(sheet).getByRole('heading', { name: 'Try it out' })).toHaveAttribute(
+            'id',
+            'explorer-sheet-title'
+        );
+        expect(sheet).toHaveTextContent('List widgets');
+        // The sheet covers the page, not the Explorer column: it is portalled outside the Explorer.
+        expect(screen.getByTestId('explorer')).not.toContainElement(sheet);
+        expect(sheet.parentElement).toBe(document.body);
+        expect(screen.getByTestId('explorer-sheet-backdrop')).toHaveAttribute('aria-hidden', 'true');
+        expect(within(sheet).getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    });
+
+    it('moves the credentials note into the sheet verbatim and keeps it out of the page', async () => {
+        renderSwagger(tryItOutDocument());
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        // The note lives in the sheet only; the page around the Explorer no longer repeats it.
+        expect(screen.queryByTestId('swagger-credentials-note')).not.toBeInTheDocument();
+
+        const sheet = await openTrySheet();
+        const notes = screen.getAllByTestId('swagger-credentials-note');
+        expect(notes).toHaveLength(1);
+        expect(within(sheet).getByTestId('swagger-credentials-note')).toBe(notes[0]);
+        expect(notes[0].textContent?.replace(/\s+/g, ' ').trim()).toBe(CREDENTIALS_NOTE);
+    });
+
+    it('renders Swagger UI parameters, request body editor, Execute, Clear, snippets and the live response', async () => {
+        renderSwaggerWithTryResponse(
+            tryItOutDocument(),
+            () => new Response('{"id":"w1"}', { status: 201, headers: { 'Content-Type': 'application/json' } })
+        );
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        // The operation with a JSON request body: parameters, the body editor and Execute.
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
+        const sheet = await openTrySheet();
+        expect(sheet.querySelector('textarea.body-param__text')).not.toBeNull();
+        expect(within(sheet).getByRole('button', { name: 'Execute' })).toBeInTheDocument();
+
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Execute' }));
+
+        // The live response of Swagger UI's own try it out, its Clear and the request snippets.
+        await waitFor(() => expect(sheet.querySelector('.live-responses-table')).not.toBeNull());
+        expect(sheet.querySelector('.live-responses-table')).toHaveTextContent('201');
+        expect(within(sheet).getByRole('button', { name: 'Clear' })).toBeInTheDocument();
+        expect(within(sheet).getByText('cURL (CMD)')).toBeInTheDocument();
+    });
+
+    it('requests the path parameter of the selected operation from Swagger UI own editor', async () => {
+        const fetchMock = renderSwaggerWithTryResponse(
+            tryItOutDocument(),
+            () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } })
+        );
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[2]);
+        const sheet = await openTrySheet();
+
+        const parameter = sheet.querySelector('input[placeholder="widgetId"]') as HTMLInputElement;
+        expect(parameter).not.toBeNull();
+        fireEvent.change(parameter, { target: { value: 'w1' } });
+        // Swagger UI commits the edited parameter to its store when the field loses focus.
+        fireEvent.blur(parameter);
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Execute' }));
+        await waitFor(() =>
+            expect(String(fetchMock.mock.calls[fetchMock.mock.calls.length - 1][0])).toContain(
+                '/gateway/api/v1/widgets/w1'
+            )
+        );
+    });
+
+    it('sends the sheet request through the Catalog XSRF interceptor for a non-GET call', async () => {
+        Object.defineProperty(document, 'cookie', { configurable: true, get: () => 'XSRF-TOKEN=token-1' });
+        const fetchMock = renderSwaggerWithTryResponse(
+            tryItOutDocument(),
+            () => new Response('{}', { status: 201, headers: { 'Content-Type': 'application/json' } })
+        );
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
+        const sheet = await openTrySheet();
+
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Execute' }));
+
+        await waitFor(() => expect(sheet.querySelector('.live-responses-table')).not.toBeNull());
+        const request = fetchMock.mock.calls[fetchMock.mock.calls.length - 1][1] as RequestInit;
+        expect((request.headers as Record<string, string>)['X-XSRF-TOKEN']).toEqual('token-1');
+    });
+
+    it('closes on Escape and on Close, returning focus to the explorer-try trigger', async () => {
+        renderSwagger(tryItOutDocument());
+        const trigger = await screen.findByTestId('explorer-try', {}, { timeout: 5000 });
+        fireEvent.click(trigger);
+        const sheet = await screen.findByTestId('explorer-sheet');
+        await within(sheet).findByRole('button', { name: 'Execute' });
+        expect(sheet.contains(document.activeElement)).toBe(true);
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByTestId('explorer-sheet')).not.toBeInTheDocument());
+        expect(trigger).toHaveFocus();
+
+        fireEvent.click(trigger);
+        await screen.findByTestId('explorer-sheet');
+        fireEvent.click(screen.getByTestId('explorer-sheet-close'));
+        await waitFor(() => expect(screen.queryByTestId('explorer-sheet')).not.toBeInTheDocument());
+        expect(trigger).toHaveFocus();
+    });
+
+    it('traps Tab and Shift+Tab inside the sheet', async () => {
+        renderSwagger(tryItOutDocument());
+        const sheet = await openTrySheet();
+        const focusables = sheetFocusables(sheet);
+        expect(focusables.length).toBeGreaterThan(1);
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+
+        last.focus();
+        fireEvent.keyDown(document, { key: 'Tab' });
+        expect(first).toHaveFocus();
+
+        first.focus();
+        fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+        expect(last).toHaveFocus();
+    });
+
+    it('closes when another operation is selected, without moving focus to the new trigger', async () => {
+        renderSwagger(tryItOutDocument());
+        await openTrySheet();
+
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
+
+        await waitFor(() => expect(screen.queryByTestId('explorer-sheet')).not.toBeInTheDocument());
+        expect(screen.getByTestId('explorer-try')).not.toHaveFocus();
+        expect(screen.getByTestId('explorer-operation-heading')).toHaveTextContent('Create a widget');
+    });
+
+    it('keeps the Explorer keyboard shortcuts inert while the sheet is open', async () => {
+        renderSwagger(tryItOutDocument());
+        await openTrySheet();
+
+        fireEvent.keyDown(document.body, { key: '/' });
+        expect(screen.getByTestId('explorer-search')).not.toHaveFocus();
+
+        fireEvent.keyDown(document, { key: 'Escape' });
+        await waitFor(() => expect(screen.queryByTestId('explorer-sheet')).not.toBeInTheDocument());
+        fireEvent.keyDown(document.body, { key: '/' });
+        expect(screen.getByTestId('explorer-search')).toHaveFocus();
+    });
+
+    it('shows a 401 of a Try it out request in the sheet and never expires the Catalog session', async () => {
+        const onUnauthorized = jest.fn();
+        const fetchMock = renderSwaggerWithTryResponse(
+            tryItOutDocument(),
+            () =>
+                new Response(JSON.stringify({ message: 'Unauthorized' }), {
+                    status: 401,
+                    headers: { 'Content-Type': 'application/json' },
+                }),
+            { onUnauthorized }
+        );
+        const sheet = await openTrySheet();
+
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Execute' }));
+
+        await waitFor(() => expect(sheet.querySelector('.live-responses-table')).not.toBeNull());
+        expect(sheet.querySelector('.live-responses-table')).toHaveTextContent('401');
+        // Only the document request of the Catalog can expire the session (one fetch call).
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(onUnauthorized).not.toHaveBeenCalled();
     });
 });

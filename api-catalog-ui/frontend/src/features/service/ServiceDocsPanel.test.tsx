@@ -183,8 +183,9 @@ describe('Service API documentation panel', () => {
         expect(header).toHaveClass('service-docs-header');
         expect(header).toContainElement(screen.getByText('Service ID and Version:'));
         expect(header).toContainElement(screen.getByTestId('single-api-version'));
-        // The note about Try it out credentials stays visible below the header, outside of it.
-        expect(header).not.toContainElement(screen.getByTestId('swagger-credentials-note'));
+        // The Try it out credentials note lives in the Explorer's Try it out side sheet (E6), not
+        // in the docs header or anywhere else on the page around the Explorer.
+        expect(screen.queryByTestId('swagger-credentials-note')).not.toBeInTheDocument();
         await screen.findByTestId('swagger-view');
     });
 
@@ -286,14 +287,9 @@ describe('Service API documentation panel', () => {
         expect(screen.getByTestId('location-state')).toHaveTextContent(JSON.stringify({ returnVersion: null }));
     });
 
-    it('explains that Try it out uses separate endpoint credentials from the Catalog session', async () => {
-        renderPanel(service());
-        await screen.findByTestId('swagger-view');
-
-        const note = screen.getByTestId('swagger-credentials-note');
-        expect(note).toHaveTextContent('separate from your API Catalog session');
-        expect(note).toHaveTextContent('a 401 from Try it out does not sign you out of the Catalog');
-    });
+    // The note that Try it out uses separate endpoint credentials from the Catalog session moved
+    // with Try it out into the Explorer side sheet (E6); its verbatim text is asserted in
+    // `ExplorerView.test.tsx` ("moves the credentials note into the sheet verbatim").
 
     it('shows the GraphQL editor instead of Swagger and offers no version controls for it', async () => {
         const graphql = service({

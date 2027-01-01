@@ -407,14 +407,6 @@
     background: var(--apiml-color-surface-hover);
 }
 
-.service-docs-credentials-note {
-    max-width: 88ch;
-    margin: 0 0 var(--apiml-space-3);
-    font-size: 13px;
-    line-height: 20px;
-    color: var(--apiml-color-text-muted);
-}
-
 .service-loading,
 .service-not-found,
 .service-error {

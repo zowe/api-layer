@@ -126,6 +126,7 @@
 .explorer .explorer-auth-details:focus-visible,
 .explorer .explorer-pager-button:focus-visible,
 .explorer .explorer-media-type:focus-visible,
+.explorer .explorer-try:focus-visible,
 .explorer .explorer-copy-fallback-input:focus-visible,
 .explorer .explorer-operation-heading:focus-visible {
     outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
@@ -620,6 +621,39 @@
     gap: var(--apiml-space-2);
     min-width: 0;
     max-width: 100%;
+}
+
+/* Operation heading row: the summary and the Try it out trigger (E6) that opens the sheet. */
+.explorer .explorer-op-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-try {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-try:hover {
+    background: var(--apiml-color-surface-hover);
 }
 
 .explorer .explorer-operation-heading {
@@ -1137,6 +1171,180 @@
 }
 
 
+/* Try it out side sheet (E6): a modal dialog on the right, at most 520px wide, full screen under
+   720px. It is portalled to the document body (the sheet covers the page, not the Explorer), so
+   its sizes follow the viewport media queries rather than the Explorer container queries. */
+.explorer-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(16, 47, 96, 0.45);
+}
+
+.explorer-sheet {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1201;
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100vw);
+    max-width: 100%;
+    overflow: hidden;
+    font-family: var(--apiml-font-family);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    text-align: left;
+    background: var(--apiml-color-surface);
+    border-left: 1px solid var(--apiml-color-border);
+    box-shadow: -8px 0 24px rgba(16, 47, 96, 0.18);
+}
+
+.explorer-sheet:focus {
+    outline: none;
+}
+
+.explorer-sheet .explorer-sheet-head {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    gap: var(--apiml-space-3);
+    min-width: 0;
+    padding: var(--apiml-space-3) var(--apiml-space-4);
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.explorer-sheet .explorer-sheet-titles {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.explorer-sheet .explorer-sheet-title {
+    margin: 0;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+}
+
+.explorer-sheet .explorer-sheet-operation {
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer-sheet .explorer-sheet-close {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer-sheet .explorer-sheet-close:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer-sheet-scroll {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--apiml-space-4);
+    overflow-x: auto;
+    overflow-y: auto;
+}
+
+.explorer-sheet .explorer-sheet-note {
+    max-width: 88ch;
+    margin: 0 0 var(--apiml-space-4);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+}
+
+.explorer-sheet .explorer-sheet-body {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Swagger UI's own operation block inside the sheet: the sheet header names the operation, so
+   Swagger UI's summary row is hidden; parameters, the body editor, Execute / Clear, the request
+   snippets and the live response stay Swagger UI's own rendering (E1). */
+.explorer-sheet .opblock {
+    margin: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.explorer-sheet .opblock .opblock-summary {
+    display: none;
+}
+
+.explorer-sheet .opblock .opblock-body {
+    padding: 0;
+}
+
+/* Swagger UI's legacy tab underline (the coloured bar behind `Parameters`) is 120 % of its title
+   and overflows it by 10 % on both sides; the sheet's section titles need no such marker. The
+   selector has to outrank `.swagger-ui .opblock .tab-header .tab-item.active h4 span:after`. */
+.explorer-sheet .opblock .tab-header .tab-item.active .opblock-title span::after {
+    content: none;
+}
+
+/* Swagger UI's section header is a flex row of the title and the section controls (Cancel, the
+   media type); the sheet is narrow, so let them wrap instead of clipping the title. */
+.explorer-sheet .opblock .opblock-section-header {
+    flex-wrap: wrap;
+    row-gap: var(--apiml-space-2);
+    min-width: 0;
+}
+
+.explorer-sheet .opblock .opblock-section-header .tab-item,
+.explorer-sheet .opblock .opblock-section-header .tab-item:first-of-type {
+    padding: 0 var(--apiml-space-3) 0 0;
+    min-width: 0;
+}
+
+.explorer-sheet .opblock .opblock-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+}
+
+.explorer-sheet .opblock-body pre,
+.explorer-sheet .opblock-body code,
+.explorer-sheet .curl-command pre {
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer-sheet .opblock-body select,
+.explorer-sheet .opblock-body input,
+.explorer-sheet .opblock-body textarea {
+    min-width: 0;
+    max-width: 100%;
+}
+
 /* Wide Explorer: navigation column beside the detail, the column sticky with its own scroll. */
 @container explorer (min-width: 851px) {
     .explorer .explorer-body {
@@ -1197,10 +1405,31 @@
     .explorer .explorer-details-toggle {
         margin-left: 0;
     }
+
+    /* The Try it out sheet is full screen under the phone breakpoint (E6), with touch sized
+       controls and readable form fields (E11). */
+    .explorer-sheet {
+        width: 100vw;
+        border-left: 0;
+    }
+
+    .explorer-sheet button,
+    .explorer-sheet select,
+    .explorer-sheet input:not([type='checkbox']):not([type='radio']) {
+        min-height: 44px;
+    }
+
+    .explorer-sheet input,
+    .explorer-sheet select,
+    .explorer-sheet textarea {
+        font-size: 16px;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .explorer * {
+    .explorer *,
+    .explorer-sheet *,
+    .explorer-sheet-backdrop {
         transition: none !important;
         animation: none !important;
         scroll-behavior: auto !important;

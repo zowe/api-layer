@@ -16,6 +16,7 @@ import type { ExplorerSystem, SwaggerInfo, SwaggerSystemProps } from './explorer
 import { immutableGetIn, plain } from './explorerSystem';
 import ExplorerOperationDetail from './ExplorerOperationDetail';
 import ExplorerSchemaDetail from './ExplorerSchemaDetail';
+import ExplorerTrySheet from './ExplorerTrySheet';
 import { operationReferencesSchema } from './explorerDetail';
 import {
     availableMethods,
@@ -83,6 +84,9 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     const [schemaPhrase, setSchemaPhrase] = useState('');
     const [selectedSchema, setSelectedSchema] = useState<string | null>(null);
     const [detailsOpen, setDetailsOpen] = useState(false);
+    // Try it out side sheet (E6) of the selected operation; closing returns focus to its trigger.
+    const [tryOpen, setTryOpen] = useState(false);
+    const tryReturnFocusRef = useRef(false);
     // Back returns to the list at once: the URL change that clears `?op=` is a router transition,
     // and the list must not wait for it.
     const [backPending, setBackPending] = useState(false);
@@ -160,6 +164,31 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         : (filtered[0] ?? null);
     const selectedKey = selected?.key ?? null;
     const hasOperation = explicit;
+
+    // The sheet belongs to the selected operation: a new selection (or a filter that removes it)
+    // closes it, and closing returns focus to the operation's own Try it out trigger.
+    const previousSheetKey = useRef<string | null>(selectedKey);
+    const rootRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (previousSheetKey.current !== selectedKey) {
+            previousSheetKey.current = selectedKey;
+            setTryOpen(false);
+        }
+    }, [selectedKey]);
+
+    useEffect(() => {
+        if (tryOpen || !tryReturnFocusRef.current) {
+            return;
+        }
+        tryReturnFocusRef.current = false;
+        const trigger = rootRef.current?.querySelector<HTMLElement>('[data-testid="explorer-try"]');
+        trigger?.focus();
+    }, [tryOpen]);
+
+    const closeTrySheet = () => {
+        tryReturnFocusRef.current = true;
+        setTryOpen(false);
+    };
     // The narrow layout shows one pane: the list, or the detail of the selected operation / schema.
     const detailOpen = tab === 'schemas' ? activeSchema !== null : hasOperation;
 
@@ -207,7 +236,6 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     }, [selectedPath, specRevision, specActions, specSelectors]);
 
     const detailRef = useRef<HTMLElement>(null);
-    const rootRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
     const schemaSearchRef = useRef<HTMLInputElement>(null);
     const navRef = useRef<HTMLElement>(null);
@@ -306,6 +334,10 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
+                return;
+            }
+            // The Try it out sheet is modal: it owns its keyboard (focus trap, Esc closes it).
+            if (tryOpen) {
                 return;
             }
             const typing = isFormField(event.target);
@@ -726,10 +758,19 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                             onSelect={selectOperation}
                             onClearFilters={clearFilters}
                             onOpenAuth={openAuthDialog}
+                            onOpenTryItOut={() => setTryOpen(true)}
                         />
                     )}
                 </section>
             </div>
+            {tryOpen && selected !== null && (
+                <ExplorerTrySheet
+                    operation={selected}
+                    resolved={resolvedSubtree}
+                    system={system}
+                    onClose={closeTrySheet}
+                />
+            )}
         </div>
     );
 }

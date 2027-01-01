@@ -148,25 +148,20 @@ export default function ServiceDocsPanel({ service, tiles }: ServiceDocsPanelPro
                     )}
                 </div>
                 {graphql === null && (
-                    <>
-                        <p className="service-docs-credentials-note" data-testid="swagger-credentials-note">
-                            Try it out sends requests to the service endpoint with the credentials you authorize here.
-                            Those credentials are separate from your API Catalog session, so a 401 from Try it out does
-                            not sign you out of the Catalog.
-                        </p>
-                        <Suspense fallback={<SwaggerPending />}>
-                            <AsyncSwaggerView
-                                service={service}
-                                tiles={tiles}
-                                apiKey={selection.key}
-                                documentKey={selection.documentKey}
-                                generation={session.generation}
-                                onUnauthorized={session.markSessionExpired}
-                                operationKey={route.op}
-                                onOperationChange={changeOperation}
-                            />
-                        </Suspense>
-                    </>
+                    // The try it out credentials note (`swagger-credentials-note`) lives in the
+                    // Explorer's try it out side sheet (E6), next to the request it explains.
+                    <Suspense fallback={<SwaggerPending />}>
+                        <AsyncSwaggerView
+                            service={service}
+                            tiles={tiles}
+                            apiKey={selection.key}
+                            documentKey={selection.documentKey}
+                            generation={session.generation}
+                            onUnauthorized={session.markSessionExpired}
+                            operationKey={route.op}
+                            onOperationChange={changeOperation}
+                        />
+                    </Suspense>
                 )}
                 {graphql !== null && (
                     <Suspense fallback={<GraphQLPending />}>
