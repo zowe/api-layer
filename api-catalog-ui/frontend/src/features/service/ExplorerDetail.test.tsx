@@ -122,6 +122,39 @@ function renderStatefulDocument(document: Record<string, unknown>, initialOperat
     return renderWithQueryClient(<StatefulDocument initialOperationKey={initialOperationKey} />);
 }
 
+/**
+ * jsdom has no layout, so the Explorer always measures 0px (narrow). Mocking ResizeObserver and
+ * giving the Explorer root a wide clientWidth switches it to the two-column layout.
+ */
+function mockExplorerResizeObserver() {
+    const callbacks: ResizeObserverCallback[] = [];
+    const original = global.ResizeObserver;
+    global.ResizeObserver = class {
+        constructor(callback: ResizeObserverCallback) {
+            callbacks.push(callback);
+        }
+
+        observe() {}
+
+        unobserve() {}
+
+        disconnect() {}
+    } as unknown as typeof ResizeObserver;
+    return {
+        callbacks,
+        restore: () => {
+            global.ResizeObserver = original;
+        },
+    };
+}
+
+function setWideExplorer(explorer: HTMLElement, callbacks: ResizeObserverCallback[]) {
+    Object.defineProperty(explorer, 'clientWidth', { configurable: true, value: 1100 });
+    act(() => {
+        callbacks.forEach((callback) => callback([], {} as ResizeObserver));
+    });
+}
+
 function withDeprecated(operationPath: string, method: string): Record<string, unknown> {
     const paths = (ZAAS.paths ?? {}) as Record<string, Record<string, Record<string, unknown>>>;
     return {
@@ -325,31 +358,43 @@ describe('OpenAPI Explorer operation detail (E5)', () => {
     });
 
     it.each([
-        ['OpenAPI 3', ZAAS, 'ticket'],
-        ['Swagger 2', API_CATALOG, 'containers'],
+        ['OpenAPI 3 wide', ZAAS, 'ticket', true],
+        ['Swagger 2 wide', API_CATALOG, 'containers', true],
+        ['OpenAPI 3 narrow', ZAAS, 'ticket', false],
+        ['Swagger 2 narrow', API_CATALOG, 'containers', false],
     ])(
         'does not take focus when the detail mounts again after an earlier selection (%s)',
-        async (_shape, document, matchingPhrase) => {
-            renderStatefulDocument(document);
-            await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        async (_layout, document, matchingPhrase, wide) => {
+            const observer = wide ? mockExplorerResizeObserver() : null;
+            try {
+                renderStatefulDocument(document);
+                const explorer = await screen.findByTestId('explorer', {}, { timeout: 5000 });
+                if (observer !== null) {
+                    setWideExplorer(explorer, observer.callbacks);
+                }
 
-            // A user selection opens / moves the detail and takes focus.
-            fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
-            await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
+                // A user selection opens / moves the detail and takes focus.
+                fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
+                await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
 
-            // Browser Back clears the selected operation; the detail later unmounts through zero
-            // results and mounts again when the search matches.
-            fireEvent.click(screen.getByTestId('host-clear-operation'));
-            const search = screen.getByTestId('explorer-search');
-            search.focus();
-            fireEvent.change(search, { target: { value: 'zzzqqq' } });
-            expect(screen.queryByTestId('explorer-operation-heading')).not.toBeInTheDocument();
+                // Browser Back clears the selected operation; the detail later unmounts through
+                // zero results and mounts again when the search matches. On the wide layout the
+                // detail pane stays visible through all of this, so a remount that wrongly took
+                // focus would steal it from the search.
+                fireEvent.click(screen.getByTestId('host-clear-operation'));
+                const search = screen.getByTestId('explorer-search');
+                search.focus();
+                fireEvent.change(search, { target: { value: 'zzzqqq' } });
+                expect(screen.queryByTestId('explorer-operation-heading')).not.toBeInTheDocument();
 
-            fireEvent.change(search, { target: { value: matchingPhrase } });
+                fireEvent.change(search, { target: { value: matchingPhrase } });
 
-            const heading = await screen.findByTestId('explorer-operation-heading');
-            expect(search).toHaveFocus();
-            expect(heading).not.toHaveFocus();
+                const heading = await screen.findByTestId('explorer-operation-heading');
+                expect(search).toHaveFocus();
+                expect(heading).not.toHaveFocus();
+            } finally {
+                observer?.restore();
+            }
         }
     );
 
@@ -891,14 +936,22 @@ describe('OpenAPI Explorer keyboard shortcuts', () => {
         renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST', onOperationChange });
         await screen.findByTestId('explorer', {}, { timeout: 5000 });
 
+        // The filter hides the document-order neighbours of GenerateTicketUsingPOST: the search
+        // leaves [GenerateTicket, RefreshToken], so ArrowLeft has nowhere to go and ArrowRight
+        // reaches the filtered neighbour instead of the unfiltered document order.
+        const search = screen.getByTestId('explorer-search');
+        fireEvent.change(search, { target: { value: 'ticket' } });
+        expect(screen.getAllByTestId('explorer-operation').map((row) => row.getAttribute('data-operation-id'))).toEqual(
+            ['GenerateTicketUsingPOST', 'RefreshTokenUsingPOST']
+        );
+
+        fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+        expect(onOperationChange).not.toHaveBeenCalled();
+
         fireEvent.keyDown(document.body, { key: 'ArrowRight' });
         expect(onOperationChange).toHaveBeenLastCalledWith('RefreshTokenUsingPOST', undefined);
 
-        fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
-        expect(onOperationChange).toHaveBeenLastCalledWith('validateUsingGET', undefined);
-
         onOperationChange.mockClear();
-        const search = screen.getByTestId('explorer-search');
         fireEvent.keyDown(search, { key: 'ArrowRight' });
         fireEvent.keyDown(screen.getByTestId('explorer-method-filter'), { key: 'ArrowLeft' });
         expect(onOperationChange).not.toHaveBeenCalled();
@@ -916,34 +969,19 @@ describe('OpenAPI Explorer keyboard shortcuts', () => {
     });
 
     it('ignores Esc when the Explorer is wide enough to show the list beside the detail', async () => {
-        const callbacks: ResizeObserverCallback[] = [];
-        const original = global.ResizeObserver;
-        global.ResizeObserver = class {
-            constructor(callback: ResizeObserverCallback) {
-                callbacks.push(callback);
-            }
-
-            observe() {}
-
-            unobserve() {}
-
-            disconnect() {}
-        } as unknown as typeof ResizeObserver;
+        const observer = mockExplorerResizeObserver();
         try {
             const onOperationChange = jest.fn();
             renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST', onOperationChange });
             const explorer = await screen.findByTestId('explorer', {}, { timeout: 5000 });
-            Object.defineProperty(explorer, 'clientWidth', { configurable: true, value: 1100 });
-            act(() => {
-                callbacks.forEach((callback) => callback([], {} as ResizeObserver));
-            });
+            setWideExplorer(explorer, observer.callbacks);
 
             fireEvent.keyDown(document.body, { key: 'Escape' });
 
             expect(onOperationChange).not.toHaveBeenCalled();
             expect(explorer).toHaveClass('explorer-has-op');
         } finally {
-            global.ResizeObserver = original;
+            observer.restore();
         }
     });
 
@@ -981,14 +1019,23 @@ describe('OpenAPI Explorer keyboard shortcuts', () => {
         renderDocument(API_CATALOG, { operationKey: 'getAPIContainerByIdUsingGET', onOperationChange });
         await screen.findByTestId('explorer', {}, { timeout: 5000 });
 
+        // The filter hides getApiDocInfoUsingGET, the document-order successor of
+        // getAPIContainerByIdUsingGET: the search leaves [getAllAPIContainers, getAPIContainerById],
+        // so ArrowRight has nowhere to go and ArrowLeft reaches the filtered neighbour.
+        const search = screen.getByTestId('explorer-search');
+        fireEvent.change(search, { target: { value: 'dashboard' } });
+        expect(screen.getAllByTestId('explorer-operation').map((row) => row.getAttribute('data-operation-id'))).toEqual(
+            ['getAllAPIContainersUsingGET', 'getAPIContainerByIdUsingGET']
+        );
+
         fireEvent.keyDown(document.body, { key: 'ArrowRight' });
-        expect(onOperationChange).toHaveBeenLastCalledWith('getApiDocInfoUsingGET', undefined);
+        expect(onOperationChange).not.toHaveBeenCalled();
 
         fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
         expect(onOperationChange).toHaveBeenLastCalledWith('getAllAPIContainersUsingGET', undefined);
 
         onOperationChange.mockClear();
-        fireEvent.keyDown(screen.getByTestId('explorer-search'), { key: 'ArrowRight' });
+        fireEvent.keyDown(search, { key: 'ArrowRight' });
         fireEvent.keyDown(screen.getByTestId('explorer-method-filter'), { key: 'ArrowLeft' });
         expect(onOperationChange).not.toHaveBeenCalled();
     });
