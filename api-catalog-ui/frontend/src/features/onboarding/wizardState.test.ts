@@ -37,39 +37,31 @@ function edit(
     return wizardReducer(state, { type: 'edit-field', category, setIndex, field, value });
 }
 
-function fillPlainJava(): WizardState {
-    let state = select('plain-java');
+function fillStatic(): WizardState {
+    let state = select('static-onboarding');
     state = edit(state, 'Basic info', 0, 'serviceId', 'sampleservice');
     state = edit(state, 'Basic info', 0, 'title', 'Hello API ML');
     state = edit(state, 'Description', 0, 'description', 'Example service');
-    state = edit(state, 'Base URL', 0, 'baseUrl', 'https://localhost:10016/sampleservice');
-    state = edit(state, 'IP address info', 0, 'serviceIpAddress', '127.0.0.1');
-    state = edit(state, 'URL', 0, 'statusPageRelativeUrl', '/application/info');
-    state = edit(state, 'URL', 0, 'healthCheckRelativeUrl', '/application/health');
-    state = edit(state, 'Discovery Service URL', 0, 'discoveryServiceUrls', 'https://localhost:10011/eureka');
-    state = edit(state, 'Routes', 0, 'gatewayUrl', '/api/v1');
-    state = edit(state, 'Routes', 0, 'serviceUrl', '/sampleservice/api/v1');
+    state = edit(state, 'URL for Static', 0, 'instanceBaseUrls', 'http://localhost:8080');
+    state = edit(state, 'Routes for Static & Node', 0, 'gatewayUrl', '/api/v1');
+    state = edit(state, 'Routes for Static & Node', 0, 'serviceRelativeUrl', '/sampleservice/api/v1');
     state = edit(state, 'API Info', 0, 'apiId', 'zowe.apiml.sampleservice');
     state = edit(state, 'API Info', 0, 'version', '1.0.0');
     state = edit(state, 'API Info', 0, 'gatewayUrl', '/api/v1');
-    state = edit(state, 'SSL', 0, 'keyAlias', 'localhost');
-    state = edit(state, 'SSL', 0, 'keyPassword', 'password');
-    state = edit(state, 'SSL', 0, 'keyStore', 'keystore/localhost.keystore.p12');
-    state = edit(state, 'SSL', 0, 'keyStorePassword', 'password');
-    state = edit(state, 'SSL', 0, 'trustStore', 'keystore/localhost.truststore.p12');
-    state = edit(state, 'SSL', 0, 'trustStorePassword', 'password');
     return state;
 }
 
 describe('onboarding wizard state', () => {
-    it('seeds method defaults and starts on the method step', () => {
-        const state = select('plain-java');
-        expect(state.methodId).toBe('plain-java');
+    it('seeds the configured defaults and starts on the method step', () => {
+        const state = select('static-onboarding');
+        expect(state.methodId).toBe('static-onboarding');
         expect(state.stepIndex).toBe(0);
-        expect(state.sets['Prefer IP address'][0].preferIpAddress).toBe(false);
-        expect(state.sets.SSL[0].protocol).toBe('TLSv1.2');
         expect(state.sets.Authentication[0].scheme).toBe('bypass');
+        expect(state.sets.Authentication[0].headers).toBe('X-Certificate-Public');
         expect(state.sets['Basic info'][0].serviceId).toBe('');
+        expect(state.sets['URL for Static']).toHaveLength(1);
+        expect(state.sets['Routes for Static & Node']).toHaveLength(1);
+        expect(state.sets['API Info']).toHaveLength(1);
         expect(validateStep(state)).toEqual([]);
     });
 
@@ -79,46 +71,54 @@ describe('onboarding wizard state', () => {
         expect(fresh).toEqual(initialState());
         expect(validateAll(fresh)).toEqual([]);
         // A valid choice already made is kept when a stale id arrives afterwards.
-        const chosen = select('plain-java');
+        const chosen = select('static-onboarding');
         expect(wizardReducer(chosen, { type: 'select-method', methodId: stale })).toBe(chosen);
+        // A method that was removed from the configuration behaves like any stale id.
+        const removed = 'plain-java' as unknown as MethodId;
+        expect(wizardReducer(initialState(), { type: 'select-method', methodId: removed })).toEqual(initialState());
     });
 
     it('validates a step before advancing and keeps the user on the step with errors', () => {
-        let state = select('plain-java');
+        let state = select('static-onboarding');
         state = wizardReducer(state, { type: 'continue' });
         expect(state.stepIndex).toBe(1);
         state = wizardReducer(state, { type: 'continue' });
         expect(state.stepIndex).toBe(1);
         expect(state.stepAttempted).toBe(true);
         const issues = validateStep(state);
-        expect(issues.map((issue) => issue.field)).toEqual(['serviceId', 'title', 'description', 'baseUrl']);
+        expect(issues.map((issue) => issue.field)).toEqual(['serviceId', 'title', 'description']);
         expect(issues.every((issue) => issue.message === 'A value is required.')).toBe(true);
 
         state = edit(state, 'Basic info', 0, 'serviceId', 'MYSERVICE');
         expect(state.sets['Basic info'][0].serviceId).toBe('myservice');
-        state = edit(state, 'Description', 0, 'description', 'Example service');
-        state = edit(state, 'Base URL', 0, 'baseUrl', 'https://localhost:10016/sampleservice');
-        expect(validateStep(state).map((issue) => issue.field)).toEqual(['title']);
+        state = edit(state, 'Basic info', 0, 'title', 'Hello API ML');
+        expect(validateStep(state).map((issue) => issue.field)).toEqual(['description']);
     });
 
-    it('reports regex and URL problems for the fields that declare them', () => {
-        let state = fillPlainJava();
-        state = edit(state, 'Routes', 0, 'gatewayUrl', 'api/v1');
-        state = edit(state, 'Base URL', 0, 'baseUrl', 'not a url');
+    it('reports regex problems for the fields that declare them', () => {
+        let state = fillStatic();
+        state = edit(state, 'Routes for Static & Node', 0, 'gatewayUrl', 'api/v1');
+        state = edit(state, 'URL', 0, 'statusPageRelativeUrl', 'https://example.com/status');
+        state = edit(state, 'API Info', 0, 'version', '1.0');
         const issues = validateAll(state);
-        const gateway = issues.find((issue) => issue.category === 'Routes' && issue.field === 'gatewayUrl');
+        const gateway = issues.find(
+            (issue) => issue.category === 'Routes for Static & Node' && issue.field === 'gatewayUrl'
+        );
         expect(gateway?.message).toBe('Format: /api/vX, Example: /api/v1');
-        const baseUrl = issues.find((issue) => issue.field === 'baseUrl');
-        expect(baseUrl?.message).toBe('The URL has to be valid, example: https://localhost:10014');
+        const status = issues.find((issue) => issue.field === 'statusPageRelativeUrl');
+        expect(status?.message).toBe('The relative URL has to be valid, example: /application/info');
+        const version = issues.find((issue) => issue.field === 'version');
+        expect(version?.message).toBe('Semantic versioning expected, example: 1.0.7');
 
-        state = edit(state, 'Routes', 0, 'gatewayUrl', '/api/v1');
-        state = edit(state, 'Base URL', 0, 'baseUrl', 'https://localhost:10016/sampleservice');
+        state = edit(state, 'Routes for Static & Node', 0, 'gatewayUrl', '/api/v1');
+        state = edit(state, 'URL', 0, 'statusPageRelativeUrl', '/application/info');
+        state = edit(state, 'API Info', 0, 'version', '1.0.0');
         expect(validateAll(state)).toEqual([]);
     });
 
     it('keeps dependent authentication fields hidden until their scheme is selected', () => {
-        let state = select('plain-java');
-        const category = methodById('plain-java').categories.find((entry) => entry.text === 'Authentication');
+        let state = select('static-onboarding');
+        const category = methodById('static-onboarding').categories.find((entry) => entry.text === 'Authentication');
         expect(category).toBeDefined();
         if (category === undefined) return;
         expect(visibleFields(category, state.sets.Authentication[0]).map((field) => field.key)).toEqual(['scheme']);
@@ -133,15 +133,15 @@ describe('onboarding wizard state', () => {
             'scheme',
             'applid',
         ]);
-        const output = buildYamlObject(methodById('plain-java'), {
+        const output = buildYamlObject(methodById('static-onboarding'), {
             ...state.sets,
             Authentication: [{ scheme: 'bypass', applid: 'ZOWEAPPL', headers: 'X-Certificate-Public' }],
         });
-        expect(output.authentication).toEqual({ scheme: 'bypass' });
+        expect((output.services as Record<string, unknown>[])[0].authentication).toEqual({ scheme: 'bypass' });
     });
 
     it('preserves deliberate edits when navigating back and forward', () => {
-        let state = fillPlainJava();
+        let state = fillStatic();
         state = wizardReducer(state, { type: 'continue' });
         state = wizardReducer(state, { type: 'continue' });
         expect(state.stepIndex).toBe(2);
@@ -158,142 +158,66 @@ describe('onboarding wizard state', () => {
     });
 
     it('adds and removes repeatable groups and keeps the minion API Info group in step', () => {
-        let state = fillPlainJava();
-        state = wizardReducer(state, { type: 'add-set', category: 'Routes' });
-        expect(state.sets.Routes).toHaveLength(2);
+        let state = fillStatic();
+        state = wizardReducer(state, { type: 'add-set', category: 'Routes for Static & Node' });
+        expect(state.sets['Routes for Static & Node']).toHaveLength(2);
         expect(state.sets['API Info']).toHaveLength(2);
         expect(state.sets['API Info'][1].gatewayUrl).toBe('');
 
-        state = edit(state, 'Routes', 1, 'gatewayUrl', '/api/v2');
+        state = edit(state, 'Routes for Static & Node', 1, 'gatewayUrl', '/api/v2');
         expect(state.sets['API Info'][1].gatewayUrl).toBe('/api/v2');
 
-        state = wizardReducer(state, { type: 'remove-set', category: 'Routes', setIndex: 1 });
-        expect(state.sets.Routes).toHaveLength(1);
+        state = wizardReducer(state, { type: 'remove-set', category: 'Routes for Static & Node', setIndex: 1 });
+        expect(state.sets['Routes for Static & Node']).toHaveLength(1);
         expect(state.sets['API Info']).toHaveLength(1);
-        expect(wizardReducer(state, { type: 'remove-set', category: 'Routes', setIndex: 0 })).toBe(state);
-    });
-
-    it('builds the Plain Java configuration from the filled fields with defaults', () => {
-        const state = fillPlainJava();
-        const output = buildYamlObject(methodById('plain-java'), state.sets);
-        expect(output).toEqual({
-            serviceId: 'sampleservice',
-            title: 'Hello API ML',
-            description: 'Example service',
-            baseUrl: 'https://localhost:10016/sampleservice',
-            serviceIpAddress: '127.0.0.1',
-            preferIpAddress: false,
-            statusPageRelativeUrl: '/application/info',
-            healthCheckRelativeUrl: '/application/health',
-            discoveryServiceUrls: ['https://localhost:10011/eureka'],
-            routes: [{ gatewayUrl: '/api/v1', serviceUrl: '/sampleservice/api/v1' }],
-            authentication: { scheme: 'bypass' },
-            apiInfo: [{ apiId: 'zowe.apiml.sampleservice', version: '1.0.0', gatewayUrl: '/api/v1' }],
-            ssl: {
-                verifySslCertificatesOfServices: false,
-                protocol: 'TLSv1.2',
-                keyAlias: 'localhost',
-                keyPassword: 'password',
-                keyStore: 'keystore/localhost.keystore.p12',
-                keyStorePassword: 'password',
-                keyStoreType: 'PKCS12',
-                trustStore: 'keystore/localhost.truststore.p12',
-                trustStorePassword: 'password',
-                trustStoreType: 'PKCS12',
-            },
-        });
-        const text = yamlTextFor(methodById('plain-java'), state.sets);
-        expect(text).toContain('serviceId: sampleservice');
-        expect(text).toContain('protocol: TLSv1.2');
-        expect(text).not.toContain('applid');
-    });
-
-    it('builds the Spring configuration nested under apiml.service with its hidden defaults', () => {
-        let state = select('spring');
-        state = edit(state, 'Enable', 0, 'enabled', true);
-        state = edit(state, 'Basic info', 0, 'serviceId', 'test');
-        state = edit(state, 'Basic info', 0, 'title', 'Test');
-        const output = buildYamlObject(methodById('spring'), state.sets);
-        expect(output).toEqual(
-            expect.objectContaining({
-                spring: { application: { name: '${apiml.service.serviceId}' } },
-                apiml: expect.objectContaining({
-                    enabled: true,
-                    service: expect.objectContaining({
-                        serviceId: 'test',
-                        title: 'Test',
-                        scheme: 'https',
-                        contextPath: '/${apiml.service.serviceId}',
-                        homePageRelativeUrl: '${apiml.service.contextPath}/',
-                        ssl: expect.objectContaining({
-                            verifySslCertificatesOfServices: false,
-                            protocol: 'TLSv1.2',
-                            keyStoreType: 'PKCS12',
-                        }),
-                    }),
-                }),
-            })
+        expect(wizardReducer(state, { type: 'remove-set', category: 'Routes for Static & Node', setIndex: 0 })).toBe(
+            state
         );
-        const apiml = output.apiml as {
-            enabled?: boolean;
-            enableUrlEncodedCharacters?: boolean;
-            service: Record<string, unknown>;
-        };
-        expect(apiml.enableUrlEncodedCharacters).toBe(false);
-        expect(apiml.service.authentication).toEqual({ scheme: 'bypass' });
     });
 
     it('wraps Static Onboarding output in services and derives the service ID for saving', () => {
-        let state = select('static-onboarding');
-        state = edit(state, 'Basic info', 0, 'serviceId', 'sampleservice');
-        state = edit(state, 'Basic info', 0, 'title', 'Hello API ML');
-        state = edit(state, 'Description', 0, 'description', 'Static service');
-        state = edit(state, 'URL for Static', 0, 'instanceBaseUrls', 'http://localhost:8080');
-        state = edit(state, 'Routes for Static & Node', 0, 'gatewayUrl', '/api/v1');
-        state = edit(state, 'Routes for Static & Node', 0, 'serviceRelativeUrl', '/sampleservice/api/v1');
-        state = edit(state, 'API Info', 0, 'apiId', 'test.test.test');
-        state = edit(state, 'API Info', 0, 'version', '1.1.1');
-        state = edit(state, 'API Info', 0, 'gatewayUrl', '/api/v1');
+        const state = fillStatic();
         const output = buildYamlObject(methodById('static-onboarding'), state.sets);
         expect(output).toEqual({
             services: [
                 {
                     serviceId: 'sampleservice',
                     title: 'Hello API ML',
-                    description: 'Static service',
+                    description: 'Example service',
                     instanceBaseUrls: ['http://localhost:8080'],
                     routes: [{ gatewayUrl: '/api/v1', serviceRelativeUrl: '/sampleservice/api/v1' }],
                     authentication: { scheme: 'bypass' },
-                    apiInfo: [{ apiId: 'test.test.test', version: '1.1.1', gatewayUrl: '/api/v1' }],
+                    apiInfo: [{ apiId: 'zowe.apiml.sampleservice', version: '1.0.0', gatewayUrl: '/api/v1' }],
                 },
             ],
         });
+        const text = yamlTextFor(methodById('static-onboarding'), state.sets);
+        expect(text).toContain('serviceId: sampleservice');
+        expect(text).toContain('instanceBaseUrls:');
+        expect(text).not.toContain('applid');
         expect(serviceIdFor(state)).toBe('sampleservice');
         expect(validateAll(state)).toEqual([]);
     });
 
     it('flags unresolved placeholders before export and resolves them once their source is filled', () => {
-        let spring = select('spring');
-        const fresh = findUnresolvedPlaceholders(spring);
-        expect(fresh.some((entry) => entry.token === 'apiml.service.serviceId')).toBe(true);
-        expect(fresh.some((entry) => entry.token === 'apiml.service.hostname')).toBe(true);
+        let state = select('static-onboarding');
+        state = edit(state, 'Basic info', 0, 'title', 'Hello ${serviceId}');
+        expect(findUnresolvedPlaceholders(state)).toEqual([
+            { category: 'Basic info', field: 'title', setIndex: 0, token: 'serviceId' },
+        ]);
+        state = edit(state, 'Basic info', 0, 'serviceId', 'sampleservice');
+        expect(findUnresolvedPlaceholders(state)).toEqual([]);
 
-        spring = edit(spring, 'Basic info', 0, 'serviceId', 'test');
-        spring = edit(spring, 'Scheme info', 0, 'hostname', 'testhost');
-        spring = edit(spring, 'Scheme info', 0, 'port', '12345');
-        expect(findUnresolvedPlaceholders(spring)).toEqual([]);
-
-        const node = select('node-js');
-        const nodePlaceholders = findUnresolvedPlaceholders(node);
-        const tokens = nodePlaceholders.map((entry) => entry.token);
-        expect(tokens).toContain('routes.gatewayUrl');
-        expect(tokens).toContain('serviceId');
-        expect(tokens).toContain('homePageRelativeUrl');
+        let routed = fillStatic();
+        routed = edit(routed, 'Description', 0, 'description', 'Via ${routes.gatewayUrl} and ${routes.missing}');
+        expect(findUnresolvedPlaceholders(routed)).toEqual([
+            { category: 'Description', field: 'description', setIndex: 0, token: 'routes.missing' },
+        ]);
     });
 
     it('moves to the review step only through validated steps', () => {
-        let state = fillPlainJava();
-        const method = methodById('plain-java');
+        let state = fillStatic();
+        const method = methodById('static-onboarding');
         const reviewIndex = reviewStepIndex(method);
         let guard = 0;
         while (state.stepIndex < reviewIndex && guard < 20) {

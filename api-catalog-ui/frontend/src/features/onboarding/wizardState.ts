@@ -443,11 +443,10 @@ function mergeImportedSets(
 
 /**
  * Resolve `${...}` placeholders against the values the wizard itself carries:
- * `${apiml.service.<field>}` reads the `apiml/service` fields (Spring), `${routes.<field>}`
- * reads a Routes category, and a plain `${<field>}` reads a field of that name in any category.
- * A placeholder with no non-empty source stays unresolved and is flagged before export; the
- * phrase is kept verbatim (it is the enabler's own placeholder syntax, never replaced by a demo
- * value).
+ * `${routes.<field>}` reads a Routes category, and a plain `${<field>}` reads a field of that
+ * name in any category. A placeholder with no non-empty source stays unresolved and is flagged
+ * before export; the phrase is kept verbatim (it is the configuration's own placeholder syntax,
+ * never replaced by a demo value).
  */
 function availableValues(method: OnboardingMethod, sets: Record<string, SetValues[]>): Record<string, string> {
     const available: Record<string, string> = {};
@@ -464,14 +463,8 @@ function availableValues(method: OnboardingMethod, sets: Record<string, SetValue
                 return;
             }
             available[key] = String(value);
-            if (indentation === 'apiml/service') {
-                available[`apiml.service.${key}`] = String(value);
-            }
-            if (indentation === 'routes' || (indentation ?? '').endsWith('/routes')) {
+            if (indentation === 'routes') {
                 available[`routes.${key}`] = String(value);
-            }
-            if (indentation === 'instance') {
-                available[`instance.${key}`] = String(value);
             }
         });
     });

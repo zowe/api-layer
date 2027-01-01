@@ -19,12 +19,11 @@ import { categoryData } from '../../components/Wizard/configs/wizard_categories'
  * and gives every method a stable `id`. Micronaut was removed from the product (D6) and is not
  * re-added, and "Direct Call to Eureka" is dropped with the Eureka server (#4950).
  *
- * The "Onboard a new API" wizard offers **Static Onboarding only** (`OFFERED_METHOD_IDS`). The
- * enabler definitions stay in the configuration — the Java, Spring, Node JS and Python enablers
- * and their samples still ship — and `methodById` resolves them, but the wizard does not present
- * them as options.
+ * The "Onboard a new API" wizard offers Static Onboarding only. The Plain Java, Spring, Node JS
+ * and Python enabler methods were removed from the wizard (Q9) together with their field
+ * definitions; their enablers and sample applications are still part of the product.
  */
-export type MethodId = 'plain-java' | 'spring' | 'node-js' | 'python' | 'static-onboarding';
+export type MethodId = 'static-onboarding';
 
 export type FieldValue = string | number | boolean;
 
@@ -135,7 +134,6 @@ interface RawMethod {
     id: string;
     text: string;
     categories?: RawCategoryInfo[];
-    defaults?: Record<string, Record<string, { value: FieldValue; hide?: boolean }>>;
 }
 
 const rawMethods = enablerData as unknown as RawMethod[];
@@ -143,10 +141,6 @@ const rawCategories = categoryData as unknown as RawCategory[];
 
 /** Short, product-facing description shown next to each method on the method step. */
 const METHOD_DESCRIPTIONS: Record<MethodId, string> = {
-    'plain-java': 'Generate a configuration for the Plain Java enabler.',
-    spring: 'Generate a configuration for the Spring enabler.',
-    'node-js': 'Generate a configuration for the Node JS enabler.',
-    python: 'Generate a configuration for the Python enabler.',
     'static-onboarding': 'Onboard a service with a static definition YAML.',
 };
 
@@ -154,11 +148,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function normalizeField(
-    key: string,
-    raw: RawField,
-    defaults?: Record<string, { value: FieldValue; hide?: boolean }>
-): FieldConfig {
+function normalizeField(key: string, raw: RawField): FieldConfig {
     const baseValue: FieldValue = raw.value !== undefined ? raw.value : '';
     const field: FieldConfig = {
         key,
@@ -195,39 +185,28 @@ function normalizeField(
     if (raw.type === 'password') {
         field.type = 'password';
     }
-    // Method defaults override the configured value (and may hide a field the enabler fixes).
-    const override = defaults?.[key];
-    if (override !== undefined) {
-        field.value = override.value;
-        if (override.hide === true) {
-            field.hide = true;
-        }
-    }
     return field;
 }
 
-function normalizeTemplate(
-    raw: RawSet,
-    defaults?: Record<string, { value: FieldValue; hide?: boolean }>
-): Record<string, FieldConfig> {
+function normalizeTemplate(raw: RawSet): Record<string, FieldConfig> {
     const result: Record<string, FieldConfig> = {};
     Object.keys(raw).forEach((key) => {
         const fieldRaw = raw[key];
         if (isRecord(fieldRaw)) {
-            result[key] = normalizeField(key, fieldRaw as RawField, defaults);
+            result[key] = normalizeField(key, fieldRaw as RawField);
         }
     });
     return result;
 }
 
-function buildCategory(method: RawMethod, info: RawCategoryInfo): CategoryConfig | null {
+function buildCategory(info: RawCategoryInfo): CategoryConfig | null {
     const category = rawCategories.find((entry) => entry.text === info.name);
     if (category === undefined || category.content === undefined) {
         // A method may name a category the configuration does not define; it is skipped as before.
         return null;
     }
     const templateRaw = Array.isArray(category.content) ? category.content[0] : category.content;
-    const template = normalizeTemplate(templateRaw ?? {}, method.defaults?.[info.name]);
+    const template = normalizeTemplate(templateRaw ?? {});
     const resolved: CategoryConfig = {
         text: category.text,
         nav: info.nav ?? info.name,
@@ -272,7 +251,7 @@ function buildMethod(raw: RawMethod): OnboardingMethod {
     const id = raw.id as MethodId;
     const categories: CategoryConfig[] = [];
     (raw.categories ?? []).forEach((info) => {
-        const category = buildCategory(raw, info);
+        const category = buildCategory(info);
         if (category !== null) {
             categories.push(category);
         }
@@ -292,25 +271,14 @@ function buildMethod(raw: RawMethod): OnboardingMethod {
     };
 }
 
-/** Integration methods the "Onboard a new API" wizard offers. Static Onboarding only. */
-export const OFFERED_METHOD_IDS: readonly MethodId[] = ['static-onboarding'];
-
-/** Every method the configuration defines, offered or not; `methodById` resolves from here. */
-const CONFIGURED_METHODS: readonly OnboardingMethod[] = rawMethods.map(buildMethod);
-
-/** The methods the wizard offers as options, in configuration order. */
-export const ONBOARDING_METHODS: readonly OnboardingMethod[] = CONFIGURED_METHODS.filter((method) =>
-    OFFERED_METHOD_IDS.includes(method.id)
-);
+/** The methods the "Onboard a new API" wizard offers, in configuration order. */
+export const ONBOARDING_METHODS: readonly OnboardingMethod[] = rawMethods.map(buildMethod);
 
 export const ONBOARDING_METHOD_IDS: readonly MethodId[] = ONBOARDING_METHODS.map((method) => method.id);
 
-/**
- * Look a configured method up by id. The wizard only offers `ONBOARDING_METHODS`; an id the
- * configuration does not define (a stale value) returns `undefined`.
- */
+/** Look a method up by id; an id the configuration does not define (a stale value) returns `undefined`. */
 export function findMethod(id: string): OnboardingMethod | undefined {
-    return CONFIGURED_METHODS.find((entry) => entry.id === id);
+    return ONBOARDING_METHODS.find((entry) => entry.id === id);
 }
 
 export function methodById(id: MethodId): OnboardingMethod {

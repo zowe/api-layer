@@ -18,13 +18,6 @@
  *  2.2. indentation - string, nests object like so: 'a/b' - { a:{ b:your_object } }
  */
 import { baseCategories } from './wizard_base_categories';
-import { springSpecificCategories } from './wizard_spring_categories';
 import { staticSpecificCategories } from './wizard_static_categories';
-import { nonJavaSpecificCategories } from './wizard_non_java_categories';
 
-export const categoryData = [
-    ...baseCategories,
-    ...springSpecificCategories,
-    ...staticSpecificCategories,
-    ...nonJavaSpecificCategories,
-];
+export const categoryData = [...baseCategories, ...staticSpecificCategories];

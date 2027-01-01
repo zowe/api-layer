@@ -38,64 +38,6 @@ export const baseCategories = [
         },
     },
     {
-        text: 'Base URL',
-        content: {
-            baseUrl: {
-                value: '',
-                question: 'The base URL of the service (the consistent part of the web address):',
-                validUrl: true,
-                tooltip: 'https://${samplehost}:${sampleport}/${sampleservice}',
-            },
-        },
-    },
-    {
-        text: 'Prefer IP address',
-        content: {
-            preferIpAddress: {
-                value: false,
-                question: 'Advertise service IP address instead of its hostname',
-            },
-        },
-    },
-    {
-        text: 'Scheme info',
-        content: {
-            scheme: {
-                value: 'https',
-                question: 'Service scheme:',
-                tooltip: 'https',
-            },
-            hostname: {
-                value: '',
-                question: 'Service hostname:',
-                tooltip: 'hostname can be externalized by specifying -Dapiml.service.hostname command line parameter',
-            },
-            port: {
-                value: '',
-                question: 'Service port:',
-                tooltip: 'port can be externalized by specifying -Dapiml.service.port command line parameter',
-            },
-            contextPath: {
-                value: '',
-                question: 'Context path:',
-                tooltip:
-                    "By default the contextPath is set to be the same as apiml.service.serviceId, but doesn't have to be the same",
-            },
-        },
-    },
-    {
-        text: 'IP address info',
-        content: {
-            serviceIpAddress: {
-                value: '',
-                question: 'The service IP address:',
-                optional: true,
-                regexRestriction: [wizRegex.ipAddress],
-                tooltip: 'Example: 127.0.0.1',
-            },
-        },
-    },
-    {
         text: 'URL',
         content: {
             homePageRelativeUrl: {
@@ -122,38 +64,6 @@ export const baseCategories = [
             },
         },
     },
-    {
-        text: 'Discovery Service URL',
-        content: {
-            discoveryServiceUrls: {
-                value: '',
-                question: 'Discovery Service URL:',
-                validUrl: true,
-                tooltip: 'Example: https://localhost:10011/eureka/',
-            },
-        },
-        multiple: false,
-        noKey: true,
-    },
-    {
-        text: 'Routes',
-        content: {
-            gatewayUrl: {
-                value: '',
-                question: 'Expose the Service API on Gateway under context path:',
-                tooltip: 'Format: /api/vX, Example: /api/v1',
-                regexRestriction: [wizRegex.gatewayUrl],
-            },
-            serviceUrl: {
-                value: '',
-                question: 'Service API common context path:',
-                tooltip: 'Example: /sampleservice/api/v1',
-            },
-        },
-        help: 'For service: <service>/allOfMyEndpointsAreHere/** exposed on Gateway under <gateway>/<serviceid>/api/v1/**\nFill in:\ngatewayUrl: /api/v1\nserviceUrl: /allOfMyEndpointsAreHere',
-        multiple: true,
-    },
-
     {
         text: 'Authentication',
         content: {
@@ -213,62 +123,6 @@ export const baseCategories = [
                 question: 'Link to the external documentation:',
                 optional: true,
                 tooltip: 'Example: https://www.zowe.org',
-            },
-        },
-    },
-    {
-        text: 'SSL',
-        content: {
-            verifySslCertificatesOfServices: {
-                value: false,
-                question: 'Verify SSL certificates of services:',
-            },
-            protocol: {
-                value: 'TLSv1.2',
-                question: 'The TLS protocol version used by Zowe API ML Discovery Service:',
-            },
-            keyAlias: {
-                value: '',
-                question: 'The alias used to address the private key in the keystore',
-                tooltip: 'Example: localhost',
-            },
-            keyPassword: {
-                value: '',
-                question: 'The password associated with the private key:',
-                type: 'password',
-                tooltip: 'password',
-            },
-            keyStore: {
-                value: '',
-                question: 'The keystore file used to store the private key (keyring: set to SAF keyring location):',
-                tooltip: 'Example: keystore/localhost.keystore.p12',
-            },
-            keyStorePassword: {
-                value: '',
-                question: 'The password used to unlock the keystore:',
-                type: 'password',
-                tooltip: 'Your keystore password',
-            },
-            keyStoreType: {
-                value: 'PKCS12',
-                question: 'Type of the keystore:',
-                options: ['PKCS12', 'JKS', 'JCEKS', 'JCECCAKS', 'JCERACFKS', 'JCECCARACFKS', 'JCEHYBRIDRACFKS'],
-            },
-            trustStore: {
-                value: '',
-                question: 'The truststore file used to keep other parties public keys and certificates:',
-                tooltip: 'Example: keystore/localhost.truststore.p12',
-            },
-            trustStorePassword: {
-                value: '',
-                question: 'The password used to unlock the truststore:',
-                type: 'password',
-                tooltip: 'Your truststore password.',
-            },
-            trustStoreType: {
-                value: 'PKCS12',
-                question: 'Truststore type:',
-                options: ['PKCS12', 'JKS', 'JCEKS', 'JCECCAKS', 'JCERACFKS', 'JCECCARACFKS', 'JCEHYBRIDRACFKS'],
             },
         },
     },
