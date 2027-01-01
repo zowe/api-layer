@@ -298,16 +298,24 @@
     margin-top: var(--apiml-space-3);
 }
 
+/* The field is a flex container so that its height is the height of the control it holds: a block
+   container also lays out the inline line box around the inline-block input. */
 .explorer .explorer-search-field {
     position: relative;
+    display: flex;
     flex: 1 1 10rem;
     min-width: 0;
 }
 
-.explorer .explorer-search {
+/* The Explorer root also carries Swagger UI's class, and the legacy Swagger.css form-input rule
+   (`.swagger-ui input[type=search]`) outranks a two-class selector: it added a 5px vertical margin
+   around the input (a 50px field around a 40px control), its own padding and border and
+   `line-height: 1`. Name the input through its field so the Explorer's own tokens win. */
+.explorer .explorer-search-field .explorer-search {
     width: 100%;
     min-width: 0;
     height: var(--apiml-control-height);
+    margin: 0;
     padding: 0 var(--apiml-space-6) 0 var(--apiml-space-3);
     font-family: inherit;
     font-size: 14px;
@@ -1381,6 +1389,11 @@
     .explorer .explorer-filters {
         flex-direction: column;
         align-items: stretch;
+    }
+
+    /* Stacked, the row's 10rem basis would become the field's height; let the input size the field. */
+    .explorer .explorer-search-field {
+        flex: 0 0 auto;
     }
 
     .explorer .explorer-method-filter {
