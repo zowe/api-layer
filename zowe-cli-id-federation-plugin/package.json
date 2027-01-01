@@ -80,10 +80,10 @@
   "overrides": {
     "glob": "15.0.20",
     "test-exclude": {
-      "minimatch": "11.0.31"
+      "minimatch": "11.0.33"
     },
     "typedoc": {
-      "minimatch": "11.0.31"
+      "minimatch": "11.0.33"
     }
   },
   "jest": {
