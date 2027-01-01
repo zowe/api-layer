@@ -109,6 +109,30 @@ function withDeprecated(operationPath: string, method: string): Record<string, u
     };
 }
 
+function withFormDataParameter(
+    operationPath: string,
+    method: string,
+    parameter: Record<string, unknown>
+): Record<string, unknown> {
+    const paths = (API_CATALOG.paths ?? {}) as Record<string, Record<string, Record<string, unknown>>>;
+    const operation = paths[operationPath][method];
+    const parameters = Array.isArray(operation.parameters) ? operation.parameters : [];
+    return {
+        ...API_CATALOG,
+        paths: {
+            ...paths,
+            [operationPath]: {
+                ...paths[operationPath],
+                [method]: {
+                    ...operation,
+                    consumes: ['multipart/form-data'],
+                    parameters: [...parameters, parameter],
+                },
+            },
+        },
+    };
+}
+
 function withResponseContent(
     operationPath: string,
     method: string,
@@ -159,6 +183,35 @@ describe('OpenAPI Explorer operation detail (E5)', () => {
             )
         );
         expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus();
+    });
+
+    it('moves focus to the heading when the first row opens the default selected operation on the narrow layout', async () => {
+        await openExplorer(ZAAS);
+        const explorer = screen.getByTestId('explorer');
+        expect(explorer).not.toHaveClass('explorer-has-op');
+        const firstRow = screen.getAllByTestId('explorer-operation')[0];
+        firstRow.focus();
+        expect(firstRow).toHaveFocus();
+
+        fireEvent.click(firstRow);
+
+        expect(explorer).toHaveClass('explorer-has-op');
+        await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
+    });
+
+    it('moves focus to the heading again when the same row is selected after Back', async () => {
+        await openExplorer(ZAAS);
+        const row = screen.getAllByTestId('explorer-operation')[0];
+        row.focus();
+        fireEvent.click(row);
+        await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
+
+        fireEvent.click(screen.getByTestId('explorer-back'));
+        expect(screen.getByTestId('explorer')).not.toHaveClass('explorer-has-op');
+        expect(row).toHaveFocus();
+
+        fireEvent.click(row);
+        await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
     });
 
     it('breaks the route path after each slash without changing its text', async () => {
@@ -250,6 +303,30 @@ describe('OpenAPI Explorer operation detail (E5)', () => {
         expect(rows[0]).toHaveTextContent('path');
         expect(rows[0]).toHaveTextContent('Required');
         expect(within(rows[0]).getByText('id', { selector: '.explorer-parameter-description' })).toBeInTheDocument();
+    });
+
+    it('shows a Swagger 2 formData parameter as a parameter row', async () => {
+        renderDocument(
+            withFormDataParameter('/apicatalog/api/v1/containers/{id}', 'get', {
+                name: 'file',
+                in: 'formData',
+                type: 'file',
+                required: true,
+                description: 'The file to upload.',
+            }),
+            { operationKey: 'getAPIContainerByIdUsingGET' }
+        );
+        const parameters = await screen.findByTestId('explorer-parameters');
+        const rows = await waitFor(() => {
+            const found = within(parameters).getAllByTestId('explorer-parameter');
+            expect(found).toHaveLength(2);
+            return found;
+        });
+        const formData = rows.find((row) => row.textContent?.includes('file')) as HTMLElement;
+        expect(formData).toHaveTextContent('file');
+        expect(formData).toHaveTextContent('formData');
+        expect(formData).toHaveTextContent('Required');
+        expect(formData).toHaveTextContent('The file to upload.');
     });
 
     it('renders the OpenAPI 3 request body fields beside the example the document declares', async () => {
@@ -534,6 +611,58 @@ describe('OpenAPI Explorer schemas view (E7)', () => {
             'Generate a passticket for the user associated with a token.'
         );
         expect(screen.getAllByTestId('explorer-operation')[2]).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('lists the operations that use a Swagger 2 definition reached through another definition', async () => {
+        await openExplorer(API_CATALOG);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        fireEvent.click(
+            screen
+                .getAllByTestId('explorer-schema')
+                .find((node) => node.getAttribute('data-schema-name') === 'APIService') as HTMLElement
+        );
+
+        const usedBy = await screen.findAllByTestId('explorer-schema-used-by');
+        expect(usedBy.map((node) => node.getAttribute('data-operation-id'))).toEqual([
+            'getAllAPIContainersUsingGET',
+            'getAPIContainerByIdUsingGET',
+        ]);
+        fireEvent.click(usedBy[1]);
+        expect(screen.getByTestId('explorer-operations-tab')).toHaveAttribute('aria-selected', 'true');
+        const heading = await screen.findByTestId('explorer-operation-heading');
+        expect(heading).toHaveTextContent('Retrieves a specific dashboard tile information');
+        await waitFor(() => expect(heading).toHaveFocus());
+    });
+
+    it('says when no operation in the Swagger 2 document uses the selected definition', async () => {
+        await openExplorer(API_CATALOG);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        fireEvent.click(
+            screen
+                .getAllByTestId('explorer-schema')
+                .find((node) => node.getAttribute('data-schema-name') === 'Application') as HTMLElement
+        );
+
+        expect(await screen.findByTestId('explorer-schema-unused')).toHaveTextContent(
+            'No operation in this document references this schema.'
+        );
+        expect(screen.queryAllByTestId('explorer-schema-used-by')).toHaveLength(0);
+    });
+
+    it('moves focus to the heading when a Used by row opens its operation', async () => {
+        await openExplorer(ZAAS);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        fireEvent.click(
+            screen
+                .getAllByTestId('explorer-schema')
+                .find((node) => node.getAttribute('data-schema-name') === 'TicketRequest') as HTMLElement
+        );
+        const usedBy = await screen.findAllByTestId('explorer-schema-used-by');
+        usedBy[0].focus();
+
+        fireEvent.click(usedBy[0]);
+
+        await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
     });
 
     it('says when no operation in the document uses the selected schema', async () => {

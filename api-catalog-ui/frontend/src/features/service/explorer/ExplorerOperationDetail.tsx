@@ -41,6 +41,10 @@ interface ExplorerOperationDetailProps {
     /** Swagger UI's resolved subtree of the selected operation, or undefined while it resolves. */
     resolved: unknown;
     system: ExplorerSystem;
+    /** True when the operation is explicitly selected (the narrow layout shows the detail pane). */
+    open: boolean;
+    /** Bumped by every selection the user makes, so the heading takes focus even on the same key. */
+    focusRequest: number;
     pager: ExplorerPager;
     onSelect: (operation: ExplorerOperation) => void;
     onClearFilters: () => void;
@@ -114,16 +118,19 @@ function RequestBodySection({ body, fn }: { body: RequestBodyView; fn: SwaggerFn
 
 /**
  * Operation detail of the OpenAPI Explorer (E5): the selected operation only, always expanded.
- * Heading (summary, operationId or `METHOD path`) takes focus when the selection moves; then the
- * description, the route box with its copy button, the authentication requirements with the
- * "Details" button that opens Swagger UI's auth dialog, the deprecated marker, the parameters
- * stacked, the request body fields beside their example, and Previous / Next over the filtered
- * list. Swagger UI's resolved subtree supplies the operation's parameters, body and responses.
+ * Heading (summary, operationId or `METHOD path`) takes focus when a selection opens or moves the
+ * detail; then the description, the route box with its copy button, the authentication
+ * requirements with the "Details" button that opens Swagger UI's auth dialog, the deprecated
+ * marker, the parameters stacked, the request body fields beside their example, and Previous /
+ * Next over the filtered list. Swagger UI's resolved subtree supplies the operation's parameters,
+ * body and responses.
  */
 export default function ExplorerOperationDetail({
     operation,
     resolved,
     system,
+    open,
+    focusRequest,
     pager,
     onSelect,
     onClearFilters,
@@ -133,16 +140,25 @@ export default function ExplorerOperationDetail({
     const headingRef = useRef<HTMLHeadingElement>(null);
     const fallbackRef = useRef<HTMLInputElement>(null);
     const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
-    const previousKey = useRef(operation.key);
+    const mounted = useRef(false);
+    const previous = useRef({ key: operation.key, open, focusRequest });
 
+    // The first page render never takes focus, even with an operation selected in the URL. A detail
+    // that mounts after a user selection does, and so does every later selection, including one
+    // that opens the detail of the already default-selected operation (same key, `open` or
+    // `focusRequest` changed).
     useEffect(() => {
-        if (previousKey.current !== operation.key) {
-            previousKey.current = operation.key;
-            if (headingRef.current !== null) {
-                headingRef.current.focus();
-            }
+        const first = !mounted.current;
+        const last = previous.current;
+        mounted.current = true;
+        previous.current = { key: operation.key, open, focusRequest };
+        const selectedByUser = first
+            ? focusRequest > 0
+            : last.key !== operation.key || last.focusRequest !== focusRequest || (!last.open && open);
+        if (selectedByUser && headingRef.current !== null) {
+            headingRef.current.focus();
         }
-    }, [operation.key]);
+    }, [operation.key, open, focusRequest]);
 
     useEffect(() => {
         setCopyState('idle');

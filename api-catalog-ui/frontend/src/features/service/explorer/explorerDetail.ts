@@ -215,9 +215,16 @@ export function referencedSchemaNames(value: unknown): string[] {
 
 /**
  * True when the operation's request body or one of its responses references `schemaName` (E7
- * "Used by"). Parameters and descriptions do not count.
+ * "Used by"), directly or through another schema declaration: `definitions` (Swagger 2) or
+ * `components.schemas` (OpenAPI 3) holds the declarations used to follow those references. The
+ * walk keeps a visited set, so schema cycles end the search. Parameters and descriptions do not
+ * count.
  */
-export function operationReferencesSchema(operation: unknown, schemaName: string): boolean {
+export function operationReferencesSchema(
+    operation: unknown,
+    schemaName: string,
+    definitions?: Record<string, unknown>
+): boolean {
     const record = asRecord(operation);
     if (record === undefined) {
         return false;
@@ -227,7 +234,26 @@ export function operationReferencesSchema(operation: unknown, schemaName: string
         .map((parameter) => asRecord(parameter))
         .filter((parameter): parameter is Record<string, unknown> => parameter !== undefined && parameter.in === 'body')
         .map((parameter) => parameter.schema);
-    return referencedSchemaNames([record.requestBody, record.responses, bodyParameters]).includes(schemaName);
+    const pending = referencedSchemaNames([record.requestBody, record.responses, bodyParameters]);
+    const visited = new Set<string>();
+    while (pending.length > 0) {
+        const name = pending.pop() as string;
+        if (name === schemaName) {
+            return true;
+        }
+        if (!visited.has(name)) {
+            visited.add(name);
+            const definition = definitions === undefined ? undefined : asRecord(definitions[name]);
+            if (definition !== undefined) {
+                referencedSchemaNames(definition).forEach((referenced) => {
+                    if (!visited.has(referenced)) {
+                        pending.push(referenced);
+                    }
+                });
+            }
+        }
+    }
+    return false;
 }
 
 /**
@@ -331,7 +357,8 @@ function explicitExample(entry: Record<string, unknown>): unknown {
 
 /**
  * Parameter rows of the detail: `name · type · in · Required · description`. A Swagger 2 body
- * parameter is not a parameter row — it is the request body (see `requestBodyView`).
+ * parameter is not a parameter row — it is the request body (see `requestBodyView`). Swagger 2
+ * `formData` parameters (form fields and file uploads) are parameter rows with `in = formData`.
  */
 export function parameterRows(parameters: unknown): ParameterRow[] {
     if (!Array.isArray(parameters)) {
@@ -340,7 +367,7 @@ export function parameterRows(parameters: unknown): ParameterRow[] {
     const rows: ParameterRow[] = [];
     parameters.forEach((parameter) => {
         const record = asRecord(parameter);
-        if (record === undefined || record.in === 'body' || record.in === 'formData') {
+        if (record === undefined || record.in === 'body') {
             return;
         }
         rows.push({

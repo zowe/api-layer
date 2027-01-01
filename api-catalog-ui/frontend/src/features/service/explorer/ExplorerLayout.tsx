@@ -13,7 +13,7 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import InstanceInfo from '../InstanceInfo';
 import { ExplorerViewContext } from './ExplorerViewContext';
 import type { ExplorerSystem, SwaggerInfo, SwaggerSystemProps } from './explorerSystem';
-import { immutableGetIn } from './explorerSystem';
+import { immutableGetIn, plain } from './explorerSystem';
 import ExplorerOperationDetail from './ExplorerOperationDetail';
 import ExplorerSchemaDetail from './ExplorerSchemaDetail';
 import { operationReferencesSchema } from './explorerDetail';
@@ -86,6 +86,9 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     // Back returns to the list at once: the URL change that clears `?op=` is a router transition,
     // and the list must not wait for it.
     const [backPending, setBackPending] = useState(false);
+    // Bumped by every selection the user makes, so the detail heading takes focus even when the
+    // selected operation itself did not change (the first row opening the default operation).
+    const [focusRequest, setFocusRequest] = useState(0);
 
     const specJson = typeof specSelectors.specJson === 'function' ? specSelectors.specJson() : undefined;
     // Swagger UI writes the document into its store once more right after mounting; a resolved
@@ -125,12 +128,21 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     }, [specJson]);
     const activeSchemaValue =
         activeSchema === null ? undefined : immutableGetIn(specJson, [...schemaBasePath, activeSchema]);
+    // The schema declarations "Used by" follows references through (definitions / components.schemas).
+    const schemaDefinitions = useMemo(() => {
+        const declarations = plain<Record<string, unknown>>(immutableGetIn(specJson, schemaBasePath));
+        return declarations !== null && declarations !== undefined && typeof declarations === 'object'
+            ? declarations
+            : undefined;
+    }, [specJson, schemaBasePath]);
     const schemaUsedBy = useMemo(
         () =>
             activeSchema === null
                 ? []
-                : operations.filter((operation) => operationReferencesSchema(operation.document, activeSchema)),
-        [operations, activeSchema]
+                : operations.filter((operation) =>
+                      operationReferencesSchema(operation.document, activeSchema, schemaDefinitions)
+                  ),
+        [operations, activeSchema, schemaDefinitions]
     );
     const methods = useMemo(() => availableMethods(operations), [operations]);
     const filtered = useMemo(() => filterOperations(operations, { phrase, method }), [operations, phrase, method]);
@@ -252,12 +264,13 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     };
 
     const selectOperation = (operation: ExplorerOperation) => {
-        // Only a key the URL already names is a no-op; the default first operation still has to be
-        // recorded, so the narrow layout can open it and the URL keeps the selection (E4).
-        if (operation.key === requestedKey) {
-            return;
+        // Only a key the URL already names is a no-op for the URL; the default first operation
+        // still has to be recorded, so the narrow layout can open it and the URL keeps the
+        // selection (E4). Every selection asks the detail heading for focus.
+        if (operation.key !== requestedKey) {
+            view?.onOperationChange?.(operation.key);
         }
-        view?.onOperationChange?.(operation.key);
+        setFocusRequest((request) => request + 1);
     };
 
     const handleBack = (event: ReactMouseEvent<HTMLButtonElement>) => {
@@ -453,7 +466,10 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                             aria-selected={tab === 'operations'}
                             aria-controls="explorer-panel-operations"
                             data-testid="explorer-operations-tab"
-                            onClick={() => setTab('operations')}
+                            onClick={() => {
+                                setTab('operations');
+                                setFocusRequest(0);
+                            }}
                         >
                             {`Operations (${filtered.length})`}
                         </button>
@@ -465,7 +481,10 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                             aria-selected={tab === 'schemas'}
                             aria-controls="explorer-panel-schemas"
                             data-testid="explorer-schemas-tab"
-                            onClick={() => setTab('schemas')}
+                            onClick={() => {
+                                setTab('schemas');
+                                setFocusRequest(0);
+                            }}
                         >
                             {`Schemas (${schemas.length})`}
                         </button>
@@ -679,6 +698,8 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                             operation={selected}
                             resolved={resolvedSubtree}
                             system={system}
+                            open={hasOperation}
+                            focusRequest={focusRequest}
                             pager={{
                                 previous,
                                 next,

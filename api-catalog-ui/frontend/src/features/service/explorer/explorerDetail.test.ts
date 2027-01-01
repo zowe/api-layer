@@ -135,7 +135,7 @@ describe('OpenAPI Explorer detail helpers', () => {
             ]);
         });
 
-        it('skips body and formData parameters and reads nested schemas', () => {
+        it('keeps formData parameters, skips body parameters and reads nested schemas', () => {
             const rows = parameterRows([
                 { name: 'body', in: 'body', schema: { type: 'object' } },
                 { name: 'avatar', in: 'formData', type: 'file' },
@@ -149,6 +149,7 @@ describe('OpenAPI Explorer detail helpers', () => {
                 { name: 'Widget', in: 'query', schema: { type: 'object', $$ref: '#/components/schemas/Widget' } },
             ]);
             expect(rows).toEqual([
+                { name: 'avatar', location: 'formData', type: 'file', required: false, description: '' },
                 { name: 'limit', location: 'query', type: 'integer(int32)', required: false, description: 'Page size' },
                 { name: 'Widget', location: 'query', type: 'Widget', required: false, description: '' },
             ]);
@@ -338,8 +339,31 @@ describe('OpenAPI Explorer detail helpers', () => {
             // Swagger 2: the response schema of the API Catalog fixture points at APIContainer.
             const containers = apicatalog.paths['/apicatalog/api/v1/containers'].get;
             expect(operationReferencesSchema(containers, 'APIContainer')).toBe(true);
+            // Without the schema declarations only the direct references are visible.
             expect(operationReferencesSchema(containers, 'Calendar')).toBe(false);
             expect(operationReferencesSchema(undefined, 'APIContainer')).toBe(false);
+        });
+
+        it('follows references through the schema declarations without looping on cycles', () => {
+            const containers = apicatalog.paths['/apicatalog/api/v1/containers'].get;
+            const { definitions } = apicatalog;
+            expect(operationReferencesSchema(containers, 'APIService', definitions)).toBe(true);
+            expect(operationReferencesSchema(containers, 'Calendar', definitions)).toBe(true);
+            expect(operationReferencesSchema(containers, 'TimeZone', definitions)).toBe(true);
+            expect(operationReferencesSchema(containers, 'Application', definitions)).toBe(false);
+            // OpenAPI 3 components.schemas.
+            const zaasTicket = zaas.paths['/zaas/api/v1/auth/ticket'].post;
+            expect(operationReferencesSchema(zaasTicket, 'TicketRequest', zaas.components.schemas)).toBe(true);
+            expect(operationReferencesSchema(zaasTicket, 'JWK', zaas.components.schemas)).toBe(false);
+            const cyclic = {
+                A: { $ref: '#/definitions/B' },
+                B: { properties: { a: { $ref: '#/definitions/A' } } },
+                Lone: { type: 'string' },
+            };
+            const cycleOperation = { responses: { 200: { schema: { $ref: '#/definitions/A' } } } };
+            expect(operationReferencesSchema(cycleOperation, 'A', cyclic)).toBe(true);
+            expect(operationReferencesSchema(cycleOperation, 'B', cyclic)).toBe(true);
+            expect(operationReferencesSchema(cycleOperation, 'Lone', cyclic)).toBe(false);
         });
 
         it('reads string lists and ignores everything else', () => {
