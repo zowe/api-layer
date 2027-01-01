@@ -539,6 +539,31 @@
     max-width: 100%;
 }
 
+/* Swagger UI pads its operation tabs by 40px a side and draws the active tab with an absolutely
+   positioned underline that overhangs the tab; in a narrow pane that clips the tab text. The tabs
+   wrap, keep only their own width and mark the active one with a border instead. */
+.explorer .explorer-detail .tab-header {
+    flex-wrap: wrap;
+    gap: 0 var(--apiml-space-4);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-detail .opblock .tab-header .tab-item,
+.explorer .explorer-detail .opblock .tab-header .tab-item:first-of-type {
+    padding: 0;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-detail .opblock .tab-header .tab-item.active h4 span:after {
+    display: none;
+}
+
+.explorer .explorer-detail .opblock .tab-header .tab-item.active h4 {
+    border-bottom: 3px solid var(--apiml-color-primary);
+}
+
 .explorer .explorer-detail pre,
 .explorer .explorer-detail code,
 .explorer .explorer-detail .highlight-code,

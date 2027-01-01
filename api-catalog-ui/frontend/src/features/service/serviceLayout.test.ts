@@ -46,6 +46,22 @@ describe('service details layout guard', () => {
         expect(wrapper).toContain('padding: 0;');
     });
 
+    it('drops the Swagger UI rules the Explorer layout replaces (E8)', () => {
+        // The 500px description width, the 230px select minimum and the "API Version:" pseudo
+        // content labelled the document format badge as an API version and overflowed phones.
+        expect(legacySwaggerCss).not.toContain('width: 500px');
+        expect(legacySwaggerCss).not.toMatch(/\.opblock-body select \{[^}]*min-width: 230px/);
+        expect(legacySwaggerCss).not.toContain('API Version');
+        // The default layout's topbar and download-url rules have no element to style any more.
+        expect(legacySwaggerCss).not.toContain('.topbar');
+        expect(legacySwaggerCss).not.toContain('download-url');
+        // Positional id-chains into the default layout DOM break as soon as the layout changes.
+        expect(legacySwaggerCss).not.toMatch(/#swaggerContainer > div > div:nth-child/);
+        // The operation filter bar and the info block belong to the Explorer header and its own
+        // search field now; the docs panel no longer restyles them.
+        expect(serviceCss).not.toContain('.service-docs .swagger-ui');
+    });
+
     it('keeps the docs panel inside its column and scrolls wide content inside the panel', () => {
         const rule = ruleBlock(serviceCss, '.service-details-content .serviceTab.service-docs');
         expect(rule).toContain('width: auto');

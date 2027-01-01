@@ -407,18 +407,6 @@
     background: var(--apiml-color-surface-hover);
 }
 
-/* Swagger UI inside the panel: its info block keeps the panel's rhythm instead of its own 50px
-   margins, and the operation filter spans the panel at every width (Swagger UI caps text inputs
-   at 175px once its container is 768px or narrower). */
-.service-docs .swagger-ui .info {
-    margin: var(--apiml-space-5) 0 var(--apiml-space-4);
-}
-
-.service-docs .swagger-ui .filter .operation-filter-input {
-    max-width: none;
-    margin: var(--apiml-space-4) 0;
-}
-
 .service-docs-credentials-note {
     max-width: 88ch;
     margin: 0 0 var(--apiml-space-3);
