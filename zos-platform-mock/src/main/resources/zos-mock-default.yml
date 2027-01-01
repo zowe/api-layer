@@ -1,0 +1,61 @@
+# Default scenario of the z/OS platform mock.
+#
+# Use your own file with -Dzos.mock.scenario=<path> or the environment variable ZOS_MOCK_SCENARIO.
+# The file is read again when it changes; that also resets passwords, revoked users and audit records.
+
+system:
+    esm: RACF                   # RACF, TSS or ACF2; an undefined user is reported differently by TSS
+    sysname: MOCK1              # &SYSNAME.
+    sysclone: M1                # &SYSCLONE.
+    sysplex: MOCKPLEX           # &SYSPLEX.
+    smfid: MCK1                 # &SMFID.
+    jobname: ZWE1AG
+    jobid: STC00001
+    userid: ZWESVUSR            # user ID of the started task
+    passwordRevokeAfter: 0      # revoke a user after this many wrong passwords; 0 = never
+    mixedCasePasswords: false   # passwords up to 8 characters ignore case unless true; phrases never do
+    symbols: {}                 # additional system symbols, e.g. ENVIRON: DEV
+
+users:
+    USER:
+        password: validPassword
+    USER1:
+        password: validPassword
+    USER2:
+        password: validPassword
+    APIMTST:
+        password: validPassword
+    EXPIRED:
+        password: validPassword
+        state: EXPIRED          # the password is correct but must be changed
+    REVOKED:
+        password: validPassword
+        state: REVOKED
+    ZWESVUSR: {}                # started task user, no password
+
+# Same structure as saf.yml: class -> profile -> access level -> users.
+# Levels: READ, UPDATE, CONTROL, ALTER, NONE (profile exists, no access), FAILURE (security product error).
+safAccess:
+    ZOWE:
+        APIML.SERVICES:
+            UPDATE:
+                - USER
+            READ:
+                - USER1
+                - APIMTST
+        APIML.DEBUG:
+            CONTROL:
+                - USER
+    FACILITY:
+        IRR.RAUDITX:
+            READ:
+                - ZWESVUSR
+
+# Applications PassTickets can be generated for; like a PTKTDATA profile with a key.
+passTickets:
+    ZOWEAPPL: {}
+    IZUDFLT: {}
+
+audit:
+    # file: /tmp/zos-mock-audit.jsonl     # also append every audit record to this file
+    # failWith: { saf: 8, racf: 8, reason: 4 }   # make every audit request fail with these codes

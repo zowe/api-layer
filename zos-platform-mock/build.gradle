@@ -1,0 +1,15 @@
+// Test double of the z/OS Java classes API ML calls. It is never a dependency of a shipped module.
+dependencies {
+    // provided by the application the mock is loaded into
+    compileOnly 'org.yaml:snakeyaml'
+
+    testImplementation 'org.yaml:snakeyaml'
+    testImplementation libs.hamcrest
+    testImplementation libs.spring.boot.starter.security
+
+    // production classes that call the z/OS classes, to prove the mock satisfies them
+    testImplementation project(':apiml-security-common')
+    testImplementation project(':common-service-core')
+    testImplementation project(':apiml-utility')
+    testImplementation project(':zaas-service')
+}
