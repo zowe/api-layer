@@ -56,16 +56,33 @@ describe('>>> OpenAPI Explorer Test', () => {
             cy.get('[data-testid="explorer-search"]').should('have.value', '');
             cy.get('[data-testid="explorer-operation"]').should('have.length', total);
 
-            // Method filter: only the operations of that method remain.
+            // Method filter: only the operations of that method remain. Selecting re-renders the
+            // list, so every check is a retrying assertion on the document rather than a read
+            // from a snapshot taken before the render (`cy.each` over detached rows is how a
+            // DELETE row survived a POST filter). The status line counts the same rows.
             cy.get('[data-testid="explorer-method-filter"]').select('post');
-            cy.get('[data-testid="explorer-operation"]').should('have.length.gte', 1);
-            cy.get('[data-testid="explorer-operation"]').each(($row) => {
-                expect($row.text()).to.contain('POST');
+            cy.get('[data-testid="explorer-result"]').should(($status) => {
+                const count = Number(/\d+/.exec($status.text())[0]);
+                expect(count).to.be.at.least(1);
+                const $rows = $status.closest('.explorer-panel').find('[data-testid="explorer-operation"]');
+                expect($rows.length).to.equal(count);
+                $rows.each((_index, row) => {
+                    expect(row.querySelector('.explorer-method').textContent.trim()).to.equal('POST');
+                });
             });
             cy.get(`[data-testid="explorer-operation"][data-operation-id="${GATEWAY.loginOp}"]`).should('exist');
             cy.get(`[data-testid="explorer-operation"][data-operation-id="${GATEWAY.versionOp}"]`).should('not.exist');
 
             cy.get('[data-testid="explorer-method-filter"]').select('get');
+            cy.get('[data-testid="explorer-result"]').should(($status) => {
+                const count = Number(/\d+/.exec($status.text())[0]);
+                expect(count).to.be.at.least(1);
+                const $rows = $status.closest('.explorer-panel').find('[data-testid="explorer-operation"]');
+                expect($rows.length).to.equal(count);
+                $rows.each((_index, row) => {
+                    expect(row.querySelector('.explorer-method').textContent.trim()).to.equal('GET');
+                });
+            });
             cy.get(`[data-testid="explorer-operation"][data-operation-id="${GATEWAY.versionOp}"]`).should('exist');
             cy.get(`[data-testid="explorer-operation"][data-operation-id="${GATEWAY.loginOp}"]`).should('not.exist');
         });
