@@ -13,7 +13,10 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import InstanceInfo from '../InstanceInfo';
 import { ExplorerViewContext } from './ExplorerViewContext';
 import type { ExplorerSystem, SwaggerInfo, SwaggerSystemProps } from './explorerSystem';
+import { immutableGetIn } from './explorerSystem';
 import ExplorerOperationDetail from './ExplorerOperationDetail';
+import ExplorerSchemaDetail from './ExplorerSchemaDetail';
+import { operationReferencesSchema } from './explorerDetail';
 import {
     availableMethods,
     collectOperations,
@@ -59,6 +62,8 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     const [tab, setTab] = useState<'operations' | 'schemas'>('operations');
     const [phrase, setPhrase] = useState('');
     const [method, setMethod] = useState('');
+    const [schemaPhrase, setSchemaPhrase] = useState('');
+    const [selectedSchema, setSelectedSchema] = useState<string | null>(null);
     const [detailsOpen, setDetailsOpen] = useState(false);
     // Back returns to the list at once: the URL change that clears `?op=` is a router transition,
     // and the list must not wait for it.
@@ -90,6 +95,25 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         [specSelectors, specJson]
     );
     const schemas = useMemo(() => collectSchemas(specJson), [specJson]);
+    const visibleSchemas = useMemo(() => {
+        const needle = schemaPhrase.trim().toLowerCase();
+        return needle === '' ? schemas : schemas.filter((name) => name.toLowerCase().includes(needle));
+    }, [schemas, schemaPhrase]);
+    // The schema the detail pane shows; a document that no longer declares it shows the hint again.
+    const activeSchema = selectedSchema !== null && schemas.includes(selectedSchema) ? selectedSchema : null;
+    const schemaBasePath = useMemo(() => {
+        const components = immutableGetIn(specJson, ['components', 'schemas']);
+        return components !== undefined && components !== null ? ['components', 'schemas'] : ['definitions'];
+    }, [specJson]);
+    const activeSchemaValue =
+        activeSchema === null ? undefined : immutableGetIn(specJson, [...schemaBasePath, activeSchema]);
+    const schemaUsedBy = useMemo(
+        () =>
+            activeSchema === null
+                ? []
+                : operations.filter((operation) => operationReferencesSchema(operation.document, activeSchema)),
+        [operations, activeSchema]
+    );
     const methods = useMemo(() => availableMethods(operations), [operations]);
     const filtered = useMemo(() => filterOperations(operations, { phrase, method }), [operations, phrase, method]);
     const groups = useMemo(() => groupOperations(filtered), [filtered]);
@@ -102,6 +126,8 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         : (filtered[0] ?? null);
     const selectedKey = selected?.key ?? null;
     const hasOperation = explicit;
+    // The narrow layout shows one pane: the list, or the detail of the selected operation / schema.
+    const detailOpen = tab === 'schemas' ? activeSchema !== null : hasOperation;
 
     // Previous / Next walk the filtered list (E5); an operation the filter hides has no position.
     const selectedIndex = selected === null ? -1 : filtered.findIndex((operation) => operation.key === selected.key);
@@ -183,6 +209,10 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
 
     const handleBack = (event: ReactMouseEvent<HTMLButtonElement>) => {
         event.preventDefault();
+        if (tab === 'schemas') {
+            setSelectedSchema(null);
+            return;
+        }
         if (selectedKey !== null) {
             restoreRef.current = { id: selectedKey, scrollTop: navRef.current?.scrollTop ?? 0 };
         }
@@ -236,7 +266,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     };
 
     return (
-        <div className={`swagger-ui explorer${hasOperation ? ' explorer-has-op' : ''}`} data-testid="explorer">
+        <div className={`swagger-ui explorer${detailOpen ? ' explorer-has-op' : ''}`} data-testid="explorer">
             <header className="explorer-header">
                 <h3 className="explorer-title" data-testid="explorer-title">
                     {heading}
@@ -431,19 +461,53 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                             {schemas.length === 0 ? (
                                 <p className="explorer-empty-text">This document declares no schemas.</p>
                             ) : (
-                                <ul className="explorer-schema-list">
-                                    {schemas.map((name) => (
-                                        <li key={name}>
+                                <>
+                                    <div className="explorer-filters">
+                                        <div className="explorer-search-field">
+                                            <input
+                                                id="explorer-schema-search"
+                                                type="search"
+                                                className="explorer-search"
+                                                data-testid="explorer-schema-search"
+                                                placeholder="Find schema"
+                                                aria-label="Find schema"
+                                                value={schemaPhrase}
+                                                onChange={(event) => setSchemaPhrase(event.target.value)}
+                                            />
+                                        </div>
+                                    </div>
+                                    {visibleSchemas.length === 0 ? (
+                                        <div className="explorer-empty" data-testid="explorer-schema-empty">
+                                            <p className="explorer-empty-text">No schema matches the current filter.</p>
                                             <button
                                                 type="button"
-                                                className="explorer-schema"
-                                                data-testid="explorer-schema"
+                                                className="explorer-clear"
+                                                onClick={() => setSchemaPhrase('')}
                                             >
-                                                {name}
+                                                Clear filters
                                             </button>
-                                        </li>
-                                    ))}
-                                </ul>
+                                        </div>
+                                    ) : (
+                                        <ul className="explorer-schema-list">
+                                            {visibleSchemas.map((name) => (
+                                                <li key={name}>
+                                                    <button
+                                                        type="button"
+                                                        className={`explorer-schema${
+                                                            activeSchema === name ? ' is-selected' : ''
+                                                        }`}
+                                                        data-testid="explorer-schema"
+                                                        data-schema-name={name}
+                                                        aria-current={activeSchema === name ? 'true' : undefined}
+                                                        onClick={() => setSelectedSchema(name)}
+                                                    >
+                                                        {name}
+                                                    </button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
+                                </>
                             )}
                         </div>
                     )}
@@ -456,9 +520,28 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                     ref={detailRef}
                 >
                     <button type="button" className="explorer-back" data-testid="explorer-back" onClick={handleBack}>
-                        <span aria-hidden="true">← </span>Back to operations
+                        <span aria-hidden="true">← </span>
+                        {tab === 'schemas' ? 'Back to schemas' : 'Back to operations'}
                     </button>
-                    {selected !== null && (
+                    {tab === 'schemas' && activeSchema !== null && activeSchemaValue !== undefined && (
+                        <ExplorerSchemaDetail
+                            name={activeSchema}
+                            schema={activeSchemaValue}
+                            specPath={[...schemaBasePath, activeSchema]}
+                            system={system}
+                            usedBy={schemaUsedBy}
+                            onSelect={(operation) => {
+                                setTab('operations');
+                                selectOperation(operation);
+                            }}
+                        />
+                    )}
+                    {tab === 'schemas' && activeSchema === null && (
+                        <p className="explorer-empty-text" data-testid="explorer-schema-hint">
+                            Select a schema to see its model and the operations that use it.
+                        </p>
+                    )}
+                    {tab === 'operations' && selected !== null && (
                         <ExplorerOperationDetail
                             operation={selected}
                             resolved={resolvedSubtree}

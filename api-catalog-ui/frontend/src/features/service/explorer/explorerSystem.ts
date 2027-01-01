@@ -97,3 +97,20 @@ export function plain<T = unknown>(value: unknown): T | undefined {
     }
     return value as T;
 }
+
+/** Read a nested value from an Immutable map or a plain object with the same `get` chain. */
+export function immutableGetIn(value: unknown, path: string[]): unknown {
+    let current: unknown = value;
+    path.forEach((key) => {
+        if (current === null || current === undefined) {
+            current = undefined;
+            return;
+        }
+        const getter = (current as { get?: unknown }).get;
+        current =
+            typeof getter === 'function'
+                ? (current as { get: (name: string) => unknown }).get(key)
+                : (current as Record<string, unknown>)[key];
+    });
+    return current;
+}

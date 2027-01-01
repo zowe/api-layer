@@ -508,6 +508,67 @@
     background: var(--apiml-color-surface-muted);
 }
 
+.explorer .explorer-schema.is-selected,
+.explorer .explorer-schema[aria-current='true'] {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer .explorer-schema-list {
+    margin-top: var(--apiml-space-3);
+}
+
+/* Schema view (E7): Swagger UI's own model component, kept inside the detail column. */
+.explorer .explorer-model {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-model .model-box {
+    max-width: 100%;
+    padding: var(--apiml-space-2);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-model table {
+    width: 100%;
+    max-width: 100%;
+    table-layout: auto;
+}
+
+.explorer .explorer-model td,
+.explorer .explorer-model th {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-model .property-row td:first-child {
+    width: 32%;
+    padding-right: var(--apiml-space-2);
+}
+
+.explorer .explorer-model .model,
+.explorer .explorer-model pre,
+.explorer .explorer-model code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-schema-used-by-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
 /* Operation detail (E5): heading, description, route box, authentication, then the sections. */
 .explorer .explorer-op {
     display: flex;

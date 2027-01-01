@@ -460,3 +460,94 @@ describe('OpenAPI Explorer responses by status code (E5)', () => {
         expect(within(response).getByTestId('explorer-response-example-body')).toHaveTextContent('string');
     });
 });
+
+describe('OpenAPI Explorer schemas view (E7)', () => {
+    it('searches the schema names of the OpenAPI 3 document and clears the filter', async () => {
+        await openExplorer(ZAAS);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+
+        expect(screen.getByTestId('explorer-schemas-tab')).toHaveTextContent('Schemas (11)');
+        expect(screen.getAllByTestId('explorer-schema')).toHaveLength(11);
+
+        fireEvent.change(screen.getByTestId('explorer-schema-search'), { target: { value: 'jwk' } });
+        expect(screen.getAllByTestId('explorer-schema').map((node) => node.getAttribute('data-schema-name'))).toEqual([
+            'JWKSet',
+            'JWK',
+        ]);
+
+        fireEvent.change(screen.getByTestId('explorer-schema-search'), { target: { value: 'zzz' } });
+        expect(screen.queryAllByTestId('explorer-schema')).toHaveLength(0);
+        const empty = screen.getByTestId('explorer-schema-empty');
+        expect(empty).toHaveTextContent('No schema matches the current filter.');
+        fireEvent.click(within(empty).getByRole('button', { name: 'Clear filters' }));
+        expect(screen.getAllByTestId('explorer-schema')).toHaveLength(11);
+        expect(screen.getByTestId('explorer-schema-search')).toHaveValue('');
+    });
+
+    it("shows a Swagger 2 definition with Swagger UI's model component and returns to the list on Back", async () => {
+        await openExplorer(API_CATALOG);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        expect(screen.getByTestId('explorer-schema-hint')).toBeInTheDocument();
+        expect(screen.queryByTestId('explorer-schema-detail')).not.toBeInTheDocument();
+
+        const row = screen
+            .getAllByTestId('explorer-schema')
+            .find((node) => node.getAttribute('data-schema-name') === 'APIContainer');
+        fireEvent.click(row as HTMLElement);
+
+        const detail = await screen.findByTestId('explorer-schema-detail');
+        expect(within(detail).getByTestId('explorer-schema-heading')).toHaveTextContent('APIContainer');
+        const model = within(detail).getByTestId('explorer-schema-model');
+        // Swagger UI's own model component: a model table for a Swagger 2 definition.
+        expect(model.querySelector('table.model')).not.toBeNull();
+        expect(model).toHaveTextContent('activeServices');
+        expect(model).toHaveTextContent('services');
+        expect(row).toHaveAttribute('aria-current', 'true');
+        expect(screen.getByTestId('explorer-back')).toHaveTextContent('Back to schemas');
+
+        fireEvent.click(screen.getByTestId('explorer-back'));
+        expect(screen.queryByTestId('explorer-schema-detail')).not.toBeInTheDocument();
+        expect(screen.getByTestId('explorer-schema-hint')).toBeInTheDocument();
+        expect(row).not.toHaveAttribute('aria-current');
+    });
+
+    it('lists the operations that use an OpenAPI 3 schema and opens the chosen operation', async () => {
+        await openExplorer(ZAAS);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        fireEvent.click(
+            screen
+                .getAllByTestId('explorer-schema')
+                .find((node) => node.getAttribute('data-schema-name') === 'TicketRequest') as HTMLElement
+        );
+
+        const usedBy = await screen.findAllByTestId('explorer-schema-used-by');
+        expect(usedBy.map((node) => node.getAttribute('data-operation-id'))).toEqual(['GenerateTicketUsingPOST']);
+        expect(usedBy[0]).toHaveTextContent('/zaas/api/v1/auth/ticket');
+        const model = screen.getByTestId('explorer-schema-model');
+        expect(model.querySelector('table.model')).not.toBeNull();
+        expect(model.querySelector('.model-title')).not.toBeNull();
+        expect(model).toHaveTextContent('applicationName');
+
+        fireEvent.click(usedBy[0]);
+        expect(screen.getByTestId('explorer-operations-tab')).toHaveAttribute('aria-selected', 'true');
+        expect(await screen.findByTestId('explorer-operation-heading')).toHaveTextContent(
+            'Generate a passticket for the user associated with a token.'
+        );
+        expect(screen.getAllByTestId('explorer-operation')[2]).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('says when no operation in the document uses the selected schema', async () => {
+        await openExplorer(ZAAS);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        fireEvent.click(
+            screen
+                .getAllByTestId('explorer-schema')
+                .find((node) => node.getAttribute('data-schema-name') === 'JWK') as HTMLElement
+        );
+
+        expect(await screen.findByTestId('explorer-schema-unused')).toHaveTextContent(
+            'No operation in this document references this schema.'
+        );
+        expect(screen.queryAllByTestId('explorer-schema-used-by')).toHaveLength(0);
+    });
+});
