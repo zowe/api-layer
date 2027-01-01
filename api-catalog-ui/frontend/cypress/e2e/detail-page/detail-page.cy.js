@@ -43,9 +43,8 @@ describe('>>> Detail page test', () => {
 
         const baseUrl = `${Cypress.env('catalogHomePage')}`;
 
-        cy.get(
-            '#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > div:nth-child(1) > div > div > label > select > option'
-        )
+        cy.get('[data-testid="explorer-api-details"]').click();
+        cy.get('[data-testid="explorer-servers"] select option')
             .should('exist')
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/apicatalog/api/v1`);
 
@@ -58,11 +57,13 @@ describe('>>> Detail page test', () => {
             .should('have.attr', 'href')
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/apicatalog/ui/v1`);
 
-        cy.get('pre.version').should('contain', '1.0.0');
+        cy.get('[data-testid="explorer-version"]').should('contain', '1.0.0');
+
+        cy.get('[data-testid="explorer-format"]').should('contain', 'Swagger');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
-        cy.get('.opblock-tag-section').should('have.length.gte', 1);
+        cy.get('[data-testid="explorer-operation"]').should('have.length.gte', 1);
     });
 
     it('Should display the Gateway information in the detail page', () => {
@@ -75,9 +76,8 @@ describe('>>> Detail page test', () => {
 
         const baseUrl = `${Cypress.env('catalogHomePage')}`;
 
-        cy.get(
-            '#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > div:nth-child(1) > div > div > label > select > option'
-        )
+        cy.get('[data-testid="explorer-api-details"]').click();
+        cy.get('[data-testid="explorer-servers"] select option')
             .should('exist')
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/`);
 
@@ -87,11 +87,11 @@ describe('>>> Detail page test', () => {
 
         cy.get('[data-testid="service-homepage"]').should('exist');
 
-        cy.get('pre.version').should('contain', 'OAS');
+        cy.get('[data-testid="explorer-format"]').should('contain', 'OpenAPI');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
-        cy.get('.opblock-tag-section').should('have.length.gte', 1);
+        cy.get('[data-testid="explorer-operation"]').should('have.length.gte', 1);
 
         cy.get('[data-testid="service-description"]').should(
             'contain',

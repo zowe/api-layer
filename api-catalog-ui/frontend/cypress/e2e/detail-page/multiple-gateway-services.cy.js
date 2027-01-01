@@ -52,9 +52,8 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         const baseUrl = `${Cypress.env('catalogHomePage')}`;
 
-        cy.get(
-            '#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > div:nth-child(1) > div > div > label > select > option'
-        )
+        cy.get('[data-testid="explorer-api-details"]').click();
+        cy.get('[data-testid="explorer-servers"] select option')
             .should('exist')
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/apiml2/gateway/api/v1`);
 
@@ -71,7 +70,7 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
-        cy.get('.opblock-tag-section').should('have.length.gte', 1);
+        cy.get('[data-testid="explorer-operation"]').should('have.length.gte', 1);
     });
 
     it('Should display the API Gateway service title, URL and description in Swagger', () => {
@@ -84,9 +83,8 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         const baseUrl = `${Cypress.env('catalogHomePage')}`;
 
-        cy.get(
-            '#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > div:nth-child(1) > div > div > label > select > option'
-        )
+        cy.get('[data-testid="explorer-api-details"]').click();
+        cy.get('[data-testid="explorer-servers"] select option')
             .should('exist')
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/`);
 
@@ -96,11 +94,11 @@ describe('>>> Multi-tenancy deployment test', () => {
 
         cy.get('[data-testid="service-homepage"]').should('exist');
 
-        cy.get('pre.version').should('contain', 'OAS');
+        cy.get('[data-testid="explorer-format"]').should('contain', 'OpenAPI');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
-        cy.get('.opblock-tag-section').should('have.length.gte', 1);
+        cy.get('[data-testid="explorer-operation"]').should('have.length.gte', 1);
 
         cy.get('[data-testid="service-description"]').should('contain', API_GATEWAY_DESCRIPTION);
     });

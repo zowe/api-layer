@@ -64,42 +64,30 @@ describe('Swagger rendering', () => {
 
             cy.get('@swaggerContainer').should('exist');
 
-            cy.get('@swaggerContainer')
-                .get('div.swagger-ui > div:nth-child(2) > div.information-container')
-                .should('exist');
+            // The OpenAPI Explorer layout: header, API details disclosure, navigation and detail.
+            cy.get('[data-testid="explorer"]').as('explorer').should('exist');
 
-            cy.get('@swaggerContainer').get('div.information-container > section div.info .main').as('mainInfo');
+            cy.get('@explorer').find('[data-testid="explorer-title"]').should('not.be.empty');
 
-            cy.get('@mainInfo').should('exist');
+            cy.get('@explorer').find('[data-testid="explorer-version"]').should('exist');
 
-            cy.get('@mainInfo').get('h1').should('have.class', 'title');
+            cy.get('@explorer').find('[data-testid="explorer-format"]').should('exist');
 
-            cy.get('@mainInfo').get('h1').find('pre.version').should('exist');
+            cy.get('@explorer').find('[data-testid="explorer-api-details"]').as('apiDetails').should('exist').click();
 
-            cy.get('@swaggerContainer').get('div.swagger-ui > div:nth-child(2) > div.wrapper').should('exist');
+            cy.get('@explorer').find('[data-testid="explorer-description"]').should('exist');
 
-            cy.get('@swaggerContainer')
-                .get('div.wrapper > section > div > div.apiInfo-item > p > label')
-                .as('instanceUrlLabel');
+            cy.get('label[for="instanceUrl"]').should('exist').should('contain', 'Instance URL:');
 
-            cy.get('@instanceUrlLabel').should('exist').should('contain', 'Instance URL:');
+            cy.get('@explorer').find('[data-testid="explorer-nav"]').as('explorerNav').should('exist');
 
-            cy.get('@swaggerContainer').get('div.swagger-ui > div:nth-child(2) > div.wrapper').should('exist');
+            cy.get('@explorerNav').find('[data-testid="explorer-operation"]').should('have.length.gte', 1);
 
-            cy.get('@swaggerContainer')
-                .get('div.wrapper > section > div > div > div.opblock-tag-section')
-                .as('operationBlock');
+            cy.get('@explorer').find('[data-testid="explorer-detail"]').should('exist');
 
-            cy.get('@operationBlock').should('exist');
+            cy.get('[data-testid="explorer-detail"] .opblock-summary').should('exist');
 
-            cy.get('@operationBlock').find('.operation-tag-content').should('exist');
-
-            cy.get('@operationBlock').get('.operation-tag-content').find('.opblock').should('exist');
-
-            cy.get('@operationBlock')
-                .get('.operation-tag-content > .opblock > .opblock-summary > button:first-child')
-                .should('exist');
-            cy.get('@operationBlock').get('button:first-child').should('have.class', 'opblock-summary-control');
+            cy.get('[data-testid="explorer-detail"] .opblock-body').should('exist');
 
             cy.get('[data-testid="swagger-credentials-note"]').should(
                 'contain.text',
