@@ -121,6 +121,50 @@ function openApiDocument(overrides: Record<string, unknown> = {}): Record<string
     };
 }
 
+/**
+ * Gateway-like document whose two DELETE operations in one tag repeat the same operationId (the
+ * gateway document declares `accessTokensInvalidateAdminScopeDELETE` twice). Keys of a document
+ * must stay unique all the same.
+ */
+const DUPLICATE_OPERATION_ID_DOCUMENT = {
+    openapi: '3.0.3',
+    info: { title: 'Gateway API', version: '1.0.0' },
+    tags: [{ name: 'Access tokens' }],
+    paths: {
+        '/auth/access-token/evict': {
+            delete: {
+                tags: ['Access tokens'],
+                operationId: 'invalidateTokenDELETE',
+                summary: 'Evict access tokens',
+                responses: { 204: { description: 'No content' } },
+            },
+        },
+        '/auth/access-token/generate': {
+            post: {
+                tags: ['Access tokens'],
+                operationId: 'generateTokenPOST',
+                summary: 'Generate an access token',
+                responses: { 201: { description: 'Created' } },
+            },
+        },
+        '/auth/access-token': {
+            get: {
+                tags: ['Access tokens'],
+                summary: 'List access tokens',
+                responses: { 200: { description: 'OK' } },
+            },
+        },
+        '/auth/access-token/scope': {
+            delete: {
+                tags: ['Access tokens'],
+                operationId: 'invalidateTokenDELETE',
+                summary: 'Remove the invalidated token scope',
+                responses: { 204: { description: 'No content' } },
+            },
+        },
+    },
+};
+
 const SWAGGER_TWO_DOCUMENT = {
     swagger: '2.0',
     info: { title: 'Legacy API', version: '1.0.0' },
@@ -328,8 +372,9 @@ describe('OpenAPI Explorer layout', () => {
 
     it('keeps only the operations of the method filter after clearing a search, with the count the list shows', async () => {
         // No `?op=`, a search, Clear filters and then the method filter: the route the Cypress spec
-        // takes on the gateway document, where a DELETE row survived under the POST filter. Every
-        // rendered row must carry the selected method and the status line must count the same rows.
+        // takes on the gateway document. This document has unique operationIds, so it guards the
+        // filter route itself (every rendered row carries the selected method, the status line
+        // counts the same rows); a document repeating an operationId is the next test.
         renderSwagger(openApiDocument());
         await screen.findByTestId('explorer', {}, { timeout: 5000 });
 
@@ -355,6 +400,79 @@ describe('OpenAPI Explorer layout', () => {
         expect(operationIds()).toEqual(['listWidgets', 'GET /orders']);
         expect(operationIds()).not.toContain('createWidget');
         expect(rowMethods()).toEqual(['GET', 'GET']);
+    });
+
+    it('keeps every row and selection distinct when the document repeats an operationId', async () => {
+        const consoleErrors: string[] = [];
+        const errorSpy = jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+            consoleErrors.push(args.map((arg) => String(arg)).join(' '));
+        });
+        try {
+            const onOperationChange = jest.fn();
+            renderSwagger(DUPLICATE_OPERATION_ID_DOCUMENT, { onOperationChange });
+            await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+            // The first occurrence keeps the operationId key (`?op=<operationId>` deep links still
+            // resolve to it); the repeated one falls back to `<METHOD> <path>`. No duplicate React
+            // key warning either.
+            expect(operationIds()).toEqual([
+                'invalidateTokenDELETE',
+                'generateTokenPOST',
+                'GET /auth/access-token',
+                'DELETE /auth/access-token/scope',
+            ]);
+            expect(consoleErrors.filter((line) => /same key/i.test(line))).toEqual([]);
+
+            // Method filter: the list renders only the operations of that method, the status line
+            // counts the rendered rows, and no DELETE row (orphaned by a colliding key) stays.
+            fireEvent.change(screen.getByTestId('explorer-method-filter'), { target: { value: 'post' } });
+            expect(screen.getByTestId('explorer-result')).toHaveTextContent('1 operation matches');
+            expect(operationIds()).toEqual(['generateTokenPOST']);
+            expect(rowMethods()).toEqual(['POST']);
+            expect(operationIds()).not.toContain('invalidateTokenDELETE');
+            expect(operationIds()).not.toContain('DELETE /auth/access-token/scope');
+
+            fireEvent.change(screen.getByTestId('explorer-method-filter'), { target: { value: 'get' } });
+            expect(screen.getByTestId('explorer-result')).toHaveTextContent('1 operation matches');
+            expect(operationIds()).toEqual(['GET /auth/access-token']);
+            expect(rowMethods()).toEqual(['GET']);
+
+            // Back to the full list: each duplicated operation renders exactly once.
+            fireEvent.click(screen.getByTestId('explorer-clear-filters'));
+            expect(operationIds()).toHaveLength(4);
+            expect(new Set(operationIds()).size).toBe(4);
+
+            // Selecting each of the two operations sharing the operationId pushes its own key.
+            const rows = screen.getAllByTestId('explorer-operation');
+            fireEvent.click(rows[0]);
+            expect(onOperationChange).toHaveBeenLastCalledWith('invalidateTokenDELETE', undefined);
+            fireEvent.click(rows[3]);
+            expect(onOperationChange).toHaveBeenLastCalledWith('DELETE /auth/access-token/scope', undefined);
+        } finally {
+            errorSpy.mockRestore();
+        }
+    });
+
+    it('renders a distinct detail for each operation that shares an operationId', async () => {
+        renderSwagger(DUPLICATE_OPERATION_ID_DOCUMENT, { operationKey: 'invalidateTokenDELETE' });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        expect(within(screen.getByTestId('explorer-detail')).getByText('Evict access tokens')).toBeInTheDocument();
+        // The duplicated id names the first occurrence only.
+        expect(screen.getAllByTestId('explorer-operation')[0]).toHaveAttribute('aria-current', 'true');
+        expect(screen.getAllByTestId('explorer-operation')[3]).not.toHaveAttribute('aria-current');
+    });
+
+    it('selects the second operation of a repeated operationId by its path key', async () => {
+        renderSwagger(DUPLICATE_OPERATION_ID_DOCUMENT, { operationKey: 'DELETE /auth/access-token/scope' });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        expect(
+            within(screen.getByTestId('explorer-detail')).getByText('Remove the invalidated token scope')
+        ).toBeInTheDocument();
+        expect(
+            within(screen.getByTestId('explorer-detail')).queryByText('Evict access tokens')
+        ).not.toBeInTheDocument();
+        expect(screen.getAllByTestId('explorer-operation')[3]).toHaveAttribute('aria-current', 'true');
+        expect(screen.getAllByTestId('explorer-operation')[0]).not.toHaveAttribute('aria-current');
     });
 
     it('renders the selected operation in the detail pane and marks its row with aria-current', async () => {

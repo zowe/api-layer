@@ -56,10 +56,11 @@ describe('>>> OpenAPI Explorer Test', () => {
             cy.get('[data-testid="explorer-search"]').should('have.value', '');
             cy.get('[data-testid="explorer-operation"]').should('have.length', total);
 
-            // Method filter: only the operations of that method remain. Selecting re-renders the
-            // list, so every check is a retrying assertion on the document rather than a read
-            // from a snapshot taken before the render (`cy.each` over detached rows is how a
-            // DELETE row survived a POST filter). The status line counts the same rows.
+            // Method filter: only the operations of that method remain. Each check is a retrying
+            // assertion on the document, so it settles after the re-render the selection triggers,
+            // and the status line must count exactly the rows the list renders: a row left behind
+            // (for example an orphaned row from two operations sharing a React key) fails the
+            // count and the method check.
             cy.get('[data-testid="explorer-method-filter"]').select('post');
             cy.get('[data-testid="explorer-result"]').should(($status) => {
                 const count = Number(/\d+/.exec($status.text())[0]);
