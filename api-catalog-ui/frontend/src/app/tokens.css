@@ -55,6 +55,10 @@
     --apiml-color-method-other: #597086;
     --apiml-color-method-other-bg: #eef2f7;
 
+    /* Overlays of the Try it out side sheet (E6): the page backdrop and the sheet's edge shadow. */
+    --apiml-color-backdrop: rgba(16, 47, 96, 0.45);
+    --apiml-shadow-sheet: -8px 0 24px rgba(16, 47, 96, 0.18);
+
     /* Typography and shape */
     --apiml-font-family: 'Open Sans', sans-serif;
     --apiml-radius-sm: 4px;

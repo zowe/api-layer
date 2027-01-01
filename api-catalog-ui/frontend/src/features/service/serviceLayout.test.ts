@@ -47,8 +47,8 @@ describe('service details layout guard', () => {
     });
 
     it('drops the Swagger UI rules the Explorer layout replaces (E8)', () => {
-        // The 500px description width, the 230px select minimum and the "API Version:" pseudo
-        // content labelled the document format badge as an API version and overflowed phones.
+        // The 500px description width, the 230px select minimum and the pseudo content that put a
+        // version-colon label on the document format badge mislabelled the format and overflowed phones.
         expect(legacySwaggerCss).not.toContain('width: 500px');
         expect(legacySwaggerCss).not.toMatch(/\.opblock-body select \{[^}]*min-width: 230px/);
         expect(legacySwaggerCss).not.toContain('API Version');

@@ -272,7 +272,7 @@ npm run build
 - **Unit/contract tests**: Jest + React Testing Library under `src/**/*.test.{js,jsx,ts,tsx}`
   (67 suites, 673 tests). Routes, session, query keys, polling, diagnostics, wizard, overview and
   the Explorer (including the Try it out side sheet) have dedicated suites.
-  normalization have dedicated suites. `npm test -- --runTestsByPath <file>` runs a focused file.
+  `npm test -- --runTestsByPath <file>` runs a focused file.
 - **End-to-end**: Cypress specs under `cypress/e2e/{overview,dashboard,detail-page,graphql,login,onboarding}`.
   CI runs them against the packaged `apiml` test stack with:
 

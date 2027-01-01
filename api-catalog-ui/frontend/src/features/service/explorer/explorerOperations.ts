@@ -282,7 +282,8 @@ export function collectSchemas(specJson: unknown): string[] {
 
 /**
  * The Explorer format label (Q8): `OpenAPI <openapi>` or `Swagger <swagger>`, taken from the
- * document. Never prefixed "API Version:" — the label names the document format, not an API version.
+ * document. Never prefixed with a version-colon label — the label names the document format, not
+ * an API version.
  */
 export function documentFormat(specData: unknown): string {
     if (specData === null || typeof specData !== 'object') {

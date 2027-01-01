@@ -203,7 +203,7 @@ describe('OpenAPI Explorer layout', () => {
         expect(format).toHaveTextContent('OpenAPI 3.0.3');
         // The format label names the document format; it is not an API version label.
         expect(format.textContent).not.toMatch(/API Version/i);
-        expect(within(explorer).queryByText(/API Version:/i)).not.toBeInTheDocument();
+        expect(within(explorer).queryByText(/api\s+version\s*:/i)).not.toBeInTheDocument();
     });
 
     it('names a Swagger 2 document as Swagger 2.0', async () => {
@@ -638,7 +638,7 @@ describe('Explorer Try it out side sheet', () => {
 
         await waitFor(() => expect(sheet.querySelector('.live-responses-table')).not.toBeNull());
         expect(sheet.querySelector('.live-responses-table')).toHaveTextContent('401');
-        // Only the document request of the Catalog can expire the session (one fetch call).
+        // The document fetch plus the Try it out request; neither may expire the Catalog session.
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(onUnauthorized).not.toHaveBeenCalled();
     });
