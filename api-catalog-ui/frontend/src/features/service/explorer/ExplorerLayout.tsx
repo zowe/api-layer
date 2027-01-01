@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import InstanceInfo from '../InstanceInfo';
 import { ExplorerViewContext } from './ExplorerViewContext';
@@ -31,6 +31,11 @@ import '../explorer.css';
 
 /** Explorer width below which the layout is the narrow one-pane layout (explorer.css). */
 const NARROW_EXPLORER_WIDTH = 850;
+
+/** True when the Explorer root is at the narrow one-pane width the container query picks. */
+function isNarrowWidth(node: HTMLElement | null): boolean {
+    return node !== null && node.clientWidth <= NARROW_EXPLORER_WIDTH;
+}
 
 /** True when the key event comes from a field the user types in (E5 / keyboard shortcuts). */
 function isFormField(target: EventTarget | null): boolean {
@@ -258,14 +263,18 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     }, [requestedKey]);
 
     // The keyboard shortcuts follow the layout the container queries pick: Esc goes back to the list
-    // only on the narrow one-pane layout.
+    // only on the narrow one-pane layout. The width is measured in a layout effect, so the first
+    // paint already carries the measured layout (`explorer-narrow`) instead of the unmeasured
+    // default, and the Escape shortcut itself reads the live width (below) rather than only this
+    // state: a key pressed before the measurement update commits must not be judged against a
+    // layout the Explorer does not have.
     const [narrow, setNarrow] = useState(false);
-    useEffect(() => {
+    useLayoutEffect(() => {
         const node = rootRef.current;
         if (node === null) {
             return undefined;
         }
-        const measure = () => setNarrow(node.clientWidth <= NARROW_EXPLORER_WIDTH);
+        const measure = () => setNarrow(isNarrowWidth(node));
         measure();
         if (typeof ResizeObserver === 'undefined') {
             return undefined;
@@ -354,9 +363,12 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                 return;
             }
             if (event.key === 'Escape') {
+                // The layout is the one the container query picks from the live width; the measured
+                // `narrow` state is only the fallback for a root that is not attached yet.
+                const narrowLayout = rootRef.current === null ? narrow : isNarrowWidth(rootRef.current);
                 // A dialog (Swagger UI's auth dialog) owns Escape while it is open.
                 if (
-                    !narrow ||
+                    !narrowLayout ||
                     !detailOpen ||
                     authSelectors?.shownDefinitions?.() ||
                     document.querySelector('[role="dialog"]') !== null
@@ -421,7 +433,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
 
     return (
         <div
-            className={`swagger-ui explorer${detailOpen ? ' explorer-has-op' : ''}`}
+            className={`swagger-ui explorer${detailOpen ? ' explorer-has-op' : ''}${narrow ? ' explorer-narrow' : ''}`}
             data-testid="explorer"
             ref={rootRef}
         >

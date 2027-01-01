@@ -960,12 +960,27 @@ describe('OpenAPI Explorer keyboard shortcuts', () => {
     it('goes back to the list with Esc on the narrow layout and does nothing when the detail is beside the list', async () => {
         const onOperationChange = jest.fn();
         renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST', onOperationChange });
-        await screen.findByTestId('explorer', {}, { timeout: 5000 });
-        expect(screen.getByTestId('explorer')).toHaveClass('explorer-has-op');
+        const explorer = await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        // The Esc shortcut follows the measured layout: wait for the measurement, not a timer.
+        await waitFor(() => expect(explorer).toHaveClass('explorer-narrow', 'explorer-has-op'));
 
         fireEvent.keyDown(document.body, { key: 'Escape' });
         expect(onOperationChange).toHaveBeenLastCalledWith(null, { replace: true });
         expect(screen.getByTestId('explorer')).not.toHaveClass('explorer-has-op');
+    });
+
+    it('judges Esc by the width the Explorer has when the key is pressed, not by a stale measurement', async () => {
+        const onOperationChange = jest.fn();
+        renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST', onOperationChange });
+        const explorer = await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        // The container query reflows from the real width; a key pressed before the resize
+        // observer delivers the change must not be judged against the layout the Explorer had.
+        Object.defineProperty(explorer, 'clientWidth', { configurable: true, value: 1100 });
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+
+        expect(onOperationChange).not.toHaveBeenCalled();
+        expect(explorer).toHaveClass('explorer-has-op');
     });
 
     it('ignores Esc when the Explorer is wide enough to show the list beside the detail', async () => {
@@ -976,6 +991,7 @@ describe('OpenAPI Explorer keyboard shortcuts', () => {
             const explorer = await screen.findByTestId('explorer', {}, { timeout: 5000 });
             setWideExplorer(explorer, observer.callbacks);
 
+            expect(explorer).not.toHaveClass('explorer-narrow');
             fireEvent.keyDown(document.body, { key: 'Escape' });
 
             expect(onOperationChange).not.toHaveBeenCalled();
@@ -1043,8 +1059,8 @@ describe('OpenAPI Explorer keyboard shortcuts', () => {
     it('goes back to the list with Esc on the narrow layout (Swagger 2)', async () => {
         const onOperationChange = jest.fn();
         renderDocument(API_CATALOG, { operationKey: 'getAPIContainerByIdUsingGET', onOperationChange });
-        await screen.findByTestId('explorer', {}, { timeout: 5000 });
-        expect(screen.getByTestId('explorer')).toHaveClass('explorer-has-op');
+        const explorer = await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        await waitFor(() => expect(explorer).toHaveClass('explorer-narrow', 'explorer-has-op'));
 
         fireEvent.keyDown(document.body, { key: 'Escape' });
 
