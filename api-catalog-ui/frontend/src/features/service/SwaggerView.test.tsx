@@ -12,7 +12,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
 import { renderWithQueryClient } from '../../app/test-utils';
-import { AdvancedFilterPlugin } from '../../utils/filterApis';
+import { ExplorerPlugin } from './explorer/ExplorerPlugin';
 import SwaggerView from './SwaggerView';
 
 const mockSwaggerProps: Array<Record<string, unknown>> = [];
@@ -143,7 +143,9 @@ describe('SwaggerView', () => {
         const spec = props.spec as { host?: string; servers?: Array<{ url: string }> };
         expect(spec.host).toEqual('localhost');
         expect(spec.servers).toEqual([{ url: 'http://localhost/enabler/api/v1' }]);
-        expect(props.filter).toBe(true);
+        expect(props.layout).toEqual('ExplorerLayout');
+        expect(props.docExpansion).toEqual('full');
+        expect(props.filter).toBeUndefined();
         expect(props.requestSnippetsEnabled).toBe(true);
         expect(props.presets).toEqual([['apis-preset']]);
         expect(props.url).toBeUndefined();
@@ -158,13 +160,14 @@ describe('SwaggerView', () => {
         expect(request.headers['X-XSRF-TOKEN']).toEqual('token-1');
 
         const plugins = props.plugins as Array<Record<string, unknown>>;
-        expect(plugins).toHaveLength(3);
-        expect(plugins[1]).toBe(AdvancedFilterPlugin);
-        const statePlugins = plugins[0].statePlugins as {
-            spec: { wrapSelectors: { allowTryItOutFor: () => () => boolean } };
+        expect(plugins).toHaveLength(2);
+        expect(plugins[0]).toBe(ExplorerPlugin);
+        const explorerPlugin = plugins[0] as {
+            statePlugins: { spec: { wrapSelectors: { allowTryItOutFor: () => () => boolean } } };
+            components: { ExplorerLayout: unknown };
         };
-        expect(statePlugins.spec.wrapSelectors.allowTryItOutFor()()).toBe(true);
-        expect(typeof (plugins[0].wrapComponents as Record<string, unknown>).operations).toBe('function');
+        expect(explorerPlugin.statePlugins.spec.wrapSelectors.allowTryItOutFor()()).toBe(true);
+        expect(typeof explorerPlugin.components.ExplorerLayout).toBe('function');
     });
 
     it('requests the selected API key document through its encoded path', async () => {

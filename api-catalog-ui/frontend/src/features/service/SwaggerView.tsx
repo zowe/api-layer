@@ -8,18 +8,19 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { createElement, useEffect, useMemo, useRef } from 'react';
-import type { ComponentType, MutableRefObject } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import SwaggerUi from 'swagger-ui-react';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
 import { isApiError } from '../../api/errors';
-import { AdvancedFilterPlugin } from '../../utils/filterApis';
 import { CustomizedSnippedGenerator } from '../../utils/generateSnippets';
-import InstanceInfo from './InstanceInfo';
 import { useApiDocument } from './documentQueries';
 import { codeSnippetsFor, transformSwaggerToCurrentHost, updateCsrfHeader } from './swaggerTransforms';
 import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
 import { diagnose, diagnoseInvalidDocument } from '../diagnostics/diagnose';
+import { ExplorerPlugin } from './explorer/ExplorerPlugin';
+import { ExplorerViewContext } from './explorer/ExplorerViewContext';
+import type { ExplorerViewContextValue } from './explorer/ExplorerViewContext';
+import { documentFormat } from './explorer/explorerOperations';
 
 export interface SwaggerViewProps {
     service: CatalogService;
@@ -32,50 +33,10 @@ export interface SwaggerViewProps {
     generation: number;
     /** Called when the document request is refused with 401, so the Catalog session can expire. */
     onUnauthorized?: () => void;
-}
-
-interface SwaggerRenderContext {
-    service: CatalogService;
-    tiles: CatalogContainer[];
-    apiKey: string | null;
-}
-
-/**
- * Swagger UI plugin that shows the instance and API ID above the operations. The plugin object is
- * created once by Swagger UI's system, so the values are read from the latest render through a ref.
- */
-function createInstanceInfoPlugin(contextRef: MutableRefObject<SwaggerRenderContext>): Record<string, unknown> {
-    return {
-        statePlugins: {
-            spec: {
-                wrapSelectors: {
-                    allowTryItOutFor: () => () => true,
-                },
-            },
-        },
-        wrapComponents: {
-            operations: (Original: ComponentType<Record<string, unknown>>) =>
-                function OperationsWithInstanceInfo(props: Record<string, unknown>) {
-                    const { service, tiles, apiKey } = contextRef.current;
-                    return createElement(
-                        'div',
-                        null,
-                        createElement(InstanceInfo, { service, tiles, selectedVersion: apiKey }),
-                        createElement(Original, props)
-                    );
-                },
-        },
-    };
-}
-
-function setFilterBarStyle(): void {
-    const filterInput = document.getElementsByClassName('operation-filter-input');
-    if (filterInput.length > 0) {
-        const input = filterInput.item(0);
-        if (input instanceof HTMLInputElement) {
-            input.placeholder = 'Search in endpoints...';
-        }
-    }
+    /** Selected operation key (`?op=`) when the page keeps the selection in the URL. */
+    operationKey?: string | null;
+    /** Called with the chosen operation key; null returns to the list (narrow layout Back). */
+    onOperationChange?: (key: string | null, options?: { replace?: boolean }) => void;
 }
 
 /** A Swagger UI spec must at least declare `openapi` (3.x) or `swagger` (2.0). */
@@ -93,6 +54,10 @@ function isOpenApiDocument(value: unknown): boolean {
  * `/apidoc/{serviceId}/{apiKey}` and the result is handed to Swagger UI as a spec, so Swagger UI
  * never downloads a document of its own. Try it out calls the service endpoint directly and does
  * not pass through the Catalog session; its 401 responses therefore never expire the session.
+ *
+ * The OpenAPI Explorer layout (F15) replaces Swagger UI's default layout: the `ExplorerPlugin`
+ * registers it, and the layout reads the service view from `ExplorerViewContext`, so the page
+ * around Swagger UI stays the only owner of the service, the tiles and the selected operation.
  */
 export default function SwaggerView({
     service,
@@ -101,6 +66,8 @@ export default function SwaggerView({
     documentKey,
     generation,
     onUnauthorized,
+    operationKey,
+    onOperationChange,
 }: SwaggerViewProps) {
     const documentQuery = useApiDocument(service.serviceId, documentKey, { generation });
     const unauthorized = isApiError(documentQuery.error) && documentQuery.error.status === 401;
@@ -111,8 +78,18 @@ export default function SwaggerView({
         }
     }, [unauthorized, onUnauthorized]);
 
-    const contextRef = useRef<SwaggerRenderContext>({ service, tiles, apiKey });
-    contextRef.current = { service, tiles, apiKey };
+    const [localOperation, setLocalOperation] = useState<string | null>(null);
+    const selectedOperation = operationKey !== undefined ? operationKey : localOperation;
+    const changeOperation = useCallback(
+        (key: string | null, options?: { replace?: boolean }) => {
+            if (onOperationChange !== undefined) {
+                onOperationChange(key, options);
+                return;
+            }
+            setLocalOperation(key);
+        },
+        [onOperationChange]
+    );
 
     const specData = documentQuery.data;
     const { basePath } = service;
@@ -120,12 +97,18 @@ export default function SwaggerView({
         () => (specData === undefined ? undefined : transformSwaggerToCurrentHost(specData, { basePath })),
         [specData, basePath]
     );
-
-    useEffect(() => {
-        if (spec !== undefined) {
-            setFilterBarStyle();
-        }
-    }, [spec]);
+    const format = documentFormat(specData);
+    const explorerView = useMemo<ExplorerViewContextValue>(
+        () => ({
+            service,
+            tiles,
+            apiKey,
+            format,
+            operationKey: selectedOperation,
+            onOperationChange: changeOperation,
+        }),
+        [service, tiles, apiKey, format, selectedOperation, changeOperation]
+    );
 
     if (documentQuery.isPending) {
         return (
@@ -160,22 +143,21 @@ export default function SwaggerView({
     const swaggerProps = {
         dom_id: '#swaggerContainer',
         spec,
+        layout: 'ExplorerLayout',
+        docExpansion: 'full',
         presets: [SwaggerUi.presets.apis],
         requestInterceptor: updateCsrfHeader,
         requestSnippetsEnabled: true,
-        plugins: [
-            createInstanceInfoPlugin(contextRef),
-            AdvancedFilterPlugin,
-            CustomizedSnippedGenerator(codeSnippetsFor(service, apiKey)),
-        ],
-        filter: true,
+        plugins: [ExplorerPlugin, CustomizedSnippedGenerator(codeSnippetsFor(service, apiKey))],
     };
 
     return (
-        <div style={{ width: '100%', background: '#ffffff' }}>
-            <div id="swaggerContainer" data-testid="swagger">
-                <SwaggerUi key={`${service.serviceId}:${documentKey ?? 'default'}`} {...swaggerProps} />
+        <ExplorerViewContext.Provider value={explorerView}>
+            <div style={{ width: '100%', background: '#ffffff' }}>
+                <div id="swaggerContainer" data-testid="swagger">
+                    <SwaggerUi key={`${service.serviceId}:${documentKey ?? 'default'}`} {...swaggerProps} />
+                </div>
             </div>
-        </div>
+        </ExplorerViewContext.Provider>
     );
 }

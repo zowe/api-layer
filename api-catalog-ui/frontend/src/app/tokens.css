@@ -41,6 +41,20 @@
     --apiml-color-warning: #ad5f00;
     --apiml-color-danger: #a53624;
 
+    /* HTTP method badges of the OpenAPI Explorer: text on a tinted end of the same hue. */
+    --apiml-color-method-get: #154fab;
+    --apiml-color-method-get-bg: #daeaff;
+    --apiml-color-method-post: #00675a;
+    --apiml-color-method-post-bg: #d9f4eb;
+    --apiml-color-method-put: #7a4b00;
+    --apiml-color-method-put-bg: #fff0d1;
+    --apiml-color-method-delete: #9e2b1f;
+    --apiml-color-method-delete-bg: #fde6e2;
+    --apiml-color-method-patch: #5b3a9e;
+    --apiml-color-method-patch-bg: #ece4fb;
+    --apiml-color-method-other: #597086;
+    --apiml-color-method-other-bg: #eef2f7;
+
     /* Typography and shape */
     --apiml-font-family: 'Open Sans', sans-serif;
     --apiml-radius-sm: 4px;

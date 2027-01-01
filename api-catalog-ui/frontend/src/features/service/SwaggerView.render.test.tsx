@@ -166,9 +166,13 @@ describe('SwaggerView with the real Swagger UI', () => {
                 />
             );
 
-            const link = await screen.findByRole('link', { name: 'Swagger/OpenAPI JSON Document' }, { timeout: 5000 });
+            const link = await screen.findByRole(
+                'link',
+                { name: 'Swagger/OpenAPI JSON Document', hidden: true },
+                { timeout: 5000 }
+            );
             expect(link).toHaveAttribute('href', window.location.origin + documentPath('1.0.0'));
-            expect(screen.getByRole('link', { name: 'Other documentation' })).toHaveAttribute(
+            expect(screen.getByRole('link', { name: 'Other documentation', hidden: true })).toHaveAttribute(
                 'href',
                 `${EXTERNAL_ORIGIN}/docs`
             );
@@ -199,7 +203,11 @@ describe('SwaggerView with the real Swagger UI', () => {
                 />
             );
 
-            const link = await screen.findByRole('link', { name: 'Swagger/OpenAPI JSON Document' }, { timeout: 5000 });
+            const link = await screen.findByRole(
+                'link',
+                { name: 'Swagger/OpenAPI JSON Document', hidden: true },
+                { timeout: 5000 }
+            );
             expect(link).toHaveAttribute('href', window.location.origin + documentPath('2.0.0'));
             expect(String(fetchMock.mock.calls[0][0])).toContain('/apidoc/apicatalog/zowe.apiml.apicatalog%20v2.0.0');
         }
@@ -225,11 +233,20 @@ describe('SwaggerView with the real Swagger UI', () => {
             />
         );
 
-        fireEvent.click(await screen.findByText('Get document'));
-        fireEvent.click(await screen.findByText('Try it out'));
-        fireEvent.click(await screen.findByText('Execute'));
+        // The Explorer renders the selected operation expanded; Swagger UI resolves the operation
+        // subtree asynchronously after storing the document, so give it that beat before clicking.
+        let tryItOut = screen.queryByText('Try it out');
+        for (let attempt = 0; attempt < 60 && tryItOut === null; attempt += 1) {
+            // eslint-disable-next-line no-await-in-loop
+            await new Promise((resolve) => {
+                setTimeout(resolve, 100);
+            });
+            tryItOut = screen.queryByText('Try it out');
+        }
+        fireEvent.click(tryItOut as HTMLElement);
+        fireEvent.click(await screen.findByText('Execute', {}, { timeout: 5000 }));
 
-        await screen.findByText('Response body');
+        await screen.findByText('Response body', {}, { timeout: 5000 });
         const lastCall = fetchMock.mock.calls[fetchMock.mock.calls.length - 1];
         expect(String(lastCall[0])).toEqual(`${window.location.origin}/apicatalog/api/v1/apidoc/apicatalog`);
         expect(container.querySelector('.live-responses-table')).toHaveTextContent(expected);
