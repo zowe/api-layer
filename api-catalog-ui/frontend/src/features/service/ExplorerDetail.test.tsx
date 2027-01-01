@@ -109,6 +109,30 @@ function withDeprecated(operationPath: string, method: string): Record<string, u
     };
 }
 
+function withResponseContent(
+    operationPath: string,
+    method: string,
+    status: string,
+    content: Record<string, unknown>
+): Record<string, unknown> {
+    const paths = (ZAAS.paths ?? {}) as Record<string, Record<string, Record<string, unknown>>>;
+    const operation = paths[operationPath][method];
+    const responses = operation.responses as Record<string, Record<string, unknown>>;
+    return {
+        ...ZAAS,
+        paths: {
+            ...paths,
+            [operationPath]: {
+                ...paths[operationPath],
+                [method]: {
+                    ...operation,
+                    responses: { ...responses, [status]: { ...responses[status], content } },
+                },
+            },
+        },
+    };
+}
+
 describe('OpenAPI Explorer operation detail (E5)', () => {
     it('shows the heading, description, method badge and route and moves focus to the heading on selection', async () => {
         await openExplorer(ZAAS);
@@ -313,5 +337,126 @@ describe('OpenAPI Explorer operation detail (E5)', () => {
         expect(screen.getByTestId('explorer-search')).toHaveValue('');
         expect(screen.getAllByTestId('explorer-operation')).toHaveLength(6);
         expect(screen.getByTestId('explorer-position')).toHaveTextContent('2 of 6');
+    });
+});
+
+describe('OpenAPI Explorer responses by status code (E5)', () => {
+    it('lists the OpenAPI 3 responses as a status button group with the first 2xx response pressed', async () => {
+        renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST' });
+        const responses = await screen.findByTestId('explorer-responses', {}, { timeout: 5000 });
+        await within(responses).findByTestId('explorer-response-media-type', {}, { timeout: 5000 });
+
+        const statuses = within(responses).getAllByTestId('explorer-status');
+        expect(statuses.map((button) => button.getAttribute('data-status'))).toEqual([
+            '200',
+            '400',
+            '401',
+            '403',
+            '500',
+        ]);
+        expect(statuses[0]).toHaveAttribute('aria-pressed', 'true');
+        expect(statuses[1]).toHaveAttribute('aria-pressed', 'false');
+
+        const response = within(responses).getByTestId('explorer-response');
+        expect(response).toHaveTextContent('OK');
+        expect(within(response).getByTestId('explorer-response-media-type')).toHaveTextContent('application/json');
+        expect(within(response).getByTestId('explorer-response-example')).toHaveAttribute('aria-pressed', 'true');
+        expect(within(response).getByTestId('explorer-response-example-body')).toHaveTextContent('ZOWEAPPL');
+        expect(within(response).getByTestId('explorer-response-schema')).toHaveAttribute('aria-pressed', 'false');
+
+        fireEvent.click(within(response).getByTestId('explorer-response-schema'));
+        expect(within(response).getByTestId('explorer-response-schema')).toHaveAttribute('aria-pressed', 'true');
+        expect(within(response).getByTestId('explorer-response-example')).toHaveAttribute('aria-pressed', 'false');
+        expect(within(response).queryByTestId('explorer-response-example-body')).not.toBeInTheDocument();
+        const schemaBody = within(response).getByTestId('explorer-response-schema-body');
+        expect(schemaBody).toHaveTextContent('ticket');
+        expect(schemaBody).toHaveTextContent('applicationName');
+    });
+
+    it('switches to a response without a body and says so', async () => {
+        renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST' });
+        const responses = await screen.findByTestId('explorer-responses', {}, { timeout: 5000 });
+
+        const unauthorized = within(responses)
+            .getAllByTestId('explorer-status')
+            .find((button) => button.getAttribute('data-status') === '401');
+        fireEvent.click(unauthorized as HTMLElement);
+
+        expect(unauthorized).toHaveAttribute('aria-pressed', 'true');
+        const response = within(responses).getByTestId('explorer-response');
+        expect(response).toHaveAttribute('data-status', '401');
+        expect(await within(response).findByTestId('explorer-response-empty', {}, { timeout: 5000 })).toHaveTextContent(
+            'No response body.'
+        );
+        expect(response).toHaveTextContent('Zowe token is not provided, is invalid or is expired.');
+        expect(within(response).queryByTestId('explorer-response-example')).not.toBeInTheDocument();
+        expect(within(response).queryByTestId('explorer-response-schema')).not.toBeInTheDocument();
+    });
+
+    it('shows a Swagger 2 response from its schema and the produces media type', async () => {
+        renderDocument(API_CATALOG, { operationKey: 'getAPIContainerByIdUsingGET' });
+        const responses = await screen.findByTestId('explorer-responses', {}, { timeout: 5000 });
+        await within(responses).findByTestId('explorer-response-media-type', {}, { timeout: 5000 });
+
+        expect(
+            within(responses)
+                .getAllByTestId('explorer-status')
+                .map((button) => button.getAttribute('data-status'))
+        ).toEqual(['200', '401', '403', '404']);
+        const response = within(responses).getByTestId('explorer-response');
+        expect(response).toHaveTextContent('OK');
+        expect(within(response).getByTestId('explorer-response-media-type')).toHaveTextContent(
+            'application/json;charset=UTF-8'
+        );
+        expect(within(response).getByTestId('explorer-response-example')).toHaveAttribute('aria-pressed', 'true');
+        expect(within(response).getByTestId('explorer-response-example-body')).toHaveTextContent('activeServices');
+
+        fireEvent.click(within(response).getByTestId('explorer-response-schema'));
+        const schemaBody = within(response).getByTestId('explorer-response-schema-body');
+        expect(schemaBody).toHaveTextContent('activeServices');
+        expect(schemaBody).toHaveTextContent('totalServices');
+    });
+
+    it.each([
+        ['Swagger 2', API_CATALOG, 'getAPIContainerByIdUsingGET', '404', 'Not Found'],
+        ['OpenAPI 3', ZAAS, 'GenerateTicketUsingPOST', '400', 'Incorrect applicationName parameter.'],
+    ])('says when an %s response declares no body or schema', async (_shape, document, key, status, description) => {
+        renderDocument(document, { operationKey: key });
+        const responses = await screen.findByTestId('explorer-responses', {}, { timeout: 5000 });
+
+        const button = within(responses)
+            .getAllByTestId('explorer-status')
+            .find((entry) => entry.getAttribute('data-status') === status);
+        fireEvent.click(button as HTMLElement);
+
+        const response = within(responses).getByTestId('explorer-response');
+        expect(await within(response).findByTestId('explorer-response-empty', {}, { timeout: 5000 })).toHaveTextContent(
+            'No response body.'
+        );
+        expect(response).toHaveTextContent(description);
+    });
+
+    it('offers the media types of a response that declares several and switches between them', async () => {
+        renderDocument(
+            withResponseContent('/zaas/api/v1/auth/query', 'get', '200', {
+                'application/json': { schema: { $ref: '#/components/schemas/Authentication' } },
+                'text/plain': { schema: { type: 'string' } },
+            }),
+            { operationKey: 'validateUsingGET' }
+        );
+        const responses = await screen.findByTestId('explorer-responses', {}, { timeout: 5000 });
+        const response = within(responses).getByTestId('explorer-response');
+
+        const select = await within(response).findByTestId(
+            'explorer-response-media-type-select',
+            {},
+            { timeout: 5000 }
+        );
+        expect(select).toHaveValue('application/json');
+        expect(within(response).queryByTestId('explorer-response-media-type')).not.toBeInTheDocument();
+
+        fireEvent.change(select, { target: { value: 'text/plain' } });
+        expect(select).toHaveValue('text/plain');
+        expect(within(response).getByTestId('explorer-response-example-body')).toHaveTextContent('string');
     });
 });

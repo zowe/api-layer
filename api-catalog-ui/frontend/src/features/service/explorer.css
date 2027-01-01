@@ -120,6 +120,8 @@
 .explorer .explorer-schema:focus-visible,
 .explorer .explorer-search:focus-visible,
 .explorer .explorer-method-filter:focus-visible,
+.explorer .explorer-status:focus-visible,
+.explorer .explorer-switch-button:focus-visible,
 .explorer .explorer-copy:focus-visible,
 .explorer .explorer-auth-details:focus-visible,
 .explorer .explorer-pager-button:focus-visible,
@@ -771,6 +773,109 @@
     background: var(--apiml-color-surface);
     border: 1px solid var(--apiml-color-border-control);
     border-radius: var(--apiml-radius-sm);
+}
+
+/* Responses by status code: the status button group, then the description, media type and body. */
+.explorer .explorer-status-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+}
+
+.explorer .explorer-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-status[aria-pressed='true'] {
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface-hover);
+    border-color: var(--apiml-color-primary);
+}
+
+.explorer .explorer-response {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-response-description {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-response-media {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-response-media-type {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.explorer .explorer-switch-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    cursor: pointer;
+}
+
+.explorer .explorer-switch-button:first-child {
+    border-radius: var(--apiml-radius-sm) 0 0 var(--apiml-radius-sm);
+}
+
+.explorer .explorer-switch-button:last-child {
+    border-left: 0;
+    border-radius: 0 var(--apiml-radius-sm) var(--apiml-radius-sm) 0;
+}
+
+.explorer .explorer-switch-button[aria-pressed='true'] {
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface-hover);
+    border-color: var(--apiml-color-primary);
 }
 
 /* Parameter rows: name, type, location and the Required marker on one wrapped line, description below. */

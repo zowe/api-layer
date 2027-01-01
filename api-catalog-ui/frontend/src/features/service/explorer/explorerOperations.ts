@@ -33,6 +33,8 @@ export interface ExplorerOperation {
     security: unknown;
     /** True when the document marks the operation as deprecated. */
     deprecated: boolean;
+    /** The operation exactly as the document declares it (plain), before Swagger UI resolves it. */
+    document: Record<string, unknown> | undefined;
     specPath: unknown;
     /** Immutable map Swagger UI's OperationContainer expects as `op`. */
     node: unknown;
@@ -67,6 +69,13 @@ function operationField(operation: unknown, field: string): unknown {
         return (operation as Record<string, unknown>)[field];
     }
     return undefined;
+}
+
+function asDocument(operation: unknown): Record<string, unknown> | undefined {
+    const value = plainValue(operation);
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined;
 }
 
 function operationValue(operation: unknown, field: string): string {
@@ -148,6 +157,7 @@ function toOperation(node: unknown, tag: string): ExplorerOperation | null {
         operationId,
         security: operationField(operation, 'security'),
         deprecated: operationField(operation, 'deprecated') === true,
+        document: asDocument(operation),
         specPath: get('specPath'),
         node,
     };
