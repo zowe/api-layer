@@ -160,7 +160,7 @@ describe('SwaggerView', () => {
         expect(request.headers['X-XSRF-TOKEN']).toEqual('token-1');
 
         const plugins = props.plugins as Array<Record<string, unknown>>;
-        expect(plugins).toHaveLength(2);
+        expect(plugins).toHaveLength(1);
         expect(plugins[0]).toBe(ExplorerPlugin);
         const explorerPlugin = plugins[0] as {
             statePlugins: { spec: { wrapSelectors: { allowTryItOutFor: () => () => boolean } } };

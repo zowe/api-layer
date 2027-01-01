@@ -12,7 +12,8 @@
 
 // Try it out of the OpenAPI Explorer (E6). Swagger UI stays the engine: the Explorer's operation
 // detail offers `explorer-try`, which opens the side sheet (`explorer-sheet`) hosting Swagger UI's
-// own try it out (parameters, body editor, Execute / Clear, request snippets, live response).
+// own try it out (parameters, body editor, Execute / Clear, live response) and the Catalog's
+// request code (E13) between Execute and the live response.
 describe('>>> Swagger Try Out and Code Snippets Test', () => {
     beforeEach(() => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
@@ -98,12 +99,19 @@ describe('>>> Swagger Try Out and Code Snippets Test', () => {
             }
         });
 
-        it('Should execute request and display basic code snippets', () => {
+        it('Should preview the request code and execute the request', () => {
             cy.log(`Visiting ${test.tile}, ${test.id}`);
             cy.contains(test.tile).click();
             cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/service/${test.id}`);
 
             openTrySheet(test.tryOutOp);
+
+            // The request code previews the request before Execute, starting on cURL (bash).
+            cy.get('@trySheet').find('[data-testid="explorer-request-code"]').as('requestCode').should('exist');
+            cy.get('@requestCode')
+                .find('[data-testid="explorer-request-code-language"]')
+                .should('have.value', 'curl_bash');
+            cy.get('@requestCode').find('[data-testid="explorer-request-code-output"]').should('contain', 'curl -X');
 
             cy.get('@trySheet').find('button.execute').click();
 
@@ -111,13 +119,12 @@ describe('>>> Swagger Try Out and Code Snippets Test', () => {
                 .find('table.live-responses-table')
                 .find('.response-col_status')
                 .should('contain', '200');
-            cy.get('@trySheet').find('div.curl-command').should('exist');
-            cy.get('@trySheet')
-                .find('div.curl-command > div:nth-child(1) > div:nth-child(1) > h4')
-                .should('contain', 'cURL (CMD)');
-            cy.get('@trySheet').find('div.curl-command > div:nth-child(3) > pre').should('exist');
-            cy.get('@trySheet').find('div.curl-command > div:nth-child(1) > div:nth-child(2)').click();
-            cy.get('@trySheet').find('div.curl-command > div:nth-child(3) > pre').should('exist');
+            // Swagger UI's snippet tabs give way to the request code; another language is one select away.
+            cy.get('@trySheet').find('div.curl-command').should('not.exist');
+            cy.get('@requestCode').find('[data-testid="explorer-request-code-language"]').select('python');
+            cy.get('@requestCode')
+                .find('[data-testid="explorer-request-code-output"]')
+                .should('contain', 'import http.client');
         });
     });
 });

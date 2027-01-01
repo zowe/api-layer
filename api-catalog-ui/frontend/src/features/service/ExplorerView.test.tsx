@@ -205,7 +205,7 @@ function renderSwagger(
 function renderSwaggerWithTryResponse(
     document: Record<string, unknown>,
     tryResponse: () => Response,
-    props: Partial<{ onUnauthorized: jest.Mock }> = {}
+    props: Partial<{ onUnauthorized: jest.Mock; service: CatalogService }> = {}
 ) {
     const fetchMock: jest.Mock = jest.fn((input: RequestInfo | URL) =>
         String(input).includes('/apidoc/') ? Promise.resolve(jsonResponse(document)) : Promise.resolve(tryResponse())
@@ -671,11 +671,11 @@ describe('Explorer Try it out side sheet', () => {
 
         fireEvent.click(within(sheet).getByRole('button', { name: 'Execute' }));
 
-        // The live response of Swagger UI's own try it out, its Clear and the request snippets.
+        // The live response of Swagger UI's own try it out, its Clear and the Catalog's request code.
         await waitFor(() => expect(sheet.querySelector('.live-responses-table')).not.toBeNull());
         expect(sheet.querySelector('.live-responses-table')).toHaveTextContent('201');
         expect(within(sheet).getByRole('button', { name: 'Clear' })).toBeInTheDocument();
-        expect(within(sheet).getByText('cURL (CMD)')).toBeInTheDocument();
+        expect(within(sheet).getByTestId('explorer-request-code')).toBeInTheDocument();
     });
 
     it('requests the path parameter of the selected operation from Swagger UI own editor', async () => {
@@ -797,5 +797,220 @@ describe('Explorer Try it out side sheet', () => {
         // The document fetch plus the Try it out request; neither may expire the Catalog session.
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(onUnauthorized).not.toHaveBeenCalled();
+    });
+});
+
+/** Opens the sheet of the `getWidget` operation (path parameter `widgetId`) and returns its request code section. */
+async function openGetWidgetCode(
+    options: Partial<{ service: CatalogService; document: Record<string, unknown> }> = {}
+) {
+    const fetchMock = renderSwaggerWithTryResponse(
+        options.document ?? tryItOutDocument(),
+        () => new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }),
+        options.service === undefined ? {} : { service: options.service }
+    );
+    await screen.findByTestId('explorer', {}, { timeout: 5000 });
+    fireEvent.click(screen.getAllByTestId('explorer-operation')[2]);
+    const sheet = await openTrySheet();
+    const code = within(sheet).getByTestId('explorer-request-code');
+    return { fetchMock, sheet, code };
+}
+
+function enterWidgetId(sheet: HTMLElement, value: string) {
+    const parameter = sheet.querySelector('input[placeholder="widgetId"]') as HTMLInputElement;
+    fireEvent.change(parameter, { target: { value } });
+    fireEvent.blur(parameter);
+}
+
+function codeText(code: HTMLElement): string {
+    return within(code).getByTestId('explorer-request-code-output').textContent ?? '';
+}
+
+function languageSelect(code: HTMLElement): HTMLSelectElement {
+    return within(code).getByRole('combobox', { name: 'Language or client' }) as HTMLSelectElement;
+}
+
+describe('Try it out request code', () => {
+    const originalClipboard = navigator.clipboard;
+
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    afterEach(() => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: originalClipboard });
+    });
+
+    it('previews the request of the entered values before Execute, in every language', async () => {
+        const { fetchMock, sheet, code } = await openGetWidgetCode();
+        expect(within(code).getByRole('heading', { name: 'Request code' })).toBeInTheDocument();
+        expect(codeText(code)).toContain('/gateway/api/v1/widgets/{widgetId}');
+        expect(within(code).getByTestId('explorer-request-code-note')).toHaveTextContent(
+            'Enter widgetId to complete the request.'
+        );
+
+        enterWidgetId(sheet, 'w1');
+
+        const select = languageSelect(code);
+        const values = Array.from(select.options).map((option) => option.value);
+        expect(values).toHaveLength(11);
+        values.forEach((value) => {
+            fireEvent.change(select, { target: { value } });
+            expect(codeText(code)).toContain('/gateway/api/v1/widgets/w1');
+        });
+        expect(within(code).queryByTestId('explorer-request-code-note')).not.toBeInTheDocument();
+        // Only the document was fetched: the preview never sends the request.
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('groups the languages in a native select that starts on cURL (bash)', async () => {
+        const { code } = await openGetWidgetCode();
+        const select = languageSelect(code);
+        expect(select.value).toBe('curl_bash');
+        expect(Array.from(select.querySelectorAll('optgroup')).map((group) => group.label)).toEqual([
+            'Shell',
+            'Languages and clients',
+        ]);
+        expect(codeText(code)).toMatch(/^curl -X 'GET'/);
+    });
+
+    it('sits between Execute and the server response and replaces Swagger UI snippet tabs', async () => {
+        renderSwaggerWithTryResponse(
+            tryItOutDocument(),
+            () => new Response('{"id":"w1"}', { status: 201, headers: { 'Content-Type': 'application/json' } })
+        );
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[1]);
+        const sheet = await openTrySheet();
+        const code = within(sheet).getByTestId('explorer-request-code');
+        expect(codeText(code)).toContain("-d '{");
+
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Execute' }));
+        await waitFor(() => expect(sheet.querySelector('.live-responses-table')).not.toBeNull());
+
+        const execute = within(sheet).getByRole('button', { name: 'Execute' });
+        const table = sheet.querySelector('.live-responses-table') as HTMLElement;
+        // eslint-disable-next-line no-bitwise
+        expect(execute.compareDocumentPosition(code) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        // eslint-disable-next-line no-bitwise
+        expect(code.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(sheet.querySelector('.request-snippets')).toBeNull();
+        expect(sheet.querySelector('.curl-command')).toBeNull();
+        expect(within(sheet).getAllByTestId('explorer-request-code')).toHaveLength(1);
+    });
+
+    it('remembers the chosen language for the next sheet', async () => {
+        const { code } = await openGetWidgetCode();
+        fireEvent.change(languageSelect(code), { target: { value: 'python' } });
+        expect(codeText(code)).toContain('import http.client');
+
+        fireEvent.click(screen.getByTestId('explorer-sheet-close'));
+        await waitFor(() => expect(screen.queryByTestId('explorer-sheet')).not.toBeInTheDocument());
+        fireEvent.click(screen.getByTestId('explorer-try'));
+        const sheet = await screen.findByTestId('explorer-sheet');
+        const reopened = await within(sheet).findByTestId('explorer-request-code');
+        expect(languageSelect(reopened).value).toBe('python');
+    });
+
+    it('copies the shown code and announces it', async () => {
+        const writeText = jest.fn(() => Promise.resolve());
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+        const { sheet, code } = await openGetWidgetCode();
+        enterWidgetId(sheet, 'w1');
+
+        fireEvent.click(within(code).getByRole('button', { name: 'Copy' }));
+
+        await waitFor(() =>
+            expect(within(code).getByTestId('explorer-request-code-status')).toHaveTextContent('Copied to clipboard.')
+        );
+        expect(writeText).toHaveBeenCalledWith(codeText(code));
+        expect(String((writeText.mock.calls[0] as unknown[])[0])).toContain('/widgets/w1');
+    });
+
+    it('tells the user to copy by hand when the browser cannot copy', async () => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+        const { code } = await openGetWidgetCode();
+
+        fireEvent.click(within(code).getByRole('button', { name: 'Copy' }));
+
+        await waitFor(() =>
+            expect(within(code).getByTestId('explorer-request-code-status')).toHaveTextContent(
+                'Copying is not available in this browser. Select the code and copy it.'
+            )
+        );
+    });
+
+    it('wraps long lines by default and lets the user turn wrapping off', async () => {
+        const { code } = await openGetWidgetCode();
+        const wrap = within(code).getByRole('checkbox', { name: 'Wrap lines' });
+        const output = within(code).getByTestId('explorer-request-code-output');
+        expect(wrap).toBeChecked();
+        expect(output).not.toHaveClass('explorer-request-code-nowrap');
+
+        fireEvent.click(wrap);
+
+        expect(wrap).not.toBeChecked();
+        expect(output).toHaveClass('explorer-request-code-nowrap');
+    });
+
+    it('lists the service examples of the operation apart from the generated code and labels them static', async () => {
+        const api = SERVICE.apis[KEY] as NonNullable<CatalogService['apis'][string]>;
+        const service: CatalogService = {
+            ...SERVICE,
+            apis: {
+                [KEY]: {
+                    ...api,
+                    codeSnippet: [
+                        {
+                            endpoint: '/widgets/{widgetId}',
+                            language: 'java',
+                            codeBlock: 'Widget widget = client.get();',
+                        },
+                        { endpoint: '/orders', language: 'java', codeBlock: 'other operation' },
+                    ],
+                },
+            },
+        };
+        const { code } = await openGetWidgetCode({ service });
+        const select = languageSelect(code);
+        const group = select.querySelector('optgroup[label="Service examples"]') as HTMLOptGroupElement;
+        expect(Array.from(group.querySelectorAll('option')).map((option) => option.textContent)).toEqual([
+            'java · service example',
+        ]);
+
+        fireEvent.change(select, { target: { value: 'example-0' } });
+
+        expect(codeText(code)).toBe('Widget widget = client.get();');
+        expect(within(code).getByTestId('explorer-request-code-note')).toHaveTextContent(
+            'Example provided by the service. It does not follow the values entered above.'
+        );
+    });
+
+    it('replaces authorized credentials with placeholders', async () => {
+        // Authorize through Swagger UI's own dialog, opened from the API details disclosure.
+        renderSwaggerWithTryResponse(
+            { ...tryItOutDocument(), security: [{ basicAuth: [] }] },
+            () => new Response('{}', { status: 200 })
+        );
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        fireEvent.click(screen.getByTestId('explorer-api-details'));
+        fireEvent.click(within(screen.getByTestId('explorer-authorize')).getByRole('button'));
+        await waitFor(() => expect(document.querySelector('input[type="password"]')).not.toBeNull());
+        const password = document.querySelector('input[type="password"]') as HTMLInputElement;
+        const form = password.closest('form') as HTMLFormElement;
+        fireEvent.change(form.querySelector('input[type="text"]') as HTMLInputElement, { target: { value: 'USER' } });
+        fireEvent.change(password, { target: { value: 'validPassword' } });
+        fireEvent.submit(form);
+        fireEvent.click(document.querySelector('.modal-ux .close-modal') as HTMLElement);
+
+        fireEvent.click(screen.getAllByTestId('explorer-operation')[2]);
+        const sheet = await openTrySheet();
+        const code = within(sheet).getByTestId('explorer-request-code');
+
+        expect(codeText(code)).toContain('Authorization: Basic <credentials>');
+        expect(codeText(code)).not.toContain(btoa('USER:validPassword'));
+        expect(within(code).getByTestId('explorer-request-code-note')).toHaveTextContent(
+            'Credentials are shown as placeholders such as <credentials>.'
+        );
     });
 });

@@ -1353,6 +1353,153 @@
     max-width: 100%;
 }
 
+/* Request code of the sheet (E13): between Execute / Clear and the server response. One toolbar
+   (language, wrap, copy) above one code block; only the code scrolls sideways, never the sheet. */
+.explorer-sheet .explorer-request-code {
+    min-width: 0;
+    margin: var(--apiml-space-4) 0 var(--apiml-space-5);
+    padding-top: var(--apiml-space-4);
+    border-top: 1px solid var(--apiml-color-border);
+    font-family: var(--apiml-font-family);
+}
+
+.explorer-sheet .explorer-request-code-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--apiml-space-1) var(--apiml-space-3);
+    margin-bottom: var(--apiml-space-2);
+}
+
+.explorer-sheet .explorer-request-code-head h4 {
+    margin: 0;
+    color: var(--apiml-color-text);
+    font-family: var(--apiml-font-family);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.explorer-sheet .explorer-request-code-hint {
+    color: var(--apiml-color-text-muted);
+    font-size: 13px;
+}
+
+.explorer-sheet .explorer-request-code-box {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--apiml-color-border-strong);
+    border-radius: var(--apiml-radius-md);
+    background: var(--apiml-color-surface);
+}
+
+.explorer-sheet .explorer-request-code-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2) var(--apiml-space-3);
+    padding: var(--apiml-space-2);
+    border-bottom: 1px solid var(--apiml-color-border);
+    background: var(--apiml-color-surface-muted);
+}
+
+.explorer-sheet .explorer-request-code-language {
+    flex: 1 1 12rem;
+    min-width: 0;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    background-color: var(--apiml-color-surface);
+    color: var(--apiml-color-text);
+    font: 600 14px var(--apiml-font-family);
+}
+
+.explorer-sheet .explorer-request-code-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-height: var(--apiml-control-height);
+    color: var(--apiml-color-text);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+/* `display` undoes the global `input[type='checkbox'] { display: none }` of BigShield.css. */
+.explorer-sheet .explorer-request-code-wrap input {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--apiml-color-primary);
+}
+
+.explorer-sheet .explorer-request-code-copy {
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-4);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-primary);
+    font: 600 14px var(--apiml-font-family);
+    cursor: pointer;
+}
+
+.explorer-sheet .explorer-request-code-copy:hover:not(:disabled) {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer-sheet .explorer-request-code-copy:disabled {
+    color: var(--apiml-color-unknown);
+    cursor: not-allowed;
+}
+
+.explorer-sheet .explorer-request-code-language:focus-visible,
+.explorer-sheet .explorer-request-code-copy:focus-visible,
+.explorer-sheet .explorer-request-code-wrap input:focus-visible {
+    outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
+    outline-offset: 2px;
+}
+
+/* Swagger UI's highlighter puts its theme inline on the <pre> (background, colour, 0.5em padding)
+   and `white-space: pre` inline on the <code>; both need !important. Wrapped by default; the Wrap
+   toggle off keeps lines whole and scrolls the code block, not the sheet. */
+.explorer-sheet .explorer-request-code-output pre {
+    max-width: none;
+    max-height: 22rem;
+    margin: 0;
+    padding: var(--apiml-space-3) var(--apiml-space-4) !important;
+    overflow: auto;
+    border-radius: 0;
+    font: 13px/1.6 'Source Code Pro', Menlo, Consolas, monospace;
+    tab-size: 2;
+}
+
+.explorer-sheet .explorer-request-code-output:not(.explorer-request-code-nowrap) code {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+}
+
+.explorer-sheet .explorer-request-code-output.explorer-request-code-nowrap pre,
+.explorer-sheet .explorer-request-code-output.explorer-request-code-nowrap code {
+    white-space: pre;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.explorer-sheet .explorer-request-code-note {
+    margin: var(--apiml-space-2) 0 0;
+    color: var(--apiml-color-text-subtle);
+    font-size: 13px;
+}
+
+.explorer-sheet .explorer-request-code-status {
+    margin: var(--apiml-space-1) 0 0;
+    color: var(--apiml-color-success);
+    font-size: 13px;
+    font-weight: 600;
+}
+
 /* Wide Explorer: navigation column beside the detail, the column sticky with its own scroll. */
 @container explorer (min-width: 851px) {
     .explorer .explorer-body {
@@ -1436,8 +1583,18 @@
 
     .explorer-sheet input,
     .explorer-sheet select,
-    .explorer-sheet textarea {
+    .explorer-sheet textarea,
+    .explorer-sheet .explorer-request-code-language {
         font-size: 16px;
+    }
+
+    /* The language gets the whole first row; Wrap lines and Copy share the second, Copy at its end. */
+    .explorer-sheet .explorer-request-code-language {
+        flex-basis: 100%;
+    }
+
+    .explorer-sheet .explorer-request-code-copy {
+        margin-left: auto;
     }
 }
 

@@ -12,9 +12,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import SwaggerUi from 'swagger-ui-react';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
 import { isApiError } from '../../api/errors';
-import { CustomizedSnippedGenerator } from '../../utils/generateSnippets';
 import { useApiDocument } from './documentQueries';
-import { codeSnippetsFor, transformSwaggerToCurrentHost, updateCsrfHeader } from './swaggerTransforms';
+import { transformSwaggerToCurrentHost, updateCsrfHeader } from './swaggerTransforms';
 import DiagnosticAlert from '../diagnostics/DiagnosticAlert';
 import { diagnose, diagnoseInvalidDocument } from '../diagnostics/diagnose';
 import { ExplorerPlugin } from './explorer/ExplorerPlugin';
@@ -148,7 +147,7 @@ export default function SwaggerView({
         presets: [SwaggerUi.presets.apis],
         requestInterceptor: updateCsrfHeader,
         requestSnippetsEnabled: true,
-        plugins: [ExplorerPlugin, CustomizedSnippedGenerator(codeSnippetsFor(service, apiKey))],
+        plugins: [ExplorerPlugin],
     };
 
     return (

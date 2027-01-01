@@ -193,9 +193,9 @@ secrets are written into the URL, persistent storage, logs or test artifacts.
 ## OpenAPI Explorer
 
 The service docs panel renders the OpenAPI/Swagger document through a Swagger UI **layout plugin**:
-Swagger UI stays the engine (parsing, operation resolution, try it out, request snippets) and the
-Explorer replaces its layout, navigation and operation detail (`layout: 'ExplorerLayout'`,
-`plugins: [ExplorerPlugin, CustomizedSnippedGenerator(...)]` in `src/features/service/SwaggerView.tsx`).
+Swagger UI stays the engine (parsing, operation resolution, try it out, request building) and the
+Explorer replaces its layout, navigation, operation detail and request code (`layout: 'ExplorerLayout'`,
+`plugins: [ExplorerPlugin]` in `src/features/service/SwaggerView.tsx`).
 The document is fetched once by `documentQueries.ts`; nothing in `explorer/` fetches `/apidoc`.
 
 | File (`src/features/service/explorer/`) | Role |
@@ -206,6 +206,8 @@ The document is fetched once by `documentQueries.ts`; nothing in `explorer/` fet
 | `ExplorerResponses.tsx` | responses per status code (`explorer-status` buttons) with media type and Example / Schema switch |
 | `ExplorerSchemaDetail.tsx` | schema model plus "Used by": the operations whose request body or responses reference it |
 | `ExplorerTrySheet.tsx` | the Try it out side sheet: a modal dialog hosting Swagger UI's own `OperationContainer` |
+| `ExplorerRequestCode.tsx` | request code of the sheet, placed before Swagger UI's `responses` by `ExplorerPlugin`: one language select (remembered in local storage), Wrap lines, Copy, notes for placeholders and service examples |
+| `requestCode.ts` | the request Execute would send (Swagger UI's `fn.buildRequest` over the entered values, `{name}` for empty required parameters), credential redaction, cURL through Swagger UI's generators and the other clients through `httpsnippet`, the service's static `codeSnippet` examples |
 | `explorerOperations.ts` | document to operation model, the `?op=` key (`operationId`, else `METHOD path`), search and method filtering |
 | `explorerDetail.ts` | schema references, parameters, request body and response views |
 | `explorerSystem.ts`, `explorerParts.tsx`, `ExplorerViewContext.ts` | shared helpers and the service view context |
