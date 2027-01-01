@@ -59,7 +59,9 @@ describe('>>> Detail page test', () => {
 
         cy.get('[data-testid="explorer-version"]').should('contain', '1.0.0');
 
-        cy.get('[data-testid="explorer-format"]').should('contain', 'Swagger');
+        // The API Catalog registers its own document through springdoc (/apicatalog/v3/api-docs),
+        // so the format label reads OpenAPI 3.x even though the mocked backend fixture is Swagger 2.
+        cy.get('[data-testid="explorer-format"]').should('contain', 'OpenAPI');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
