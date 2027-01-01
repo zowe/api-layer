@@ -141,24 +141,25 @@ export default function ExplorerOperationDetail({
     const fallbackRef = useRef<HTMLInputElement>(null);
     const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
     const mounted = useRef(false);
-    const previous = useRef({ key: operation.key, open, focusRequest });
+    const previous = useRef({ open, focusRequest });
 
     // The first page render never takes focus, even with an operation selected in the URL. A detail
-    // that mounts after a user selection does, and so does every later selection, including one
-    // that opens the detail of the already default-selected operation (same key, `open` or
-    // `focusRequest` changed).
+    // that mounts after a user selection does, and so does every later selection the user makes:
+    // `selectOperation` bumps `focusRequest` on every selection (including the already default one),
+    // and the narrow layout flips `open` when the detail opens. A change of the selected operation
+    // alone is not a selection: filtering can change the derived default (filtered[0]) while the
+    // user types in the search field or changes the method filter, and those keystrokes must keep
+    // focus in the field (WCAG 3.2.2 On Input).
     useEffect(() => {
         const first = !mounted.current;
         const last = previous.current;
         mounted.current = true;
-        previous.current = { key: operation.key, open, focusRequest };
-        const selectedByUser = first
-            ? focusRequest > 0
-            : last.key !== operation.key || last.focusRequest !== focusRequest || (!last.open && open);
+        previous.current = { open, focusRequest };
+        const selectedByUser = first ? focusRequest > 0 : last.focusRequest !== focusRequest || (!last.open && open);
         if (selectedByUser && headingRef.current !== null) {
             headingRef.current.focus();
         }
-    }, [operation.key, open, focusRequest]);
+    }, [open, focusRequest]);
 
     useEffect(() => {
         setCopyState('idle');

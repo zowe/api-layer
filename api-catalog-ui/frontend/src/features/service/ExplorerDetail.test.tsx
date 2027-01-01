@@ -109,6 +109,21 @@ function withDeprecated(operationPath: string, method: string): Record<string, u
     };
 }
 
+function withOperation(
+    operationPath: string,
+    method: string,
+    operation: Record<string, unknown>
+): Record<string, unknown> {
+    const paths = (API_CATALOG.paths ?? {}) as Record<string, Record<string, Record<string, unknown>>>;
+    return {
+        ...API_CATALOG,
+        paths: {
+            ...paths,
+            [operationPath]: { ...paths[operationPath], [method]: operation },
+        },
+    };
+}
+
 function withFormDataParameter(
     operationPath: string,
     method: string,
@@ -212,6 +227,74 @@ describe('OpenAPI Explorer operation detail (E5)', () => {
 
         fireEvent.click(row);
         await waitFor(() => expect(screen.getByTestId('explorer-operation-heading')).toHaveFocus());
+    });
+
+    it('keeps focus in the operation search when the search phrase changes the default operation (OpenAPI 3)', async () => {
+        await openExplorer(ZAAS);
+        const heading = screen.getByTestId('explorer-operation-heading');
+        expect(heading).toHaveTextContent('Authenticate mainframe user credentials and return authentication token.');
+        const search = screen.getByTestId('explorer-search');
+        search.focus();
+        expect(search).toHaveFocus();
+
+        fireEvent.change(search, { target: { value: 'ticket' } });
+
+        // The filter changed the derived default (filtered[0]); that is not a selection.
+        expect(screen.getByTestId('explorer-operation-heading')).toHaveTextContent(
+            'Generate a passticket for the user associated with a token.'
+        );
+        expect(search).toHaveFocus();
+        expect(screen.getByTestId('explorer-operation-heading')).not.toHaveFocus();
+    });
+
+    it('keeps focus in the method filter when it changes the default operation (OpenAPI 3)', async () => {
+        await openExplorer(ZAAS);
+        const methodFilter = screen.getByTestId('explorer-method-filter');
+        methodFilter.focus();
+
+        fireEvent.change(methodFilter, { target: { value: 'get' } });
+
+        expect(screen.getByTestId('explorer-operation-heading')).toHaveTextContent(
+            'Validate the authentication token and retrieve the associated user information.'
+        );
+        expect(methodFilter).toHaveFocus();
+        expect(screen.getByTestId('explorer-operation-heading')).not.toHaveFocus();
+    });
+
+    it('keeps focus in the operation search when the search phrase changes the default operation (Swagger 2)', async () => {
+        await openExplorer(API_CATALOG);
+        expect(screen.getByTestId('explorer-operation-heading')).toHaveTextContent('Lists catalog dashboard tiles');
+        const search = screen.getByTestId('explorer-search');
+        search.focus();
+
+        fireEvent.change(search, { target: { value: 'documentation' } });
+
+        expect(screen.getByTestId('explorer-operation-heading')).toHaveTextContent(
+            'Retrieves the API documentation for a specific service version'
+        );
+        expect(search).toHaveFocus();
+        expect(screen.getByTestId('explorer-operation-heading')).not.toHaveFocus();
+    });
+
+    it('keeps focus in the method filter when it changes the default operation (Swagger 2)', async () => {
+        const document = withOperation('/apicatalog/api/v1/containers', 'delete', {
+            tags: ['API Catalog'],
+            summary: 'Removes a dashboard tile',
+            description: 'Removes the dashboard tile of a service',
+            operationId: 'deleteAPIContainerUsingDELETE',
+            produces: ['application/json'],
+            parameters: [],
+            responses: { 204: { description: 'No Content' } },
+        });
+        await openExplorer(document);
+        const methodFilter = screen.getByTestId('explorer-method-filter');
+        methodFilter.focus();
+
+        fireEvent.change(methodFilter, { target: { value: 'delete' } });
+
+        expect(screen.getByTestId('explorer-operation-heading')).toHaveTextContent('Removes a dashboard tile');
+        expect(methodFilter).toHaveFocus();
+        expect(screen.getByTestId('explorer-operation-heading')).not.toHaveFocus();
     });
 
     it('breaks the route path after each slash without changing its text', async () => {
