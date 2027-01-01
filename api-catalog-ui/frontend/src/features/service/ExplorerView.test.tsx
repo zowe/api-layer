@@ -191,6 +191,13 @@ function operationIds(): string[] {
     return screen.getAllByTestId('explorer-operation').map((row) => row.getAttribute('data-operation-id') ?? '');
 }
 
+/** Method badge text of every rendered operation row, in list order. */
+function rowMethods(): string[] {
+    return screen
+        .getAllByTestId('explorer-operation')
+        .map((row) => (row.querySelector('.explorer-method') as HTMLElement | null)?.textContent ?? '');
+}
+
 describe('OpenAPI Explorer layout', () => {
     it('renders the Explorer header with the document title, the API version chip and the format label', async () => {
         renderSwagger(openApiDocument());
@@ -317,6 +324,37 @@ describe('OpenAPI Explorer layout', () => {
         expect(operationIds()).toHaveLength(5);
         expect(screen.getByTestId('explorer-search')).toHaveValue('');
         expect(screen.getByTestId('explorer-method-filter')).toHaveValue('');
+    });
+
+    it('keeps only the operations of the method filter after clearing a search, with the count the list shows', async () => {
+        // No `?op=`, a search, Clear filters and then the method filter: the route the Cypress spec
+        // takes on the gateway document, where a DELETE row survived under the POST filter. Every
+        // rendered row must carry the selected method and the status line must count the same rows.
+        renderSwagger(openApiDocument());
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        fireEvent.change(screen.getByTestId('explorer-search'), { target: { value: 'widgets' } });
+        expect(operationIds()).toEqual([
+            'listWidgets',
+            'createWidget',
+            'DELETE /widgets/{widgetId}',
+            'PATCH /widgets/export',
+        ]);
+
+        fireEvent.click(screen.getByTestId('explorer-clear-filters'));
+        expect(operationIds()).toHaveLength(5);
+
+        fireEvent.change(screen.getByTestId('explorer-method-filter'), { target: { value: 'post' } });
+        expect(screen.getByTestId('explorer-result')).toHaveTextContent('1 operation matches');
+        expect(operationIds()).toEqual(['createWidget']);
+        expect(operationIds()).not.toContain('DELETE /widgets/{widgetId}');
+        expect(rowMethods()).toEqual(['POST']);
+
+        fireEvent.change(screen.getByTestId('explorer-method-filter'), { target: { value: 'get' } });
+        expect(screen.getByTestId('explorer-result')).toHaveTextContent('2 operations match');
+        expect(operationIds()).toEqual(['listWidgets', 'GET /orders']);
+        expect(operationIds()).not.toContain('createWidget');
+        expect(rowMethods()).toEqual(['GET', 'GET']);
     });
 
     it('renders the selected operation in the detail pane and marks its row with aria-current', async () => {
