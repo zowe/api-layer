@@ -28,6 +28,24 @@ import {
 import type { ExplorerOperation } from './explorerOperations';
 import '../explorer.css';
 
+/** Explorer width below which the layout is the narrow one-pane layout (explorer.css). */
+const NARROW_EXPLORER_WIDTH = 850;
+
+/** True when the key event comes from a field the user types in (E5 / keyboard shortcuts). */
+function isFormField(target: EventTarget | null): boolean {
+    if (target === null || target === undefined) {
+        return false;
+    }
+    const element = target as Partial<HTMLElement>;
+    if (typeof element.tagName !== 'string') {
+        return false;
+    }
+    if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT') {
+        return true;
+    }
+    return element.isContentEditable === true;
+}
+
 function readText(info: SwaggerInfo | undefined, field: string): string {
     if (info === undefined || info === null || typeof info.get !== 'function') {
         return '';
@@ -173,6 +191,9 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     }, [selectedPath, specRevision, specActions, specSelectors]);
 
     const detailRef = useRef<HTMLElement>(null);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const searchRef = useRef<HTMLInputElement>(null);
+    const schemaSearchRef = useRef<HTMLInputElement>(null);
     const navRef = useRef<HTMLElement>(null);
     const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
     const restoreRef = useRef<{ id: string; scrollTop: number } | null>(null);
@@ -192,6 +213,38 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
         }
     }, [requestedKey]);
 
+    // The keyboard shortcuts follow the layout the container queries pick: Esc goes back to the list
+    // only on the narrow one-pane layout.
+    const [narrow, setNarrow] = useState(false);
+    useEffect(() => {
+        const node = rootRef.current;
+        if (node === null) {
+            return undefined;
+        }
+        const measure = () => setNarrow(node.clientWidth <= NARROW_EXPLORER_WIDTH);
+        measure();
+        if (typeof ResizeObserver === 'undefined') {
+            return undefined;
+        }
+        const observer = new ResizeObserver(measure);
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, []);
+
+    const backFromDetail = () => {
+        if (tab === 'schemas') {
+            setSelectedSchema(null);
+            return;
+        }
+        if (selectedKey !== null) {
+            restoreRef.current = { id: selectedKey, scrollTop: navRef.current?.scrollTop ?? 0 };
+        }
+        setBackPending(true);
+        view?.onOperationChange?.(null, { replace: true });
+    };
+
+    const firstFiltered = filtered[0] ?? null;
+
     const filtering = phrase.trim() !== '' || method !== '';
     const clearFilters = () => {
         setPhrase('');
@@ -209,15 +262,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
 
     const handleBack = (event: ReactMouseEvent<HTMLButtonElement>) => {
         event.preventDefault();
-        if (tab === 'schemas') {
-            setSelectedSchema(null);
-            return;
-        }
-        if (selectedKey !== null) {
-            restoreRef.current = { id: selectedKey, scrollTop: navRef.current?.scrollTop ?? 0 };
-        }
-        setBackPending(true);
-        view?.onOperationChange?.(null, { replace: true });
+        backFromDetail();
     };
 
     const registerRow = (key: string) => (element: HTMLButtonElement | null) => {
@@ -227,6 +272,56 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
             rowRefs.current.set(key, element);
         }
     };
+
+    // Keyboard shortcuts (E5): `/` focuses the search of the active tab, Enter in the operations
+    // search opens its first result, the arrow keys walk the filtered list, Esc goes back on the
+    // narrow layout. No dependency array: the listener closes over the current selection and filter.
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) {
+                return;
+            }
+            const typing = isFormField(event.target);
+            if (event.key === '/') {
+                if (typing) {
+                    return;
+                }
+                const search = tab === 'schemas' ? schemaSearchRef.current : searchRef.current;
+                if (search === null) {
+                    return;
+                }
+                event.preventDefault();
+                search.focus();
+                return;
+            }
+            if (event.key === 'Escape') {
+                // A dialog (Swagger UI's auth dialog) owns Escape while it is open.
+                if (
+                    !narrow ||
+                    !detailOpen ||
+                    authSelectors?.shownDefinitions?.() ||
+                    document.querySelector('[role="dialog"]') !== null
+                ) {
+                    return;
+                }
+                event.preventDefault();
+                backFromDetail();
+                return;
+            }
+            if (typing || tab !== 'operations') {
+                return;
+            }
+            if (event.key === 'ArrowLeft' && previous !== null) {
+                event.preventDefault();
+                selectOperation(previous);
+            } else if (event.key === 'ArrowRight' && next !== null) {
+                event.preventDefault();
+                selectOperation(next);
+            }
+        };
+        document.addEventListener('keydown', onKeyDown);
+        return () => document.removeEventListener('keydown', onKeyDown);
+    });
 
     const Markdown = typeof getComponent === 'function' ? getComponent('Markdown', true) : null;
     const ServersContainer = typeof getComponent === 'function' ? getComponent('ServersContainer', true) : null;
@@ -266,7 +361,11 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
     };
 
     return (
-        <div className={`swagger-ui explorer${detailOpen ? ' explorer-has-op' : ''}`} data-testid="explorer">
+        <div
+            className={`swagger-ui explorer${detailOpen ? ' explorer-has-op' : ''}`}
+            data-testid="explorer"
+            ref={rootRef}
+        >
             <header className="explorer-header">
                 <h3 className="explorer-title" data-testid="explorer-title">
                     {heading}
@@ -315,6 +414,32 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                             <AuthorizeBtnContainer />
                         </div>
                     )}
+                    <dl className="explorer-shortcuts" data-testid="explorer-shortcuts">
+                        <div className="explorer-shortcut">
+                            <dt>
+                                <kbd>/</kbd>
+                            </dt>
+                            <dd>Focus the search</dd>
+                        </div>
+                        <div className="explorer-shortcut">
+                            <dt>
+                                <kbd>Enter</kbd>
+                            </dt>
+                            <dd>Open the first operation of the list</dd>
+                        </div>
+                        <div className="explorer-shortcut">
+                            <dt>
+                                <kbd>←</kbd> <kbd>→</kbd>
+                            </dt>
+                            <dd>Previous and next operation</dd>
+                        </div>
+                        <div className="explorer-shortcut">
+                            <dt>
+                                <kbd>Esc</kbd>
+                            </dt>
+                            <dd>Back to the list (narrow layout)</dd>
+                        </div>
+                    </dl>
                 </div>
             </header>
             <div className="explorer-body">
@@ -356,6 +481,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                                 <div className="explorer-search-field">
                                     <input
                                         id="explorer-search"
+                                        ref={searchRef}
                                         type="search"
                                         className="explorer-search"
                                         data-testid="explorer-search"
@@ -363,6 +489,12 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                                         aria-label="Find operation"
                                         value={phrase}
                                         onChange={(event) => setPhrase(event.target.value)}
+                                        onKeyDown={(event) => {
+                                            if (event.key === 'Enter' && firstFiltered !== null) {
+                                                event.preventDefault();
+                                                selectOperation(firstFiltered);
+                                            }
+                                        }}
                                     />
                                     <kbd className="explorer-search-hint" aria-hidden="true">
                                         /
@@ -466,6 +598,7 @@ export default function ExplorerLayout(props: SwaggerSystemProps) {
                                         <div className="explorer-search-field">
                                             <input
                                                 id="explorer-schema-search"
+                                                ref={schemaSearchRef}
                                                 type="search"
                                                 className="explorer-search"
                                                 data-testid="explorer-schema-search"

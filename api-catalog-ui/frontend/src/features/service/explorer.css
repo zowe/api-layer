@@ -163,6 +163,43 @@
     overflow-wrap: anywhere;
 }
 
+.explorer .explorer-shortcuts {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    gap: var(--apiml-space-1) var(--apiml-space-3);
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--apiml-color-text-muted);
+}
+
+.explorer .explorer-shortcut {
+    display: contents;
+}
+
+.explorer .explorer-shortcuts dt {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.explorer .explorer-shortcuts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-shortcuts kbd {
+    padding: 1px 6px;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
 .explorer .explorer-servers,
 .explorer .explorer-authorize {
     min-width: 0;

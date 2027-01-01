@@ -8,7 +8,7 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import type { CatalogContainer, CatalogService } from '../../api/catalog';
 import { renderWithQueryClient } from '../../app/test-utils';
@@ -549,5 +549,141 @@ describe('OpenAPI Explorer schemas view (E7)', () => {
             'No operation in this document references this schema.'
         );
         expect(screen.queryAllByTestId('explorer-schema-used-by')).toHaveLength(0);
+    });
+});
+
+describe('OpenAPI Explorer keyboard shortcuts', () => {
+    it('focuses the operation search with / and leaves it alone while typing in a field', async () => {
+        await openExplorer(ZAAS);
+        const search = screen.getByTestId('explorer-search');
+        expect(search).not.toHaveFocus();
+
+        fireEvent.keyDown(document.body, { key: '/' });
+        expect(search).toHaveFocus();
+
+        // Inside a form field `/` is a character, not a shortcut.
+        const methodFilter = screen.getByTestId('explorer-method-filter');
+        methodFilter.focus();
+        fireEvent.keyDown(methodFilter, { key: '/' });
+        expect(methodFilter).toHaveFocus();
+        expect(search).not.toHaveFocus();
+    });
+
+    it('focuses the schema search with / on the Schemas tab', async () => {
+        await openExplorer(ZAAS);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        const schemaSearch = screen.getByTestId('explorer-schema-search');
+
+        fireEvent.keyDown(document.body, { key: '/' });
+
+        expect(schemaSearch).toHaveFocus();
+    });
+
+    it('opens the first operation of the filtered list with Enter in the search', async () => {
+        const onOperationChange = jest.fn();
+        renderDocument(ZAAS, { operationKey: 'validateUsingGET', onOperationChange });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        const search = screen.getByTestId('explorer-search');
+        fireEvent.change(search, { target: { value: 'ticket' } });
+        expect(screen.getAllByTestId('explorer-operation').map((row) => row.getAttribute('data-operation-id'))).toEqual(
+            ['GenerateTicketUsingPOST', 'RefreshTokenUsingPOST']
+        );
+
+        fireEvent.keyDown(search, { key: 'Enter' });
+
+        expect(onOperationChange).toHaveBeenLastCalledWith('GenerateTicketUsingPOST', undefined);
+    });
+
+    it('walks the filtered list with the arrow keys outside form fields and ignores them inside', async () => {
+        const onOperationChange = jest.fn();
+        renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST', onOperationChange });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+
+        fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+        expect(onOperationChange).toHaveBeenLastCalledWith('RefreshTokenUsingPOST', undefined);
+
+        fireEvent.keyDown(document.body, { key: 'ArrowLeft' });
+        expect(onOperationChange).toHaveBeenLastCalledWith('validateUsingGET', undefined);
+
+        onOperationChange.mockClear();
+        const search = screen.getByTestId('explorer-search');
+        fireEvent.keyDown(search, { key: 'ArrowRight' });
+        fireEvent.keyDown(screen.getByTestId('explorer-method-filter'), { key: 'ArrowLeft' });
+        expect(onOperationChange).not.toHaveBeenCalled();
+    });
+
+    it('goes back to the list with Esc on the narrow layout and does nothing when the detail is beside the list', async () => {
+        const onOperationChange = jest.fn();
+        renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST', onOperationChange });
+        await screen.findByTestId('explorer', {}, { timeout: 5000 });
+        expect(screen.getByTestId('explorer')).toHaveClass('explorer-has-op');
+
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        expect(onOperationChange).toHaveBeenLastCalledWith(null, { replace: true });
+        expect(screen.getByTestId('explorer')).not.toHaveClass('explorer-has-op');
+    });
+
+    it('ignores Esc when the Explorer is wide enough to show the list beside the detail', async () => {
+        const callbacks: ResizeObserverCallback[] = [];
+        const original = global.ResizeObserver;
+        global.ResizeObserver = class {
+            constructor(callback: ResizeObserverCallback) {
+                callbacks.push(callback);
+            }
+
+            observe() {}
+
+            unobserve() {}
+
+            disconnect() {}
+        } as unknown as typeof ResizeObserver;
+        try {
+            const onOperationChange = jest.fn();
+            renderDocument(ZAAS, { operationKey: 'GenerateTicketUsingPOST', onOperationChange });
+            const explorer = await screen.findByTestId('explorer', {}, { timeout: 5000 });
+            Object.defineProperty(explorer, 'clientWidth', { configurable: true, value: 1100 });
+            act(() => {
+                callbacks.forEach((callback) => callback([], {} as ResizeObserver));
+            });
+
+            fireEvent.keyDown(document.body, { key: 'Escape' });
+
+            expect(onOperationChange).not.toHaveBeenCalled();
+            expect(explorer).toHaveClass('explorer-has-op');
+        } finally {
+            global.ResizeObserver = original;
+        }
+    });
+
+    it('clears the selected schema with Esc on the Schemas tab', async () => {
+        await openExplorer(ZAAS);
+        fireEvent.click(screen.getByTestId('explorer-schemas-tab'));
+        fireEvent.click(
+            screen
+                .getAllByTestId('explorer-schema')
+                .find((node) => node.getAttribute('data-schema-name') === 'TicketRequest') as HTMLElement
+        );
+        expect(await screen.findByTestId('explorer-schema-detail')).toBeInTheDocument();
+
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+
+        expect(screen.queryByTestId('explorer-schema-detail')).not.toBeInTheDocument();
+        expect(screen.getByTestId('explorer-schema-hint')).toBeInTheDocument();
+    });
+
+    it('lists the shortcuts in the API details disclosure', async () => {
+        await openExplorer(ZAAS);
+        const toggle = screen.getByTestId('explorer-api-details');
+        const panel = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+        const shortcuts = within(panel as HTMLElement).getByTestId('explorer-shortcuts');
+
+        expect(shortcuts).toHaveTextContent('/');
+        expect(shortcuts).toHaveTextContent('Focus the search');
+        expect(shortcuts).toHaveTextContent('Enter');
+        expect(shortcuts).toHaveTextContent('←');
+        expect(shortcuts).toHaveTextContent('→');
+        expect(shortcuts).toHaveTextContent('Esc');
+        expect(shortcuts).toHaveTextContent('Back to the list (narrow layout)');
     });
 });
