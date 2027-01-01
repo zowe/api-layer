@@ -93,10 +93,19 @@ describe('Swagger rendering', () => {
 
             cy.get('[data-testid="explorer-status"]').should('have.length.gte', 1);
 
-            cy.get('[data-testid="swagger-credentials-note"]').should(
-                'contain.text',
-                'separate from your API Catalog session'
-            );
+            // The Try it out trigger of the operation detail, and the credentials note inside the
+            // side sheet it opens (E6): the note is not repeated on the page around the Explorer.
+            cy.get('[data-testid="swagger-credentials-note"]').should('not.exist');
+
+            cy.get('[data-testid="explorer-try"]').should('exist').click();
+
+            cy.get('[data-testid="explorer-sheet"]')
+                .should('be.visible')
+                .find('[data-testid="swagger-credentials-note"]')
+                .should('contain.text', 'separate from your API Catalog session');
+
+            cy.get('body').type('{esc}');
+            cy.get('[data-testid="explorer-sheet"]').should('not.exist');
 
             // The homepage opens in a new tab so the catalog stays in place; a click would leave the
             // window on the catalog page, so assert the destination and the new-tab contract instead.
