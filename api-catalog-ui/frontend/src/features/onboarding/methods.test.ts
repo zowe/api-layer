@@ -8,26 +8,29 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import { findMethod, methodById, methodDescription, ONBOARDING_METHODS, reviewStepIndex } from './methods';
+import {
+    findMethod,
+    methodById,
+    methodDescription,
+    OFFERED_METHOD_IDS,
+    ONBOARDING_METHODS,
+    reviewStepIndex,
+} from './methods';
 import type { MethodId } from './methods';
 
 describe('onboarding methods', () => {
-    it('keeps the five onboarding methods in order with stable ids and no Micronaut', () => {
-        expect(ONBOARDING_METHODS.map((method) => method.id)).toEqual([
-            'plain-java',
-            'spring',
-            'node-js',
-            'python',
-            'static-onboarding',
-        ]);
-        expect(ONBOARDING_METHODS.map((method) => method.name)).toEqual([
-            'Plain Java Enabler',
-            'Spring Enabler',
-            'Node JS Enabler',
-            'Python Enabler',
-            'Static Onboarding',
-        ]);
+    it('offers Static Onboarding as the only onboarding method', () => {
+        expect(OFFERED_METHOD_IDS).toEqual(['static-onboarding']);
+        expect(ONBOARDING_METHODS.map((method) => method.id)).toEqual(['static-onboarding']);
+        expect(ONBOARDING_METHODS.map((method) => method.name)).toEqual(['Static Onboarding']);
         expect(ONBOARDING_METHODS.some((method) => /micronaut/i.test(`${method.id} ${method.name}`))).toBe(false);
+    });
+
+    it('keeps the enabler definitions configured without offering them in the wizard', () => {
+        ['plain-java', 'spring', 'node-js', 'python'].forEach((id) => {
+            expect(findMethod(id)?.id).toBe(id);
+            expect(ONBOARDING_METHODS.some((method) => method.id === id)).toBe(false);
+        });
     });
 
     it('does not offer the removed Direct Call to Eureka method', () => {

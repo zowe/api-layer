@@ -18,8 +18,11 @@ function openOnboarding() {
     cy.get('#manage-apis-button').should('exist').click();
     cy.get('#onboard-wizard-button').should('exist').click();
     cy.url().should('contain', '/onboarding');
-    cy.get('input[type="radio"][name="onboarding-method"]').should('have.length', 5);
-    cy.contains('label', 'Direct Call to Eureka').should('not.exist');
+    cy.get('input[type="radio"][name="onboarding-method"]').should('have.length', 1);
+    cy.contains('label', 'Static Onboarding').should('exist');
+    ['Plain Java Enabler', 'Spring Enabler', 'Node JS Enabler', 'Python Enabler', 'Direct Call to Eureka'].forEach(
+        (label) => cy.contains('label', label).should('not.exist')
+    );
 }
 
 function importFixture(methodName, file) {
@@ -34,38 +37,6 @@ function cancelToCatalog() {
 }
 
 describe('>>> Onboarding wizard', () => {
-    it('onboards with the Plain Java fixture', () => {
-        openOnboarding();
-        importFixture('Plain Java Enabler', 'testEnabler1.yaml');
-        cy.contains('button', 'Continue').click();
-        cy.contains('label', SERVICE_ID_LABEL).next('input').should('have.value', 'enablerjavasampleapp');
-        cancelToCatalog();
-    });
-
-    it('onboards with the Spring fixture', () => {
-        openOnboarding();
-        importFixture('Spring Enabler', 'testEnabler2.yaml');
-        cy.contains('button', 'Continue').click();
-        cy.contains('label', SERVICE_ID_LABEL).next('input').should('have.value', 'test');
-        cancelToCatalog();
-    });
-
-    it('onboards with the Node JS fixture', () => {
-        openOnboarding();
-        importFixture('Node JS Enabler', 'testEnabler3.yaml');
-        cy.contains('button', 'Continue').click();
-        cy.contains('label', 'The host to be used:').next('input').should('have.value', 'localhost');
-        cancelToCatalog();
-    });
-
-    it('onboards with the Python fixture', () => {
-        openOnboarding();
-        importFixture('Python Enabler', 'testEnabler4.yaml');
-        cy.contains('button', 'Continue').click();
-        cy.contains('label', 'The host to be used:').next('input').should('have.value', 'localhost');
-        cancelToCatalog();
-    });
-
     it('reviews the generated Static Onboarding configuration from the fixture', () => {
         openOnboarding();
         importFixture('Static Onboarding', 'testEnabler5.yaml');

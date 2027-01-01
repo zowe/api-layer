@@ -16,9 +16,13 @@ import { categoryData } from '../../components/Wizard/configs/wizard_categories'
  *
  * The field definitions, dependencies, defaults, category order and navigation come from the
  * existing configuration in `src/components/Wizard/configs`; this module resolves them per method
- * and gives every method a stable `id`. The five methods of the base are kept in order; Micronaut
- * was removed from the product (D6) and is not re-added, and "Direct Call to Eureka" is dropped
- * with the Eureka server (#4950).
+ * and gives every method a stable `id`. Micronaut was removed from the product (D6) and is not
+ * re-added, and "Direct Call to Eureka" is dropped with the Eureka server (#4950).
+ *
+ * The "Onboard a new API" wizard offers **Static Onboarding only** (`OFFERED_METHOD_IDS`). The
+ * enabler definitions stay in the configuration — the Java, Spring, Node JS and Python enablers
+ * and their samples still ship — and `methodById` resolves them, but the wizard does not present
+ * them as options.
  */
 export type MethodId = 'plain-java' | 'spring' | 'node-js' | 'python' | 'static-onboarding';
 
@@ -288,13 +292,25 @@ function buildMethod(raw: RawMethod): OnboardingMethod {
     };
 }
 
-export const ONBOARDING_METHODS: readonly OnboardingMethod[] = rawMethods.map(buildMethod);
+/** Integration methods the "Onboard a new API" wizard offers. Static Onboarding only. */
+export const OFFERED_METHOD_IDS: readonly MethodId[] = ['static-onboarding'];
+
+/** Every method the configuration defines, offered or not; `methodById` resolves from here. */
+const CONFIGURED_METHODS: readonly OnboardingMethod[] = rawMethods.map(buildMethod);
+
+/** The methods the wizard offers as options, in configuration order. */
+export const ONBOARDING_METHODS: readonly OnboardingMethod[] = CONFIGURED_METHODS.filter((method) =>
+    OFFERED_METHOD_IDS.includes(method.id)
+);
 
 export const ONBOARDING_METHOD_IDS: readonly MethodId[] = ONBOARDING_METHODS.map((method) => method.id);
 
-/** Look a method up by id; an id that is no longer offered (a stale value) returns `undefined`. */
+/**
+ * Look a configured method up by id. The wizard only offers `ONBOARDING_METHODS`; an id the
+ * configuration does not define (a stale value) returns `undefined`.
+ */
 export function findMethod(id: string): OnboardingMethod | undefined {
-    return ONBOARDING_METHODS.find((entry) => entry.id === id);
+    return CONFIGURED_METHODS.find((entry) => entry.id === id);
 }
 
 export function methodById(id: MethodId): OnboardingMethod {
