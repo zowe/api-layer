@@ -1,0 +1,1609 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+/*
+ * OpenAPI Explorer (F15). Tokens only (tokens.css). Breakpoints are container queries on the
+ * Explorer, because the panel width depends on the page layout around it, not on the viewport:
+ * two columns at an Explorer width of 851px and more, list then detail below that. The touch
+ * target sizes follow the viewport (E11: 44px under 720px).
+ */
+
+.explorer {
+    container-type: inline-size;
+    container-name: explorer;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    font-family: var(--apiml-font-family);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    text-align: left;
+}
+
+.explorer *,
+.explorer *::before,
+.explorer *::after {
+    box-sizing: border-box;
+}
+
+/* Header: API title, API version chip, document format label and the API details disclosure. */
+.explorer .explorer-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2) var(--apiml-space-3);
+    min-width: 0;
+    padding-bottom: var(--apiml-space-3);
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-title {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 20px;
+    line-height: 26px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-chip {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    padding: 2px var(--apiml-space-2);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    border-radius: 999px;
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-version-chip {
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface-hover);
+    border: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-format-chip {
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-details-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--apiml-space-1);
+    min-height: var(--apiml-control-height);
+    margin-left: auto;
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-details-toggle::after {
+    content: '▾';
+    font-size: 10px;
+    line-height: 1;
+}
+
+.explorer .explorer-details-toggle[aria-expanded='true']::after {
+    content: '▴';
+}
+
+.explorer .explorer-details-toggle:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer .explorer-details-toggle:focus-visible,
+.explorer .explorer-tab:focus-visible,
+.explorer .explorer-operation:focus-visible,
+.explorer .explorer-back:focus-visible,
+.explorer .explorer-clear:focus-visible,
+.explorer .explorer-schema:focus-visible,
+.explorer .explorer-search:focus-visible,
+.explorer .explorer-method-filter:focus-visible,
+.explorer .explorer-status:focus-visible,
+.explorer .explorer-switch-button:focus-visible,
+.explorer .explorer-copy:focus-visible,
+.explorer .explorer-auth-details:focus-visible,
+.explorer .explorer-pager-button:focus-visible,
+.explorer .explorer-media-type:focus-visible,
+.explorer .explorer-try:focus-visible,
+.explorer .explorer-copy-fallback-input:focus-visible,
+.explorer .explorer-operation-heading:focus-visible {
+    outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
+    outline-offset: var(--apiml-focus-ring-offset);
+}
+
+.explorer .explorer-details {
+    display: flex;
+    flex: 0 0 100%;
+    flex-direction: column;
+    gap: var(--apiml-space-3);
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding-top: var(--apiml-space-2);
+}
+
+.explorer .explorer-details[hidden] {
+    display: none;
+}
+
+.explorer .explorer-description {
+    max-width: 88ch;
+    min-width: 0;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-description p {
+    margin: 0 0 var(--apiml-space-2);
+}
+
+.explorer .explorer-description a {
+    color: var(--apiml-color-primary);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-shortcuts {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    gap: var(--apiml-space-1) var(--apiml-space-3);
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--apiml-color-text-muted);
+}
+
+.explorer .explorer-shortcut {
+    display: contents;
+}
+
+.explorer .explorer-shortcuts dt {
+    margin: 0;
+    white-space: nowrap;
+}
+
+.explorer .explorer-shortcuts dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-shortcuts kbd {
+    padding: 1px 6px;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-servers,
+.explorer .explorer-authorize {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* Body: one column (list then detail); two columns at an Explorer width of 851px and more. */
+.explorer .explorer-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--apiml-space-4);
+    align-items: start;
+    min-width: 0;
+    margin-top: var(--apiml-space-4);
+}
+
+.explorer .explorer-nav {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-3);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-panel {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-detail {
+    min-width: 0;
+    max-width: 100%;
+    /* The operation detail measures itself: its own container query puts the request body fields
+       beside their example from a detail width of 666px (E5). */
+    container-type: inline-size;
+    container-name: detail;
+}
+
+.explorer .explorer-detail:focus {
+    outline: none;
+}
+
+.explorer .explorer-back {
+    display: none;
+    align-items: center;
+    gap: var(--apiml-space-1);
+    min-height: var(--apiml-control-height);
+    margin-bottom: var(--apiml-space-3);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+/* Navigation tabs. */
+.explorer .explorer-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--apiml-space-1);
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-tab {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+    background: transparent;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    cursor: pointer;
+}
+
+.explorer .explorer-tab[aria-selected='true'] {
+    color: var(--apiml-color-primary);
+    border-bottom-color: var(--apiml-color-primary);
+}
+
+/* Search and method filter. */
+.explorer .explorer-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    margin-top: var(--apiml-space-3);
+}
+
+/* The field is a flex container so that its height is the height of the control it holds: a block
+   container also lays out the inline line box around the inline-block input. */
+.explorer .explorer-search-field {
+    position: relative;
+    display: flex;
+    flex: 1 1 10rem;
+    min-width: 0;
+}
+
+/* The Explorer root also carries Swagger UI's class, and the legacy Swagger.css form-input rule
+   (`.swagger-ui input[type=search]`) outranks a two-class selector: it added a 5px vertical margin
+   around the input (a 50px field around a 40px control), its own padding and border and
+   `line-height: 1`. Name the input through its field so the Explorer's own tokens win. */
+.explorer .explorer-search-field .explorer-search {
+    width: 100%;
+    min-width: 0;
+    height: var(--apiml-control-height);
+    margin: 0;
+    padding: 0 var(--apiml-space-6) 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-search-hint {
+    position: absolute;
+    top: 50%;
+    right: var(--apiml-space-2);
+    transform: translateY(-50%);
+    padding: 0 6px;
+    font-family: inherit;
+    font-size: 11px;
+    line-height: 18px;
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+    pointer-events: none;
+}
+
+.explorer .explorer-search-field:focus-within .explorer-search-hint {
+    display: none;
+}
+
+.explorer .explorer-method-filter {
+    flex: 0 0 auto;
+    min-width: 0;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-result {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    margin: var(--apiml-space-2) 0 0;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+}
+
+.explorer .explorer-clear {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--apiml-space-1);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: transparent;
+    border: 0;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.explorer .explorer-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--apiml-space-2);
+    margin-top: var(--apiml-space-3);
+}
+
+.explorer .explorer-empty-text {
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+}
+
+/* Operation list grouped by tag. */
+.explorer .explorer-list,
+.explorer .explorer-group-operations,
+.explorer .explorer-schema-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.explorer .explorer-list {
+    margin-top: var(--apiml-space-3);
+}
+
+.explorer .explorer-group {
+    margin: 0 0 var(--apiml-space-4);
+    min-width: 0;
+}
+
+.explorer .explorer-group:last-child {
+    margin-bottom: 0;
+}
+
+.explorer .explorer-group-title {
+    margin: 0 0 var(--apiml-space-1);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-group-operations li,
+.explorer .explorer-schema-list li {
+    margin: 0;
+    min-width: 0;
+}
+
+.explorer .explorer-operation {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--apiml-space-2);
+    width: 100%;
+    min-width: 0;
+    padding: var(--apiml-space-2);
+    font-family: inherit;
+    color: inherit;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-operation:hover {
+    background: var(--apiml-color-surface-muted);
+}
+
+.explorer .explorer-operation.is-selected,
+.explorer .explorer-operation[aria-current='true'] {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer .explorer-method {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 52px;
+    padding: 2px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--apiml-color-method-other);
+    background: var(--apiml-color-method-other-bg);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-method-get {
+    color: var(--apiml-color-method-get);
+    background: var(--apiml-color-method-get-bg);
+}
+
+.explorer .explorer-method-post {
+    color: var(--apiml-color-method-post);
+    background: var(--apiml-color-method-post-bg);
+}
+
+.explorer .explorer-method-put {
+    color: var(--apiml-color-method-put);
+    background: var(--apiml-color-method-put-bg);
+}
+
+.explorer .explorer-method-delete {
+    color: var(--apiml-color-method-delete);
+    background: var(--apiml-color-method-delete-bg);
+}
+
+.explorer .explorer-method-patch {
+    color: var(--apiml-color-method-patch);
+    background: var(--apiml-color-method-patch-bg);
+}
+
+.explorer .explorer-operation-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.explorer .explorer-operation-summary {
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-operation-path {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+/* Schemas tab (list only in F15). */
+.explorer .explorer-schema {
+    display: block;
+    width: 100%;
+    min-height: var(--apiml-control-height);
+    padding: var(--apiml-space-1) var(--apiml-space-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--apiml-color-text);
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-schema:hover {
+    background: var(--apiml-color-surface-muted);
+}
+
+.explorer .explorer-schema.is-selected,
+.explorer .explorer-schema[aria-current='true'] {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer .explorer-schema-list {
+    margin-top: var(--apiml-space-3);
+}
+
+/* Schema view (E7): Swagger UI's own model component, kept inside the detail column. */
+.explorer .explorer-model {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-model .model-box {
+    max-width: 100%;
+    padding: var(--apiml-space-2);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-model table {
+    width: 100%;
+    max-width: 100%;
+    table-layout: auto;
+}
+
+.explorer .explorer-model td,
+.explorer .explorer-model th {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-model .property-row td:first-child {
+    width: 32%;
+    padding-right: var(--apiml-space-2);
+}
+
+.explorer .explorer-model .model,
+.explorer .explorer-model pre,
+.explorer .explorer-model code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-schema-used-by-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+/* Operation detail (E5): heading, description, route box, authentication, then the sections. */
+.explorer .explorer-op {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-op-head {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Operation heading row: the summary and the Try it out trigger (E6) that opens the sheet. */
+.explorer .explorer-op-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-try {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-try:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer .explorer-operation-heading {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-operation-heading:focus {
+    outline: none;
+}
+
+.explorer .explorer-deprecated {
+    align-self: flex-start;
+    margin: 0;
+    padding: 2px var(--apiml-space-2);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--apiml-color-warning);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: 999px;
+}
+
+.explorer .explorer-operation-description {
+    min-width: 0;
+    max-width: 100%;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-operation-description p {
+    margin: 0 0 var(--apiml-space-2);
+}
+
+.explorer .explorer-operation-description p:last-child {
+    margin-bottom: 0;
+}
+
+.explorer .explorer-operation-description a {
+    color: var(--apiml-color-primary);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-operation-description code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-operation-description pre {
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-operation-description table {
+    width: 100%;
+    max-width: 100%;
+}
+
+.explorer .explorer-route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--apiml-space-2);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-route-path {
+    flex: 1 1 8rem;
+    min-width: 0;
+    max-width: 100%;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    user-select: text;
+}
+
+.explorer .explorer-copy,
+.explorer .explorer-auth-details,
+.explorer .explorer-pager-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    gap: var(--apiml-space-1);
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-copy:hover,
+.explorer .explorer-auth-details:hover,
+.explorer .explorer-pager-button:hover:not(:disabled) {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer .explorer-pager-button:disabled {
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border-color: var(--apiml-color-border);
+    cursor: default;
+}
+
+.explorer .explorer-copy-status {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--apiml-color-success);
+}
+
+.explorer .explorer-copy-fallback {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-copy-fallback-label {
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-copy-fallback-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-auth {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-auth-label {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--apiml-color-text-muted);
+}
+
+.explorer .explorer-auth-value {
+    min-width: 0;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+    margin-top: var(--apiml-space-4);
+    padding-top: var(--apiml-space-3);
+    border-top: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+}
+
+.explorer .explorer-section-title {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-required {
+    padding: 0 var(--apiml-space-1);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--apiml-color-warning);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-text {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-media-type {
+    max-width: 100%;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+/* Responses by status code: the status button group, then the description, media type and body. */
+.explorer .explorer-status-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+}
+
+.explorer .explorer-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer .explorer-status[aria-pressed='true'] {
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface-hover);
+    border-color: var(--apiml-color-primary);
+}
+
+.explorer .explorer-response {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-response-description {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-response-media {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-response-media-type {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.explorer .explorer-switch-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    cursor: pointer;
+}
+
+.explorer .explorer-switch-button:first-child {
+    border-radius: var(--apiml-radius-sm) 0 0 var(--apiml-radius-sm);
+}
+
+.explorer .explorer-switch-button:last-child {
+    border-left: 0;
+    border-radius: 0 var(--apiml-radius-sm) var(--apiml-radius-sm) 0;
+}
+
+.explorer .explorer-switch-button[aria-pressed='true'] {
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface-hover);
+    border-color: var(--apiml-color-primary);
+}
+
+/* Parameter rows: name, type, location and the Required marker on one wrapped line, description below. */
+.explorer .explorer-parameter-list,
+.explorer .explorer-field-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.explorer .explorer-parameter {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+    margin: 0 0 var(--apiml-space-2);
+    padding: var(--apiml-space-2);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.explorer .explorer-parameter:last-child {
+    margin-bottom: 0;
+}
+
+.explorer .explorer-parameter-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-1) var(--apiml-space-2);
+    min-width: 0;
+}
+
+.explorer .explorer-parameter-name,
+.explorer .explorer-field-name {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 700;
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-parameter-type,
+.explorer .explorer-parameter-in,
+.explorer .explorer-field-type {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-parameter-description,
+.explorer .explorer-field-description {
+    min-width: 0;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+    overflow-wrap: anywhere;
+}
+
+/* Request body fields and the response schema view: a single column, two columns beside an example
+   when the detail itself is at least 666px wide (E5). */
+.explorer .explorer-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--apiml-space-3);
+    min-width: 0;
+    max-width: 100%;
+    align-items: start;
+}
+
+.explorer .explorer-split-pane {
+    display: flex;
+    flex-direction: column;
+    gap: var(--apiml-space-1);
+    min-width: 0;
+    max-width: 100%;
+}
+
+.explorer .explorer-pane-title {
+    margin: 0;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer .explorer-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    padding: var(--apiml-space-1) 0;
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-field:last-child {
+    border-bottom: 0;
+}
+
+.explorer .explorer-field[data-depth='1'] {
+    padding-left: var(--apiml-space-4);
+}
+
+.explorer .explorer-field[data-depth='2'] {
+    padding-left: var(--apiml-space-6);
+}
+
+.explorer .explorer-code {
+    margin: 0;
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--apiml-space-2) var(--apiml-space-3);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface-muted);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer .explorer-code code {
+    font-family: inherit;
+    font-size: inherit;
+    white-space: inherit;
+}
+
+.explorer .explorer-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--apiml-space-2);
+    min-width: 0;
+    max-width: 100%;
+    margin-top: var(--apiml-space-4);
+    padding-top: var(--apiml-space-3);
+    border-top: 1px solid var(--apiml-color-border);
+}
+
+.explorer .explorer-position {
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+@container detail (min-width: 666px) {
+    .explorer .explorer-split {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+}
+
+
+/* Try it out side sheet (E6): a modal dialog on the right, at most 520px wide, full screen under
+   720px. It is portalled to the document body (the sheet covers the page, not the Explorer), so
+   its sizes follow the viewport media queries rather than the Explorer container queries. */
+.explorer-sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: var(--apiml-color-backdrop);
+}
+
+.explorer-sheet {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1201;
+    display: flex;
+    flex-direction: column;
+    width: min(520px, 100vw);
+    max-width: 100%;
+    overflow: hidden;
+    font-family: var(--apiml-font-family);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    text-align: left;
+    background: var(--apiml-color-surface);
+    border-left: 1px solid var(--apiml-color-border);
+    box-shadow: var(--apiml-shadow-sheet);
+}
+
+.explorer-sheet:focus {
+    outline: none;
+}
+
+.explorer-sheet .explorer-sheet-head {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: flex-start;
+    gap: var(--apiml-space-3);
+    min-width: 0;
+    padding: var(--apiml-space-3) var(--apiml-space-4);
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+.explorer-sheet .explorer-sheet-titles {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.explorer-sheet .explorer-sheet-title {
+    margin: 0;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+    color: var(--apiml-color-navy);
+}
+
+.explorer-sheet .explorer-sheet-operation {
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.explorer-sheet .explorer-sheet-close {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.explorer-sheet .explorer-sheet-close:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer-sheet-scroll {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    padding: var(--apiml-space-4);
+    overflow-x: auto;
+    overflow-y: auto;
+}
+
+.explorer-sheet .explorer-sheet-note {
+    max-width: 88ch;
+    margin: 0 0 var(--apiml-space-4);
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+}
+
+.explorer-sheet .explorer-sheet-body {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Swagger UI's own operation block inside the sheet: the sheet header names the operation, so
+   Swagger UI's summary row is hidden; parameters, the body editor, Execute / Clear, the request
+   snippets and the live response stay Swagger UI's own rendering (E1). */
+.explorer-sheet .opblock {
+    margin: 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.explorer-sheet .opblock .opblock-summary {
+    display: none;
+}
+
+.explorer-sheet .opblock .opblock-body {
+    padding: 0;
+}
+
+/* Swagger UI's legacy tab underline (the coloured bar behind `Parameters`) is 120 % of its title
+   and overflows it by 10 % on both sides; the sheet's section titles need no such marker. The
+   selector has to outrank `.swagger-ui .opblock .tab-header .tab-item.active h4 span:after`. */
+.explorer-sheet .opblock .tab-header .tab-item.active .opblock-title span::after {
+    content: none;
+}
+
+/* Swagger UI's section header is a flex row of the title and the section controls (Cancel, the
+   media type); the sheet is narrow, so let them wrap instead of clipping the title. */
+.explorer-sheet .opblock .opblock-section-header {
+    flex-wrap: wrap;
+    row-gap: var(--apiml-space-2);
+    min-width: 0;
+}
+
+.explorer-sheet .opblock .opblock-section-header .tab-item,
+.explorer-sheet .opblock .opblock-section-header .tab-item:first-of-type {
+    padding: 0 var(--apiml-space-3) 0 0;
+    min-width: 0;
+}
+
+.explorer-sheet .opblock .opblock-title {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: normal;
+}
+
+.explorer-sheet .opblock-body pre,
+.explorer-sheet .opblock-body code,
+.explorer-sheet .curl-command pre {
+    max-width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.explorer-sheet .opblock-body select,
+.explorer-sheet .opblock-body input,
+.explorer-sheet .opblock-body textarea {
+    min-width: 0;
+    max-width: 100%;
+}
+
+/* Request code of the sheet (E13): between Execute / Clear and the server response. One toolbar
+   (language, wrap, copy) above one code block; only the code scrolls sideways, never the sheet. */
+.explorer-sheet .explorer-request-code {
+    min-width: 0;
+    margin: var(--apiml-space-4) 0 var(--apiml-space-5);
+    padding-top: var(--apiml-space-4);
+    border-top: 1px solid var(--apiml-color-border);
+    font-family: var(--apiml-font-family);
+}
+
+.explorer-sheet .explorer-request-code-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--apiml-space-1) var(--apiml-space-3);
+    margin-bottom: var(--apiml-space-2);
+}
+
+.explorer-sheet .explorer-request-code-head h4 {
+    margin: 0;
+    color: var(--apiml-color-text);
+    font-family: var(--apiml-font-family);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.explorer-sheet .explorer-request-code-hint {
+    color: var(--apiml-color-text-muted);
+    font-size: 13px;
+}
+
+.explorer-sheet .explorer-request-code-box {
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--apiml-color-border-strong);
+    border-radius: var(--apiml-radius-md);
+    background: var(--apiml-color-surface);
+}
+
+.explorer-sheet .explorer-request-code-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2) var(--apiml-space-3);
+    padding: var(--apiml-space-2);
+    border-bottom: 1px solid var(--apiml-color-border);
+    background: var(--apiml-color-surface-muted);
+}
+
+.explorer-sheet .explorer-request-code-language {
+    flex: 1 1 12rem;
+    min-width: 0;
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-2);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    background-color: var(--apiml-color-surface);
+    color: var(--apiml-color-text);
+    font: 600 14px var(--apiml-font-family);
+}
+
+.explorer-sheet .explorer-request-code-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    min-height: var(--apiml-control-height);
+    color: var(--apiml-color-text);
+    font-size: 14px;
+    cursor: pointer;
+}
+
+/* `display` undoes the global `input[type='checkbox'] { display: none }` of BigShield.css. */
+.explorer-sheet .explorer-request-code-wrap input {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--apiml-color-primary);
+}
+
+.explorer-sheet .explorer-request-code-copy {
+    min-height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-4);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    background: var(--apiml-color-surface);
+    color: var(--apiml-color-primary);
+    font: 600 14px var(--apiml-font-family);
+    cursor: pointer;
+}
+
+.explorer-sheet .explorer-request-code-copy:hover:not(:disabled) {
+    background: var(--apiml-color-surface-hover);
+}
+
+.explorer-sheet .explorer-request-code-copy:disabled {
+    color: var(--apiml-color-unknown);
+    cursor: not-allowed;
+}
+
+.explorer-sheet .explorer-request-code-language:focus-visible,
+.explorer-sheet .explorer-request-code-copy:focus-visible,
+.explorer-sheet .explorer-request-code-wrap input:focus-visible {
+    outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
+    outline-offset: 2px;
+}
+
+/* Swagger UI's highlighter puts its theme inline on the <pre> (background, colour, 0.5em padding)
+   and `white-space: pre` inline on the <code>; both need !important. Wrapped by default; the Wrap
+   toggle off keeps lines whole and scrolls the code block, not the sheet. */
+.explorer-sheet .explorer-request-code-output pre {
+    max-width: none;
+    max-height: 22rem;
+    margin: 0;
+    padding: var(--apiml-space-3) var(--apiml-space-4) !important;
+    overflow: auto;
+    border-radius: 0;
+    font: 13px/1.6 'Source Code Pro', Menlo, Consolas, monospace;
+    tab-size: 2;
+}
+
+.explorer-sheet .explorer-request-code-output:not(.explorer-request-code-nowrap) code {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+}
+
+.explorer-sheet .explorer-request-code-output.explorer-request-code-nowrap pre,
+.explorer-sheet .explorer-request-code-output.explorer-request-code-nowrap code {
+    white-space: pre;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+
+.explorer-sheet .explorer-request-code-note {
+    margin: var(--apiml-space-2) 0 0;
+    color: var(--apiml-color-text-subtle);
+    font-size: 13px;
+}
+
+.explorer-sheet .explorer-request-code-status {
+    margin: var(--apiml-space-1) 0 0;
+    color: var(--apiml-color-success);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* Wide Explorer: navigation column beside the detail, the column sticky with its own scroll. */
+@container explorer (min-width: 851px) {
+    .explorer .explorer-body {
+        grid-template-columns: minmax(280px, 330px) minmax(0, 1fr);
+    }
+
+    .explorer .explorer-nav {
+        position: sticky;
+        top: var(--apiml-space-3);
+        max-height: calc(100vh - var(--apiml-space-6));
+        overflow-y: auto;
+        padding-right: var(--apiml-space-2);
+    }
+}
+
+/* Narrow Explorer: the list fills the panel; a chosen operation shows only the detail. */
+@container explorer (max-width: 850px) {
+    .explorer.explorer-has-op .explorer-nav {
+        display: none;
+    }
+
+    .explorer:not(.explorer-has-op) .explorer-detail {
+        display: none;
+    }
+
+    .explorer .explorer-back {
+        display: inline-flex;
+    }
+
+    .explorer .explorer-search-hint {
+        display: none;
+    }
+
+    .explorer .explorer-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    /* Stacked, the row's 10rem basis would become the field's height; let the input size the field. */
+    .explorer .explorer-search-field {
+        flex: 0 0 auto;
+    }
+
+    .explorer .explorer-method-filter {
+        width: 100%;
+    }
+}
+
+/* Touch targets and readable form fields under the phone breakpoint (E11). */
+@media (max-width: 719px) {
+    .explorer button,
+    .explorer select,
+    .explorer input:not([type='checkbox']):not([type='radio']),
+    .explorer a {
+        min-height: 44px;
+    }
+
+    /* Name the input through its field, as the base rule above does, so this later rule carries
+       the same specificity and wins; a two-class selector would lose to it. */
+    .explorer .explorer-search-field .explorer-search,
+    .explorer .explorer-method-filter {
+        font-size: 16px;
+    }
+
+    .explorer .explorer-details-toggle {
+        margin-left: 0;
+    }
+
+    /* The Try it out sheet is full screen under the phone breakpoint (E6), with touch sized
+       controls and readable form fields (E11). */
+    .explorer-sheet {
+        width: 100vw;
+        border-left: 0;
+    }
+
+    .explorer-sheet button,
+    .explorer-sheet select,
+    .explorer-sheet input:not([type='checkbox']):not([type='radio']) {
+        min-height: 44px;
+    }
+
+    .explorer-sheet input,
+    .explorer-sheet select,
+    .explorer-sheet textarea,
+    .explorer-sheet .explorer-request-code-language {
+        font-size: 16px;
+    }
+
+    /* The language gets the whole first row; Wrap lines and Copy share the second, Copy at its end. */
+    .explorer-sheet .explorer-request-code-language {
+        flex-basis: 100%;
+    }
+
+    .explorer-sheet .explorer-request-code-copy {
+        margin-left: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .explorer *,
+    .explorer-sheet *,
+    .explorer-sheet-backdrop {
+        transition: none !important;
+        animation: none !important;
+        scroll-behavior: auto !important;
+    }
+}

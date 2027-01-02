@@ -1,0 +1,91 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+/*
+ * Shared design tokens (brief §5): navy #102f60, primary blue #155bc7, page background
+ * #f4f7fb, white panels, restrained borders, clear typography. Feature work consumes these
+ * variables instead of repeating literals; no existing screen is restyled here.
+ */
+:root {
+    /* Brand and surfaces */
+    --apiml-color-navy: #102f60;
+    --apiml-color-navy-deep: #173054;
+    --apiml-color-header: #183952;
+    --apiml-color-primary: #155bc7;
+    --apiml-color-primary-strong: #1258bf;
+    --apiml-color-background: #f4f7fb;
+    --apiml-color-surface: #ffffff;
+    --apiml-color-surface-muted: #f3f7fd;
+    --apiml-color-surface-hover: #e8f1ff;
+
+    /* Text */
+    --apiml-color-text: #173054;
+    --apiml-color-text-muted: #597086;
+    --apiml-color-text-subtle: #4e6179;
+    --apiml-color-text-on-dark: #ffffff;
+    --apiml-color-unknown: #91a1b6;
+
+    /* Lines, focus and feedback */
+    --apiml-color-border: #cdd9e7;
+    --apiml-color-border-strong: #c8d6e8;
+    --apiml-color-border-control: #8193a8;
+    --apiml-color-focus: #3585ea;
+    --apiml-color-success: #1b7f4c;
+    --apiml-color-warning: #ad5f00;
+    --apiml-color-danger: #a53624;
+
+    /* HTTP method badges of the OpenAPI Explorer: text on a tinted end of the same hue. */
+    --apiml-color-method-get: #154fab;
+    --apiml-color-method-get-bg: #daeaff;
+    --apiml-color-method-post: #00675a;
+    --apiml-color-method-post-bg: #d9f4eb;
+    --apiml-color-method-put: #7a4b00;
+    --apiml-color-method-put-bg: #fff0d1;
+    --apiml-color-method-delete: #9e2b1f;
+    --apiml-color-method-delete-bg: #fde6e2;
+    --apiml-color-method-patch: #5b3a9e;
+    --apiml-color-method-patch-bg: #ece4fb;
+    --apiml-color-method-other: #597086;
+    --apiml-color-method-other-bg: #eef2f7;
+
+    /* Overlays of the Try it out side sheet (E6): the page backdrop and the sheet's edge shadow. */
+    --apiml-color-backdrop: rgba(16, 47, 96, 0.45);
+    --apiml-shadow-sheet: -8px 0 24px rgba(16, 47, 96, 0.18);
+
+    /* Typography and shape */
+    --apiml-font-family: 'Open Sans', sans-serif;
+    --apiml-radius-sm: 4px;
+    --apiml-radius-md: 7px;
+    --apiml-radius-lg: 8px;
+    --apiml-focus-ring-width: 3px;
+    --apiml-focus-ring-offset: 3px;
+
+    /*
+     * Spacing scale and page layout. Every screen takes its horizontal position from the page
+     * tokens and its gaps from the scale, so the header and the content share one left edge.
+     */
+    --apiml-space-1: 4px;
+    --apiml-space-2: 8px;
+    --apiml-space-3: 12px;
+    --apiml-space-4: 16px;
+    --apiml-space-5: 24px;
+    --apiml-space-6: 32px;
+    --apiml-page-max-width: 1140px;
+    --apiml-page-gutter: 24px;
+    --apiml-control-height: 40px;
+}
+
+/* Phones: a narrower gutter and touch-sized controls. */
+@media (max-width: 719px) {
+    :root {
+        --apiml-page-gutter: 16px;
+        --apiml-control-height: 44px;
+    }
+}

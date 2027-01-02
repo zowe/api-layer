@@ -10,7 +10,6 @@
 /* eslint-disable no-undef */
 /// <reference types="Cypress" />
 
-
 describe('>>> Dashboard test', () => {
     it('dashboard test', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
@@ -19,48 +18,55 @@ describe('>>> Dashboard test', () => {
 
         cy.get('.header').should('exist');
 
-        cy.url().should('contain', '/dashboard');
-        cy.get('.grid-tile').should('have.length.gte', 1);
+        cy.url().should('contain', '/catalog');
 
-        cy.get('.grid-tile-status').should('have.length.gte', 1);
-
-        cy.contains('The service is running').should('exist');
+        // Compact alphabetical rows: the first column is a link named by the service title.
+        cy.get('[data-testid="catalog-table"] tbody tr').should('have.length.gte', 1);
+        cy.get('[data-testid="catalog-table"] a').first().should('exist');
+        cy.get('[data-testid="service-status"]').should('contain', 'Running');
+        cy.get('[data-testid="catalog-count"]').should('contain', 'of');
 
         cy.get('.header').should('exist');
 
-        cy.get('#search > div > div > input').should('exist');
+        cy.get('#catalog-search').should('exist');
+        cy.get('#manage-apis-button').should('exist').click();
         cy.get('#refresh-api-button').should('exist').click();
-        cy.get('.Toastify').should('have.length.gte', 1);
-        cy.get('.Toastify > div> div')
-            .should('have.length', 1)
-            .should('contain', 'The refresh of static APIs was successful!');
+        cy.get('[data-testid="manage-apis-result"]')
+            .should('exist')
+            .and('contain', 'Refreshed static API definitions.');
 
-        cy.get('#search > div > div > input')
-            .as('search')
-            .type('Oh freddled gruntbuggly, Thy micturations are to me, (with big yawning)');
+        cy.get('#catalog-search').as('search').type('Oh freddled gruntbuggly, Thy micturations are to me, (with big yawning)');
 
-        cy.get('.grid-tile').should('have.length', 0);
+        cy.get('[data-testid="catalog-table"]').should('not.exist');
 
-        cy.get('#search_no_results').should('exist').should('have.text', 'No services found matching search criteria');
+        cy.get('[data-testid="catalog-no-match"]').should('exist').should('have.text', 'No services match these filters.');
+        cy.get('[data-testid="catalog-count"]').should('contain', '0 of');
 
         cy.get('@search').clear();
 
-        cy.get('#search > div > div > input').as('search').type('API Gateway');
+        cy.get('@search').type('API Gateway');
 
         const expectedGatewaysCount = 2;
 
-        cy.get('.grid-tile').should('have.length', expectedGatewaysCount);
+        cy.get('[data-testid="service-row"]').should('have.length', expectedGatewaysCount);
 
-        cy.get('.clear-text-search').click();
+        cy.contains('button', 'Clear filters').click();
 
-        cy.get('.grid-tile').should('have.length.gte', 2);
-        cy.get('@search').should('have.text', '');
+        cy.get('[data-testid="service-row"]').should('have.length.gte', 2);
+        cy.get('@search').should('have.value', '');
 
-        cy.contains('API Catalog').click();
-
-        cy.get('#root > div > div.content > div.header > div.right-icons > div').should('exist').click();
-        cy.get('#user-info-text').should('have.length', 1);
-        cy.get('#logout-button').should('have.length', 1).should('contain', 'Log out');
+        // The "API Catalog" link in the product header navigation keeps the Catalog open (the brand
+        // link next to it opens the Overview), then the account menu logs out. Logging out opens the
+        // login page without the product header; waiting on the logout call ends the server session
+        // before this spec finishes.
+        cy.get('nav[aria-label="Primary"]').contains('a', 'API Catalog').click();
+        cy.url().should('contain', '/catalog');
+        cy.intercept('POST', '**/auth/logout').as('logout');
+        cy.logoutFromHeader();
+        cy.wait('@logout');
+        cy.url().should('contain', '/login');
+        cy.get('.header').should('not.exist');
+        cy.get('#login-form').should('exist');
     });
 
     it('should keep session persistent by navigating to dashboard if valid token is provided', () => {
@@ -88,11 +94,13 @@ describe('>>> Dashboard test', () => {
             // Set the cookie in the Cypress browser
             cy.setCookie('apimlAuthenticationToken', cookieValue);
 
+            // The old #/dashboard link is kept as an alias of the catalog route.
             cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/dashboard`);
 
             cy.get('.header').should('exist');
-            cy.url().should('contain', '/dashboard');
-            cy.contains('The service is running').should('exist');
+            cy.url().should('contain', '/catalog');
+            cy.get('[data-testid="catalog-table"]').should('exist');
+            cy.get('[data-testid="service-status"]').should('contain', 'Running');
         });
     });
 });

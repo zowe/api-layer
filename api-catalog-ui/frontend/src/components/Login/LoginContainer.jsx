@@ -7,30 +7,34 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import { connect } from 'react-redux';
+import { useState } from 'react';
+import { useLocation } from 'react-router';
 import Login from './Login';
-import { userActions } from '../../actions/user-actions';
-import { createLoadingSelector } from '../../selectors/selectors';
+import { useSession } from '../../features/auth/session';
+import { signInDestination } from '../../features/auth/destination';
 
-const loadingSelector = createLoadingSelector(['USERS_LOGIN']);
+/**
+ * Connects the login form to the session context. The return destination is resolved once when the
+ * page opens: the expired or protected route the visitor was sent back from (router state), then an
+ * internal destination remembered before an OIDC redirect, then the API Catalog. Only internal
+ * destinations survive the allowlist in `destination.ts`; the remembered one is read, not removed, so
+ * a login page that is reloaded or replaced before the sign-in lands does not lose it.
+ */
+function LoginContainer() {
+    const session = useSession();
+    const location = useLocation();
+    const [destination] = useState(() => signInDestination(location.state?.from));
 
-const mapStateToProps = (state) => ({
-    authentication: state.authenticationReducer,
-    isFetching: loadingSelector(state),
-});
-
-const mapDispatchToProps = {
-    login: (credentials) => userActions.login(credentials),
-    logout: () => userActions.logout(),
-    returnToLogin: () => userActions.returnToLogin(),
-    validateInput: (credentials) => userActions.validateInput(credentials),
-};
-
-const withRouter = (Login) =>{
-    return (props) =>{
-        return <Login {...props}/>
-    }
+    return (
+        <Login
+            authentication={session.authentication}
+            isFetching={session.isFetching}
+            login={session.login}
+            returnToLogin={session.returnToLogin}
+            validateInput={session.validateInput}
+            destination={destination}
+        />
+    );
 }
 
-
-export default withRouter(connect(mapStateToProps, mapDispatchToProps)(Login))
+export default LoginContainer;

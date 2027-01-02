@@ -34,21 +34,15 @@ describe('Swagger rendering', () => {
         },
     ].forEach((service) => {
         it(`Rendering Swagger for ${service.serviceName}`, () => {
-            cy.get('#grid-container').contains(service.serviceName).click();
+            cy.get('[data-testid="catalog-table"]').contains('a', service.serviceName).click();
 
-            cy.get('div.tabs-swagger').should('exist');
+            cy.get('.serviceTab').should('exist');
 
-            cy.get('div.tabs-swagger > div.serviceTab > div.header > h4').should('contain', service.serviceName);
+            cy.get('[data-testid="service-title"]').should('contain', service.serviceName);
 
-            cy.get('div.tabs-swagger > div.serviceTab > div.header > a:nth-child(2)')
-                .as('serviceHomepage')
-                .should('contain', 'Service Homepage');
+            cy.get('[data-testid="service-homepage"]').as('serviceHomepage').should('contain', 'Service homepage');
 
-            cy.get('@serviceHomepage').should('have.attr', 'title', 'Open Service Homepage');
-
-            cy.get('div.tabs-swagger').find('.apiInfo-item').get('h6:nth-Child(1)').as('basePath');
-
-            cy.get('@basePath').get('label').should('contain', 'API Base Path:');
+            cy.get('[data-testid="base-path"]').as('basePath');
 
             let regexContent = `^/${service.serviceId}/api`;
             if (service.serviceId === 'gateway') {
@@ -57,17 +51,12 @@ describe('Swagger rendering', () => {
             const regex = new RegExp(regexContent);
 
             cy.get('@basePath')
-                .get('#apiBasePath')
                 .invoke('text')
                 .should((text) => {
                     expect(text).to.match(regex);
                 });
 
-            cy.get('div.tabs-swagger').find('.apiInfo-item').get('h6:nth-Child(2)').as('sId');
-
-            cy.get('@sId').get('label').should('contain', 'Service ID:');
-
-            cy.get('@sId').get('#serviceId').should('contain', service.serviceId);
+            cy.get('[data-testid="service-id"]').should('contain', service.serviceId);
 
             cy.get('#swagger-label').should('exist').should('contain', 'Swagger');
 
@@ -75,46 +64,60 @@ describe('Swagger rendering', () => {
 
             cy.get('@swaggerContainer').should('exist');
 
-            cy.get('@swaggerContainer')
-                .get('div.swagger-ui > div:nth-child(2) > div.information-container')
-                .should('exist');
+            // The OpenAPI Explorer layout: header, API details disclosure, navigation and detail.
+            cy.get('[data-testid="explorer"]').as('explorer').should('exist');
 
-            cy.get('@swaggerContainer').get('div.information-container > section div.info .main').as('mainInfo');
+            cy.get('@explorer').find('[data-testid="explorer-title"]').should('not.be.empty');
 
-            cy.get('@mainInfo').should('exist');
+            cy.get('@explorer').find('[data-testid="explorer-version"]').should('exist');
 
-            cy.get('@mainInfo').get('h1').should('have.class', 'title');
+            cy.get('@explorer').find('[data-testid="explorer-format"]').should('exist');
 
-            cy.get('@mainInfo').get('h1').find('pre.version').should('exist');
+            cy.get('@explorer').find('[data-testid="explorer-api-details"]').as('apiDetails').should('exist').click();
 
-            cy.get('@swaggerContainer').get('div.swagger-ui > div:nth-child(2) > div.wrapper').should('exist');
+            cy.get('@explorer').find('[data-testid="explorer-description"]').should('exist');
 
-            cy.get('@swaggerContainer')
-                .get('div.wrapper > section > div > div.apiInfo-item > p > label')
-                .as('instanceUrlLabel');
+            cy.get('label[for="instanceUrl"]').should('exist').should('contain', 'Instance URL:');
 
-            cy.get('@instanceUrlLabel').should('exist').should('contain', 'Instance URL:');
+            cy.get('@explorer').find('[data-testid="explorer-nav"]').as('explorerNav').should('exist');
 
-            cy.get('@swaggerContainer').get('div.swagger-ui > div:nth-child(2) > div.wrapper').should('exist');
+            cy.get('@explorerNav').find('[data-testid="explorer-operation"]').should('have.length.gte', 1);
 
-            cy.get('@swaggerContainer')
-                .get('div.wrapper > section > div > div > div.opblock-tag-section')
-                .as('operationBlock');
+            cy.get('@explorer').find('[data-testid="explorer-detail"]').should('exist');
 
-            cy.get('@operationBlock').should('exist');
+            // The Explorer's own operation detail (E5): heading, route box and the responses by
+            // status code, not a Swagger UI opblock.
+            cy.get('[data-testid="explorer-operation-heading"]').should('not.be.empty');
 
-            cy.get('@operationBlock').find('.operation-tag-content').should('exist');
+            cy.get('[data-testid="explorer-route"]').should('exist');
 
-            cy.get('@operationBlock').get('.operation-tag-content').find('.opblock').should('exist');
+            cy.get('[data-testid="explorer-status"]').should('have.length.gte', 1);
 
-            cy.get('@operationBlock')
-                .get('.operation-tag-content > .opblock > .opblock-summary > button:first-child')
-                .should('exist');
-            cy.get('@operationBlock').get('button:first-child').should('have.class', 'opblock-summary-control');
+            // The Try it out trigger of the operation detail, and the credentials note inside the
+            // side sheet it opens (E6): the note is not repeated on the page around the Explorer.
+            cy.get('[data-testid="swagger-credentials-note"]').should('not.exist');
 
-            cy.get('@serviceHomepage').click();
+            cy.get('[data-testid="explorer-try"]').should('exist').click();
 
-            cy.url().should('contain', service.serviceHomepage);
+            cy.get('[data-testid="explorer-sheet"]')
+                .should('be.visible')
+                .find('[data-testid="swagger-credentials-note"]')
+                .should('contain.text', 'separate from your API Catalog session');
+
+            cy.get('body').type('{esc}');
+            cy.get('[data-testid="explorer-sheet"]').should('not.exist');
+
+            // The homepage opens in a new tab so the catalog stays in place; a click would leave the
+            // window on the catalog page, so assert the destination and the new-tab contract instead.
+            cy.get('@serviceHomepage').should('have.prop', 'tagName', 'A');
+            cy.get('@serviceHomepage')
+                .invoke('attr', 'href')
+                .should('include', service.serviceHomepage);
+            cy.get('@serviceHomepage').should('have.attr', 'target', '_blank');
+            cy.get('@serviceHomepage')
+                .invoke('attr', 'rel')
+                .should('include', 'noopener')
+                .and('include', 'noreferrer');
         });
     });
 });

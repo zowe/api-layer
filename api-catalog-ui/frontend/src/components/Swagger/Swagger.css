@@ -12,21 +12,9 @@
     padding-left: 1rem;
 }
 
-#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > label {
-    display: none;
-}
-
-/*comment this to see the authorization button */
-#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > div.auth-wrapper > button {
-    display: none;
-}
-
-
 #swaggerContainer {
     background-color: #fff;
-    padding-top: 0;
-    padding-left: 1rem;
-    padding-right: 2rem;
+    padding: 0;
 }
 
 .swagger-ui *, .swagger-ui :after, .swagger-ui :before {
@@ -40,7 +28,8 @@
 
 .swagger-ui .wrapper {
     width: 100%;
-    margin: 0 0 0 19px;
+    margin: 0;
+    padding: 0;
 }
 
 .swagger-ui .opblock-tag-section {
@@ -129,10 +118,6 @@
 .opblock .opblock-get .is-open {
     border: none;
     box-shadow: none;
-}
-
-#swaggerContainer > div > div:nth-child(2) > div.wrapper > section > div > span > div > div > span > div:hover {
-    background-color: rgba(0, 0, 0, .06);
 }
 
 .swagger-ui .opblock.is-open .opblock-summary {
@@ -230,7 +215,6 @@
     font-size: 14px;
     text-align: left;
     -webkit-box-flex: 1;
-    width: 500px;
     -ms-flex: 1;
     flex: 1;
     font-family: Open Sans, sans-serif;
@@ -740,10 +724,6 @@
     margin: 5px 0;
     padding: 5px;
     background: #f7f7f7
-}
-
-.swagger-ui .opblock-body select {
-    min-width: 230px
 }
 
 .opblock-body {
@@ -1282,65 +1262,6 @@
     padding: 20px
 }
 
-.swagger-ui .topbar {
-    padding: 8px 30px;
-    background-color: #89bf04
-}
-
-.swagger-ui .topbar .topbar-wrapper {
-    -ms-flex-align: center
-}
-
-.swagger-ui .topbar .topbar-wrapper, .swagger-ui .topbar a {
-    display: -webkit-box;
-    display: -ms-flexbox;
-    display: flex;
-    -webkit-box-align: center;
-    align-items: center
-}
-
-.swagger-ui .topbar a {
-    font-size: 1.5em;
-    font-weight: 700;
-    text-decoration: none;
-    -webkit-box-flex: 1;
-    -ms-flex: 1;
-    flex: 1;
-    -ms-flex-align: center;
-    font-family: Titillium Web, sans-serif;
-    color: #fff
-}
-
-.swagger-ui .topbar a span {
-    margin: 0;
-    padding: 0 10px
-}
-
-.swagger-ui .topbar .download-url-wrapper {
-    display: -webkit-box;
-    display: -ms-flexbox;
-    display: flex
-}
-
-.swagger-ui .topbar .download-url-wrapper input[type=text] {
-    min-width: 350px;
-    margin: 0;
-    border: 2px solid #547f00;
-    border-radius: 4px 0 0 4px;
-    outline: none
-}
-
-.swagger-ui .topbar .download-url-wrapper .download-url-button {
-    font-size: 16px;
-    font-weight: 700;
-    padding: 4px 40px;
-    border: none;
-    border-radius: 0 4px 4px 0;
-    background: #547f00;
-    font-family: Titillium Web, sans-serif;
-    color: #fff
-}
-
 .swagger-ui .info {
     margin: 40px 0
 }
@@ -1403,10 +1324,6 @@
     font-family: Titillium Web, sans-serif;
 }
 
-
-.swagger-ui .info .title small pre:before {
-    content: "API Version:";
-}
 
 .swagger-ui .auth-btn-wrapper {
     display: -webkit-box;
@@ -1619,11 +1536,6 @@
     background: #84B1FA;
 }
 
-#swaggerContainer > div > div:nth-child(2) > div.wrapper > section > div > span > div > div > span > div {
-    border-color: #ffffff;
-    border-bottom: 1px solid rgba(59, 65, 81, .3);
-}
-
 .swagger-ui .opblock.opblock-get .tab-header .tab-item.active h4 span:after {
     background: #84B1FA;
 }
@@ -1677,31 +1589,6 @@
 
 .swagger-ui .opblock.opblock-options .tab-header .tab-item.active h4 span:after {
     background: #84B1FA;
-}
-
-.swagger-ui .topbar {
-    padding: 8px 30px;
-    background-color: #84B1FA;
-    box-shadow: 0 5px 5px 0 rgba(0, 0, 0, .4), 0 3px 1px -2px rgba(0, 0, 0, .2), 0 1px 5px 0 rgba(0, 0, 0, .12);
-}
-
-.swagger-ui .topbar .download-url-wrapper input[type=text] {
-    min-width: 350px;
-    margin: 0;
-    border: 2px solid #DADFE1;
-    border-radius: 4px 0 0 4px;
-    outline: none;
-}
-
-.swagger-ui .topbar .download-url-wrapper .download-url-button {
-    font-size: 16px;
-    font-weight: 700;
-    padding: 4px 40px;
-    border: none;
-    border-radius: 0 4px 4px 0;
-    background: #ffffff;
-    font-family: Titillium Web, sans-serif;
-    color: #222222;
 }
 
 .swagger-ui .info a {

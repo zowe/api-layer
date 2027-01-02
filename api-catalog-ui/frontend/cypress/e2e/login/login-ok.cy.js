@@ -11,21 +11,28 @@
 /// <reference types="Cypress" />
 
 describe('>>> Login ok page test', () => {
-    it('should not display header', () => {
+    it('should not display the product header on the login entry', () => {
+        // Legacy entry point with a bare #/ keeps the login/catalog entry behaviour:
+        // an anonymous visitor lands on the login page, which has no product header.
         cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/`);
+        cy.get('#login-form').should('exist');
         cy.get('.header').should('not.exist');
     });
 
     it('should log in user and check session cookie', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
-        cy.url().should('contain', '/dashboard');
+        cy.url().should('contain', '/catalog');
         cy.get('.header').should('exist');
 
         cy.getCookie('apimlAuthenticationToken').should('exist');
-        cy.get('button[data-testid="logout-menu"]').click();
-        cy.get('li[data-testid="logout"]').click();
-        cy.contains('API Catalog');
+        cy.logoutFromHeader();
+
+        cy.url().should('contain', '/login');
+
+        // Scope to the login form: the page also carries the invisible no-script startup fallback,
+        // which contains the product name too and is not the rendered page.
+        cy.get('#login-form').contains('API Catalog');
 
         cy.contains('Please enter your mainframe username and password');
 

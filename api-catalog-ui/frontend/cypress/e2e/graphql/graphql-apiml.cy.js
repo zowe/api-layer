@@ -30,13 +30,13 @@ describe('>>> GraphiQL Playground page test', () => {
     it('Detail page test', () => {
         login();
 
-        cy.get('#grid-container').contains('Discoverable client with GraphQL').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'Discoverable client with GraphQL').click();
 
         cy.url().should('contain', '/service/graphqlclient');
 
         cy.get('#go-back-button').should('exist');
 
-        cy.get('.api-description-container').should('exist');
+        cy.get('[data-testid="service-description"]').should('exist');
     });
 
     it('Should display the service information in the detail page', () => {
@@ -48,9 +48,10 @@ describe('>>> GraphiQL Playground page test', () => {
 
         cy.get('.tabs-container').should('not.exist');
 
-        cy.get('.serviceTab').should('exist').and('contain', 'Discoverable client with GraphQL');
+        cy.get('.serviceTab').should('exist');
+        cy.get('[data-testid="service-title"]').should('contain', 'Discoverable client with GraphQL');
 
-        cy.contains('Service Homepage').should('exist');
+        cy.get('[data-testid="service-homepage"]').should('exist').should('contain', 'Service homepage');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('not.exist');
 
@@ -62,7 +63,11 @@ describe('>>> GraphiQL Playground page test', () => {
 
         cy.get('#swagger-label').should('contain', 'GraphQL');
 
-        cy.get(`a[href="#/service/graphqlclient"]`).should('have.class', 'Mui-selected');
+        cy.get('nav[aria-label="Services"] a[href="#/service/graphqlclient"]').should(
+            'have.attr',
+            'aria-current',
+            'page'
+        );
     });
 
     it('Should display the GraphiQL Playground', () => {
@@ -106,13 +111,36 @@ describe('>>> GraphiQL Playground page test', () => {
 
         cy.contains('Discoverable client with GraphQL').click();
 
-        cy.get('.graphiql-un-styled.graphiql-tab-add').click();
+        cy.get('.graphiql-tabs .graphiql-tab').then(($tabs) => {
+            const existing = $tabs.length;
 
-        cy.get('#graphiql-session-tab-1').should('exist').should('contain.text', 'My Query 2');
+            cy.get('.graphiql-un-styled.graphiql-tab-add').click();
 
-        cy.get('.graphiql-un-styled.graphiql-tab-close').last().click();
+            cy.get('.graphiql-tabs .graphiql-tab').should('have.length', existing + 1);
+            cy.get(`#graphiql-session-tab-${existing}`).should('exist').should('be.visible');
 
-        cy.get('#graphiql-session-tab-1').should('not.exist');
+            cy.get('.graphiql-un-styled.graphiql-tab-close').last().click();
+
+            cy.get('.graphiql-tabs .graphiql-tab').should('have.length', existing);
+            cy.get(`#graphiql-session-tab-${existing}`).should('not.exist');
+        });
+    });
+
+    it('Gives the query editor room and stacks the result below it on a narrow screen', () => {
+        cy.viewport(480, 800);
+        login();
+
+        cy.contains('Discoverable client with GraphQL').click();
+
+        cy.get('#graphiql-session .graphiql-editors').then(($editors) => {
+            const editorBox = $editors[0].getBoundingClientRect();
+            expect(editorBox.height).to.be.greaterThan(180);
+
+            cy.get('.graphiql-response').should(($response) => {
+                const responseBox = $response[0].getBoundingClientRect();
+                expect(responseBox.top).to.be.at.least(editorBox.bottom - 1);
+            });
+        });
     });
 
     it('Should open the Documentation Explorer', () => {
@@ -138,11 +166,25 @@ describe('>>> GraphiQL Playground page test', () => {
         cy.get('.graphiql-history').should('be.visible').should('contain', 'History');
     });
 
-    it('Refetch button is present', () => {
+    it('Refetch button re-introspects the schema', () => {
+        // The Catalog rewrites graphqlclient's advertised instance address
+        // (https://discoverable-client:10012/discoverableclient/api/v3/graphql in
+        // config/docker/api-defs/staticclient.yml) to the service's own Gateway route; the playground calls
+        // that route on the Catalog origin.
+        cy.intercept('POST', '**/graphqlclient/api/v3/graphql').as('graphqlRequest');
+
         login();
         cy.contains('Discoverable client with GraphQL').click();
 
-        cy.get('[aria-label="Re-fetch GraphQL schema"]').should('be.visible');
+        cy.wait('@graphqlRequest').then(({ request }) => {
+            expect(JSON.stringify(request.body)).to.include('__schema');
+        });
+
+        cy.get('[aria-label="Re-fetch GraphQL schema"]').should('be.visible').should('not.be.disabled').click();
+
+        cy.wait('@graphqlRequest').then(({ request }) => {
+            expect(JSON.stringify(request.body)).to.include('__schema');
+        });
     });
 
     it('Should open the short keys dialog', () => {

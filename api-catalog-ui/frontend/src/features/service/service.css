@@ -1,0 +1,485 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+/*
+ * Service details. The page takes its width and gutter from `.apiml-page` (app-shell.css) and
+ * its gaps from the spacing scale in tokens.css. The service list is a "Switch service" popover
+ * at every width (E9), so the documentation panel takes the full page width; the back link and
+ * the toggle share the first row and opening the list moves nothing. Below 720px the service
+ * facts fold behind a "Service details" toggle so the API documentation comes sooner.
+ */
+
+.service-details-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--apiml-space-4);
+    align-items: center;
+}
+
+.service-back-link {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+}
+
+/* The layout wrapper steps aside so its two children take part in the page grid. */
+.service-details-layout {
+    display: contents;
+}
+
+.service-sidebar {
+    position: relative;
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    margin-bottom: var(--apiml-space-4);
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+.service-sidebar-toggle,
+.service-facts-toggle {
+    box-sizing: border-box;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-4);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.service-sidebar-toggle {
+    display: inline-flex;
+}
+
+.service-facts-toggle {
+    display: none;
+}
+
+.service-sidebar-toggle::after,
+.service-facts-toggle::after {
+    content: '▾';
+    font-size: 12px;
+    line-height: 1;
+}
+
+.service-sidebar-toggle[aria-expanded='true']::after,
+.service-facts-toggle[aria-expanded='true']::after {
+    content: '▴';
+}
+
+.service-sidebar-toggle:hover,
+.service-facts-toggle:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.service-sidebar-body {
+    display: none;
+    flex-direction: column;
+    gap: var(--apiml-space-2);
+}
+
+.service-sidebar.is-open .service-sidebar-body {
+    display: flex;
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 10;
+    box-sizing: border-box;
+    width: min(20rem, 100vw - 2 * var(--apiml-page-gutter));
+    padding: var(--apiml-space-4);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
+    box-shadow: 0 6px 18px rgba(16, 47, 96, 0.12);
+}
+
+.service-sidebar-label {
+    margin: 0;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+}
+
+.service-sidebar input[type='search'] {
+    box-sizing: border-box;
+    width: 100%;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font: inherit;
+    font-size: 14px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.service-sidebar input[type='search']:focus-visible,
+.version-select:focus-visible {
+    outline: 2px solid var(--apiml-color-primary);
+    outline-offset: 2px;
+}
+
+.service-sidebar-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 50vh;
+    min-height: 8rem;
+    overflow-y: auto;
+}
+
+.service-sidebar-list li {
+    margin: 0;
+}
+
+.service-sidebar-list li + li {
+    border-top: 1px solid var(--apiml-color-surface-muted);
+}
+
+.service-sidebar-list a {
+    display: block;
+    padding: var(--apiml-space-2);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text);
+    text-decoration: none;
+    border-radius: var(--apiml-radius-sm);
+    overflow-wrap: anywhere;
+}
+
+.service-sidebar-list a:hover {
+    background: var(--apiml-color-surface-muted);
+}
+
+.service-sidebar-list a[aria-current='page'] {
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    background: var(--apiml-color-surface-hover);
+}
+
+.service-sidebar-empty {
+    margin: 0;
+    font-size: 14px;
+    color: var(--apiml-color-text-muted);
+}
+
+.service-details-content {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+}
+
+/* The docs panel is one surface inside its column; wide Swagger or GraphiQL content scrolls
+   inside the panel instead of widening the page. */
+.service-details-content .serviceTab.service-docs {
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: var(--apiml-space-4);
+    overflow-x: auto;
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
+}
+
+.service-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2) var(--apiml-space-3);
+}
+
+.service-title {
+    margin: 0;
+    font-size: 26px;
+    line-height: 32px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--apiml-color-navy);
+    overflow-wrap: anywhere;
+}
+
+/* Status: the text carries the meaning, the marker only repeats it at a glance. */
+.service-status {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+}
+
+.service-status::before {
+    content: '';
+    display: inline-block;
+    box-sizing: border-box;
+    width: 8px;
+    height: 8px;
+    margin-right: var(--apiml-space-2);
+    border-radius: 50%;
+    border: 2px solid var(--apiml-color-unknown);
+    vertical-align: 1px;
+}
+
+.service-status-up {
+    color: var(--apiml-color-success);
+}
+
+.service-status-up::before {
+    border-color: var(--apiml-color-success);
+    background: var(--apiml-color-success);
+}
+
+.service-status-down {
+    color: var(--apiml-color-danger);
+}
+
+.service-status-down::before {
+    border-color: var(--apiml-color-danger);
+    background: var(--apiml-color-danger);
+}
+
+.service-homepage {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    text-decoration: none;
+}
+
+.service-homepage:hover {
+    text-decoration: underline;
+}
+
+.service-homepage-disabled {
+    color: var(--apiml-color-text-muted);
+    text-decoration: line-through;
+    cursor: not-allowed;
+}
+
+.service-description {
+    max-width: 72ch;
+    margin: var(--apiml-space-2) 0 var(--apiml-space-4);
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--apiml-color-text-subtle);
+}
+
+.service-unavailable {
+    margin: 0 0 var(--apiml-space-4);
+    padding: var(--apiml-space-3) var(--apiml-space-4);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-left: 4px solid var(--apiml-color-warning);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.service-unavailable h2 {
+    margin: 0 0 var(--apiml-space-1);
+    font-size: 16px;
+    line-height: 24px;
+    color: var(--apiml-color-navy);
+}
+
+.service-unavailable p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.service-facts {
+    margin: 0 0 var(--apiml-space-4);
+}
+
+.service-meta {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: var(--apiml-space-3) var(--apiml-space-5);
+    margin: 0;
+    padding: var(--apiml-space-4);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
+}
+
+.service-meta-item dt {
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-text-muted);
+}
+
+.service-meta-item dd {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.service-doc-link {
+    display: block;
+    color: var(--apiml-color-primary);
+}
+
+/* Docs panel head: the tool name on the left, the version controls on the right. */
+.service-docs-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2) var(--apiml-space-4);
+    margin-bottom: var(--apiml-space-3);
+}
+
+.service-docs-heading {
+    margin: 0;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+    color: var(--apiml-color-navy);
+}
+
+.service-docs-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--apiml-space-2);
+    margin-left: auto;
+    font-size: 13px;
+    line-height: 20px;
+    color: var(--apiml-color-text-muted);
+}
+
+.service-docs-toolbar .version-label {
+    margin: 0;
+    font-weight: 600;
+}
+
+.service-docs-toolbar .version-text {
+    color: var(--apiml-color-text);
+    overflow-wrap: anywhere;
+}
+
+.version-select {
+    box-sizing: border-box;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-3);
+    font: inherit;
+    font-size: 14px;
+    color: var(--apiml-color-text);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+}
+
+.compare-button {
+    box-sizing: border-box;
+    height: var(--apiml-control-height);
+    padding: 0 var(--apiml-space-4);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border-control);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+.compare-button .version-text {
+    color: var(--apiml-color-primary);
+}
+
+.compare-button:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.service-loading,
+.service-not-found,
+.service-error {
+    padding: var(--apiml-space-4);
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-lg);
+}
+
+.service-error,
+.service-not-found {
+    border-color: #f5c2c7;
+    background: #fff5f5;
+    color: #7a1e1e;
+}
+
+.service-error button {
+    padding: var(--apiml-space-2) var(--apiml-space-4);
+    font: inherit;
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-sm);
+    cursor: pointer;
+}
+
+/* graphql.css drops the side borders of the editor at this width so it can use the full width;
+   inside the docs panel that means running to the panel's edges. */
+.service-docs .graphql-editor {
+    width: auto;
+    margin-inline: calc(-1 * var(--apiml-space-4));
+}
+
+/* Phone: the service facts fold behind a toggle and take one column when open. */
+@media (max-width: 719px) {
+    .service-title {
+        font-size: 22px;
+        line-height: 28px;
+    }
+
+    .service-homepage {
+        margin-left: 0;
+    }
+
+    .service-facts-toggle {
+        display: flex;
+        width: 100%;
+        justify-content: space-between;
+    }
+
+    /* 16px keeps mobile browsers from zooming the page when the field takes focus. */
+    .service-sidebar input[type='search'] {
+        font-size: 16px;
+    }
+
+    .service-facts .service-meta {
+        display: none;
+    }
+
+    .service-facts.is-open .service-meta {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: var(--apiml-space-2);
+    }
+
+    .service-details-content .serviceTab.service-docs {
+        padding: var(--apiml-space-3);
+    }
+
+    .service-docs .graphql-editor {
+        margin-inline: calc(-1 * var(--apiml-space-3));
+    }
+
+    .service-docs-toolbar {
+        margin-left: 0;
+    }
+}

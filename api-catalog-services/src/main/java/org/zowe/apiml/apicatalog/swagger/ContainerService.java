@@ -37,6 +37,7 @@ import org.zowe.apiml.product.routing.transform.TransformService;
 import org.zowe.apiml.product.routing.transform.URLTransformationException;
 import org.zowe.apiml.util.EurekaUtils;
 
+import java.net.URI;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -178,6 +179,57 @@ public class ContainerService {
     }
 
     /**
+     * Rewrite the GraphQL URL an API advertises from the instance address to the service's own Gateway route,
+     * the same way the home page is rewritten.
+     * <p>
+     * A service that already advertises the Gateway form ({@code <gateway>/<serviceId>/...}) is left as it is,
+     * so the service id is not prefixed twice. When the advertised value cannot be transformed (the Gateway is
+     * not known yet, no route matches the path, the value is not a valid URI) the advertised value is kept and
+     * the rewrite is attempted again on the next read - nothing is remembered between reads.
+     *
+     * @param apiInfo   the API whose GraphQL URL is rewritten
+     * @param serviceId the service id as the catalog reports it (the apimlId for an additional gateway
+     *                  registration)
+     * @param routes    the routes parsed from the instance metadata
+     */
+    private void transformGraphqlUrl(ApiInfo apiInfo, String serviceId, RoutedServices routes) {
+        String advertised = apiInfo.getGraphqlUrl();
+        if (StringUtils.isBlank(advertised)) {
+            return;
+        }
+
+        String graphqlUrl = advertised.trim();
+        if (isGatewayRouteForm(graphqlUrl, serviceId)) {
+            apiInfo.setGraphqlUrl(graphqlUrl);
+            log.debug("GraphQL URL for {} service is already a Gateway route: {}", serviceId, graphqlUrl);
+            return;
+        }
+
+        try {
+            String transformed = transformService.transformURL(ServiceType.API, serviceId, graphqlUrl, routes, isClientAttlsEnabled);
+            apiInfo.setGraphqlUrl(transformed);
+            log.debug("GraphQL URL for {} service is: {}", serviceId, transformed);
+        } catch (URLTransformationException | IllegalArgumentException e) {
+            apiInfo.setGraphqlUrl(graphqlUrl);
+            log.debug("GraphQL URL for {} service could not be transformed, keeping the advertised value: {}", serviceId, e.getMessage());
+        }
+    }
+
+    /**
+     * Whether the advertised URL path already starts with the service's Gateway prefix, {@code /<serviceId>/}.
+     */
+    private boolean isGatewayRouteForm(String graphqlUrl, String serviceId) {
+        String path;
+        try {
+            path = URI.create(graphqlUrl).getRawPath();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+
+        return path != null && path.startsWith("/" + serviceId + "/");
+    }
+
+    /**
      * Get the base path for the service.
      *
      * @param serviceInstance the service instance
@@ -216,21 +268,6 @@ public class ContainerService {
 
         String instanceHomePage = getInstanceHomePageUrl(serviceInstance);
         String apiBasePath = getApiBasePath(serviceInstance);
-        Map<String, ApiInfo> apiInfoById = new HashMap<>();
-
-        try {
-            List<ApiInfo> apiInfoList = metadataParser.parseApiInfo(serviceInstance.getMetadata());
-            apiInfoList.stream().filter(apiInfo -> apiInfo.getApiId() != null).forEach(apiInfo -> {
-                String id = (apiInfo.getMajorVersion() < 0) ? DEFAULT_APIINFO_KEY : apiInfo.getApiId() + " v" + apiInfo.getVersion();
-                apiInfoById.put(id, apiInfo);
-            });
-            if (!apiInfoById.containsKey(DEFAULT_APIINFO_KEY)) {
-                ApiInfo defaultApiInfo = apiInfoList.stream().filter(ApiInfo::isDefaultApi).findFirst().orElse(null);
-                apiInfoById.put(DEFAULT_APIINFO_KEY, defaultApiInfo);
-            }
-        } catch (Exception ex) {
-            log.info("createApiServiceFromInstance#incorrectVersions {}", ex.getMessage());
-        }
 
         String serviceId = StringUtils.lowerCase(serviceInstance.getServiceId());
         String title = serviceInstance.getMetadata().get(SERVICE_TITLE);
@@ -246,6 +283,25 @@ public class ContainerService {
             } else {
                 apiBasePath = "/";
             }
+        }
+
+        Map<String, ApiInfo> apiInfoById = new HashMap<>();
+        try {
+            List<ApiInfo> apiInfoList = metadataParser.parseApiInfo(serviceInstance.getMetadata());
+            RoutedServices routes = metadataParser.parseRoutes(serviceInstance.getMetadata());
+            for (ApiInfo apiInfo : apiInfoList) {
+                transformGraphqlUrl(apiInfo, serviceId, routes);
+            }
+            apiInfoList.stream().filter(apiInfo -> apiInfo.getApiId() != null).forEach(apiInfo -> {
+                String id = (apiInfo.getMajorVersion() < 0) ? DEFAULT_APIINFO_KEY : apiInfo.getApiId() + " v" + apiInfo.getVersion();
+                apiInfoById.put(id, apiInfo);
+            });
+            if (!apiInfoById.containsKey(DEFAULT_APIINFO_KEY)) {
+                ApiInfo defaultApiInfo = apiInfoList.stream().filter(ApiInfo::isDefaultApi).findFirst().orElse(null);
+                apiInfoById.put(DEFAULT_APIINFO_KEY, defaultApiInfo);
+            }
+        } catch (Exception ex) {
+            log.info("createApiServiceFromInstance#incorrectVersions {}", ex.getMessage());
         }
 
         return new APIService.Builder(serviceId)
@@ -293,8 +349,31 @@ public class ContainerService {
         return container;
     }
 
+    /**
+     * Resolve the registered instances behind an API service.
+     * <p>
+     * An additional gateway registration is registered in discovery under the gateway service id with its
+     * {@code apimlId} in the metadata, while the catalog exposes it under the apimlId
+     * (see {@link #createAPIServiceFromInstance}). Looking that rewritten id up in discovery finds nothing, so
+     * fall back to the additional gateway registrations carrying the apimlId.
+     */
+    private List<ServiceInstance> getServiceInstances(APIService apiService) {
+        String serviceId = apiService.getServiceId();
+        List<ServiceInstance> instances = discoveryClient.getInstances(serviceId);
+        if (instances != null && !instances.isEmpty()) {
+            return instances;
+        }
+
+        List<ServiceInstance> gatewayInstances = discoveryClient.getInstances(GATEWAY.getServiceId());
+        return gatewayInstances.stream()
+            .filter(instance -> instance.getMetadata() != null)
+            .filter(instance -> RegistrationType.of(instance.getMetadata()).isAdditional())
+            .filter(instance -> serviceId != null && serviceId.equalsIgnoreCase(instance.getMetadata().get(APIML_ID)))
+            .toList();
+    }
+
     boolean update(APIService apiService) {
-        List<ServiceInstance> instances = discoveryClient.getInstances(apiService.getServiceId());
+        List<ServiceInstance> instances = getServiceInstances(apiService);
 
         boolean isUp = instances.stream().anyMatch(this::isUp);
         boolean isSso = instances.stream().allMatch(this::isSso);

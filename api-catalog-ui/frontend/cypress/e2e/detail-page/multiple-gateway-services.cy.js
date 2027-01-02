@@ -12,21 +12,32 @@
 
 /// <reference types="Cypress" />
 
+// An additional gateway registers the same service metadata as the primary gateway, so its details
+// page shows the gateway service description (`/services/{id}` `description`), not the shared tile text.
+const API_GATEWAY_DESCRIPTION =
+    'API Gateway service to route requests to services registered in the API Mediation Layer and provides an API for mainframe security.';
+
 describe('>>> Multi-tenancy deployment test', () => {
     it('Detail page test', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
-        cy.get('#grid-container').contains('API Gateway (apiml2)').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway (apiml2)').click();
 
         cy.url().should('contain', '/service/apiml2');
 
         cy.get('#go-back-button').should('exist');
 
-        cy.get('.api-description-container').should('exist');
+        cy.get('[data-testid="service-status"]').should('have.text', 'Running');
 
-        cy.contains(
-            'The API Mediation Layer for z/OS internal API services. The API Mediation Layer provides a single point of access to mainframe REST APIs and offers enterprise cloud-like features such as high-availability, scalability, dynamic API discovery, and documentation.'
-        );
+        cy.get('[data-testid="service-homepage"]').as('serviceHomepage').should('contain', 'Service homepage');
+        cy.get('@serviceHomepage').should('have.prop', 'tagName', 'A');
+        cy.get('@serviceHomepage').invoke('attr', 'href').should('include', 'gateway-service-2:20010');
+        cy.get('@serviceHomepage').should('have.attr', 'target', '_blank');
+
+        cy.get('[data-testid="service-description"]').should('exist').should('contain', API_GATEWAY_DESCRIPTION);
+
+        // ContainerService registers basePath "/<apimlId>" for an additional gateway.
+        cy.get('[data-testid="base-path"]').should('have.text', '/apiml2');
 
         cy.contains('Version: ');
     });
@@ -35,80 +46,78 @@ describe('>>> Multi-tenancy deployment test', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
         cy.contains('Version: ');
-        cy.get('#grid-container').contains('API Gateway (apiml2)').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway (apiml2)').click();
 
         cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/service/apiml2`);
 
         const baseUrl = `${Cypress.env('catalogHomePage')}`;
 
-        cy.get(
-            '#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > div:nth-child(1) > div > div > label > select > option'
-        )
+        cy.get('[data-testid="explorer-api-details"]').click();
+        cy.get('[data-testid="explorer-servers"] select option')
             .should('exist')
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/apiml2/gateway/api/v1`);
 
         cy.get('.tabs-container').should('not.exist');
-        cy.get('.serviceTab').should('exist').and('contain', 'API Gateway');
+        cy.get('.serviceTab').should('exist');
+        cy.get('[data-testid="service-title"]').should('contain', 'API Gateway');
 
-        cy.contains('Service Homepage').should('exist');
+        cy.get('[data-testid="service-status"]').should('have.text', 'Running');
+
+        cy.get('[data-testid="service-homepage"]').as('serviceHomepage').should('contain', 'Service homepage');
+        cy.get('@serviceHomepage').should('have.prop', 'tagName', 'A');
+        cy.get('@serviceHomepage').invoke('attr', 'href').should('include', 'gateway-service-2:20010');
+        cy.get('@serviceHomepage').should('have.attr', 'target', '_blank');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
-        cy.get('.opblock-tag-section').should('have.length.gte', 1);
+        cy.get('[data-testid="explorer-operation"]').should('have.length.gte', 1);
     });
 
     it('Should display the API Gateway service title, URL and description in Swagger', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
         cy.contains('Version: ');
-        cy.contains('API Gateway').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway').click();
 
         cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/service/gateway`);
 
         const baseUrl = `${Cypress.env('catalogHomePage')}`;
 
-        cy.get(
-            '#swaggerContainer > div > div:nth-child(2) > div.scheme-container > section > div:nth-child(1) > div > div > label > select > option'
-        )
+        cy.get('[data-testid="explorer-api-details"]').click();
+        cy.get('[data-testid="explorer-servers"] select option')
             .should('exist')
             .should('contain', `${baseUrl.match(/^https?:\/\/([^/?#]+)(?:[/?#]|$)/i)[1]}/`);
 
         cy.get('.tabs-container').should('not.exist');
-        cy.get('.serviceTab').should('exist').and('contain', 'API Gateway');
+        cy.get('.serviceTab').should('exist');
+        cy.get('[data-testid="service-title"]').should('contain', 'API Gateway');
 
-        cy.contains('Service Homepage').should('exist');
+        cy.get('[data-testid="service-homepage"]').should('exist');
 
-        cy.get('pre.version').should('contain', 'OAS');
+        cy.get('[data-testid="explorer-format"]').should('contain', 'OpenAPI');
 
         cy.contains('Swagger/OpenAPI JSON Document').should('exist');
 
-        cy.get('.opblock-tag-section').should('have.length.gte', 1);
+        cy.get('[data-testid="explorer-operation"]').should('have.length.gte', 1);
 
-        cy.get(
-            '#root > div > div.content > div.main > div.main-content2.detail-content > div.content-description-container > div > div.tabs-swagger > div.serviceTab > div.header > h6:nth-child(4)'
-        )
-            .should('exist')
-            .should(
-                'contain',
-                'API Gateway service to route requests to services registered in the API Mediation Layer and provides an API for mainframe security.'
-            );
+        cy.get('[data-testid="service-description"]').should('contain', API_GATEWAY_DESCRIPTION);
     });
 
     it('Should go to the detail page, go back to the dashboard page and check if the search bar works', () => {
         cy.login(Cypress.env('username'), Cypress.env('password'));
 
         cy.contains('Version: ');
-        cy.contains('API Gateway').click();
+        cy.get('[data-testid="catalog-table"]').contains('a', 'API Gateway').click();
 
         cy.url().should('contain', '/service/gateway');
 
         cy.get('#go-back-button').should('exist').click();
 
-        cy.get('#search > div > div > input').should('exist');
+        cy.get('#catalog-search').should('exist');
         cy.should('not.contain', 'Available API Services'); // Removed in last version
 
-        cy.get('#search > div > div > input').as('search').type('API Gateway');
+        cy.get('#catalog-search').as('search').type('API Gateway');
 
-        cy.get('.grid-tile').should('have.length', 2).should('contain', 'API Gateway');
+        cy.get('[data-testid="service-row"]').should('have.length', 2).should('contain', 'API Gateway');
     });
 });

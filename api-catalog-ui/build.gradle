@@ -86,6 +86,17 @@ task npmLint(type: NpmTask) {
 }
 npmLint.dependsOn npmInstall
 
+task npmTypecheck(type: NpmTask) {
+    group = 'npm'
+    description = 'Run the TypeScript type checker'
+    inputs.dir('frontend/src').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('frontend/tsconfig.json').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('frontend/package.json').withPathSensitivity(PathSensitivity.RELATIVE)
+
+    args = ['run', 'typecheck']
+}
+npmTypecheck.dependsOn npmInstall
+
 task npmBuild(type: NpmTask) {
 
     group = 'npm'
@@ -97,6 +108,10 @@ task npmBuild(type: NpmTask) {
     }).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file('frontend/eslint.config.mjs').withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.file('frontend/package.json').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('frontend/package-lock.json').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('frontend/tsconfig.json').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('frontend/vite.config.js').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file('frontend/index.html').withPathSensitivity(PathSensitivity.RELATIVE)
 
     outputs.dir('frontend/build')
     outputs.cacheIf { true }
@@ -107,6 +122,7 @@ task npmBuild(type: NpmTask) {
 
 npmBuild.dependsOn npmInstall
 npmBuild.dependsOn npmLint
+npmBuild.dependsOn npmTypecheck
 build.dependsOn npmBuild
 
 npmBuild.dependsOn npmTest

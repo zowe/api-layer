@@ -749,7 +749,8 @@ public class WebSecurityConfig {
                 "/apicatalog/api/v1/v3/api-docs",
                 "/apicatalog/api/v1/index.html",
                 "/apicatalog/api/v1/application/info",
-                "/apicatalog/api/v1/oidc/provider"
+                "/apicatalog/api/v1/oidc/provider",
+                "/apicatalog/api/v1/overview"
             ))
             .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
             .formLogin(ServerHttpSecurity.FormLoginSpec::disable)

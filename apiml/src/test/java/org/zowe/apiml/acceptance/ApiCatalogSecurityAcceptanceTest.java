@@ -32,6 +32,8 @@ import static org.apache.http.HttpHeaders.WWW_AUTHENTICATE;
 import static org.apache.http.HttpStatus.SC_NO_CONTENT;
 import static org.apache.http.HttpStatus.SC_OK;
 import static org.apache.http.HttpStatus.SC_UNAUTHORIZED;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -178,6 +180,25 @@ class ApiCatalogSecurityAcceptanceTest extends AcceptanceTestWithMockServices {
         .then()
             .statusCode(SC_NO_CONTENT)
             .header(WWW_AUTHENTICATE, nullValue());
+    }
+
+    @Test
+    void whenOverviewRequestedWithoutCredentials_thenAccessible() {
+        given()
+        .when()
+            .get(basePath + "/apicatalog/api/v1/overview")
+        .then()
+            .statusCode(SC_OK)
+            .contentType(containsString("application/json"))
+            .header(WWW_AUTHENTICATE, nullValue())
+            .header("Strict-Transport-Security", is(HSTS))
+            .header("Content-Security-Policy", containsString("default-src 'self'"))
+            .header("X-Frame-Options", is("SAMEORIGIN"))
+            .header("Cache-Control", containsString("no-store"))
+            .body("$", hasKey("authenticationReady"))
+            .body("$", hasKey("instanceCount"))
+            .body("$", hasKey("apiMl"))
+            .body("$", hasKey("zowe"));
     }
 
 }

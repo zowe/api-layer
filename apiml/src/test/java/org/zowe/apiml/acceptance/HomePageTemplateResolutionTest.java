@@ -14,19 +14,27 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The API ML home page is a Thymeleaf template rendered on Reactor's JVM-wide {@code boundedElastic}
- * pool, and template resolution used to go through the calling thread's context class loader. A worker
- * thread created while an earlier Tomcat web application was running keeps that application's (stopped)
- * class loader, which turned the home page into a 500 with
+ * The API ML root URL serves the packaged API Catalog index. The index is resolved on Reactor's JVM-wide
+ * {@code boundedElastic} pool through the application context, which pins the application class loader. A
+ * worker thread created while an earlier Tomcat web application was running keeps that application's
+ * (stopped) class loader, which turned resolving the home page into a 500 with
  * {@code Illegal access: this web application instance has been stopped already} - intermittently, and
  * only when another context happened to have primed the pool first.
  *
@@ -35,6 +43,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @AcceptanceTest
 class HomePageTemplateResolutionTest extends AcceptanceTestWithBasePath {
 
+    private static final String CATALOG_INDEX = "classpath:/static/index.html";
+    private static final Pattern SCRIPT_SRC = Pattern.compile("src=\"(/[^\"]+\\.js)\"");
+
     @Autowired
     private ApplicationContext applicationContext;
 
@@ -42,12 +53,55 @@ class HomePageTemplateResolutionTest extends AcceptanceTestWithBasePath {
     class GivenTheHomePageIsRequested {
 
         @Test
-        void thenItIsRendered() {
+        void thenItIsRendered() throws IOException {
             given()
             .when()
                 .get(basePath)
             .then()
-                .statusCode(200);
+                .statusCode(200)
+                .contentType(containsString("text/html"))
+                // Only the explicit controller mapping sets this header on the index. Spring Boot's own
+                // welcome-page fallback serves the same packaged index at / with Spring Security's
+                // "no-cache, no-store, max-age=0, must-revalidate", so without this assertion removing the
+                // mapping would leave every test green while the framework took over the root URL.
+                .header("Cache-Control", equalTo("no-store, must-revalidate, private"))
+                .body(containsString("<div id=\"root\">"));
+
+            Resource packaged = applicationContext.getResource(CATALOG_INDEX);
+            assertTrue(packaged.exists(), "The API Catalog index has to be packaged on the application class path");
+            assertEquals(packaged.getContentAsString(StandardCharsets.UTF_8), index());
+        }
+
+        @Test
+        void thenTheScriptsItReferencesAreAvailableWithoutASession() {
+            Matcher script = SCRIPT_SRC.matcher(index());
+            assertTrue(script.find(), "The packaged index has to reference its bundled script");
+            String scriptPath = script.group(1);
+
+            given()
+            .when()
+                .get(basePath + scriptPath)
+            .then()
+                .statusCode(200)
+                .contentType(containsString("javascript"));
+        }
+
+        @Test
+        void thenOnlyOneIndexIsPackaged() throws IOException {
+            Resource[] indexes = new PathMatchingResourcePatternResolver(applicationContext.getClassLoader())
+                .getResources("classpath*:static/index.html");
+
+            assertEquals(1, indexes.length, "The application class path has to carry exactly one API Catalog index");
+        }
+
+        private String index() {
+            return given()
+            .when()
+                .get(basePath)
+            .then()
+                .statusCode(200)
+                .extract()
+                .asString();
         }
 
     }
@@ -61,13 +115,13 @@ class HomePageTemplateResolutionTest extends AcceptanceTestWithBasePath {
          * the rest of the JVM's life.
          */
         @Test
-        void whenTheHomeTemplateIsResolved_thenItIsStillFound() {
+        void whenTheCatalogIndexIsResolved_thenItIsStillFound() {
             var original = Thread.currentThread().getContextClassLoader();
             Thread.currentThread().setContextClassLoader(new StoppedWebApplicationClassLoader(original));
             try {
                 assertTrue(
-                    applicationContext.getResource("classpath:/templates/home.html").exists(),
-                    "The home template has to resolve regardless of the calling thread's context class loader"
+                    applicationContext.getResource(CATALOG_INDEX).exists(),
+                    "The Catalog index has to resolve regardless of the calling thread's context class loader"
                 );
             } finally {
                 Thread.currentThread().setContextClassLoader(original);

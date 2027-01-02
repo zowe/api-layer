@@ -7,8 +7,7 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import * as enzyme from 'enzyme';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import Login from './Login';
 
@@ -118,44 +117,36 @@ describe('>>> Login page component tests', () => {
         expect(loginMock).toBeCalled();
     });
 
-    it('should display message if username and password are empty and submited', () => {
-        const page = enzyme.shallow(<Login />);
+    it('should not call login when username and password are empty', () => {
+        const loginMock = jest.fn();
+        render(<Login login={loginMock} authentication={true} />);
 
-        page.find('[data-testid="user"]')
-            .first()
-            .simulate('change', { target: { name: 'username', value: '' } });
+        fireEvent.click(screen.getByTestId('submit'));
 
-        page.find('[data-testid="pass"]')
-            .last()
-            .simulate('change', { target: { name: 'password', value: '' } });
-
-        const button = page.find('[data-testid="submit"]');
-        button.simulate('click');
-        const errorMessage = page.find('p.error-message-content');
-        expect(button).toBeDefined();
-        expect(errorMessage).toBeDefined();
+        expect(screen.getByTestId('submit')).toBeEnabled();
+        expect(loginMock).not.toHaveBeenCalled();
     });
 
     it('should enable login button if username and password are populated', () => {
-        const page = enzyme.shallow(<Login />);
+        const loginMock = jest.fn();
+        render(<Login login={loginMock} authentication={true} />);
 
-        page.find('[data-testid="user"]')
-            .first()
-            .simulate('change', { target: { name: 'username', value: 'user' } });
+        fireEvent.change(screen.getByTestId('username'), { target: { value: 'user' } });
+        fireEvent.change(screen.getByTestId('password'), { target: { value: 'password' } });
 
-        page.find('[data-testid="pass"]')
-            .last()
-            .simulate('change', { target: { name: 'password', value: 'password' } });
-
-        const button = page.find('[data-testid="submit"]');
-        expect(button).toBeDefined();
-        expect(button.props().disabled).toBeFalsy();
+        const button = screen.getByTestId('submit');
+        expect(button).toBeEnabled();
+        fireEvent.click(button);
+        expect(loginMock).toHaveBeenCalledTimes(1);
+        expect(loginMock).toHaveBeenCalledWith({ username: 'user', password: 'password' });
     });
 
     it('should render form', () => {
-        const page = enzyme.shallow(<Login />);
+        render(<Login authentication={true} />);
 
-        expect(page.find('form')).toBeDefined();
+        expect(screen.getByTestId('login-form')).toBeInTheDocument();
+        expect(screen.getByTestId('username')).toBeInTheDocument();
+        expect(screen.getByTestId('password')).toBeInTheDocument();
     });
 
     it('should display a credentials failure message', () => {
@@ -211,11 +202,25 @@ describe('>>> Login page component tests', () => {
         expect(screen.getByTestId('spinner')).toBeInTheDocument();
     });
 
-    it('should display UI errorMessage', () => {
-        const page = enzyme.shallow(<Login errorMessage="Cus bus" />);
-        const errorMessage = page.find('p.error-message-content').first();
+    it('should display UI errorMessage only when authentication reports an error', () => {
+        const { container } = render(<Login authentication={true} />);
+        expect(container.querySelector('#error-message')).toBeNull();
 
-        expect(errorMessage).toBeDefined();
+        cleanup();
+        render(
+            <Login
+                authentication={{
+                    error: {
+                        messageType: 'ERROR',
+                        messageNumber: 'ZWEAS120E',
+                        messageContent:
+                            "Authentication problem: 'Invalid Credentials' for URL '/apicatalog/auth/login'",
+                        messageKey: 'org.zowe.apiml.security.invalidUsername',
+                    },
+                }}
+            />
+        );
+        expect(document.getElementById('error-message')).toBeInTheDocument();
     });
 
     it('should track keydown event on capslock', () => {

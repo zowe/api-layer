@@ -32,8 +32,9 @@ import errorMessages from '../../error-messages.json';
 import Spinner from '../Spinner/Spinner';
 import './Login.css';
 import Footer from '../Footer/Footer';
-import getBaseUrl from "../../helpers/urls";
 import {useNavigate} from "react-router";
+import { rememberDestination } from '../../features/auth/destination';
+import { fetchOidcProviders, gatewayAuthorizationUrl } from '../../features/auth/oidc';
 
 function Login(props) {
     const [username, setUsername] = useState('');
@@ -45,20 +46,37 @@ function Login(props) {
     const [warning, setWarning] = useState(false);
     const [submitted, setSubmitted] = useState(false);
 
-    const [oidcProvidersLoadingStarted, setOidcProviderLoadingStarted] = useState(false);
     const [oidcProviders, setOidcProviders] = useState([]);
 
-    const { returnToLogin, login, authentication, isFetching, validateInput } = props;
+    const { returnToLogin, login, authentication, isFetching, validateInput, destination = '/catalog' } = props;
     const enterNewPassMsg = 'Enter a new password for account';
     const invalidPassMsg = 'The specified username or password is invalid.';
 
     // const { error, user, showHeader } = useSelector((state) => state);
     const navigate = useNavigate();
     useEffect(() => {
-        if(authentication.loginSuccess){
-            navigate('/dashboard');
+        if (authentication?.loginSuccess) {
+            navigate(destination, { replace: true });
         }
-    }, [authentication]);
+    }, [authentication, destination, navigate]);
+
+    useEffect(() => {
+        let active = true;
+        fetchOidcProviders()
+            .then((providers) => {
+                if (active) {
+                    setOidcProviders(providers);
+                }
+            })
+            .catch(() => {
+                if (active) {
+                    setOidcProviders([]);
+                }
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
     /**
      * Detect caps lock being off when typing.
      * @param keyEvent On key up event.
@@ -128,26 +146,17 @@ function Login(props) {
         if (username && password && newPassword) {
             login({ username, password, newPassword });
         } else if (username && password) {
-           login({ username, password }, "nehehe");
-
+            login({ username, password });
         }
         setSubmitted(true);
     }
 
-    function loadOidcProviders() {
-        if (!oidcProvidersLoadingStarted) {
-            setOidcProviderLoadingStarted(true);
-            fetch(`${getBaseUrl()}/oidc/provider`).then(resp =>
-                resp.json().then(json => {
-                    console.log('json')
-                    setOidcProviders(json)
-                    return json
-                })
-            ).catch(() => setOidcProviderLoadingStarted(false))
-        }
+    function startOidcSignIn(oidcProvider) {
+        // The destination survives the full-page redirect in session storage; the Gateway only
+        // receives the application URL itself as returnUrl, never a client-supplied location.
+        rememberDestination(destination);
+        window.location.assign(gatewayAuthorizationUrl(oidcProvider));
     }
-
-    // loadOidcProviders();
 
     let errorData = { messageText: null, expired: false, invalidNewPassword: true, invalidCredentials: false };
     if (
@@ -222,42 +231,37 @@ function Login(props) {
                         <CssBaseline />
                         <div className="text-block-4">API Catalog</div>
                         <br />
-                        {errorData.messageText !== undefined &&
-                            errorData.messageText !== null &&
-                            !authentication.expiredWarning && (
-                                <div id="error-message">
-                                    <div id="warn-first-line">
-                                        <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
-                                        <Typography className="susp-msg" variant="body1">
-                                            {errorData.messageText}
-                                        </Typography>
-                                    </div>
-                                    <Typography variant="body2">
-                                        {errorData.expired && (
-                                            <p>
-                                                {enterNewPassMsg} <b>{username}</b>
-                                            </p>
-                                        )}
-                                        {errorData.invalidCredentials && <p>{invalidPassMsg}</p>}
+                        {errorData.messageText != null && !authentication.expiredWarning && (
+                            <div id="error-message">
+                                <div id="warn-first-line">
+                                    <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
+                                    <Typography className="susp-msg" variant="body1">
+                                        {errorData.messageText}
                                     </Typography>
                                 </div>
-                            )}
-                        {errorData.messageText !== undefined &&
-                            errorData.messageText !== null &&
-                            errorData.expired &&
-                            authentication.expiredWarning && (
-                                <div id="warn-message">
-                                    <div id="warn-first-line">
-                                        <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
-                                        <Typography className="susp-msg" variant="body1">
-                                            Password Expired
-                                        </Typography>
-                                    </div>
-                                    <Typography variant="body2">
-                                        Your Password for account <b>{username}</b> has expired. Enter a new password.
+                                <Typography variant="body2">
+                                    {errorData.expired && (
+                                        <p>
+                                            {enterNewPassMsg} <b>{username}</b>
+                                        </p>
+                                    )}
+                                    {errorData.invalidCredentials && <p>{invalidPassMsg}</p>}
+                                </Typography>
+                            </div>
+                        )}
+                        {errorData.messageText != null && errorData.expired && authentication.expiredWarning && (
+                            <div id="warn-message">
+                                <div id="warn-first-line">
+                                    <WarningIcon style={{ color: '#de1b1b' }} size="2rem" />
+                                    <Typography className="susp-msg" variant="body1">
+                                        Password Expired
                                     </Typography>
                                 </div>
-                            )}
+                                <Typography variant="body2">
+                                    Your Password for account <b>{username}</b> has expired. Enter a new password.
+                                </Typography>
+                            </div>
+                        )}
                         {!errorData.expired && (
                             <div>
                                 <Typography className="login-typo" variant="subtitle1" gutterBottom component="div">
@@ -329,9 +333,11 @@ function Login(props) {
                                     {
                                         oidcProviders.map(oidcProvider =>
                                             <Button
+                                                key={oidcProvider}
+                                                type="button"
                                                 variant="contained"
                                                 style={{ marginRight: '10px' }}
-                                                onClick={() => window.location = `/gateway/oauth2/authorization/${oidcProvider}?returnUrl=${encodeURIComponent(window.location.href.split('#')[0])}`}
+                                                onClick={() => startOidcSignIn(oidcProvider)}
                                             >
                                                 Login with {oidcProvider}
                                             </Button>)

@@ -1053,6 +1053,7 @@ jobs:
                     path: |
                         integration-tests/build/test-results/runStartUpCheck/binary/**
                         results/**
+                        api-catalog-ui/frontend/test-results/e2e/**
 
             -   name: Upload screenshots API Catalog
                 uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

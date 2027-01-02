@@ -12,13 +12,8 @@
 
 /// <reference types="Cypress" />
 
-// api-diff-form is now a floating window.
-const PATH_TO_VERSION_SELECTORS = '.api-diff-form > div:nth-child(2) > div > div';
-const PATH_TO_VERSION_SELECTORS2 = '.api-diff-form > div:nth-child(4) > div > div';
-const PATH_TO_VERSION_SELECTOR_ITEMS =
-    '#menu- > div.MuiPaper-root.MuiMenu-paper.MuiPopover-paper.MuiPaper-elevation8.MuiPaper-rounded > ul> li';
-const PATH_TO_VERSION_SELECTOR_ITEMS2 =
-    '#menu- > div.MuiPaper-root.MuiMenu-paper.MuiPopover-paper.MuiPaper-elevation8.MuiPaper-rounded > ul > li:nth-child(1)';
+const REST_V1 = 'zowe.apiml.discoverableclient.rest v1.0.0';
+const REST_V2 = 'zowe.apiml.discoverableclient.rest v2.0.0';
 
 describe('>>> Service version compare Test', () => {
     beforeEach(() => {
@@ -31,71 +26,81 @@ describe('>>> Service version compare Test', () => {
         cy.visit(`${Cypress.env('catalogHomePage')}/index.html#/service/discoverableclient`);
     });
 
-    it('Should show compare tab', () => {
+    it('Should show the comparison entry on the service page', () => {
         // Location of the compare has changed, it's no longer a specific tab
         cy.get('.tabs-container').should('not.exist');
-        cy.get('div.MuiTabs-root.custom-tabs.MuiTabs-vertical > div.MuiTabs-scroller.MuiTabs-scrollable > div').should(
-            'exist'
-        );
+        cy.get('nav[aria-label="Services"]').should('exist');
 
         const expectedServicesCount = 18;
 
-        cy.get('div.MuiTabs-flexContainer.MuiTabs-flexContainerVertical') // Select the parent div
-            .find('a.MuiTab-root') // Find all the anchor elements within the div
-            .should('have.length', expectedServicesCount); // Check if there are 16 anchor elements within the div
+        cy.get('nav[aria-label="Services"]') // The searchable service navigation
+            .find('a') // Find all the service links
+            .should('have.length', expectedServicesCount);
         cy.contains('Compare API Versions').should('exist');
     });
 
-    it('Should switch to compare tab when clicked', () => {
+    it('Should open the comparison route with the default pair and show the diff', () => {
         cy.get('.api-diff-container').should('not.exist');
-        cy.get('#compare-button > span.MuiButton-label > p').should('contain.text', 'Compare API Versions').click();
+        cy.get('#compare-button').click();
+
+        cy.location('hash').should('match', /#\/service\/discoverableclient\/compare\?from=.*&to=.*/);
         cy.get('.api-diff-container').should('exist');
+        cy.get('#compare-from').should('have.value', REST_V1);
+        cy.get('#compare-to').should('have.value', REST_V2);
 
-        cy.get('.api-diff-form').should('exist');
-        cy.get('.api-diff-form > div:nth-child(2) > label').eq(0).should('exist').and('contain.text', 'Version');
+        cy.get('#compare-from option').should('have.length', 3);
+        cy.get('#compare-from option').eq(0).should('have.text', 'zowe.apiml.discoverableclient.ws v1.0.0');
+        cy.get('#compare-from option').eq(1).should('have.text', REST_V1);
+        cy.get('#compare-from option').eq(2).should('have.text', REST_V2);
 
-        cy.get('.api-diff-form > p').eq(0).should('contain.text', 'Compare');
-        cy.get('.api-diff-form > p').eq(1).should('exist');
-        cy.get('.api-diff-form > p').eq(1).should('contain.text', 'with');
-
-        cy.get('.api-diff-form > div:nth-child(2) > label').eq(0).should('exist').and('contain.text', 'Version');
-        cy.get('.api-diff-form > div:nth-child(2) > label').eq(0).should('contain.text', 'Version');
-        cy.get('.api-diff-form > div:nth-child(4) > label').eq(0).should('exist');
-        cy.get('.api-diff-form > div:nth-child(4) > label').eq(0).should('contain.text', 'Version');
-        cy.get('.api-diff-form > button').should('exist');
-        cy.get('.api-diff-form > button').should('contain.text', 'Show');
-    });
-
-    it('Should display version in selector', () => {
-        cy.get('#compare-button > span.MuiButton-label > p').should('contain.text', 'Compare API Versions').click();
-
-        cy.get(PATH_TO_VERSION_SELECTORS).click();
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS).should('exist');
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS).should('have.length', 3);
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS).eq(0).should('have.text', 'zowe.apiml.discoverableclient.ws v1.0.0');
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS).eq(1).should('have.text', 'zowe.apiml.discoverableclient.rest v1.0.0');
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS).eq(2).should('have.text', 'zowe.apiml.discoverableclient.rest v2.0.0');
-    });
-
-    it('Should display diff when versions set', () => {
-        cy.get('.api-diff-container').should('not.exist');
-        cy.get('#compare-button > span.MuiButton-label > p').should('contain.text', 'Compare API Versions').click();
-
-        cy.get(PATH_TO_VERSION_SELECTORS).click();
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS).should('exist');
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS).eq(1).click();
-        cy.get(PATH_TO_VERSION_SELECTORS2).click();
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS2).should('exist');
-        cy.get(PATH_TO_VERSION_SELECTOR_ITEMS2).eq(0).click();
-        cy.get('.api-diff-form > button').should('exist');
-        cy.get('.api-diff-form > button').click();
-
-        cy.get('.api-diff-content').should('exist');
-        cy.get('.api-diff-content > header > h1').should('exist');
+        cy.get('.api-diff-content', { timeout: 10000 }).should('exist');
         cy.get('.api-diff-content > header > h1').should('contain.text', 'Api Change Log');
-        cy.get('.api-diff-content > div > div > h2').should('exist');
         cy.get('.api-diff-content > div > div > h2').should('contain.text', "What's New");
-        cy.get('.api-diff-content > div > div > ol > li >span').should('exist');
-        cy.get('.api-diff-content > div > div > ol > li >span').should('include.text', 'Get a greeting');
+        cy.get('.api-diff-content > div > div > ol > li > span').should('include.text', 'Get a greeting');
+    });
+
+    it('Should validate distinct selections and compare a newly chosen pair', () => {
+        cy.get('#compare-button').click();
+        cy.get('#compare-to').select(REST_V1);
+
+        cy.get('[data-testid="compare-validation"]').should('contain.text', 'Select two different API versions');
+        cy.get('.api-diff-content').should('not.exist');
+
+        cy.get('#compare-to').select(REST_V2);
+        cy.get('[data-testid="compare-validation"]').should('not.exist');
+        cy.get('.api-diff-content', { timeout: 10000 }).should('exist');
+    });
+
+    it('Should reverse the ordered comparison pair', () => {
+        cy.get('#compare-button').click();
+        cy.get('#compare-from').should('have.value', REST_V1);
+        cy.get('#compare-to').should('have.value', REST_V2);
+
+        cy.get('[data-testid="compare-reverse"]').click();
+
+        cy.get('#compare-from').should('have.value', REST_V2);
+        cy.get('#compare-to').should('have.value', REST_V1);
+        cy.location('hash').should(
+            'contain',
+            `from=${encodeURIComponent(REST_V2)}&to=${encodeURIComponent(REST_V1)}`
+        );
+        cy.get('.api-diff-content', { timeout: 10000 }).should('exist');
+    });
+
+    it('Should restore the selected version when the comparison is closed', () => {
+        cy.visit(
+            `${Cypress.env('catalogHomePage')}/index.html#/service/discoverableclient?version=${encodeURIComponent(
+                REST_V2
+            )}`
+        );
+        cy.get('#version-menu').should('have.value', REST_V2);
+
+        cy.get('#compare-button').click();
+        cy.get('.api-diff-content', { timeout: 10000 }).should('exist');
+        cy.get('[data-testid="compare-close"]').click();
+
+        cy.location('hash').should('eq', `#/service/discoverableclient?version=${encodeURIComponent(REST_V2)}`);
+        cy.get('#version-menu').should('have.value', REST_V2);
+        cy.get('.servers', { timeout: 10000 }).contains('/discoverableclient/api/v2');
     });
 });

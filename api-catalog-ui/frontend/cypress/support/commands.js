@@ -38,3 +38,15 @@ Cypress.Commands.add("login", (username, password) => {
     cy.get('@submitButton').should('not.be.disabled');
     cy.get('@submitButton').click();
 });
+
+// Product header account action (the single header of the unified shell): the account menu opens
+// from the header button and offers "Log out" for a signed-in session.
+Cypress.Commands.add("openAccountMenu", () => {
+    cy.get('button[data-testid="logout-menu"]').should('exist').click();
+    cy.get('#profile-menu #user-info-text').should('exist');
+});
+
+Cypress.Commands.add("logoutFromHeader", () => {
+    cy.openAccountMenu();
+    cy.get('li[data-testid="logout"]').should('exist').click();
+});

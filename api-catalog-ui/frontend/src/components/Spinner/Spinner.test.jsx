@@ -7,18 +7,16 @@
  *
  * Copyright Contributors to the Zowe Project.
  */
-import * as enzyme from 'enzyme';
+import { render, screen } from '@testing-library/react';
 import Spinner from './Spinner';
 
 describe('>>> Spinner component tests', () => {
     it('should display spinner if isLoading is true', () => {
-        const isLoading = true;
-        const spinner = enzyme.shallow(<Spinner isLoading={isLoading} />);
-        expect(spinner.prop('style').display).toEqual('block');
+        render(<Spinner isLoading />);
+        expect(screen.getByTestId('spinner')).toHaveStyle({ display: 'block' });
     });
-    it('should display spinner if isLoading is true', () => {
-        const isLoading = false;
-        const spinner = enzyme.shallow(<Spinner isLoading={isLoading} />);
-        expect(spinner.prop('style').display).toEqual('none');
+    it('should hide spinner if isLoading is false', () => {
+        render(<Spinner isLoading={false} />);
+        expect(screen.getByTestId('spinner')).toHaveStyle({ display: 'none' });
     });
 });

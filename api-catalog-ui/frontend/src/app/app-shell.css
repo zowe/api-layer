@@ -1,0 +1,321 @@
+/*
+ * This program and the accompanying materials are made available under the terms of the
+ * Eclipse Public License v2.0 which accompanies this distribution, and is available at
+ * https://www.eclipse.org/legal/epl-v20.html
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ *
+ * Copyright Contributors to the Zowe Project.
+ */
+
+.app-shell {
+    background: var(--apiml-color-background);
+    color: var(--apiml-color-text);
+    min-height: 100vh;
+}
+
+/* The legacy `.header` (webflow.css) is loaded after this file and sets a blue background,
+   a fixed height and, below 600px, `width: max-content`. Keep the product header on its own
+   surface and in the viewport at every width. */
+.app-shell .header.apiml-header {
+    display: block;
+    width: auto;
+    height: auto;
+    padding-right: 0;
+    justify-content: initial;
+    background: var(--apiml-color-surface);
+    border-bottom: 1px solid var(--apiml-color-border);
+}
+
+/*
+ * One horizontal rhythm for the product header and every page below it: the same maximum
+ * width and the same gutter, so the logo, the page title and the content share a left edge
+ * and the account action and the page actions share a right edge. A page root takes the
+ * `apiml-page` class and never sizes or centres itself.
+ */
+.apiml-header-bar,
+.apiml-page {
+    box-sizing: border-box;
+    width: min(var(--apiml-page-max-width), 100% - 2 * var(--apiml-page-gutter));
+    margin-inline: auto;
+}
+
+.apiml-page {
+    padding-block: var(--apiml-space-5) var(--apiml-space-6);
+}
+
+/* The way back of a detail screen: above the content, on the page's left edge. */
+.apiml-back-link {
+    display: inline-block;
+    margin-bottom: var(--apiml-space-4);
+    font-size: 14px;
+    line-height: 20px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    text-decoration: none;
+}
+
+.apiml-back-link:hover {
+    text-decoration: underline;
+}
+
+/* The build version line of a page: quiet, on the page's left edge, below the content. */
+.apiml-page #pageFooter {
+    margin-top: var(--apiml-space-5);
+    padding: 0;
+    text-align: left;
+    font-size: 13px;
+    color: var(--apiml-color-text-muted);
+}
+
+.apiml-page #pageFooter .MuiContainer-root {
+    max-width: none;
+    padding-inline: 0;
+}
+
+.apiml-header-bar {
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    gap: var(--apiml-space-6);
+    flex-wrap: wrap;
+}
+
+.apiml-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.apiml-brand #logo {
+    height: 40px;
+    width: 40px;
+}
+
+.apiml-product-title {
+    font-weight: 650;
+    font-size: 18px;
+    color: var(--apiml-color-navy);
+}
+
+.apiml-nav {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.apiml-nav-link {
+    color: var(--apiml-color-text-muted);
+    font-weight: 550;
+    text-decoration: none;
+    padding: 20px 0 17px;
+    border-bottom: 3px solid transparent;
+}
+
+.apiml-nav-link:hover {
+    color: var(--apiml-color-primary);
+}
+
+.apiml-nav-link.active {
+    color: var(--apiml-color-primary);
+    border-bottom-color: var(--apiml-color-primary);
+}
+
+.apiml-header-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.apiml-doc-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--apiml-color-primary);
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.apiml-doc-link #img-internal-link {
+    height: 18px;
+    width: 18px;
+}
+
+/* The legacy `.logout-container` (webflow.css) pads both sides by 14px, which pushed the account
+   button off the page's right edge. */
+.apiml-header-actions .apiml-account {
+    position: relative;
+    padding-inline: 0;
+}
+
+.apiml-account-button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-md);
+    padding: 8px 14px;
+    font-weight: 600;
+    color: var(--apiml-color-text);
+    cursor: pointer;
+}
+
+.apiml-account-button:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.apiml-account-button #profileIcon {
+    color: var(--apiml-color-navy);
+    margin-right: 0;
+}
+
+.apiml-account-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    min-width: 220px;
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-md);
+    box-shadow: 0 6px 18px rgba(23, 48, 84, 0.14);
+    padding: 10px 0;
+    z-index: 10;
+}
+
+.apiml-account-menu #user-info-text {
+    margin: 0;
+    padding: 6px 14px 10px;
+    border-bottom: 1px solid var(--apiml-color-border);
+    font-size: 14px;
+    color: var(--apiml-color-text);
+}
+
+.apiml-account-menu ul {
+    list-style: none;
+    margin: 0;
+    padding: 6px 0 0;
+}
+
+.apiml-account-menu li {
+    padding: 8px 14px;
+    cursor: pointer;
+    color: var(--apiml-color-primary);
+    font-weight: 600;
+}
+
+.apiml-account-menu li:hover,
+.apiml-account-menu li:focus {
+    background: var(--apiml-color-surface-hover);
+}
+
+.apiml-sign-in {
+    color: var(--apiml-color-primary);
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-md);
+    padding: 8px 14px;
+}
+
+.apiml-sign-in:hover {
+    background: var(--apiml-color-surface-hover);
+}
+
+.app-shell .app-content {
+    height: auto;
+    width: auto;
+    min-height: calc(100vh - 65px);
+}
+
+.login-page {
+    width: min(480px, 92%);
+    margin: 0 auto;
+    padding: 24px 0;
+}
+
+.login-back {
+    margin: 0 0 12px;
+}
+
+.login-back a {
+    color: var(--apiml-color-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.route-loading,
+.route-error,
+.not-found {
+    box-sizing: border-box;
+    width: min(var(--apiml-page-max-width), 100% - 2 * var(--apiml-page-gutter));
+    margin-inline: auto;
+    padding: var(--apiml-space-6) 0;
+}
+
+.route-error {
+    color: var(--apiml-color-text);
+}
+
+.route-error button {
+    margin-right: 16px;
+    background: var(--apiml-color-surface);
+    border: 1px solid var(--apiml-color-border);
+    border-radius: var(--apiml-radius-md);
+    padding: 8px 14px;
+    font-weight: 600;
+    color: var(--apiml-color-primary);
+    cursor: pointer;
+}
+
+.route-error-link {
+    color: var(--apiml-color-primary);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+a:focus-visible,
+button:focus-visible,
+[role='menuitem']:focus-visible {
+    outline: var(--apiml-focus-ring-width) solid var(--apiml-color-focus);
+    outline-offset: var(--apiml-focus-ring-offset);
+}
+
+/* Phones: the brand and the account action share the first row, the navigation takes the second,
+   so no row depends on how wide a user name or a custom documentation link is. */
+@media (max-width: 719px) {
+    .apiml-header-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0 var(--apiml-space-2);
+        min-height: 0;
+        padding-top: var(--apiml-space-2);
+    }
+
+    .apiml-brand #logo {
+        height: 32px;
+        width: 32px;
+    }
+
+    .apiml-product-title {
+        font-size: 16px;
+    }
+
+    .apiml-header-actions {
+        grid-column: 2;
+        grid-row: 1;
+        gap: var(--apiml-space-2);
+    }
+
+    .apiml-nav {
+        grid-column: 1 / -1;
+        grid-row: 2;
+    }
+
+    .apiml-nav-link {
+        padding: 12px 0 9px;
+    }
+}

@@ -11,16 +11,18 @@
 /** @type {import('jest').Config} */
 const config = {
     testEnvironment: 'jsdom',
+    // Above the Testing Library async timeout in src/setupTests.js (5 s) so a wait that crosses a
+    // lazy chunk is bounded by the query's message, never by jest's default 5 s test timeout.
+    testTimeout: 15000,
     testEnvironmentOptions: {
         customExportConditions: ['node', 'require', 'default'],
     },
     transformIgnorePatterns: [
-        'node_modules/(?!(swagger-client|react-syntax-highlighter|enzyme|cheerio|yaml|uuid|graphiql|@graphiql)/)',
+        'node_modules/(?!(swagger-client|react-syntax-highlighter|yaml|uuid|graphiql|@graphiql)/)',
     ],
     collectCoverageFrom: [
         'src/App.{jsx,js}',
-        'src/**/*.{jsx,js}',
-        'src/**/reducers/*.{jsx,js}',
+        'src/**/*.{jsx,js,ts,tsx}',
         '!src/index.jsx',
         '!src/responsive-tests/**',
         '!cypress/*',
@@ -30,9 +32,6 @@ const config = {
         '^swagger-ui-react$': '<rootDir>/node_modules/swagger-ui-react/index.cjs',
         '^react-syntax-highlighter/dist/esm/(.*)$': '<rootDir>/node_modules/react-syntax-highlighter/dist/cjs/$1',
         '^swagger-client/es/(.*)$': '<rootDir>/node_modules/swagger-client/lib/$1',
-        '^react-redux$': '<rootDir>/node_modules/react-redux/dist/cjs/index.js',
-        '^redux-observable$': '<rootDir>/node_modules/redux-observable/dist/cjs/redux-observable.cjs',
-        '^@reduxjs/toolkit$': '<rootDir>/node_modules/@reduxjs/toolkit/dist/cjs/index.js',
         '^#apg-lite$': '<rootDir>/node_modules/apg-lite/lib/parser.js',
         '^#swagger-ui$': '<rootDir>/node_modules/swagger-ui-react/swagger-ui.js',
         '^#buffer':
@@ -49,13 +48,13 @@ const config = {
             '<rootDir>/node_modules/@swagger-api/apidom-json-pointer/src/index.cjs',
         '@swaggerexpert/json-pointer/evaluate/realms/apidom':
             '<rootDir>/node_modules/@swaggerexpert/json-pointer/cjs/evaluate/realms/apidom/index.cjs',
-        'cheerio/lib/utils': '<rootDir>/node_modules/cheerio',
     },
+    moduleFileExtensions: ['js', 'jsx', 'ts', 'tsx', 'json', 'node'],
     transform: {
-        '^.+\\.(js|jsx)$': 'babel-jest',
+        '^.+\\.(js|jsx|ts|tsx)$': 'babel-jest',
         '^.+\\.css$': '<rootDir>/jest.transform.css.js',
         '^.+\\.scss$': '<rootDir>/jest.transform.css.js',
-        '^(?!.*\\.(js|jsx|css|scss|json)$)': '<rootDir>/jest.transform.file.js',
+        '^(?!.*\\.(js|jsx|ts|tsx|css|scss|json)$)': '<rootDir>/jest.transform.file.js',
     },
     setupFiles: ['./jest.polyfills.js'],
     setupFilesAfterEnv: ['@testing-library/jest-dom', '<rootDir>/src/setupTests.js'],

@@ -10,106 +10,53 @@
 /* eslint-disable no-undef */
 /// <reference types="Cypress" />
 
-describe('>>> Wizard Dialog test', () => {
-    it('should test enabler 1', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
+function openOnboarding() {
+    cy.login(Cypress.env('username'), Cypress.env('password'));
+    cy.url().should('contain', '/catalog');
+    cy.get('#manage-apis-button').should('exist').click();
+    cy.get('#onboard-wizard-button').should('exist').click();
+    cy.url().should('contain', '/onboarding');
+    // Static Onboarding is the only method: the wizard starts on the service step.
+    cy.contains('h2', 'Service details').should('exist');
+    cy.get('input[type="radio"]').should('not.exist');
+    ['Plain Java Enabler', 'Spring Enabler', 'Node JS Enabler', 'Python Enabler', 'Direct Call to Eureka'].forEach(
+        (label) => cy.contains(label).should('not.exist')
+    );
+}
 
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
+function importFixture(file) {
+    // The file input is visually hidden behind the "Import YAML" button.
+    cy.get('#yaml-upload').attachFile(`enabler-test-files/${file}`, { force: true });
+    cy.get('[data-testid="import-status"]').should('contain', `Loaded ${file}`);
+}
 
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(0).should('contain', 'Plain Java Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(1).should('contain', 'Spring Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(2).should('contain', 'Node JS Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(3).should('contain', 'Python Enabler');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(4).should('contain', 'Static Onboarding');
-        cy.get('[role="menu"] > .MuiListItem-button').eq(5).should('contain', 'Direct Call to Eureka');
+function cancelToCatalog() {
+    cy.contains('button', 'Cancel').click();
+    cy.url().should('contain', '/catalog');
+}
 
-        cy.get('[role="menu"] > .MuiListItem-button').eq(0).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler1.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
+describe('>>> Onboarding wizard', () => {
+    it('reviews the generated Static Onboarding configuration from the fixture', () => {
+        openOnboarding();
+        importFixture('testEnabler5.yaml');
+        cy.get('#onboarding-basic-info-0-serviceid').should('have.value', 'sampleservice');
+        cy.contains('button', 'Continue to Routes & APIs').click();
+        cy.get('[data-testid="route-preview"]').should('contain', '/sampleservice/api/v1');
+        cy.contains('button', 'Continue to Authentication').click();
+        cy.contains('button', 'Continue to review').click();
+        cy.get('[data-testid="yaml-output"]').should('contain', 'serviceId: sampleservice');
+        cy.get('[data-testid="review-summary"]').should('contain', 'test.test.test');
+        cy.contains('button', 'Copy YAML').should('exist');
+        cy.contains('button', 'Download YAML').should('exist');
+        cancelToCatalog();
     });
 
-    it('should test enabler 2', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
-
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(1).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler2.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
-    });
-
-    it('should test enabler 3', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
-
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(2).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler3.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
-    });
-
-    it('should test enabler 4', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
-
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(3).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler4.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
-    });
-
-    it('should test enabler 5', () => {
-        cy.login(Cypress.env('username'), Cypress.env('password'));
-
-        cy.contains('Version: ');
-        cy.get('.header').should('exist');
-
-        cy.get('#onboard-wizard-button').should('exist').click();
-        cy.get('[role="menu"] > .MuiListItem-button').should('have.length', 6);
-        cy.get('[role="menu"] > .MuiListItem-button').eq(4).click();
-        cy.get('[role="dialog"]').should('exist');
-
-        cy.get('#yaml-browser').should('exist');
-        cy.get('#yaml-browser').attachFile('enabler-test-files/testEnabler5.yaml');
-
-        cy.get('#yaml-file-text').should('exist');
-        cy.get('#wizard-cancel-button').click();
-        cy.get('[role="dialog"]').should('not.exist');
+    it('keeps the user on a step with missing values and focuses the first one', () => {
+        openOnboarding();
+        cy.contains('button', 'Continue to Routes & APIs').click();
+        cy.get('[data-testid="step-errors"]').should('contain', 'highlighted fields');
+        cy.focused().should('have.attr', 'id', 'onboarding-basic-info-0-serviceid');
+        cy.contains('h2', 'Service details').should('exist');
+        cancelToCatalog();
     });
 });

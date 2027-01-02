@@ -15,8 +15,8 @@ export const staticSpecificCategories = [
         content: {
             instanceBaseUrls: {
                 value: '',
-                question: 'The base URL of the instance (the consistent part of the web address):',
-                tooltip: 'Example: http://localhost:8080',
+                question: 'Base URL',
+                tooltip: 'Protocol, host and port of the instance. Example: https://localhost:10012',
             },
         },
         multiple: false,
@@ -27,17 +27,16 @@ export const staticSpecificCategories = [
         content: {
             gatewayUrl: {
                 value: '',
-                question: 'Expose the Service API on Gateway under context path:',
-                tooltip: 'Format: /api/vX, Example: /api/v1',
+                question: 'Gateway path',
+                tooltip: 'Follows the service ID on the gateway. Format: /api/vX, Example: /api/v1',
                 regexRestriction: [wizRegex.gatewayUrl],
             },
             serviceRelativeUrl: {
                 value: '',
-                question: 'Service API common context path:',
-                tooltip: 'Example: /sampleservice/api/v1',
+                question: 'Service path',
+                tooltip: 'Relative to the base URL. Example: /sampleservice/api/v1',
             },
         },
-        help: 'For service: <service>/allOfMyEndpointsAreHere/** exposed on Gateway under <gateway>/<serviceid>/api/v1/**\nFill in:\ngatewayUrl: /api/v1\nserviceUrl: /allOfMyEndpointsAreHere',
         multiple: true,
     },
 ];
