@@ -70,6 +70,12 @@ test {
     systemProperty "externalJenkinsToggle", System.getProperty("externalJenkinsToggle")
 }
 
+// The services the tests start off z/OS load the z/OS platform mock in place of the z/OS classes (SAF,
+// PassTickets), the way IRRRacf.jar is loaded on z/OS.
+tasks.withType(Test).configureEach {
+    dependsOn ':zos-platform-mock:jar'
+}
+
 task startUpCheck(type: Test) {
     group 'integration tests'
     description "Check that the API Mediation Layer is up and running"

@@ -51,21 +51,21 @@ expect "undefined user" "401 ZWEAT415E" "$(login '{"username":"NOBODY","password
 
 echo "Native SAF authorization (com.ibm.os390.security.PlatformAccessControl)"
 user=$(token USER)
+reader=$(token READER)
 user1=$(token USER1)
-user2=$(token USER2)
 expect "USER has UPDATE, asks READ" "204" "$(check "$user" APIML.SERVICES READ)"
 expect "USER has UPDATE, asks UPDATE" "204" "$(check "$user" APIML.SERVICES UPDATE)"
 expect "USER has UPDATE, asks CONTROL" "401" "$(check "$user" APIML.SERVICES CONTROL)"
-expect "USER1 has READ, asks READ" "204" "$(check "$user1" APIML.SERVICES READ)"
-expect "USER1 has READ, asks UPDATE" "401" "$(check "$user1" APIML.SERVICES UPDATE)"
-expect "USER2 has no permit" "401" "$(check "$user2" APIML.SERVICES READ)"
+expect "READER has READ, asks READ" "204" "$(check "$reader" APIML.SERVICES READ)"
+expect "READER has READ, asks UPDATE" "401" "$(check "$reader" APIML.SERVICES UPDATE)"
+expect "USER1 has no permit" "401" "$(check "$user1" APIML.SERVICES READ)"
 expect "undefined profile" "401" "$(check "$user" APIML.UNDEFINED READ)"
 services() {
     curl -s -o /dev/null -w '%{http_code}' --cacert "$CA" "$GATEWAY/gateway/api/v1/services" \
         -H "Cookie: apimlAuthenticationToken=$1"
 }
-expect "service list with READ" "200" "$(services "$user1")"
-expect "service list without a permit" "403" "$(services "$user2")"
+expect "service list with READ" "200" "$(services "$reader")"
+expect "service list without a permit" "403" "$(services "$user1")"
 
 echo "PassTickets (com.ibm.eserver.zos.racf.IRRPassTicket)"
 openssl pkcs12 -in "$KEYSTORE" -passin "pass:$KEYSTORE_PASSWORD" -nodes -out "$WORK/client.pem" 2>/dev/null

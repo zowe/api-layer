@@ -87,6 +87,8 @@ dependencies {
     implementation libs.jjwt.jackson
     implementation libs.nimbus.jose.jwt
     implementation libs.spring.boot.starter.actuator
+    // the z/OSMF mock accepts the PassTickets of the z/OS platform mock, as z/OSMF accepts those of its system
+    implementation project(':zos-platform-mock')
 
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.spring.boot.starter.webmvc.test

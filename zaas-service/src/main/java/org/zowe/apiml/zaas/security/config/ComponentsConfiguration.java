@@ -41,10 +41,10 @@ import org.zowe.apiml.security.common.error.AuthExceptionHandler;
 public class ComponentsConfiguration {
 
     /**
-     * Service to call generating and validating of passTickets. If JVM contains mainframe's class, it uses it,
-     * otherwise method returns dummy implementation
+     * Service to call generating and validating of passTickets. It uses the mainframe's class; without it every
+     * request for a PassTicket fails.
      *
-     * @return mainframe / dummy implementation of passTicket's generation and validation
+     * @return service for passTicket's generation and validation
      */
     @Bean
     PassTicketService passTicketService() {

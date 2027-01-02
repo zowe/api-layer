@@ -10,37 +10,34 @@
 
 package org.zowe.apiml.zaas.security.login.saf;
 
-import org.zowe.apiml.message.log.ApimlLogger;
-import org.zowe.apiml.message.yaml.YamlMessageServiceInstance;
-import org.zowe.apiml.product.logging.annotations.InjectApimlLogger;
 import org.zowe.apiml.util.ClassOrDefaultProxyUtils;
 
+/**
+ * Provides the z/OS classes that verify and change a password in SAF. The classes exist only on z/OS; there is
+ * no replacement for them, so SAF authentication cannot be used on another platform.
+ */
 public class SafPlatformClassFactory implements PlatformClassFactory {
-    @InjectApimlLogger
-    private final ApimlLogger apimlLog = ApimlLogger.of(SafPlatformClassFactory.class, YamlMessageServiceInstance.getInstance());
+
+    static final String PLATFORM_USER_CLASS = "com.ibm.os390.security.PlatformUser";
+    static final String PLATFORM_RETURNED_CLASS = "com.ibm.os390.security.PlatformReturned";
 
     @Override
-    public Class<?> getPlatformUserClass() {
-        Object platformUser = getPlatformUser();
-        if (!((ClassOrDefaultProxyUtils.ClassOrDefaultProxyState) platformUser).isUsingBaseImplementation()) {
-            apimlLog.log("org.zowe.apiml.security.loginEndpointInDummyMode", MockPlatformUser.VALID_USERID, MockPlatformUser.VALID_PASSWORD);
-        }
-        return platformUser.getClass();
+    public Class<?> getPlatformUserClass() throws ClassNotFoundException {
+        return getPlatformUser().getClass();
     }
 
     @Override
     public Class<?> getPlatformReturnedClass() throws ClassNotFoundException {
-        Class<?> aClass;
-        try {
-            aClass = Class.forName("com.ibm.os390.security.PlatformReturned");
-        } catch (ClassNotFoundException e) {
-            aClass = Class.forName("org.zowe.apiml.security.common.auth.saf.PlatformReturned");
-        }
-        return aClass;
+        return Class.forName(PLATFORM_RETURNED_CLASS);
     }
 
     @Override
-    public Object getPlatformUser() {
-        return ClassOrDefaultProxyUtils.createProxy(PlatformUser.class, "com.ibm.os390.security.PlatformUser", MockPlatformUser::new);
+    public Object getPlatformUser() throws ClassNotFoundException {
+        // fail with the name of the missing class instead of the message of the proxy
+        Class.forName(PLATFORM_USER_CLASS);
+        return ClassOrDefaultProxyUtils.createProxy(PlatformUser.class, PLATFORM_USER_CLASS, () -> {
+            throw new IllegalStateException("The class " + PLATFORM_USER_CLASS + " cannot be used");
+        });
     }
+
 }

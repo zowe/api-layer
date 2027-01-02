@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.MockService;
+import org.zowe.apiml.passticket.PassTicketService;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
@@ -31,15 +32,17 @@ import static org.apache.http.HttpStatus.SC_NO_CONTENT;
 import static org.apache.http.HttpStatus.SC_OK;
 import static org.apache.http.HttpStatus.SC_UNAUTHORIZED;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * HTTP Basic PassTicket authentication scheme through the gateway.
  * <p>
- * PassTicket generation runs in-process (dummy IRRPassTicket implementation outside of z/OS), so the test asserts the
- * Basic credentials the southbound service receives and the error paths: invalid credentials are ignored
+ * PassTickets come from the z/OS platform mock on the test class path, which API ML finds the way it finds the z/OS
+ * class on the mainframe. The test asserts the Basic credentials the southbound service receives and the error paths: invalid credentials are ignored
  * (the request is passed through unchanged and the service decides), and a PassTicket that cannot be generated stops
  * the request before it reaches the service.
  */
@@ -52,7 +55,6 @@ class PassticketTest extends AcceptanceTestWithMockServices {
     private static final String COOKIE_NAME = "apimlAuthenticationToken";
     private static final String APPLID = "IZUDFLT";
     private static final String INVALID_APPLID = "XBADAPPL";
-    private static final String DUMMY_TICKET = "ZOWE_DUMMY_PASS_TICKET";
     private static final String INVALID_TOKEN = "invalid-token";
 
     private MockService service;
@@ -60,14 +62,10 @@ class PassticketTest extends AcceptanceTestWithMockServices {
 
     @BeforeAll
     void createMockServices() throws JsonProcessingException {
-        String expectedAuthorization = "Basic " + Base64.getEncoder()
-            .encodeToString((USER_ID + ":" + DUMMY_TICKET).getBytes(StandardCharsets.UTF_8));
-
         service = mockService(SERVICE_ID).scope(MockService.Scope.CLASS)
             .authenticationScheme(AuthenticationScheme.HTTP_BASIC_PASSTICKET).applid(APPLID)
             .addEndpoint("/" + SERVICE_ID + "/translate")
-                .assertion(exchange -> assertEquals(expectedAuthorization, exchange.getRequestHeaders().getFirst("Authorization"),
-                    "the service must receive Basic credentials with the generated PassTicket"))
+                .assertion(exchange -> assertValidPassTicket(exchange.getRequestHeaders().getFirst("Authorization")))
                 .assertion(exchange -> assertNull(cookieValue(exchange, COOKIE_NAME),
                     "the Zowe token must not be forwarded to the service"))
                 .assertion(exchange -> assertNull(exchange.getRequestHeaders().getFirst("X-SAF-Token")))
@@ -90,6 +88,20 @@ class PassticketTest extends AcceptanceTestWithMockServices {
             .addEndpoint("/" + SERVICE_ID_INVALID_APPLID + "/translate")
             .and()
             .start();
+    }
+
+    /**
+     * The service must receive Basic credentials with a PassTicket the platform accepts for the user and the
+     * APPLID of the service.
+     */
+    private static void assertValidPassTicket(String authorization) {
+        assertNotNull(authorization, "the service must receive Basic credentials");
+        assertTrue(authorization.startsWith("Basic "), "the service must receive Basic credentials");
+        String[] credentials = new String(Base64.getDecoder().decode(authorization.substring("Basic ".length())), StandardCharsets.UTF_8)
+            .split(":", 2);
+        assertEquals(USER_ID, credentials[0]);
+        assertDoesNotThrow(() -> new PassTicketService().evaluate(USER_ID, APPLID, credentials[1]),
+            "the PassTicket must be valid for the user and the APPLID of the service");
     }
 
     private static String cookieValue(HttpExchange exchange, String cookieName) {

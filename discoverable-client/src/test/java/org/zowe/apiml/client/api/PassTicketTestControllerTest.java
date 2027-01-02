@@ -48,8 +48,7 @@ class PassTicketTestControllerTest {
 
     private PassTicketTestController passTicketTestController;
 
-    private static final String ZOWE_PASSTICKET_AUTH_HEADER = "Basic "
-            + Base64.getEncoder().encodeToString(("user:ZOWE_DUMMY_PASS_TICKET").getBytes());
+    private String zowePassTicketAuthHeader;
 
     private static final String BAD_PASSTICKET_AUTH_HEADER = "Basic "
             + Base64.getEncoder().encodeToString(("user:bad").getBytes());
@@ -59,11 +58,14 @@ class PassTicketTestControllerTest {
         passTicketTestController = new PassTicketTestController(passTicketService);
         ReflectionTestUtils.setField(passTicketTestController, "defaultApplId", "ZOWEAPPL");
         mockMvc = MockMvcBuilders.standaloneSetup(passTicketTestController).build();
+        // the PassTicket comes from the z/OS platform mock on the test class path
+        zowePassTicketAuthHeader = "Basic "
+            + Base64.getEncoder().encodeToString(("user:" + passTicketService.generate("user", "ZOWEAPPL")).getBytes());
     }
 
     @Test
     void callToPassTicketTestEndpointWithCorrectTicket() throws Exception {
-        this.mockMvc.perform(get("/api/v1/passticketTest").header("Authorization", ZOWE_PASSTICKET_AUTH_HEADER))
+        this.mockMvc.perform(get("/api/v1/passticketTest").header("Authorization", zowePassTicketAuthHeader))
                 .andExpect(status().isOk());
     }
 

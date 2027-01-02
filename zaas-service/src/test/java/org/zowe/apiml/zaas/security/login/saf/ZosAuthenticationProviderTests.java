@@ -14,6 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.zowe.apiml.security.common.util.JWTTestUtils;
 import org.zowe.apiml.zaas.security.login.LoginProvider;
 import org.zowe.apiml.zaas.security.service.AuthenticationService;
@@ -22,7 +23,10 @@ import org.zowe.apiml.security.common.login.LoginRequest;
 import org.zowe.apiml.security.common.token.TokenAuthentication;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -40,10 +44,27 @@ class ZosAuthenticationProviderTests {
         new LoginRequest(INVALID_USERID, INVALID_PASSWORD.toCharArray()));
 
     @BeforeAll
-    static void setup() {
+    static void setup() throws Exception {
         mockService = mock(AuthenticationService.class);
         provider = new ZosAuthenticationProvider(mockService, LoginProvider.SAF.getValue());
+        ReflectionTestUtils.setField(provider, "platformUser", new SafPlatformUser(new MockPlatformClassFactory()));
         provider.afterPropertiesSet();
+    }
+
+    @Test
+    void givenSafProviderWithoutPlatformClasses_whenInitialized_thenFail() {
+        ZosAuthenticationProvider withoutPlatform = new ZosAuthenticationProvider(mockService, LoginProvider.SAF.getValue());
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, withoutPlatform::afterPropertiesSet);
+        assertThat(e.getMessage(), containsString("requires z/OS"));
+        assertThat(e.getCause(), instanceOf(ClassNotFoundException.class));
+    }
+
+    @Test
+    void givenAnotherProviderWithoutPlatformClasses_whenInitialized_thenPlatformIsNotNeeded() {
+        ZosAuthenticationProvider zosmf = new ZosAuthenticationProvider(mockService, LoginProvider.ZOSMF.getValue());
+
+        assertDoesNotThrow(zosmf::afterPropertiesSet);
     }
 
     @Test

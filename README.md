@@ -86,6 +86,8 @@ These steps require docker or equivalent
 
 By default, the API Mediation Layer for local development uses mock zOSMF as the authentication provider. For development purposes, log in using the default setting `USER` for the username, and `validPassword` as the password
 
+Off z/OS, the API Mediation Layer has no built-in replacement of the z/OS security classes (SAF login, SAF authorization, PassTickets). The local scripts such as `npm run api-layer` and the test images load the [z/OS platform mock](zos-platform-mock/README.md), which provides these classes and answers from a scenario file. Never use the mock on a real system.
+
 The API Mediation Layer can also use dummy credentials for development purposes. For development purposes, log in using the default setting `user` for the username, and `user` as the password.  
 <details>
   <summary>Configure dummy credentials provider</summary>

@@ -1,4 +1,5 @@
-# Default scenario of the z/OS platform mock.
+# Default scenario of the z/OS platform mock. The integration tests of API ML rely on it: USER is permitted to
+# the API ML resources, USER1, USER2 and APIMTST are defined without a permit.
 #
 # Use your own file with -Dzos.mock.scenario=<path> or the environment variable ZOS_MOCK_SCENARIO.
 # The file is read again when it changes; that also resets passwords, revoked users and audit records.
@@ -25,6 +26,8 @@ users:
         password: validPassword
     APIMTST:
         password: validPassword
+    READER:
+        password: validPassword
     EXPIRED:
         password: validPassword
         state: EXPIRED          # the password is correct but must be changed
@@ -33,7 +36,7 @@ users:
         state: REVOKED
     ZWESVUSR: {}                # started task user, no password
 
-# Same structure as saf.yml: class -> profile -> access level -> users.
+# Structure: class -> profile -> access level -> users.
 # Levels: READ, UPDATE, CONTROL, ALTER, NONE (profile exists, no access), FAILURE (security product error).
 safAccess:
     ZOWE:
@@ -41,8 +44,7 @@ safAccess:
             UPDATE:
                 - USER
             READ:
-                - USER1
-                - APIMTST
+                - READER
         APIML.DEBUG:
             CONTROL:
                 - USER
@@ -52,9 +54,15 @@ safAccess:
                 - ZWESVUSR
 
 # Applications PassTickets can be generated for; like a PTKTDATA profile with a key.
+# Zowe and z/OSMF are set up without replay protection, as their documentation asks for.
+# TSTAPPL is the application of the sample services (see passticket/test-programs/racf.jcl).
 passTickets:
-    ZOWEAPPL: {}
-    IZUDFLT: {}
+    ZOWEAPPL:
+        replayProtection: false
+    IZUDFLT:
+        replayProtection: false
+    TSTAPPL:
+        replayProtection: false
 
 audit:
     # file: /tmp/zos-mock-audit.jsonl     # also append every audit record to this file

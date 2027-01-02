@@ -39,11 +39,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.zowe.apiml.message.core.MessageService;
 import org.zowe.apiml.message.yaml.YamlMessageService;
 import org.zowe.apiml.security.common.auth.saf.SafMethodSecurityExpressionRoot;
-import org.zowe.apiml.security.common.auth.saf.SafResourceAccessDummy;
 import org.zowe.apiml.security.common.auth.saf.SafResourceAccessVerifying;
 import org.zowe.apiml.security.common.config.SafSecurityConfigurationProperties;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -105,8 +103,13 @@ class SafMethodSecurityExpressionControllerTest {
 
 
         @Bean
-        SafResourceAccessVerifying safResourceAccessVerifying() throws IOException {
-            return new SafResourceAccessDummy();
+        SafResourceAccessVerifying safResourceAccessVerifying() {
+            // the user has READ access to CLASS/RESOURCE and ZOWE/APIML.RESOURCE
+            return (authentication, resourceClass, resourceName, accessLevel) ->
+                USERNAME.equals(authentication.getName()) && "READ".equals(accessLevel) && (
+                    ("CLASS".equals(resourceClass) && "RESOURCE".equals(resourceName)) ||
+                    ("ZOWE".equals(resourceClass) && "APIML.RESOURCE".equals(resourceName))
+                );
         }
 
         @Bean

@@ -4,17 +4,16 @@
 Any endpoint can have limited access by checking SAF resource of the logged user. This feature is implemented in module
 `apiml-security-common`. Therefore, it can be used in each application with this dependency.
 
-Verification of SAF resource can be provided via three providers:
-- _the highest priority_: REST endpoint call (ZSS or similar)
-- native
-- _the lowest priority_: dummy implementation (defined in a file)
+Verification of SAF resource can be provided via two providers:
+- `native`: the z/OS security classes, available on the mainframe
+- `endpoint`: REST endpoint call (ZSS or similar)
 
-**note**: The first available based on priority will be used.
+You can select one specific provider via the parameter `apiml.security.authorization.provider`. Use the values `native`
+or `endpoint`. If the selected provider is not available, the application does not start.
 
-You can also select one specific provider via the parameter `apiml.security.authorization.provider`. Use this value parameter to 
-strictly define a provider. You use values: `endpoint`, `native` or `dummy`.
-
-When `apiml.security.authorization.provider` is not set or set to empty value, provider will be selected automatically. 
+When `apiml.security.authorization.provider` is not set or set to empty value, the provider is selected automatically:
+`native` when the z/OS classes are available, otherwise `endpoint` when it is enabled. When no provider is available,
+every request that requires a SAF resource is denied and the application logs a warning at startup.
 
 **note**: When the endpoint provider is explicitly set attribute `apiml.security.authorization.endpoint.enabled` is ignored. 
 
@@ -55,27 +54,12 @@ Enable when classes `com.ibm.os390.security.PlatformAccessControl` and `com.ibm.
 are available on classpath. It uses [`method`](https://www.ibm.com/support/knowledgecenter/SSYKE2_8.0.0/com.ibm.java.zsecurity.api.80.doc/com.ibm.os390.security/com/ibm/os390/security/PlatformAccessControl.html?view=kc#checkPermission-java.lang.String-java.lang.String-java.lang.String-int-), so
 for correct usage, the definition of `method` must be also matching.
 
-### Dummy implementation
+### Testing off the mainframe
 
-This provider is for testing purposes off the mainframe.
-
-You can create file `saf.yml` and locate it in the folder, where is application running or create file `mock-saf.yml` in the
-test module (root folder). The highest priority is to read file outside the JAR. A file (inner or outside) has to exist.
-
-Structure of the YML file:
-```yaml
-  safAccess:
-    {CLASS}:
-      {RESOURCE}:
-        - {UserID}
-```
-
-**notes**:
-- Classes and resources are mapped into a map, user IDs into a list.
-- Load method does not support formatting with dots, like {CLASS}.{RESOURCE}, each element has to be separated.
-- Field `safAccess` is not required to define empty file (without any definition).
-- Classes and resources cannot be defined without user ID list.
-- When a user has multiple definitions of same the class and resource, just the most privileged access level is loaded.
+There is no provider that simulates SAF inside the product. To test off the mainframe, load the z/OS platform mock
+(module `zos-platform-mock`) with `-Dloader.path`. It provides the z/OS classes of the `native` provider and answers
+from a scenario file, whose `safAccess` section lists the permitted users by class, resource and access level.
+See [zos-platform-mock/README.md](../zos-platform-mock/README.md).
 
 ## Protecting Access to REST API Endpoints
 

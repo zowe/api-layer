@@ -18,7 +18,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestTemplate;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
 
-import java.io.IOException;
 import java.util.Arrays;
 
 @Configuration
@@ -27,9 +26,8 @@ public class SafResourceAccessConfig {
 
     private static final String ENDPOINT = "endpoint";
     private static final String NATIVE = "native";
-    private static final String DUMMY = "dummy";
 
-    private static final String[] PROVIDERS = new String[] { NATIVE, ENDPOINT, DUMMY };
+    private static final String[] PROVIDERS = new String[] { NATIVE, ENDPOINT };
 
     @Value("${apiml.security.authorization.provider:}")
     private String provider;
@@ -45,10 +43,6 @@ public class SafResourceAccessConfig {
         return new SafResourceAccessSaf();
     }
 
-    protected SafResourceAccessVerifying createDummy() throws IOException {
-        return new SafResourceAccessDummy();
-    }
-
     private SafResourceAccessVerifying create(RestTemplate restTemplate,AuthConfigurationProperties authConfigurationProperties, String type, boolean force) {
         switch (StringUtils.lowerCase(type)) {
             case ENDPOINT:
@@ -60,14 +54,11 @@ public class SafResourceAccessConfig {
                 try {
                     return createNative();
                 } catch (Exception e) {
+                    if (force) {
+                        throw new IllegalStateException("The provider to check SAF resource 'native' is not available. "
+                            + "It requires z/OS; use the provider 'endpoint' on another platform.", e);
+                    }
                     log.debug("API PlatformAccessControl is not available", e);
-                }
-                return null;
-            case DUMMY:
-                try {
-                    return createDummy();
-                } catch (Exception e) {
-                    log.debug("saf.yml nor mock-saf.yml is not available", e);
                 }
                 return null;
             default:
@@ -89,7 +80,9 @@ public class SafResourceAccessConfig {
             if (srv != null) return srv;
         }
 
-        return null;
+        log.warn("No provider to check SAF resources is available, every request that requires a SAF resource is denied. "
+            + "Set apiml.security.authorization.provider to one of {}.", Arrays.toString(PROVIDERS));
+        return (authentication, resourceClass, resourceName, accessLevel) -> false;
     }
 
 }

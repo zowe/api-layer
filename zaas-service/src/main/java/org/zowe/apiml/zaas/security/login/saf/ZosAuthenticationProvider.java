@@ -75,7 +75,8 @@ public class ZosAuthenticationProvider implements AuthenticationProvider, Initia
             try {
                 platformUser = new SafPlatformUser(new SafPlatformClassFactory());
             } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException | IllegalAccessException e) {
-                throw new IllegalArgumentException("Unknown structure of SAF platform classes", e);
+                throw new IllegalArgumentException("The SAF platform classes are not available or have an unknown structure. "
+                    + "The authentication provider 'saf' requires z/OS.", e);
             }
         }
     }

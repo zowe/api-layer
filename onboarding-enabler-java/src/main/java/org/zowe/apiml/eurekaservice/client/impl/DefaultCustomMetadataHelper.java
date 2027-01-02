@@ -13,8 +13,8 @@ package org.zowe.apiml.eurekaservice.client.impl;
 import lombok.AccessLevel;
 import lombok.Setter;
 import org.zowe.apiml.eurekaservice.client.config.ApiMediationServiceConfig;
-import org.zowe.apiml.product.zos.ZUtilDummy;
-import org.zowe.apiml.util.ClassOrDefaultProxyUtils;
+import org.zowe.apiml.product.zos.Jzos;
+import org.zowe.apiml.product.zos.ZUtil;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -24,13 +24,12 @@ import static org.zowe.apiml.product.zos.ZosSystemInformation.*;
 public class DefaultCustomMetadataHelper {
 
     @Setter(AccessLevel.PROTECTED)
-    private org.zowe.apiml.product.zos.ZUtil zUtil;
+    private ZUtil zUtil;
 
     public DefaultCustomMetadataHelper() {
         if (isRunningOnZos()) {
-            zUtil = ClassOrDefaultProxyUtils.createProxy(org.zowe.apiml.product.zos.ZUtil.class, "com.ibm.jzos.ZUtil", org.zowe.apiml.product.zos.ZUtilDummy::new);
-        } else {
-            zUtil = new ZUtilDummy();
+            // without JZOS the metadata about the z/OS system are left out
+            zUtil = Jzos.zUtil().orElse(null);
         }
     }
 
@@ -43,7 +42,7 @@ public class DefaultCustomMetadataHelper {
 
         output.put(OS_NAME, System.getProperty(OS_NAME));
 
-        if (isRunningOnZos()) {
+        if (isRunningOnZos() && zUtil != null) {
             output.put(ZOS_JOB_ID, zUtil.getCurrentJobId());
             output.put(ZOS_JOB_NAME, zUtil.getCurrentJobname());
             output.put(ZOS_USER_ID, zUtil.getCurrentUser());

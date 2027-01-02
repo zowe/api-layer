@@ -11,13 +11,14 @@
 package org.zowe.apiml.product.zos;
 
 import jakarta.annotation.PostConstruct;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.zowe.apiml.util.ClassOrDefaultProxyUtils;
 
 import java.util.Map;
 import java.util.Optional;
 
 @Component
+@Slf4j
 public class ZosSystemInformation {
 
     public static final String ZOS_JOB_ID = "zos.jobid";
@@ -37,7 +38,13 @@ public class ZosSystemInformation {
         return "z/OS".equals(System.getProperty(OS_NAME));
     }
 
+    /**
+     * @return information about the z/OS system and the job, or an empty map when it is not available
+     */
     public Map<String, Object> get() {
+        if (zUtil == null) {
+            return Map.of();
+        }
         return Map.of(
             ZOS_JOB_ID, zUtil.getCurrentJobId(),
             ZOS_JOB_NAME, zUtil.getCurrentJobname(),
@@ -63,13 +70,13 @@ public class ZosSystemInformation {
     }
 
     @PostConstruct
-    public void afterPropertiesSet() throws Exception {
+    public void afterPropertiesSet() {
         if (isRunningOnZos()) {
-            zUtil = ClassOrDefaultProxyUtils.createProxy(ZUtil.class, "com.ibm.jzos.ZUtil", ZUtilDummy::new);
-        } else {
-            zUtil = new ZUtilDummy();
+            zUtil = Jzos.zUtil().orElse(null);
+            if (zUtil == null) {
+                log.warn("The class {} is not available, information about the z/OS system is not provided.", Jzos.ZUTIL_CLASS);
+            }
         }
-
     }
 
 }

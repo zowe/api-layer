@@ -12,6 +12,7 @@ package org.zowe.apiml.client.services.apars;
 
 import java.util.Base64;
 import org.junit.jupiter.api.BeforeEach;
+import org.zowe.apiml.zosmock.ZosMock;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,8 +48,24 @@ class PH12143Test {
         headers = new HashMap<>();
     }
 
+    private static String passTicket() {
+        return ZosMock.get().passTickets().generate(USERNAME, FunctionalApar.ZOSMF_APPLID);
+    }
+
     @Nested
     class whenAuthenticating {
+        @ParameterizedTest
+        @ValueSource(strings = {"create", "verify"})
+        void givenPassTicketOfAnotherApplication_thenReturnUnauthorized(String method) {
+            Optional<ResponseEntity<?>> expected = Optional.of(new ResponseEntity<>(HttpStatus.UNAUTHORIZED));
+            String passTicket = ZosMock.get().passTickets().generate(USERNAME, "ZOWEAPPL");
+
+            headers.put("authorization", getBasicAuthorizationHeader(USERNAME, passTicket));
+            Optional<ResponseEntity<?>> result = underTest.apply(SERVICE, method, Optional.empty(), mockResponse, headers);
+
+            assertThat(result, is(expected));
+        }
+
         @ParameterizedTest
         @ValueSource(strings = {"create", "verify", "delete"})
         void givenNoAuthorization_thenReturnUnauthorized(String method) {
@@ -128,7 +145,7 @@ class PH12143Test {
         void givenValidUserAndPassticket_thenReturnJwtAndLtpa(String method) {
             Optional<ResponseEntity<?>> expected = Optional.of(new ResponseEntity<>("{}", HttpStatus.OK));
 
-            headers.put("authorization", getBasicAuthorizationHeader(USERNAME, "PASS_TICKET"));
+            headers.put("authorization", getBasicAuthorizationHeader(USERNAME, passTicket()));
             Optional<ResponseEntity<?>> result = underTest.apply(SERVICE, method, Optional.empty(), mockResponse, headers);
             assertThat(result, is(expected));
 
@@ -158,10 +175,10 @@ class PH12143Test {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {PASSWORD, "PASS_TICKET"})
-        void givenValidCredentials_whenDelete_thenReturnNoContent(String password) {
+        @ValueSource(booleans = {false, true})
+        void givenValidCredentials_whenDelete_thenReturnNoContent(boolean usePassTicket) {
             Optional<ResponseEntity<?>> expected = Optional.of(new ResponseEntity<>(HttpStatus.NO_CONTENT));
-            headers.put("authorization", getBasicAuthorizationHeader(USERNAME, password));
+            headers.put("authorization", getBasicAuthorizationHeader(USERNAME, usePassTicket ? passTicket() : PASSWORD));
 
             Optional<ResponseEntity<?>> result = underTest.apply(SERVICE, "delete", Optional.empty(), mockResponse, headers);
             assertThat(result, is(expected));

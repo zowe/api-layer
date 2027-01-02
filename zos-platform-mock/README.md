@@ -7,6 +7,14 @@ a scenario file instead of a security product.
 It is a separate jar that is loaded the way `IRRRacf.jar` is loaded on z/OS. It is not a dependency of any
 shipped module and must never be on the class path of a production system.
 
+API ML contains nothing that stands in for these classes. Off z/OS and without the mock:
+
+- the authentication provider `saf` and the authorization provider `native` stop the start with a message that
+  they require z/OS,
+- a request for a PassTicket fails with `PassTicketsNotAvailableException`,
+- with no authorization provider available, every request that requires a SAF resource is denied,
+- audit records are dropped and no z/OS system information is reported.
+
 ## What it replaces
 
 | z/OS class | Used by API ML for | Answered from |
@@ -37,7 +45,7 @@ users:
     EXPIRED:
         password: validPassword
         state: EXPIRED         # ACTIVE, EXPIRED or REVOKED
-safAccess:                     # class -> profile -> access level -> users, as in saf.yml
+safAccess:                     # class -> profile -> access level -> users
     ZOWE:
         APIML.SERVICES:
             READ: [USER]
@@ -82,6 +90,14 @@ expects from the platform fails in this module.
 
 ## Use
 
+### Where the build already loads it
+
+- Unit and acceptance tests of `apiml` and `discoverable-client` (`testRuntimeOnly`), and the tests of this module.
+- The Jib images of `apiml`, `discoverable-client` and `mock-services`, which exist for the integration tests
+  (`gradle/jib.gradle`). The released container image is built from `apiml-package` and does not contain it.
+- The services the integration tests start locally, and the `npm run api-layer` scripts (`-Dloader.path`).
+- `mock-services`: the z/OSMF mock accepts a PassTicket of the mock for `IZUDFLT` in place of the password.
+
 ### In a JVM started by hand
 
 ```sh
@@ -98,7 +114,7 @@ It needs IBM Semeru (OpenJ9), because those are OpenJ9 options.
 
 ```sh
 export APIML_PACKAGE_DIR=/path/to/unzipped/apiml-package
-export ZOS_MOCK_JAR=zos-platform-mock/build/libs/zos-platform-mock-<version>.jar
+export ZOS_MOCK_JAR=zos-platform-mock/build/libs/zos-platform-mock.jar
 export ZWE_java_home=/path/to/semeru
 export ZWE_configs_apiml_security_auth_provider=saf   # SAF login; the default, z/OSMF, needs a z/OSMF
 # ... the other ZWE_* variables of the instance: ports, certificates, storage

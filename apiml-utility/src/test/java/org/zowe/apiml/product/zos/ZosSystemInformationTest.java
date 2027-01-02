@@ -19,13 +19,14 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ZosSystemInformationTest {
 
     @Mock
-    private ZUtilDummy zUtil;
+    private ZUtil zUtil;
 
     private ZosSystemInformation zosSystemInformation;
 
@@ -33,6 +34,35 @@ class ZosSystemInformationTest {
     void setUp() {
         zosSystemInformation = new ZosSystemInformation();
         ReflectionTestUtils.setField(zosSystemInformation, "zUtil", zUtil);
+    }
+
+    @Test
+    void givenNoJzos_thenNoAttributes() {
+        ReflectionTestUtils.setField(zosSystemInformation, "zUtil", null);
+
+        assertTrue(zosSystemInformation.get().isEmpty());
+    }
+
+    @Test
+    void givenNotZos_whenInitialized_thenNoAttributes() {
+        var notOnZos = new ZosSystemInformation();
+        notOnZos.afterPropertiesSet();
+
+        assertTrue(notOnZos.get().isEmpty());
+    }
+
+    @Test
+    void givenZosWithoutJzos_whenInitialized_thenNoAttributes() {
+        var osName = System.getProperty(ZosSystemInformation.OS_NAME);
+        System.setProperty(ZosSystemInformation.OS_NAME, "z/OS");
+        try {
+            var withoutJzos = new ZosSystemInformation();
+            withoutJzos.afterPropertiesSet();
+
+            assertTrue(withoutJzos.get().isEmpty());
+        } finally {
+            System.setProperty(ZosSystemInformation.OS_NAME, osName);
+        }
     }
 
     @Test

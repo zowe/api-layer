@@ -75,8 +75,9 @@ class SafLoginTest implements TestWithStartedInstances {
     @NotForMainframeTest
     class ExpiredPassword {
 
-        private final String USERNAME = ConfigReader.environmentConfiguration().getCredentials().getUser();
-        private final String EXPIRED_PASSWORD = "expiredPassword";
+        // a user of the default scenario of the z/OS platform mock; the password is correct but expired
+        private final String USERNAME = "EXPIRED";
+        private final String EXPIRED_PASSWORD = ConfigReader.environmentConfiguration().getCredentials().getPassword();
 
         @ParameterizedTest(name = "givenExpiredAccountCredentialsInBody {index} {0} ")
         @MethodSource("org.zowe.apiml.integration.authentication.providers.LoginTest#loginUrlsSource")

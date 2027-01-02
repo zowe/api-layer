@@ -83,6 +83,9 @@ class JGroupStabilityTest {
 
     private static final int[] BASE_PORTS = {17000, 27000};
 
+    private static final String ZOS_PLATFORM_MOCK_JAR =
+        Paths.get("../zos-platform-mock/build/libs/zos-platform-mock.jar").toAbsolutePath().normalize().toString();
+
     // A paused service (kill -STOP) keeps its listening sockets open but never answers, so
     // a health check without timeouts blocks forever. Awaitility only enforces its timeout
     // between condition evaluations, so that blocked call hung the whole test until the CI
@@ -271,7 +274,9 @@ class JGroupStabilityTest {
             env.put("ZWE_ALLOWED_DOMAINS", "localhost:*,localhost2:*,www.zowe.org,zowe.github.io,www.ibm.com");
 
             env.put("ZWE_configs_internal_discovery_port", String.valueOf(basePort + 1));
-            env.put("ZWE_configs_apiml_security_authorization_provider", "dummy");
+            // SAF needs the z/OS classes. Off z/OS they come from the z/OS platform mock, loaded like IRRRacf.jar
+            // on z/OS; start.sh then keeps its default SAF authorization provider (native).
+            env.put("ZWE_configs_jvm_Dloader_path", ZOS_PLATFORM_MOCK_JAR);
             env.put("ZWE_configs_apiml_security_auth_provider", "saf");
             env.put("ZWE_DISCOVERY_SERVICES_LIST", Arrays.stream(BASE_PORTS).mapToObj(bp -> "https://localhost:" + (bp + 1) + "/eureka/").collect(Collectors.joining(",")));
 

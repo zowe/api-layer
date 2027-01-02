@@ -26,10 +26,13 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
+import org.zowe.apiml.product.zos.ZosSystemInformation;
 import org.zowe.apiml.zaas.security.service.saf.SafIdtProvider;
 import org.zowe.apiml.zaas.security.service.saf.SafRestAuthenticationService;
 
 import jakarta.annotation.Nonnull;
+
+import java.util.Map;
 
 @TestConfiguration
 @Profile("OpenTelemetryTest")
@@ -67,6 +70,32 @@ public class OpenTelemetryTestConfig implements BeanPostProcessor {
     @Bean
     SafIdtProvider safIdtProvider(RestTemplate restTemplate) {
         return new SafRestAuthenticationService(restTemplate);
+    }
+
+    /**
+     * The information about the z/OS system comes from JZOS, which exists only on z/OS. The tests of the z/OS
+     * resource attributes provide it themselves.
+     */
+    @Bean
+    @Primary
+    @Profile("zos")
+    ZosSystemInformation testZosSystemInformation() {
+        return new ZosSystemInformation() {
+            @Override
+            public Map<String, Object> get() {
+                return Map.of(
+                    ZOS_JOB_ID, "STC1111",
+                    ZOS_JOB_NAME, "ZWE1AG",
+                    ZOS_USER_ID, "ZWEUSER",
+                    ZOS_PID, 0,
+                    ZOS_SYSNAME, "SYSNAME",
+                    ZOS_SYSCLONE, "SYSCLONE",
+                    ZOS_SYSPLEX, "SYSPLEX",
+                    ZOS_SMF_ID, "LR10",
+                    ZOS_ENVIRON, "DEV"
+                );
+            }
+        };
     }
 
     @Bean

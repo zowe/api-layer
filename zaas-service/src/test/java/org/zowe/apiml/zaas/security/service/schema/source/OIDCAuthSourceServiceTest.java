@@ -60,8 +60,8 @@ class OIDCAuthSourceServiceTest {
         mapper = mock(AuthenticationMapper.class);
         rauditxService = spy(new RauditxService() {
             @Override
-            protected Rauditx createMock() {
-                rauditx = spy(super.createMock());
+            protected Rauditx createNoOp() {
+                rauditx = spy(super.createNoOp());
                 return rauditx;
             }
         });
