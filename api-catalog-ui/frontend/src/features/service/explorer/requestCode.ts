@@ -8,8 +8,8 @@
  * Copyright Contributors to the Zowe Project.
  */
 
-import HTTPSnippet from 'httpsnippet';
-import type { HarRequest } from 'httpsnippet';
+import { HTTPSnippet } from 'httpsnippet';
+import type { HarRequest, TargetId } from 'httpsnippet';
 import { fromJS, Map as ImmutableMap, OrderedMap } from 'immutable';
 import { plain } from './explorerSystem';
 
@@ -46,7 +46,7 @@ export interface RequestCodeLanguage {
     /** Name of Swagger UI's own generator in `system.fn`. */
     swaggerFn?: string;
     /** httpsnippet target and client. */
-    httpsnippet?: [string, string];
+    httpsnippet?: [TargetId, string];
 }
 
 const LANGUAGES_GROUP: RequestCodeGroup = 'Languages and clients';
@@ -130,9 +130,12 @@ function headerValue(request: RequestModel, name: string): string | undefined {
     return found === undefined ? undefined : found[1];
 }
 
+/** A HAR 1.2 request; `postData` only when the request has a body (httpsnippet's type always wants it). */
+export type HarInput = Omit<HarRequest, 'postData'> & Partial<Pick<HarRequest, 'postData'>>;
+
 /** The request as a HAR 1.2 request for httpsnippet. */
-export function toHar(request: RequestModel): HarRequest {
-    const har: HarRequest = {
+export function toHar(request: RequestModel): HarInput {
+    const har: HarInput = {
         method: request.method,
         url: request.url,
         httpVersion: 'HTTP/1.1',
@@ -180,6 +183,23 @@ function swaggerRequest(request: RequestModel): unknown {
 }
 
 /**
+ * httpsnippet validates the URL as a URI and re-encodes the query, so `{name}` and `<api-key>`
+ * placeholders are swapped for plain tokens before generating and restored in the code.
+ */
+function withUrlTokens(url: string): { url: string; restore: (code: string) => string } {
+    const placeholders: string[] = [];
+    const tokenized = url.replace(/\{[^{}/?&#=]+\}|<[^<>/?&#=]+>/g, (placeholder) => {
+        placeholders.push(placeholder);
+        return `__placeholder_${placeholders.length - 1}__`;
+    });
+    return {
+        url: tokenized,
+        restore: (code) =>
+            code.replace(/__placeholder_(\d+)__/g, (token, index: string) => placeholders[Number(index)] ?? token),
+    };
+}
+
+/**
  * Code of the request in the chosen language, or null when the language is unknown, its
  * generator is not available or the generator cannot describe the request.
  */
@@ -195,8 +215,9 @@ export function generateRequestCode(key: string, request: RequestModel, fn: Reco
         }
         if (language.httpsnippet !== undefined) {
             const [target, client] = language.httpsnippet;
-            const code = new HTTPSnippet(toHar(request)).convert(target, client);
-            return typeof code === 'string' ? code : null;
+            const tokens = withUrlTokens(request.url);
+            const code = new HTTPSnippet(toHar({ ...request, url: tokens.url }) as HarRequest).convert(target, client);
+            return typeof code === 'string' ? tokens.restore(code) : null;
         }
     } catch {
         return null;

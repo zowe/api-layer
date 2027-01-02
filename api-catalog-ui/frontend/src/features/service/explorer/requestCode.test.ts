@@ -62,6 +62,59 @@ describe('generateRequestCode', () => {
         }
     );
 
+    // The Catalog's Content-Security-Policy has no 'unsafe-eval': a generator that compiles code at
+    // run time with `new Function` (ajv behind httpsnippet 2's har-validator) fails in the browser
+    // although it passes here.
+    it.each([
+        ['GET without body', getRequest()],
+        [
+            'POST with a JSON body',
+            {
+                ...getRequest(),
+                method: 'POST',
+                headers: [['Content-Type', 'application/json']] as [string, string][],
+                body: { kind: 'text' as const, text: '{"a":1}' },
+            },
+        ],
+    ])('generates every language without evaluating code at run time (%s)', (_name, request) => {
+        const OriginalFunction = globalThis.Function;
+        const blocked = function blockedEval() {
+            throw new EvalError("Refused to evaluate a string as JavaScript because 'unsafe-eval' is not allowed");
+        };
+        blocked.prototype = OriginalFunction.prototype;
+        jest.isolateModules(() => {
+            // A fresh module graph, so no generator reuses code compiled by the tests above.
+            // eslint-disable-next-line global-require
+            const fresh = require('./requestCode') as typeof import('./requestCode');
+            globalThis.Function = blocked as unknown as FunctionConstructor;
+            try {
+                const missing = fresh.REQUEST_CODE_LANGUAGES.filter((language) => language.httpsnippet !== undefined)
+                    .filter((language) => fresh.generateRequestCode(language.key, request, {}) === null)
+                    .map((language) => language.key);
+                expect(missing).toEqual([]);
+            } finally {
+                globalThis.Function = OriginalFunction;
+            }
+        });
+    });
+
+    it.each(
+        REQUEST_CODE_LANGUAGES.filter((language) => language.httpsnippet !== undefined).map((language) => [
+            language.label,
+            language.key,
+        ])
+    )('%s keeps {name} and <api-key> placeholders of the URL as written', (_label, key) => {
+        const code = generateRequestCode(
+            key,
+            { ...getRequest(), url: 'https://catalog.test/api/widgets/{id}?q={q}&key=<api-key>' },
+            {}
+        );
+        expect(code).toContain('/api/widgets/{id}');
+        expect(code).toContain('{q}');
+        expect(code).toContain('<api-key>');
+        expect(code).not.toMatch(/__placeholder_\d+__/);
+    });
+
     it('sends the method, headers and the text body to the generated client', () => {
         const code = generateRequestCode(
             'python',
