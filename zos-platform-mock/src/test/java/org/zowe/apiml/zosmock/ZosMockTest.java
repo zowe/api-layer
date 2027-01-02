@@ -78,6 +78,7 @@ class ZosMockTest {
         assertNotNull(mock.passTickets().checkGeneration("ZOWEAPPL"));
         assertNull(mock.scenario().auditFile());
         assertNull(mock.scenario().symbol("ENVIRON"));
+        assertNull(mock.scenario().symbol(null));
     }
 
     @Test

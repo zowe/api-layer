@@ -231,6 +231,9 @@ public final class Scenario {
      */
     public String symbol(String symbol) {
         String name = upper(symbol);
+        if (name == null) {
+            return null;
+        }
         String custom = system.get("symbol." + name);
         if (custom != null) {
             return custom;
