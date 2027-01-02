@@ -83,8 +83,8 @@ class JGroupStabilityTest {
 
     private static final int[] BASE_PORTS = {17000, 27000};
 
-    private static final String ZOS_PLATFORM_MOCK_JAR =
-        Paths.get("../zos-platform-mock/build/libs/zos-platform-mock.jar").toAbsolutePath().normalize().toString();
+    // relative to the root of the repository, the working directory of the started instances (as LAUNCH_COMPONENT)
+    private static final String ZOS_PLATFORM_MOCK_JAR = "zos-platform-mock/build/libs/zos-platform-mock.jar";
 
     // A paused service (kill -STOP) keeps its listening sockets open but never answers, so
     // a health check without timeouts blocks forever. Awaitility only enforces its timeout
