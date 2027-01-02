@@ -66,6 +66,40 @@ describe('>>> Wizard actions tests', () => {
         };
         expect(actions.toggleWizardVisibility(true)).toEqual(expectedAction);
     });
+    it('should require UPDATE access to APIML.SERVICES to show the wizard', async () => {
+        const originalFetch = global.fetch;
+        global.fetch = jest.fn(() => Promise.resolve({ status: 204 }));
+        const dispatch = jest.fn();
+        try {
+            assertAuthorization()(dispatch);
+            await new Promise(process.nextTick);
+
+            expect(global.fetch).toHaveBeenCalledTimes(1);
+            const [url, options] = global.fetch.mock.calls[0];
+            expect(url).toContain('/gateway/auth/check');
+            expect(JSON.parse(options.body)).toEqual({
+                resourceClass: 'ZOWE',
+                resourceName: 'APIML.SERVICES',
+                accessLevel: 'UPDATE',
+            });
+            expect(dispatch).toHaveBeenCalledWith(actions.toggleWizardVisibility(true));
+        } finally {
+            global.fetch = originalFetch;
+        }
+    });
+    it('should hide the wizard when UPDATE access to APIML.SERVICES is denied', async () => {
+        const originalFetch = global.fetch;
+        global.fetch = jest.fn(() => Promise.resolve({ status: 401 }));
+        const dispatch = jest.fn();
+        try {
+            assertAuthorization()(dispatch);
+            await new Promise(process.nextTick);
+
+            expect(dispatch).toHaveBeenCalledWith(actions.toggleWizardVisibility(false));
+        } finally {
+            global.fetch = originalFetch;
+        }
+    });
     it('should do nothing on YAML upload having invalid format', () => {
         const expectedAction = {
             type: 'IGNORE',
