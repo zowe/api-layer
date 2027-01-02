@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.zowe.apiml.client.model.LoginBody;
 import org.zowe.apiml.client.services.JwtTokenService;
+import org.zowe.apiml.zosmock.ZosMock;
 
 import java.util.Base64;
 import java.util.List;
@@ -33,6 +34,8 @@ public class FunctionalApar implements Apar {
     private static final String LTPA_TOKEN_VALUE = "paMypL7yRO/IBroQtro21/uSC2LTrJvOuYebHaPc6JAUNWQ7lEHHt1l3CYeXa/nP6aKLFHTuyWy3qlRXvt10PjVdVl+7Q+wavgIsro7odz+PvTaJBp/+r0AH+DHYcdZikKe8dytGYZRH2c2gw8Gv3PliDIMd1iPEazY4HeYTU5VCFM5cBJkeIoTXCfL5ud9wTzrkY2c4h1PQPtx+hYCF4kEpiVkqIypVwjQLzWdJGV1Ihz7NqH/UU9MMJRXY1xMqsWZSibs2fX5MVK77dnyBrNYjVXA7PqYL6U/v5/1UCvuYQ/iEU9+Uy95J+xFEsnTX";
 
     protected static final String AUTHORIZATION_HEADER = "authorization";
+    /** Default of apiml.security.zosmf.applid */
+    protected static final String ZOSMF_APPLID = "IZUDFLT";
 
     private final List<String> usernames;
     protected List<String> passwords;
@@ -188,7 +191,15 @@ public class FunctionalApar implements Apar {
 
         String[] piecesOfCredentials = getPiecesOfCredentials(headers);
         return piecesOfCredentials.length <= 0 || (!usernames.contains(piecesOfCredentials[0]) ||
-            (!passwords.contains(piecesOfCredentials[1]) && !piecesOfCredentials[1].contains("PASS_TICKET")));
+            (!passwords.contains(piecesOfCredentials[1]) && !isValidPassTicket(piecesOfCredentials[0], piecesOfCredentials[1])));
+    }
+
+    /**
+     * z/OSMF accepts a PassTicket generated for its application ID in place of the password. The PassTickets
+     * come from the z/OS platform mock, which API ML uses in the tests as well.
+     */
+    private boolean isValidPassTicket(String userId, String passTicket) {
+        return ZosMock.get().passTickets().evaluate(userId, ZOSMF_APPLID, passTicket) == null;
     }
 
     private String getAuthorizationHeader(Map<String, String> headers) {

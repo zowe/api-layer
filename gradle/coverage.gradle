@@ -27,7 +27,10 @@ ext.javaProjectsWithUnitTests = [
     // project's headline number silently excludes the largest new body of code in the cut-over.
     'apiml-registry',
     'apiml-registry-client',
-    'apiml-registry-client-spring'
+    'apiml-registry-client-spring',
+    // Test double of the z/OS classes. Its tests run the API ML classes that call z/OS against it, which
+    // is the only unit-level coverage of those classes with the platform classes present.
+    'zos-platform-mock'
 ]
 
 ext.jacocoProjects = subprojects.findAll { it.name in javaProjectsWithUnitTests }

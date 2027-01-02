@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.zowe.apiml.auth.AuthenticationScheme;
 import org.zowe.apiml.constants.ApimlConstants;
 import org.zowe.apiml.gateway.MockService;
+import org.zowe.apiml.passticket.PassTicketService;
 import org.zowe.apiml.zaas.security.service.saf.SafIdtProvider;
 
 import java.net.HttpCookie;
@@ -33,6 +34,7 @@ import java.util.List;
 import static io.restassured.RestAssured.given;
 import static org.apache.http.HttpStatus.SC_NO_CONTENT;
 import static org.apache.http.HttpStatus.SC_OK;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -152,7 +154,8 @@ class SafIdtSchemeTest extends AcceptanceTestWithMockServices {
             .statusCode(SC_OK);
 
         verify(safIdtProvider).generate(eq(USER_ID), any(char[].class), eq(APPLID));
-        assertEquals("ZOWE_DUMMY_PASS_TICKET", passTicketUsedForSafIdt,
+        // the PassTicket comes from the z/OS platform mock on the test class path
+        assertDoesNotThrow(() -> new PassTicketService().evaluate(USER_ID, APPLID, passTicketUsedForSafIdt),
             "the SAF ID token must be requested with a PassTicket generated for the service APPLID");
     }
 

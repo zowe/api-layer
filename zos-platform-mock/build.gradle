@@ -1,0 +1,17 @@
+// Test double of the z/OS Java classes API ML calls. It is never a dependency of a shipped module.
+
+// a stable name: launch scripts, images and tests refer to the file
+jar.archiveFileName = 'zos-platform-mock.jar'
+
+dependencies {
+    implementation 'org.yaml:snakeyaml'
+
+    testImplementation libs.hamcrest
+    testImplementation libs.spring.boot.starter.security
+
+    // production classes that call the z/OS classes, to prove the mock satisfies them
+    testImplementation project(':apiml-security-common')
+    testImplementation project(':common-service-core')
+    testImplementation project(':apiml-utility')
+    testImplementation project(':zaas-service')
+}

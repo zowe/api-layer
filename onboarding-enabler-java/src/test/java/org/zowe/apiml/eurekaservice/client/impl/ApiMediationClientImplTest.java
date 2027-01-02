@@ -21,7 +21,7 @@ import org.zowe.apiml.eurekaservice.client.util.ApiMediationServiceConfigReader;
 import org.zowe.apiml.eurekaservice.client.util.EurekaInstanceConfigCreator;
 import org.zowe.apiml.exception.MetadataValidationException;
 import org.zowe.apiml.exception.ServiceDefinitionException;
-import org.zowe.apiml.product.zos.ZUtilDummy;
+import org.zowe.apiml.product.zos.ZUtil;
 import org.zowe.apiml.registry.client.RegistryClient;
 import org.zowe.apiml.registry.client.RegistryTransport;
 import org.zowe.apiml.registry.model.Applications;
@@ -267,8 +267,8 @@ class ApiMediationClientImplTest {
         client.unregister();
     }
 
-    private org.zowe.apiml.product.zos.ZUtil getZUtilZosValue() {
-        org.zowe.apiml.product.zos.ZUtilDummy zutil = mock(ZUtilDummy.class);
+    private ZUtil getZUtilZosValue() {
+        ZUtil zutil = mock(ZUtil.class);
         doReturn("jobId").when(zutil).getCurrentJobId();
         doReturn("jobName").when(zutil).getCurrentJobname();
         doReturn("userId").when(zutil).getCurrentUser();

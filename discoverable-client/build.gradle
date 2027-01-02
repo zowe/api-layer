@@ -94,9 +94,13 @@ dependencies {
     testImplementation libs.spring.boot.starter.test
     testImplementation libs.spring.boot.starter.webmvc.test
     testImplementation(testFixtures(project(":apiml-common")))
+    // z/OS classes for the tests: PassTickets
+    testRuntimeOnly project(":zos-platform-mock")
 
     compileOnly libs.lombok
     annotationProcessor libs.lombok
 }
 
 bootJar.archiveFileName = bootJar.archiveBaseName.get() + ".jar"
+// PropertiesLauncher reads -Dloader.path, which adds the z/OS platform mock when the client runs off z/OS
+bootJar.manifest.attributes('Main-Class': 'org.springframework.boot.loader.launch.PropertiesLauncher')

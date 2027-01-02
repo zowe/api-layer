@@ -11,9 +11,9 @@
     "scripts": {
         "api-layer": "concurrently --names \"DC,ZO,AL\" -c yellow,white,blue npm:discoverable-client npm:mock-services npm:apiml-service",
         "supporting-apis": "concurrently --names \"DC,ZO\" -c yellow,white npm:discoverable-client npm:mock-services",
-        "apiml-service": "java $npm_package_config_jvmArgs -jar apiml/build/libs/apiml.jar --spring.config.additional-location=file:./config/local/apiml-service.yml",
-        "discoverable-client": "java $npm_package_config_jvmArgs -jar discoverable-client/build/libs/discoverable-client.jar --spring.config.additional-location=file:./config/local/discoverable-client.yml",
-        "discoverable-client-debug": "java $npm_package_config_jvmArgs -Xdebug -Xrunjdwp:transport=dt_socket,server=y,address=5012,suspend=n -jar discoverable-client/build/libs/discoverable-client.jar --spring.config.additional-location=file:./config/local/discoverable-client.yml",
+        "apiml-service": "java $npm_package_config_jvmArgs -Dloader.path=zos-platform-mock/build/libs/zos-platform-mock.jar -jar apiml/build/libs/apiml.jar --spring.config.additional-location=file:./config/local/apiml-service.yml",
+        "discoverable-client": "java $npm_package_config_jvmArgs -Dloader.path=zos-platform-mock/build/libs/zos-platform-mock.jar -jar discoverable-client/build/libs/discoverable-client.jar --spring.config.additional-location=file:./config/local/discoverable-client.yml",
+        "discoverable-client-debug": "java $npm_package_config_jvmArgs -Xdebug -Xrunjdwp:transport=dt_socket,server=y,address=5012,suspend=n -Dloader.path=zos-platform-mock/build/libs/zos-platform-mock.jar -jar discoverable-client/build/libs/discoverable-client.jar --spring.config.additional-location=file:./config/local/discoverable-client.yml",
         "onboarding-enabler-spring-v1-sample-app": "java $npm_package_config_jvmArgs -jar onboarding-enabler-spring-sample-app/build/libs/enabler-springboot-2.3.9.RELEASE-sample.jar --spring.config.location=classpath:/,file:./config/local/onboarding-enabler-spring-sample-app.yml",
         "onboarding-enabler-nodejs-sample-app": "cd onboarding-enabler-nodejs-sample-app && npm start",
         "mock-services": "java $npm_package_config_jvmArgs -jar mock-services/build/libs/mock-services.jar --spring.config.additional-location=file:./config/local/mock-services.yml",

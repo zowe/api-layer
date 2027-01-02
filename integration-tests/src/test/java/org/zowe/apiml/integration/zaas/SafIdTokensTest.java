@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.zowe.apiml.passticket.PassTicketService;
 import org.zowe.apiml.ticket.TicketRequest;
 import org.zowe.apiml.util.TestWithStartedInstances;
 import org.zowe.apiml.util.categories.SafIdTokenTest;
@@ -57,6 +56,9 @@ import static org.zowe.apiml.util.SecurityUtils.validOidcAccessToken;
 @ZaasTest
 @SafIdTokenTest
 public class SafIdTokensTest implements TestWithStartedInstances {
+
+    // an application without a PassTicket definition in the security product
+    private static final String UNKNOWN_APPLID = "XBADAPPL";
 
     private final static String APPLICATION_NAME = ConfigReader.environmentConfiguration().getDiscoverableClientConfiguration().getApplId();
 
@@ -195,7 +197,7 @@ public class SafIdTokensTest implements TestWithStartedInstances {
         void givenInvalidApplicationName() {
             assumeTrue(ZAAS_SAFIDT_URI.isPresent());
             var expectedMessage = "The generation of the PassTicket failed. Reason:";
-            var ticketRequest = new TicketRequest(PassTicketService.DefaultPassTicketImpl.UNKNOWN_APPLID);
+            var ticketRequest = new TicketRequest(UNKNOWN_APPLID);
 
             //@formatter:off
             given()

@@ -40,9 +40,9 @@ class RauditxServiceTest {
         safResourceAccessVerifying = mock(SafResourceAccessVerifying.class);
         rauditxService = spy(new RauditxService() {
             @Override
-            protected Rauditx createMock() {
+            protected Rauditx createNoOp() {
                 if (mockRauditx != null) return mockRauditx;
-                return super.createMock();
+                return super.createNoOp();
             }
             @Override
             SafResourceAccessVerifying getNativeSafResourceAccessVerifying() {
@@ -281,8 +281,8 @@ class RauditxServiceTest {
         }
 
         @Test
-        void whenCreateMock_thenReturnInstanceWithCallableMethods() {
-            Rauditx rauditx = rauditxService.createMock();
+        void whenCreateNoOp_thenReturnInstanceWithCallableMethods() {
+            Rauditx rauditx = rauditxService.createNoOp();
             assertDoesNotThrow(() -> rauditx.addRelocateSection(5, new byte[7]));
             assertDoesNotThrow(rauditx::issue);
         }

@@ -81,6 +81,8 @@ dependencies {
 
     testImplementation(testFixtures(project(":apiml-common")))
     testImplementation(project(":zaas-service"))
+    // z/OS classes for the tests: SAF authorization, PassTickets and audit run the code paths of z/OS
+    testRuntimeOnly(project(":zos-platform-mock"))
     testImplementation(testFixtures(project(":apiml-security-common")))
     testImplementation(testFixtures(project(":gateway-service")))
     testImplementation(testFixtures(project(":apiml-security-common")))

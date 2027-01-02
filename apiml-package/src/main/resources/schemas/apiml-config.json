@@ -378,7 +378,7 @@
                                 },
                                 "provider": {
                                     "type": "string",
-                                    "enum": ["endpoint", "native", "dummy", ""],
+                                    "enum": ["endpoint", "native", ""],
                                     "default": "native",
                                     "description": "Specifies security provider to be used by the Gateway."
                                 },

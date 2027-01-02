@@ -226,7 +226,7 @@ class OpenTelemetryResourceAttributesZosTest {
             void givenLoginEndpoint_failure_thenLog() {
                 given()
                     .auth().preemptive()
-                    .basic("wronguser", "wrongpass")
+                    .basic("USER", "wrongpass")
                     .post(basePath + "/gateway/api/v1/auth/login")
                 .then()
                     .statusCode(401);
@@ -831,7 +831,7 @@ class OpenTelemetryResourceAttributesZosTest {
                 mockServicePassTicket = mockService("testservicept")
                     .scope(Scope.CLASS)
                     .authenticationScheme(AuthenticationScheme.HTTP_BASIC_PASSTICKET)
-                    .applid("TSTSVRPT")
+                    .applid("TSTAPPL") // has a PassTicket definition in the z/OS platform mock
                     .addEndpoint("/testservicept/200")
                     .responseCode(200)
                 .and().start();

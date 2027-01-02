@@ -146,7 +146,13 @@ public class RauditxService {
         builder.rauditx.setFmid(fmid);
     }
 
-    protected Rauditx createMock() {
+    /**
+     * Audit records are written to SMF, which exists only on z/OS. On another platform the record is dropped;
+     * nothing is simulated.
+     *
+     * @return an implementation that ignores every call
+     */
+    protected Rauditx createNoOp() {
         return (Rauditx) Proxy.newProxyInstance(
             RauditxService.class.getClassLoader(),
             new Class[] { Rauditx.class },
@@ -177,7 +183,7 @@ public class RauditxService {
         Rauditx rauditx = ClassOrDefaultProxyUtils.createProxy(
             Rauditx.class,
             "com.ibm.jzos.Rauditx",
-            this::createMock,
+            this::createNoOp,
             new ClassOrDefaultProxyUtils.ByMethodName<>(
                 "com.ibm.jzos.RauditxException", RauditxException.class,
                 "getSafReturnCode", "getRacfReturnCode", "getRacfReasonCode"

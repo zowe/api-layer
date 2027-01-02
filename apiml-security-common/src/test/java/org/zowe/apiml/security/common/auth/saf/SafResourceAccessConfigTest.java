@@ -12,11 +12,12 @@ package org.zowe.apiml.security.common.auth.saf;
 
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestTemplate;
 import org.zowe.apiml.security.common.config.AuthConfigurationProperties;
-
-import java.io.IOException;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -28,79 +29,80 @@ class SafResourceAccessConfigTest {
 
     private static final SafResourceAccessVerifying ENDPOINT_PROVIDER = mock(SafResourceAccessVerifying.class);
     private static final SafResourceAccessVerifying NATIVE_PROVIDER = mock(SafResourceAccessVerifying.class);
-    private static final SafResourceAccessVerifying DUMMY_PROVIDER = mock(SafResourceAccessVerifying.class);
 
     private SafResourceAccessVerifying getSafResourceAccessConfig(
         String provider, boolean endpointEnabled,
-        boolean endpointAvailable, boolean nativeAvailable, boolean dummyAvailable
+        boolean endpointAvailable, boolean nativeAvailable
     ) {
-        SafResourceAccessConfig output = new SafResourceAccessConfigMock(endpointAvailable, nativeAvailable, dummyAvailable);
+        SafResourceAccessConfig output = new SafResourceAccessConfigMock(endpointAvailable, nativeAvailable);
         ReflectionTestUtils.setField(output, "provider", provider);
         ReflectionTestUtils.setField(output, "endpointEnabled", endpointEnabled);
         return output.safResourceAccessVerifying(restTemplate, authConfigurationProperties);
     }
 
-    @Test
-    void givenNoProviderAndAvailableEnabledEndpoint_whenCreate_thenReturnEndpointProvider() {
-        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig("", true, true, false, false));
-        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig(null, true, true, false, false));
+    private static void assertDeniesEverything(SafResourceAccessVerifying safResourceAccessVerifying) {
+        assertNotNull(safResourceAccessVerifying);
+        assertNotSame(ENDPOINT_PROVIDER, safResourceAccessVerifying);
+        assertNotSame(NATIVE_PROVIDER, safResourceAccessVerifying);
+        assertFalse(safResourceAccessVerifying.hasSafResourceAccess(
+            new UsernamePasswordAuthenticationToken("USER", null), "ZOWE", "APIML.SERVICES", "READ"));
     }
 
     @Test
-    void givenNoProviderAndAvailableDisableEndpoint_whenCreate_thenReturnNull() {
-        assertNull(getSafResourceAccessConfig("", false, true, false, false));
-        assertNull(getSafResourceAccessConfig(null, false, true, false, false));
+    void givenNoProviderAndAvailableEnabledEndpoint_whenCreate_thenReturnEndpointProvider() {
+        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig("", true, true, false));
+        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig(null, true, true, false));
+    }
+
+    @Test
+    void givenNoProviderAndAvailableDisableEndpoint_whenCreate_thenDenyEverything() {
+        assertDeniesEverything(getSafResourceAccessConfig("", false, true, false));
+        assertDeniesEverything(getSafResourceAccessConfig(null, false, true, false));
     }
 
     @Test
     void givenNoProviderAndAvailableDisableEndpointAndNative_whenCreate_thenReturnNativeProvider() {
-        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig("", false, true, true, false));
-        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig(null, false, true, true, false));
+        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig("", false, true, true));
+        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig(null, false, true, true));
     }
-
 
     @Test
     void givenNoProviderAndAvailableNative_whenCreate_thenReturnNativeProvider() {
-        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig("", true, false, true, false));
-        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig(null, false, false, true, false));
+        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig("", true, false, true));
+        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig(null, false, false, true));
     }
 
     @Test
-    void givenNoProviderAndAvailableDummy_whenCreate_thenReturnDummyProvider() {
-        assertSame(DUMMY_PROVIDER, getSafResourceAccessConfig("", true, false, false, true));
-        assertSame(DUMMY_PROVIDER, getSafResourceAccessConfig(null, false, false, false, true));
-    }
-
-    @Test
-    void givenNoProviderAndNoAvailableProvider_whenCreate_thenReturnNull() {
-        assertNull(getSafResourceAccessConfig("", true, false, false, false));
-        assertNull(getSafResourceAccessConfig(null, false, false, false, false));
+    void givenNoProviderAndNoAvailableProvider_whenCreate_thenDenyEverything() {
+        assertDeniesEverything(getSafResourceAccessConfig("", false, false, false));
+        assertDeniesEverything(getSafResourceAccessConfig(null, false, false, false));
     }
 
     @Test
     void givenEndpointProvider_whenCreate_thenReturnEndpointProvider() {
-        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig("endpoint", true, true, true, true));
+        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig("endpoint", true, true, true));
     }
 
     @Test
     void givenNativeProvider_whenCreate_thenReturnNativeProvider() {
-        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig("NATIVE", true, true, true, true));
+        assertSame(NATIVE_PROVIDER, getSafResourceAccessConfig("NATIVE", true, true, true));
     }
 
     @Test
-    void givenDummyProvider_whenCreate_thenReturnDummyProvider() {
-        assertSame(DUMMY_PROVIDER, getSafResourceAccessConfig("duMMy", true, true, true, true));
+    void givenNativeProviderThatIsNotAvailable_whenCreate_thenThrowIllegalStateException() {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> getSafResourceAccessConfig("native", true, true, false));
+        assertTrue(e.getMessage().contains("requires z/OS"));
     }
 
     @Test
     void givenEndpointProviderAndDisabledEndpoint_whenCreate_thenReturnEndpointProvider() {
-        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig("endpoint", false, true, true, true));
+        assertSame(ENDPOINT_PROVIDER, getSafResourceAccessConfig("endpoint", false, true, true));
     }
 
-
-    @Test
-    void givenUnknownProvider_whenCreate_thenThrowIllegalArgumentException() {
-        assertThrows(IllegalArgumentException.class, () -> getSafResourceAccessConfig("unknown", true, true, true, true));
+    @ParameterizedTest
+    @ValueSource(strings = {"unknown", "dummy"})
+    void givenUnknownProvider_whenCreate_thenThrowIllegalArgumentException(String provider) {
+        assertThrows(IllegalArgumentException.class, () -> getSafResourceAccessConfig(provider, true, true, true));
     }
 
     @RequiredArgsConstructor
@@ -108,7 +110,6 @@ class SafResourceAccessConfigTest {
 
         private final boolean endpointAvailable;
         private final boolean nativeAvailable;
-        private final boolean dummyAvailable;
 
         @Override
         protected SafResourceAccessVerifying createEndpoint(RestTemplate restTemplate, AuthConfigurationProperties authConfigurationProperties) {
@@ -120,12 +121,6 @@ class SafResourceAccessConfigTest {
         protected SafResourceAccessVerifying createNative() throws ClassNotFoundException {
             if (!nativeAvailable) throw new ClassNotFoundException();
             return NATIVE_PROVIDER;
-        }
-
-        @Override
-        protected SafResourceAccessVerifying createDummy() throws IOException {
-            if (!dummyAvailable) throw new IOException();
-            return DUMMY_PROVIDER;
         }
 
     }

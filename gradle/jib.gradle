@@ -31,12 +31,28 @@ def setJib(componentName, javaAgentPort, debugPort, applicationPorts) {
     jib.container.ports = [javaAgentPort, debugPort, applicationPorts]
     jib.container.args = ['--spring.config.additional-location=file:/docker/' + componentName + '.yml']
     jib.container.jvmFlags = javaAgentOptions + addOpensOptions
-    jib.extraDirectories.paths = ['../config', '../keystore', '../scripts']
+    // The images exist for tests. Off z/OS API ML has nothing that stands in for the z/OS classes (SAF,
+    // PassTickets, audit), so the images carry the z/OS platform mock: API ML then runs its z/OS code paths.
+    def zosPlatformMock = rootProject.project(':zos-platform-mock')
+    jib.extraDirectories {
+        paths {
+            path { from = file('../config') }
+            path { from = file('../keystore') }
+            path { from = file('../scripts') }
+            path {
+                from = zosPlatformMock.layout.buildDirectory.dir('libs').get().asFile
+                into = '/zos-platform-mock'
+                includes = ['zos-platform-mock.jar']
+            }
+        }
+    }
+    jib.container.extraClasspath = ['/zos-platform-mock/*']
 
     // keystore/ is copied into the image but is not committed, so it has to be
     // generated before any image is assembled.
     tasks.matching { it.name in ['jib', 'jibDockerBuild', 'jibBuildTar'] }.configureEach {
         dependsOn rootProject.tasks.named('generateCertificates')
+        dependsOn ':zos-platform-mock:jar'
     }
 }
 

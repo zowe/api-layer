@@ -35,7 +35,6 @@ import static org.hamcrest.CoreMatchers.containsString;
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.core.Is.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.zowe.apiml.passticket.PassTicketService.DefaultPassTicketImpl.UNKNOWN_APPLID;
 import static org.zowe.apiml.util.SecurityUtils.gatewayToken;
 import static org.zowe.apiml.util.SecurityUtils.getConfiguredSslConfig;
 import static org.zowe.apiml.util.requests.Endpoints.ROUTED_PASSTICKET;
@@ -45,6 +44,9 @@ import static org.zowe.apiml.util.requests.Endpoints.ROUTED_PASSTICKET;
  */
 @GeneralAuthenticationTest
 class PassTicketTest implements TestWithStartedInstances {
+
+    // an application without a PassTicket definition in the security product
+    private static final String UNKNOWN_APPLID = "XBADAPPL";
 
     private static final EnvironmentConfiguration ENVIRONMENT_CONFIGURATION = ConfigReader.environmentConfiguration();
     private static final DiscoverableClientConfiguration DISCOVERABLE_CLIENT_CONFIGURATION =

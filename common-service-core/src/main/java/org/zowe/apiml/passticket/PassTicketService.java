@@ -10,31 +10,27 @@
 
 package org.zowe.apiml.passticket;
 
-import lombok.AllArgsConstructor;
-import lombok.Value;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.zowe.apiml.util.ClassOrDefaultProxyUtils;
-import org.zowe.apiml.util.ObjectUtil;
-
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
-import java.util.Set;
 
 /**
- * This class allows to get a PassTicket from SAF.
+ * This class allows to get a PassTicket from SAF. PassTickets are available only on z/OS. On another platform
+ * {@link #generate(String, String)} and {@link #evaluate(String, String, String)} throw
+ * {@link PassTicketsNotAvailableException}.
  */
 @Slf4j
 public class PassTicketService {
+
+    static final String IRR_PASS_TICKET_CLASS = "com.ibm.eserver.zos.racf.IRRPassTicket";
 
     private final IRRPassTicket irrPassTicket;
 
     @SuppressWarnings("unchecked")
     public PassTicketService() {
         this.irrPassTicket = ClassOrDefaultProxyUtils.createProxy(IRRPassTicket.class,
-            "com.ibm.eserver.zos.racf.IRRPassTicket", DefaultPassTicketImpl::new,
+            IRR_PASS_TICKET_CLASS, UnavailablePassTicket::new,
             new ClassOrDefaultProxyUtils.ByMethodName<>(
                 "com.ibm.eserver.zos.racf.IRRPassTicketEvaluationException",
                 IRRPassTicketEvaluationException.class, "getSafRc", "getRacfRc", "getRacfRsn"),
@@ -79,75 +75,22 @@ public class PassTicketService {
         }
     }
 
-    public static class DefaultPassTicketImpl implements IRRPassTicket {
-
-        private static int id = 0;
-
-        public static final String ZOWE_DUMMY_USERID = "USER";
-        public static final String ZOWE_DUMMY_PASS_TICKET_PREFIX = "ZOWE_DUMMY_PASS_TICKET";
-
-        public static final String DUMMY_USER = "USER";
-        public static final String UNKNOWN_USER = "UNKNOWN_USER";
-        public static final String UNKNOWN_APPLID = "XBADAPPL";
-
-        private final Map<UserApp, Set<String>> userAppToPasstickets = new HashMap<>();
+    /**
+     * Used when the z/OS class is missing. PassTickets exist only on z/OS and nothing can stand in for them,
+     * so every request fails and says why. The class is public because the proxy calls it by reflection.
+     */
+    public static class UnavailablePassTicket implements IRRPassTicket {
 
         @Override
-        public void evaluate(String userId, String applId, String passTicket) throws IRRPassTicketEvaluationException {
-            ObjectUtil.requireNotNull(userId, "Parameter userId is empty");
-            ObjectUtil.requireNotNull(applId, "Parameter applId is empty");
-            ObjectUtil.requireNotNull(passTicket, "Parameter passTicket is empty");
-
-            if (StringUtils.equalsIgnoreCase(UNKNOWN_APPLID, applId)) {
-                throw new IRRPassTicketEvaluationException(AbstractIRRPassTicketException.ErrorCode.ERR_8_16_28);
-            }
-
-            if (userId.equals(ZOWE_DUMMY_USERID) && passTicket.startsWith(ZOWE_DUMMY_PASS_TICKET_PREFIX)) {
-                return;
-            }
-
-            final Set<String> passTickets = userAppToPasstickets.get(new UserApp(userId, applId));
-
-            if ((passTickets == null) || !passTickets.contains(passTicket)) {
-                throw new IRRPassTicketEvaluationException(AbstractIRRPassTicketException.ErrorCode.ERR_8_16_32);
-            }
+        public void evaluate(String userId, String applId, String passTicket) {
+            throw new PassTicketsNotAvailableException();
         }
 
         @Override
-        public String generate(String userId, String applId) throws IRRPassTicketGenerationException {
-            if (StringUtils.equalsIgnoreCase(UNKNOWN_USER, userId)) {
-                throw new IRRPassTicketGenerationException(AbstractIRRPassTicketException.ErrorCode.ERR_8_8_16);
-            }
-
-            if (StringUtils.equalsIgnoreCase(UNKNOWN_APPLID, applId)) {
-                throw new IRRPassTicketGenerationException(AbstractIRRPassTicketException.ErrorCode.ERR_8_16_28);
-            }
-
-            if (StringUtils.equalsIgnoreCase(DUMMY_USER, userId)) {
-                return ZOWE_DUMMY_PASS_TICKET_PREFIX;
-            }
-
-            final UserApp userApp = new UserApp(userId, applId);
-            final int currentId;
-            synchronized (DefaultPassTicketImpl.class) {
-                currentId = DefaultPassTicketImpl.id++;
-            }
-            final String passTicket = ZOWE_DUMMY_PASS_TICKET_PREFIX + "_" + applId + "_" + userId + "_" + currentId;
-
-            final Set<String> passTickets = userAppToPasstickets.computeIfAbsent(userApp, x -> new HashSet<>());
-            passTickets.add(passTicket);
-
-            return passTicket;
+        public String generate(String userId, String applId) {
+            throw new PassTicketsNotAvailableException();
         }
 
-        @AllArgsConstructor
-        @Value
-        private static class UserApp {
-
-            String userId;
-            String applId;
-
-        }
     }
 
 }

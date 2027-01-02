@@ -19,7 +19,7 @@ The Mock runs over the HTTPS with the keystore and truststore also used by the o
 As we mainly use zOSMF to authenticate the user, there are two properties in the file, which specify the behavior of the authentication:
 
     * `zosmf.username` - Specifies which users are valid from the point of view of the zOSMF. Provide the comma separated list of usernames. It is case sensitive. 
-    * `zosmf.password` - Specifies passwords for the users in the `zosmf.username`. The password is at the same position in the comma separated list. On top of that if the password contains PASS_TICKET it is accepted as valid Passticket regardless of password specified here.
+    * `zosmf.password` - Specifies passwords for the users in the `zosmf.username`. The password is at the same position in the comma separated list. On top of that a PassTicket for the application ID `IZUDFLT` is accepted in place of the password. The PassTicket must come from the z/OS platform mock (module `zos-platform-mock`) with the same scenario that API ML uses.
 
 The Mock can simulate different configurations of zOSMF. This can be set via the `zosmf.appliedApars` field. If left empty, base zOSMF will be mocked.
 The supported APARs are:

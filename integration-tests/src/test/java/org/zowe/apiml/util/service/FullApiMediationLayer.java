@@ -31,6 +31,13 @@ import java.util.Optional;
 @Slf4j
 public class FullApiMediationLayer {
 
+    /**
+     * Off z/OS the z/OS classes (SAF, PassTickets) come from the z/OS platform mock. It is loaded the way
+     * IRRRacf.jar is loaded on z/OS, through loader.path. The path is relative to the root of the repository,
+     * the working directory of the started services.
+     */
+    private static final String ZOS_PLATFORM_MOCK_JAR = "zos-platform-mock/build/libs/zos-platform-mock.jar";
+
     private RunningService mockZosmfService;
     private RunningService discoverableClientService;
     private RunningService apimlService;
@@ -82,6 +89,8 @@ public class FullApiMediationLayer {
 
     private void prepareDiscoverableClient() {
         Map<String, String> before = new HashMap<>();
+        // the client validates the PassTickets it receives
+        before.put("-Dloader.path", ZOS_PLATFORM_MOCK_JAR);
         Map<String, String> after = new HashMap<>();
         after.put("--spring.config.additional-location", "file:./config/local/discoverable-client.yml");
         after.put("-Dmanagement.endpoints.web.exposure.include", "*");
@@ -94,6 +103,7 @@ public class FullApiMediationLayer {
             var apimlEnv = new HashMap<>(env);
             apimlEnv.put("ZWE_configs_port", "10010");
             apimlEnv.put("ZWE_configs_internal_discovery_port", "10011");
+            apimlEnv.putIfAbsent("ZWE_configs_jvm_Dloader_path", ZOS_PLATFORM_MOCK_JAR);
             apimlService.startWithScript("apiml-package/src/main/resources/bin", apimlEnv);
             System.setProperty("centralGateway.instances", "0");
 
